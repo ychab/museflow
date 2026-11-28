@@ -129,7 +129,14 @@ class CreateDiscoveryPlaylistUseCase:
                 user, config, run_id, profile, blacklist, liked_tracks, disliked_tracks, covered_artists
             )
         finally:
-            await self._save_usages(user, run_id, profile)
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id,
+                    run_id=run_id,
+                    operation=LLMOperation.DISCOVER,
+                    usages=usages,
+                    profile_name=profile.name,
+                )
 
         return result
 
@@ -214,7 +221,14 @@ class CreateDiscoveryPlaylistUseCase:
                 )
 
             # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
-            await self._save_usages(user, run_id, profile)
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id,
+                    run_id=run_id,
+                    operation=LLMOperation.DISCOVER,
+                    usages=usages,
+                    profile_name=profile.name,
+                )
 
             attempts_run = attempt
             tracks_picked.extend(tracks_picked_now)
@@ -275,13 +289,3 @@ class CreateDiscoveryPlaylistUseCase:
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateDiscoveryPlaylistResult(playlist=playlist, strategy=strategy, tracks=playlist.tracks)
-
-    async def _save_usages(self, user: User, run_id: uuid.UUID, profile: TasteProfile) -> None:
-        if usages := self._advisor.pop_usages():
-            await self._llm_usage.save(
-                user_id=user.id,
-                run_id=run_id,
-                operation=LLMOperation.DISCOVER,
-                usages=usages,
-                profile_name=profile.name,
-            )
