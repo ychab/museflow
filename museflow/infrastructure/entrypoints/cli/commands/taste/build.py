@@ -50,7 +50,16 @@ def taste_build_command(
             show_default=False,
         ),
     ] = None,
-    resume: Annotated[bool, typer.Option("--resume/--no-resume", help="Resume from last checkpoint")] = False,
+    resume: Annotated[
+        bool,
+        typer.Option(
+            "--resume/--no-resume",
+            help=(
+                "Resume from last checkpoint, on the periods of the first try: --rated-only must match, --track-limit "
+                "and --batch-size are ignored"
+            ),
+        ),
+    ] = False,
     rated_only: Annotated[
         bool,
         typer.Option(

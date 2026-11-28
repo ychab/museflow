@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy import Boolean
 from sqlalchemy import DateTime
 from sqlalchemy import Enum
 from sqlalchemy import ForeignKey
@@ -40,12 +41,18 @@ class TasteProfileModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     )
     tracks_count: Mapped[int] = mapped_column(Integer, nullable=False)
     logic_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    rated_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa.false())
 
     status: Mapped[TasteProfileStatus] = mapped_column(
         Enum(TasteProfileStatus), nullable=False, server_default=TasteProfileStatus.FINISHED.name
     )
     checkpoint_profile: Mapped[TasteProfileData | None] = mapped_column(JSONB, nullable=True, default=None)
     checkpoint_batch_index: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # Megabytes while building: loaded only by the build that resumes, never with the profile. None is SQL NULL, not a
+    # JSON null: a checkpoint without periods keeps those saved.
+    checkpoint_periods: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True, default=None, deferred=True
+    )
 
     def to_entity(self) -> TasteProfileEntity:
         return TasteProfileEntity(
@@ -57,6 +64,7 @@ class TasteProfileModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             profiler_metadata=self.profiler_metadata,
             tracks_count=self.tracks_count,
             logic_version=self.logic_version,
+            rated_only=self.rated_only,
             status=self.status,
             created_at=self.created_at,
             updated_at=self.updated_at,

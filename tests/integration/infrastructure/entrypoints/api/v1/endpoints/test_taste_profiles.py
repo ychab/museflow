@@ -50,6 +50,22 @@ class TestTasteProfileBuild:
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["detail"] == "This taste profile is already built: delete it to build it again"
 
+    async def test__building__rated_only_mismatch(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="winter", status=TasteProfileStatus.BUILDING)
+
+        response = await async_client.post(url, json={"title": "Winter", "rated_only": True})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == (
+            "This taste profile was started with another rated_only: send the same to resume it, or delete it"
+        )
+
 
 class TestTasteProfileList:
     async def test__not_authenticated(self, async_client: AsyncClient) -> None:

@@ -22,7 +22,10 @@ class TasteProfileModelFactory(BaseModelFactory[TasteProfileModel]):
     # Never empty: String(n) gives polyfactory no min length, and LLMUsageService.record reads an empty name as no profile.
     name = Use(BaseModelFactory.__faker__.sha256)
     profile = Use(TasteProfileDataFactory.build)
+    rated_only = False
     status = TasteProfileStatus.FINISHED
+    # Random dicts are no periods a resume could read back
+    checkpoint_periods = None
 
     @classmethod
     async def create_async(cls, **kwargs: Any) -> TasteProfileModel:

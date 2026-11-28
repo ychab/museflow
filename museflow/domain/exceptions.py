@@ -94,6 +94,10 @@ class TasteProfileAlreadyExistsError(Exception):
     """A finished profile holds the name: a new build would overwrite it from its first period."""
 
 
+class TasteProfileRatedOnlyMismatchError(Exception):
+    """A resume asks for another `rated_only` than the build it resumes: its saved periods hold the tracks of the other."""
+
+
 class TasteProfileNoSeedError(Exception): ...
 
 

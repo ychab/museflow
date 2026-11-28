@@ -26,7 +26,9 @@ from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileBuildPausedError
 from museflow.domain.exceptions import TasteProfileNoSeedError
+from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfilerRateLimitExceededError
+from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.domain.value_objects.taste import TasteProfileData
 
 logger = logging.getLogger(__name__)
@@ -53,6 +55,7 @@ class BuildTasteProfileUseCase:
         Raises:
             TasteProfileBuildInProgressError: If another build of the profile is running, before any LLM call, or if
                 another build took the profile over from this one, whose lease had expired.
+            TasteProfileRatedOnlyMismatchError: If the build resumed had another `rated_only`, before any LLM call.
         """
         if config.resume:
             async with self._uow as uow:
@@ -61,6 +64,12 @@ class BuildTasteProfileUseCase:
             if taste_profile is not None and taste_profile.status == TasteProfileStatus.FINISHED:
                 logger.debug(f"Taste profile '{config.name}' already finished, nothing to resume")
                 return taste_profile
+
+            if taste_profile is not None and taste_profile.rated_only != config.rated_only:
+                raise TasteProfileRatedOnlyMismatchError(
+                    f"Taste profile '{config.name}' was started with rated_only={taste_profile.rated_only}: resume it "
+                    f"with the same, or delete it to start again"
+                )
 
         # Before any paid call: two builds of one profile would pay twice and overwrite each other's checkpoints.
         build_id = uuid.uuid4()
@@ -104,45 +113,24 @@ class BuildTasteProfileUseCase:
         config: BuildTasteProfileConfigInput,
         build_id: uuid.UUID,
     ) -> TasteProfile:
-        # Cut the listening history into periods holding the same number of plays, each seeded with the tracks most
-        # played in it: a period is described by what was listened to then, a track replayed years later in each.
-        min_score = 0 if config.rated_only else None
-
-        async with self._uow as uow:
-            played_tracks = await uow.track_plays.count_played_tracks(user_id=user.id, min_score=min_score)
-
-            seeds = min(config.track_limit, played_tracks)
-            if not seeds:
-                raise TasteProfileNoSeedError(f"No played tracks found for user {user.id}")
-
-            tracks_per_period = config.batch_size or max(
-                TASTE_BATCH_SIZE_MIN, math.ceil(seeds / TASTE_BATCH_COUNT_TARGET)
-            )
-
-            periods = await uow.track_plays.get_periods(
-                user_id=user.id,
-                periods=math.ceil(seeds / tracks_per_period),
-                tracks_per_period=tracks_per_period,
-                min_score=min_score,
-            )
-
-        tracks_count = sum(len(period.tracks) for period in periods)
-        logger.debug(
-            f"Taste profile periods: {len(periods)} of up to {tracks_per_period} tracks ({tracks_count} seeds)"
-        )
-
-        # Load checkpoint if resuming
-        start_batch_index = 0
-        current_profile: TasteProfileData | None = None
+        checkpoint = None
         if config.resume:
             async with self._uow as uow:
                 checkpoint = await uow.taste_profiles.get_checkpoint(user.id, config.name)
-            if checkpoint is not None:
-                current_profile, start_batch_index = checkpoint
-                logger.debug(f"Resuming taste profile from period {start_batch_index + 1} / {len(periods)}")
-            else:
-                # Not a warning: a first build that resumes, as every try of a job does, has no checkpoint yet
-                logger.debug("No checkpoint found for this profile, starting from scratch")
+
+        # A resume reads back the periods its first try cut, whatever was imported, rated or deleted since: cut again,
+        # they would no longer follow those of the checkpoint, and the profile would mix both cuts.
+        if checkpoint is not None:
+            periods = checkpoint.periods
+            current_profile: TasteProfileData | None = checkpoint.profile
+            start_batch_index = checkpoint.batch_index
+            logger.debug(f"Resuming taste profile from period {start_batch_index + 1} / {len(periods)}")
+        else:
+            periods = await self._get_periods(user, config)
+            current_profile = None
+            start_batch_index = 0
+
+        tracks_count = sum(len(period.tracks) for period in periods)
 
         await self._progress.publish(StepStarted(step=ProgressStep.TASTE_PERIODS, total=len(periods)))
 
@@ -187,8 +175,11 @@ class BuildTasteProfileUseCase:
                         logic_version=self._profiler.logic_version,
                         profiler_metadata=self._profiler.profiler_metadata,
                         tracks_count=tracks_count,
+                        rated_only=config.rated_only,
                         profile_data=current_profile,
                         batch_index=i,
+                        # Once, with the first period: they never change, and weigh megabytes
+                        periods=periods if i == 1 else None,
                     )
                     await self._llm_usage.add_all(
                         user.id, build_id, LLMOperation.TASTE_BUILD, usages, profile_name=config.name, uow=uow
@@ -224,6 +215,7 @@ class BuildTasteProfileUseCase:
             profiler_metadata=self._profiler.profiler_metadata,
             tracks_count=tracks_count,
             logic_version=self._profiler.logic_version,
+            rated_only=config.rated_only,
             created_at=datetime.now(UTC),
             updated_at=datetime.now(UTC),
         ).sort_timeline()
@@ -239,6 +231,32 @@ class BuildTasteProfileUseCase:
             )
 
         return taste_profile
+
+    async def _get_periods(self, user: User, config: BuildTasteProfileConfigInput) -> list[ListeningPeriod]:
+        # Cut the listening history into periods holding the same number of plays, each seeded with the tracks most
+        # played in it: a period is described by what was listened to then, a track replayed years later in each.
+        min_score = 0 if config.rated_only else None
+
+        async with self._uow as uow:
+            played_tracks = await uow.track_plays.count_played_tracks(user_id=user.id, min_score=min_score)
+
+            seeds = min(config.track_limit, played_tracks)
+            if not seeds:
+                raise TasteProfileNoSeedError(f"No played tracks found for user {user.id}")
+
+            tracks_per_period = config.batch_size or max(
+                TASTE_BATCH_SIZE_MIN, math.ceil(seeds / TASTE_BATCH_COUNT_TARGET)
+            )
+
+            periods = await uow.track_plays.get_periods(
+                user_id=user.id,
+                periods=math.ceil(seeds / tracks_per_period),
+                tracks_per_period=tracks_per_period,
+                min_score=min_score,
+            )
+
+        logger.debug(f"Taste profile periods: {len(periods)} of up to {tracks_per_period} tracks")
+        return periods
 
     async def _renew_lease(
         self,

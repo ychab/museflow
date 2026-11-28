@@ -474,6 +474,7 @@ flowchart TB
     P["POST /taste-profiles"] --> F{"The profile"}
     F -- "none" --> N["202: built from scratch"]:::ok
     F -- "building<br/>(paused, its job failed)" --> R["202: resumed from its checkpoint"]:::ok
+    F -- "building,<br/>another rated_only" --> C0["409: send the same,<br/>or delete it"]:::fail
     F -- "finished" --> C1["409: delete it first"]:::fail
     F -- "held by a CLI build" --> C2["409: a build is running"]:::fail
     F -- "a build job active,<br/>any profile" --> C3["409: the jobs index"]:::fail
@@ -485,6 +486,10 @@ flowchart TB
 - **The worker always resumes**: a try picks up after the last period saved, whether a pause, a dead worker or a
   transient error stopped the one before. A paused build (a rate limit, an invalid reply) fails its job with
   `TasteProfileBuildPausedError`: the same request queues the job that resumes it.
+- **A resume reads its first cut back.** The first checkpoint saves the periods the build cut, with their tracks as
+  they were: a resume reads them back instead of cutting the history again, which an import, a rating or a delete
+  since would cut otherwise, mixing two cuts in one profile. What changed is left for the next build. The cut holds one
+  `rated_only`: a request asking for the other is refused, at the POST and again by the build.
 - **The lease knows its job.** A dead try leaves its lease until it expires; the message is redelivered at once. A claim
   from the same job takes that lease over, with a new fencing token: the mirror of the `running` rule above, as a job
   runs one try at a time. Any other build waits for the lease to expire, and a try that was not dead stops at its next
@@ -501,9 +506,6 @@ flowchart TB
 | The worker or its process, killed | Redelivered or retried: the job takes its lease back, resumes | The period in flight, or the reflection |
 | Killed after the profile was saved | The next try returns the profile: the job is done | Nothing |
 | A try still alive after its job moved on | Its next checkpoint finds the lease taken over: it stops | One period at most |
-
-Accepted risk, as with `taste build --resume`: a resume reads the periods again, which no longer match the
-checkpoint after an import that changed the history, or with another `rated_only`; the profile then mixes both.
 
 ## API conventions
 

@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: b0b46b162cb5
+Revision ID: 5ca3adf0c58f
 Revises:
-Create Date: 2026-11-28 12:18:05.948490
+Create Date: 2026-11-28 17:55:28.193679
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = 'b0b46b162cb5'
+revision: str = '5ca3adf0c58f'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -106,9 +106,11 @@ def upgrade() -> None:
     sa.Column('profiler_metadata', postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text("'{}'::jsonb"), nullable=False),
     sa.Column('tracks_count', sa.Integer(), nullable=False),
     sa.Column('logic_version', sa.String(length=32), nullable=False),
+    sa.Column('rated_only', sa.Boolean(), server_default=sa.text('false'), nullable=False),
     sa.Column('status', sa.Enum('BUILDING', 'FINISHED', name='tasteprofilestatus'), server_default='FINISHED', nullable=False),
     sa.Column('checkpoint_profile', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
     sa.Column('checkpoint_batch_index', sa.Integer(), nullable=True),
+    sa.Column('checkpoint_periods', postgresql.JSONB(none_as_null=True, astext_type=sa.Text()), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),

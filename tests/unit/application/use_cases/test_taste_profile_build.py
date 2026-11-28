@@ -25,8 +25,10 @@ from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileBuildPausedError
 from museflow.domain.exceptions import TasteProfileNoSeedError
+from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfilerRateLimitExceededError
 from museflow.domain.value_objects.taste import ListeningPeriod
+from museflow.domain.value_objects.taste import TasteProfileCheckpoint
 from museflow.domain.value_objects.taste import TasteProfileData
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.schemas import split_weights
@@ -196,6 +198,13 @@ class TestBuildTasteProfileUseCase:
         assert profile is expected_profile
         mock_taste_profile_repository.upsert.assert_called_once()
         assert mock_taste_profile_repository.upsert.call_args.args[0].profile == profile_data
+        assert mock_taste_profile_repository.upsert.call_args.args[0].rated_only is config.rated_only
+        # The periods are saved once, with the first checkpoint
+        assert [call.kwargs["periods"] for call in mock_taste_profile_repository.upsert_checkpoint.call_args_list] == [
+            periods,
+            None,
+            None,
+        ]
 
     @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
     async def test__no_batch_size__sized_from_seeds__merge_weighted_by_plays(
@@ -383,13 +392,12 @@ class TestBuildTasteProfileUseCase:
 
         mock_track_play_repository.count_played_tracks.assert_awaited_once_with(user_id=user.id, min_score=0)
 
-    @pytest.mark.parametrize("periods", [3], indirect=True)
     async def test__resume__checkpoint_found(
         self,
         user: User,
         use_case: BuildTasteProfileUseCase,
-        periods: list[ListeningPeriod],
         mock_taste_profile_repository: mock.AsyncMock,
+        mock_track_play_repository: mock.AsyncMock,
         openrouter_profiler: OpenRouterTasteProfileAdapter,
         profile_data: TasteProfileData,
         completion: dict[str, Any],
@@ -399,9 +407,11 @@ class TestBuildTasteProfileUseCase:
         # Checkpoint at batch 1 — only batches 2 and 3 are processed (2 segment + 2 merge + 1 reflect = 5 calls)
         config = BuildTasteProfileConfigInputFactory.build(track_limit=10, batch_size=3, resume=True)
         mock_taste_profile_repository.get.return_value = TasteProfileFactory.build(
-            user_id=user.id, name=config.name, status=TasteProfileStatus.BUILDING
+            user_id=user.id, name=config.name, status=TasteProfileStatus.BUILDING, rated_only=config.rated_only
         )
-        mock_taste_profile_repository.get_checkpoint.return_value = (profile_data, 1)
+        mock_taste_profile_repository.get_checkpoint.return_value = TasteProfileCheckpoint(
+            profile=profile_data, batch_index=1, periods=ListeningPeriodFactory.batch(size=3)
+        )
         mock_taste_profile_repository.upsert.return_value = TasteProfileFactory.build(user_id=user.id)
 
         for _ in range(5):
@@ -414,7 +424,13 @@ class TestBuildTasteProfileUseCase:
         await use_case.build_profile(user=user, config=config)
 
         mock_taste_profile_repository.get_checkpoint.assert_called_once_with(user.id, config.name)
-        assert mock_taste_profile_repository.upsert_checkpoint.call_count == 2
+        # The periods of the first try, not cut again
+        mock_track_play_repository.count_played_tracks.assert_not_awaited()
+        mock_track_play_repository.get_periods.assert_not_awaited()
+        assert [call.kwargs["periods"] for call in mock_taste_profile_repository.upsert_checkpoint.call_args_list] == [
+            None,
+            None,
+        ]
         # The progress starts at the checkpoint
         assert [call.args[0] for call in mock_progress.publish.await_args_list] == [
             StepStarted(step=ProgressStep.TASTE_PERIODS, total=3),
@@ -453,6 +469,23 @@ class TestBuildTasteProfileUseCase:
         await use_case.build_profile(user=user, config=config)
 
         mock_taste_profile_repository.get_checkpoint.assert_called_once_with(user.id, config.name)
+
+    async def test__resume__rated_only_mismatch(
+        self,
+        user: User,
+        use_case: BuildTasteProfileUseCase,
+        mock_taste_profile_repository: mock.AsyncMock,
+        mock_taste_build_repository: mock.AsyncMock,
+    ) -> None:
+        config = BuildTasteProfileConfigInputFactory.build(resume=True, rated_only=True)
+        mock_taste_profile_repository.get.return_value = TasteProfileFactory.build(
+            user_id=user.id, name=config.name, status=TasteProfileStatus.BUILDING, rated_only=False
+        )
+
+        with pytest.raises(TasteProfileRatedOnlyMismatchError, match="rated_only=False"):
+            await use_case.build_profile(user=user, config=config)
+
+        mock_taste_build_repository.claim.assert_not_awaited()
 
     @pytest.mark.parametrize("periods", [3], indirect=True)
     @pytest.mark.parametrize(
@@ -576,7 +609,10 @@ class TestBuildTasteProfileUseCase:
         mock_reflect: mock.AsyncMock,
     ) -> None:
         config = BuildTasteProfileConfigInputFactory.build(track_limit=10, batch_size=3, resume=True)
-        mock_taste_profile_repository.get_checkpoint.return_value = (profile_data, 3)
+        mock_taste_profile_repository.get.return_value = None
+        mock_taste_profile_repository.get_checkpoint.return_value = TasteProfileCheckpoint(
+            profile=profile_data, batch_index=3, periods=periods
+        )
         mock_taste_profile_repository.upsert.return_value = TasteProfileFactory.build(user_id=user.id)
         mock_reflect.side_effect = None
         mock_reflect.return_value = profile_data

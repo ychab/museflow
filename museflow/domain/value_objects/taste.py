@@ -89,3 +89,16 @@ class ListeningPeriod:
     end: datetime
     plays: int  # every play of the period, not only those of its tracks
     tracks: list[PeriodTrack]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TasteProfileCheckpoint:
+    """Where a paused build of a profile resumes: the profile merged so far, after its first `batch_index` periods.
+
+    The periods are those its first try cut, as they were then: a resume reads them back instead of cutting the history
+    again, which an import or a rating since would cut otherwise, mixing two cuts in one profile.
+    """
+
+    profile: TasteProfileData
+    batch_index: int
+    periods: list[ListeningPeriod]
