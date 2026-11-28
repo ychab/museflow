@@ -115,12 +115,16 @@ class DiscoveryService:
         name: str,
         type: PlaylistType,
         tracks: list[Track],
+        run_id: uuid.UUID,
         profile_id: uuid.UUID | None = None,
         reasoning: str | None = None,
         prompt: str | None = None,
         focus: DiscoveryFocus | None = None,
     ) -> Playlist:
-        """Creates the playlist on the provider, then saves it with its tracks, as discoveries the next runs exclude."""
+        """Creates the playlist on the provider, then saves it with its tracks, as discoveries the next runs exclude.
+
+        The LLM usage the run (`run_id`) saved attempt by attempt is linked to the playlist in the same transaction.
+        """
         # Remote first: if the provider call fails, nothing has been written locally.
         playlist = await self._provider_library.create_playlist(name=name, type=type, tracks=tracks)
 
@@ -142,7 +146,10 @@ class DiscoveryService:
                 tracks=tracks_with_ids,
             )
 
-            return await uow.playlists.create(playlist)
+            playlist = await uow.playlists.create(playlist)
+            await uow.llm_usage.link_playlist(user_id=playlist.user_id, run_id=run_id, playlist_id=playlist.id)
+
+        return playlist
 
     async def _search_artist_tracks(
         self,

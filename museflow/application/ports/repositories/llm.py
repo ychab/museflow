@@ -35,6 +35,11 @@ class LLMUsageRepository(ABC):
         ...
 
     @abstractmethod
+    async def link_playlist(self, user_id: uuid.UUID, run_id: uuid.UUID, playlist_id: uuid.UUID) -> None:
+        """Links every usage row of the run to the playlist it created, saved before the playlist existed."""
+        ...
+
+    @abstractmethod
     async def summarize(
         self,
         user_id: uuid.UUID | None,

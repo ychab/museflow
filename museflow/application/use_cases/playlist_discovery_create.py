@@ -122,23 +122,14 @@ class CreateDiscoveryPlaylistUseCase:
                     user_id=user.id, limit=config.covered_artists_limit
                 )
 
-        # What the advisor spent is saved whatever the outcome: a failed discovery was billed too.
-        playlist_id: uuid.UUID | None = None
+        # Each attempt saves what the advisor spent; what an attempt cut short spent is saved here, as it was billed too.
+        run_id = uuid.uuid4()
         try:
             result = await self._discover(
-                user, config, profile, blacklist, liked_tracks, disliked_tracks, covered_artists
+                user, config, run_id, profile, blacklist, liked_tracks, disliked_tracks, covered_artists
             )
-            playlist_id = result.playlist.id if result.playlist else None
         finally:
-            if usages := self._advisor.pop_usages():
-                await self._llm_usage.save(
-                    user_id=user.id,
-                    run_id=uuid.uuid4(),
-                    operation=LLMOperation.DISCOVER,
-                    usages=usages,
-                    profile_name=profile.name,
-                    playlist_id=playlist_id,
-                )
+            await self._save_usages(user, run_id, profile)
 
         return result
 
@@ -146,6 +137,7 @@ class CreateDiscoveryPlaylistUseCase:
         self,
         user: User,
         config: CreateDiscoveryPlaylistConfigInput,
+        run_id: uuid.UUID,
         profile: TasteProfile,
         blacklist: UserBlacklist,
         liked_tracks: list[Track],
@@ -221,6 +213,9 @@ class CreateDiscoveryPlaylistUseCase:
                     focus=config.focus,
                 )
 
+            # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
+            await self._save_usages(user, run_id, profile)
+
             attempts_run = attempt
             tracks_picked.extend(tracks_picked_now)
             # The artists the request asks for are the playlist itself: no cap.
@@ -272,6 +267,7 @@ class CreateDiscoveryPlaylistUseCase:
             name=name,
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
+            run_id=run_id,
             profile_id=profile.id,
             reasoning=strategy.reasoning,
             prompt=config.prompt,
@@ -279,3 +275,13 @@ class CreateDiscoveryPlaylistUseCase:
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateDiscoveryPlaylistResult(playlist=playlist, strategy=strategy, tracks=playlist.tracks)
+
+    async def _save_usages(self, user: User, run_id: uuid.UUID, profile: TasteProfile) -> None:
+        if usages := self._advisor.pop_usages():
+            await self._llm_usage.save(
+                user_id=user.id,
+                run_id=run_id,
+                operation=LLMOperation.DISCOVER,
+                usages=usages,
+                profile_name=profile.name,
+            )

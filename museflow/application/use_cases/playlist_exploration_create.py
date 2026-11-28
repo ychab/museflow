@@ -86,20 +86,12 @@ class CreateExplorationPlaylistUseCase:
 
         artists = self._draw_artists(artist_stats, blacklist, config)
 
-        # What the advisor spent is saved whatever the outcome: a failed run was billed too.
-        playlist_id: uuid.UUID | None = None
+        # Each attempt saves what the advisor spent; what an attempt cut short spent is saved here, as it was billed too.
+        run_id = uuid.uuid4()
         try:
-            result = await self._explore(user, config, artists, blacklist, liked_tracks)
-            playlist_id = result.playlist.id if result.playlist else None
+            result = await self._explore(user, config, run_id, artists, blacklist, liked_tracks)
         finally:
-            if usages := self._advisor.pop_usages():
-                await self._llm_usage.save(
-                    user_id=user.id,
-                    run_id=uuid.uuid4(),
-                    operation=LLMOperation.EXPLORE,
-                    usages=usages,
-                    playlist_id=playlist_id,
-                )
+            await self._save_usages(user, run_id)
 
         return result
 
@@ -107,6 +99,7 @@ class CreateExplorationPlaylistUseCase:
         self,
         user: User,
         config: CreateExplorationPlaylistConfigInput,
+        run_id: uuid.UUID,
         artists: list[str],
         blacklist: UserBlacklist,
         liked_tracks: list[Track],
@@ -151,6 +144,9 @@ class CreateExplorationPlaylistUseCase:
                     prompt=config.prompt,
                 )
 
+            # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
+            await self._save_usages(user, run_id)
+
             attempts_run = attempt
             tracks_picked.extend(tracks_picked_now)
             tracks = select_tracks(
@@ -192,10 +188,15 @@ class CreateExplorationPlaylistUseCase:
             name=name,
             type=PlaylistType.EXPLORE,
             tracks=tracks,
+            run_id=run_id,
             prompt=config.prompt,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateExplorationPlaylistResult(playlist=playlist, tracks=playlist.tracks)
+
+    async def _save_usages(self, user: User, run_id: uuid.UUID) -> None:
+        if usages := self._advisor.pop_usages():
+            await self._llm_usage.save(user_id=user.id, run_id=run_id, operation=LLMOperation.EXPLORE, usages=usages)
 
     @staticmethod
     def _draw_artists(

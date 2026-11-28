@@ -265,10 +265,11 @@ through the application service `LLMUsageService` (`application/services/llm_usa
 - `EnrichTracksUseCase` saves a batch's cost with its tracks, in one block; a failed batch, paid all the same, alone;
 - `BuildTasteProfileUseCase` saves a period's cost (segment and merge) with its checkpoint, the reflection's with the
   profile, and links the rows to the profile;
-- `CreateDiscoveryPlaylistUseCase` and `CreateExplorationPlaylistUseCase` still save the whole run at the end: a playlist
-  run makes a few calls, and the playlist they link to exists only then.
+- `CreateDiscoveryPlaylistUseCase` and `CreateExplorationPlaylistUseCase` save an attempt's cost once its advisor
+  calls are done, alone (#318): the playlist does not exist yet. The block that saves the playlist links the rows of
+  the run to it (`link_playlist`).
 
-What is left in a `finally:` block (an aborted batch, a playlist run) is saved in a transaction of its own, and saving
+What is left in a `finally:` block (an aborted batch or attempt) is saved in a transaction of its own, and saving
 it never hides the outcome: a failure is logged and the use case goes on with its own result or error. Accepted risk:
 a reply received but not yet committed is lost with its batch when the process dies or the block rolls back; one
 batch at most.
