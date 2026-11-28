@@ -11,7 +11,7 @@ DISCOVERY_PLAYLIST_LIMIT_MAX: Final[int] = 30
 # A request sent to the advisor in every prompt of the run, paid by the token
 DISCOVERY_PROMPT_MAX_LENGTH: Final[int] = 500
 # The tracks of a history playlist, sent to the provider in one creation
-HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 500
+HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 200
 
 # Default tracks per listening period, the period count it aims at past that: each period should hold about one era of
 # the timeline, so a large library is not folded down to 15 eras by many forced merges (10,155 seeds: 50 merges in

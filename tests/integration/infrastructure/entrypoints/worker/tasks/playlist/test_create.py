@@ -30,8 +30,8 @@ from tests.integration.infrastructure.entrypoints.worker.celery_worker import Ce
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 
 
-@pytest.mark.wiremock("openrouter", "spotify")
 class TestPlaylistCreateTasks:
+    @pytest.mark.wiremock("openrouter", "spotify")
     async def test__discovery__nominal(
         self,
         worker: CeleryWorker,
@@ -64,6 +64,7 @@ class TestPlaylistCreateTasks:
         assert sorted(rows) == [("advisor_artists", playlist_db.id), ("advisor_picks", playlist_db.id)]
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
 
+    @pytest.mark.wiremock("openrouter", "spotify")
     async def test__exploration__nominal(
         self,
         worker: CeleryWorker,
@@ -90,6 +91,7 @@ class TestPlaylistCreateTasks:
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.EXPLORE, job_db.id)
 
+    @pytest.mark.wiremock("openrouter", "spotify")
     async def test__history__nominal(
         self,
         worker: CeleryWorker,

@@ -261,7 +261,7 @@ class TestPlaylistHistoryCreate:
             ({"played_first_min": "2024-01-01", "played_first_max": "2020-01-01"}, "played_first_min cannot be after"),
             ({"played_last_min": "2024-01-01", "played_last_max": "2020-01-01"}, "played_last_min cannot be after"),
             ({"locales": ["french"]}, "String should match pattern"),
-            ({"limit": 501}, "less than or equal to 500"),
+            ({"limit": 201}, "less than or equal to 200"),
         ],
         ids=["score", "played_first", "played_last", "locale", "limit"],
     )
