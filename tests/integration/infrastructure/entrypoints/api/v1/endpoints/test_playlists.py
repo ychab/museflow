@@ -3,12 +3,16 @@ from httpx import AsyncClient
 
 import pytest
 
+from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
+from museflow.domain.enums import JobStatus
 from museflow.domain.enums import PlaylistType
+from museflow.domain.enums import TasteProfileStatus
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
+from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
@@ -92,3 +96,184 @@ class TestPlaylistList:
         assert response_data["detail"] == "The request is invalid"
         assert response_data["instance"] == url
         assert response_data["errors"][0]["loc"] == ["query", field]
+
+
+class TestPlaylistDiscoveryCreate:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("playlist_discovery_create")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(
+        self,
+        url: str,
+        user: User,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")
+
+        response = await async_client.post(url, json={"prompt": "lo-fi jazz for focus", "playlist_limit": 5})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        response_data = response.json()
+        assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert (response_data["kind"], response_data["status"]) == ("playlist_discovery_create", JobStatus.PENDING)
+        assert response_data["input"] == {
+            "provider": "spotify",
+            "prompt": "lo-fi jazz for focus",
+            "focus": None,
+            "profile_name": "winter",
+            "title": None,
+            "playlist_limit": 5,
+        }
+        assert response_data["result"] is None
+
+    @pytest.mark.parametrize(
+        "body",
+        [{"playlist_limit": 31}, {"prompt": "x" * 501}, {"profile_name": "my profile"}],
+        ids=["limit", "prompt", "profile_name"],
+    )
+    async def test__body__invalid(
+        self,
+        url: str,
+        access_token: str,
+        async_client: AsyncClient,
+        body: dict[str, object],
+    ) -> None:
+        response = await async_client.post(url, json=body)
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    async def test__provider_not_connected(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "The provider is not connected: connect it first"
+
+    async def test__profile__not_found(
+        self,
+        url: str,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"profile_name": "winter"})
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["detail"] == "Taste profile not found"
+
+    async def test__profile__building(
+        self,
+        url: str,
+        user: User,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id, status=TasteProfileStatus.BUILDING)
+
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "This taste profile is still building: wait for its build to finish"
+
+
+class TestPlaylistExplorationCreate:
+    async def test__nominal(
+        self,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(
+            app.url_path_for("playlist_exploration_create"), json={"prompt": "calm and acoustic"}
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        response_data = response.json()
+        assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response_data["kind"] == "playlist_exploration_create"
+        assert response_data["input"] == {
+            "provider": "spotify",
+            "prompt": "calm and acoustic",
+            "title": None,
+            "playlist_limit": 10,
+        }
+
+
+class TestPlaylistHistoryCreate:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("playlist_history_create")
+
+    async def test__nominal(
+        self,
+        url: str,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(
+            url, json={"genres": ["jazz"], "locales": ["fr"], "played_first_min": "2020-01-01", "limit": 50}
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        response_data = response.json()
+        assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response_data["kind"] == "playlist_history_create"
+        assert response_data["input"] == {
+            "provider": "spotify",
+            "name_suffix": None,
+            "score_min": None,
+            "score_max": None,
+            "artist_name": None,
+            "genres": ["jazz"],
+            "moods": [],
+            "locales": ["fr"],
+            "played_first_min": "2020-01-01",
+            "played_first_max": None,
+            "played_last_min": None,
+            "played_last_max": None,
+            "allow_duplicate": False,
+            "group_by_artists": False,
+            "sort_by": "played_count",
+            "limit": 50,
+        }
+
+    @pytest.mark.parametrize(
+        ("body", "message"),
+        [
+            ({"score_min": 8, "score_max": 3}, "score_min cannot be after score_max"),
+            ({"played_first_min": "2024-01-01", "played_first_max": "2020-01-01"}, "played_first_min cannot be after"),
+            ({"played_last_min": "2024-01-01", "played_last_max": "2020-01-01"}, "played_last_min cannot be after"),
+            ({"locales": ["french"]}, "String should match pattern"),
+            ({"limit": 501}, "less than or equal to 500"),
+        ],
+        ids=["score", "played_first", "played_last", "locale", "limit"],
+    )
+    async def test__body__invalid(
+        self,
+        url: str,
+        access_token: str,
+        async_client: AsyncClient,
+        body: dict[str, object],
+        message: str,
+    ) -> None:
+        response = await async_client.post(url, json=body)
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert message in response.json()["errors"][0]["msg"]

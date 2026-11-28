@@ -70,4 +70,7 @@ JOB_TASK_NAMES: Final[dict[JobKind, str]] = {
     JobKind.TRACK_HISTORY_IMPORT: "track.history_import",
     JobKind.TRACK_ENRICH: "track.enrich",
     JobKind.TASTE_BUILD: "taste.build",
+    JobKind.PLAYLIST_DISCOVERY_CREATE: "playlist.discovery_create",
+    JobKind.PLAYLIST_EXPLORATION_CREATE: "playlist.exploration_create",
+    JobKind.PLAYLIST_HISTORY_CREATE: "playlist.history_create",
 }

@@ -55,6 +55,7 @@ erDiagram
         uuid profile_id FK
         text reasoning
         string focus
+        uuid job_id FK
     }
     PLAYLIST_TRACK {
         uuid id PK
@@ -196,6 +197,9 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 `museflow_playlist` stores both kinds of playlists in one table with a `type` column (`PlaylistType`): `DISCOVERY` and `EXPLORE` (picked by the advisor, among new artists or among the favourite ones) and `HISTORY` (a persisted "best of" from the user's own library). They were once two separate concepts (an ephemeral playlist and a persisted discovery playlist) and were merged (commit `467a4ce`) so a new type does not need a new table. Columns specific to the advisor playlists (`profile_id`, `reasoning`, `prompt`, `focus`) are nullable and set only for those types, recording *why* the playlist exists. Membership and order live in `museflow_playlist_track` (`position`).
 
 `profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational; no code reads it back.
+
+`job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
+retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created.
 
 ## Taste profile
 

@@ -16,12 +16,14 @@ from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
+from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
+from museflow.domain.exceptions import TasteProfileStatusNotReadyError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserInactiveError
@@ -131,6 +133,10 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ProviderOAuthStateInvalidError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired state"),
     # The adapter logs why the provider refused the code
     ProviderExchangeCodeError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Failed to exchange code"),
+    ProviderAuthTokenNotFoundError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        detail="The provider is not connected: connect it first",
+    ),
     JobNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Job not found"),
     JobAlreadyActiveError: Problem(
         status=status.HTTP_409_CONFLICT,
@@ -144,6 +150,10 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     TasteProfileAlreadyExistsError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="This taste profile is already built: delete it to build it again",
+    ),
+    TasteProfileStatusNotReadyError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        detail="This taste profile is still building: wait for its build to finish",
     ),
     TasteProfileRatedOnlyMismatchError: Problem(
         status=status.HTTP_409_CONFLICT,

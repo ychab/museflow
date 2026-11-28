@@ -13,6 +13,7 @@ from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
 from museflow.domain.exceptions import PlaylistNoTracksError
 
+from tests.unit.factories.entities.playlist import PlaylistFactory
 from tests.unit.factories.entities.track import TrackFactory
 from tests.unit.factories.entities.user import UserFactory
 
@@ -133,7 +134,8 @@ class TestCreateHistoryPlaylistUseCase:
         track_b1 = TrackFactory.build(artists=["Artist B"], played_count=8)
         # DB returns tracks already sorted by played_count DESC
         mock_track_repository.get_list.return_value = [track_b1, track_a1, track_a2]
-        playlist = mock_provider_library.create_playlist.return_value
+        playlist = PlaylistFactory.build(user_id=user.id)
+        mock_provider_library.create_playlist.return_value = playlist
         mock_playlist_repository.create.return_value = playlist
 
         await create_history_playlist(
@@ -161,7 +163,8 @@ class TestCreateHistoryPlaylistUseCase:
         track_c1 = TrackFactory.build(artists=["Artist C"], score=None)
         # DB returns tracks sorted by score DESC NULLS LAST
         mock_track_repository.get_list.return_value = [track_b1, track_a1, track_a2, track_c1]
-        playlist = mock_provider_library.create_playlist.return_value
+        playlist = PlaylistFactory.build(user_id=user.id)
+        mock_provider_library.create_playlist.return_value = playlist
         mock_playlist_repository.create.return_value = playlist
 
         await create_history_playlist(
@@ -183,7 +186,8 @@ class TestCreateHistoryPlaylistUseCase:
     ) -> None:
         user = UserFactory.build()
         mock_track_repository.get_list.return_value = [TrackFactory.build()]
-        playlist = mock_provider_library.create_playlist.return_value
+        playlist = PlaylistFactory.build(user_id=user.id)
+        mock_provider_library.create_playlist.return_value = playlist
         mock_playlist_repository.create.return_value = playlist
 
         await create_history_playlist(
@@ -205,7 +209,8 @@ class TestCreateHistoryPlaylistUseCase:
     ) -> None:
         user = UserFactory.build()
         mock_track_repository.get_list.return_value = [TrackFactory.build()]
-        playlist = mock_provider_library.create_playlist.return_value
+        playlist = PlaylistFactory.build(user_id=user.id)
+        mock_provider_library.create_playlist.return_value = playlist
         mock_playlist_repository.create.return_value = playlist
 
         await create_history_playlist(

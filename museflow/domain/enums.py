@@ -70,6 +70,11 @@ class JobKind(StrEnum):
     TRACK_HISTORY_IMPORT = "track_history_import"  # the streaming history import (#265)
     TRACK_ENRICH = "track_enrich"  # the enrichment of the tracks missing a field (#262): paid LLM batches
     TASTE_BUILD = "taste_build"  # the build of a taste profile (#266): paid LLM periods, then a reflection
+    PLAYLIST_DISCOVERY_CREATE = "playlist_discovery_create"  # a discovery playlist (#267): paid advisor attempts
+    PLAYLIST_EXPLORATION_CREATE = (
+        "playlist_exploration_create"  # an exploration playlist (#267): paid advisor attempts
+    )
+    PLAYLIST_HISTORY_CREATE = "playlist_history_create"  # a playlist of the history tracks (#267): free
 
 
 class JobStatus(StrEnum):

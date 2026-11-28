@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 5ca3adf0c58f
+Revision ID: 286622ba6a05
 Revises:
-Create Date: 2026-11-28 17:55:28.193679
+Create Date: 2026-11-29 00:01:31.448028
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '5ca3adf0c58f'
+revision: str = '286622ba6a05'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -81,7 +81,7 @@ def upgrade() -> None:
     op.create_table('museflow_job',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('kind', sa.Enum('TRACK_HISTORY_IMPORT', 'TRACK_ENRICH', 'TASTE_BUILD', name='jobkind'), nullable=False),
+    sa.Column('kind', sa.Enum('TRACK_HISTORY_IMPORT', 'TRACK_ENRICH', 'TASTE_BUILD', 'PLAYLIST_DISCOVERY_CREATE', 'PLAYLIST_EXPLORATION_CREATE', 'PLAYLIST_HISTORY_CREATE', name='jobkind'), nullable=False),
     sa.Column('status', sa.Enum('PENDING', 'RUNNING', 'DONE', 'FAILED', name='jobstatus'), nullable=False),
     sa.Column('input', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('result', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
@@ -152,11 +152,14 @@ def upgrade() -> None:
     sa.Column('reasoning', sa.Text(), nullable=True),
     sa.Column('prompt', sa.Text(), nullable=True),
     sa.Column('focus', sa.Enum('EXPANSION', 'ROOTS_REVIVAL', 'CULTURAL_BRIDGE', name='discoveryfocus'), nullable=True),
+    sa.Column('job_id', sa.UUID(), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['job_id'], ['museflow_job.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['profile_id'], ['museflow_taste_profile.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id')
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('job_id')
     )
     op.create_index(op.f('ix_museflow_playlist_user_id'), 'museflow_playlist', ['user_id'], unique=False)
     op.create_table('museflow_taste_profile_build',

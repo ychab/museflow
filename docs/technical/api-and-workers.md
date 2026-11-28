@@ -507,6 +507,40 @@ flowchart TB
 | Killed after the profile was saved | The next try returns the profile: the job is done | Nothing |
 | A try still alive after its job moved on | Its next checkpoint finds the lease taken over: it stops | One period at most |
 
+### A playlist starts over, once saved it is found again
+
+Creating a playlist (#267) is the first job that writes outside our database: `POST /playlists/discovery`,
+`/playlists/exploration` and `/playlists/history` each queue one, on the interactive queue. The client polls the job,
+then reads the playlist by the `playlist_id` of its result.
+
+```mermaid
+flowchart TB
+    S["A try starts"] --> F{"A playlist saved<br/>with this job?"}
+    F -- "yes" --> D["Done with it: nothing called"]:::ok
+    F -- "no" --> A["The advisor attempts<br/>(discovery, exploration)"]
+    A --> P["Created on the provider"]
+    P --> B["Saved with its job_id"]
+    B --> D2["Done"]:::ok
+    A -. "killed" .-> R["Next try: starts over"]
+    P -. "killed before the save" .-> O["An orphan on the provider,<br/>a second playlist: accepted risk"]:::fail
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
+- **No resume halfway**: the advisor answers otherwise each time, so a second try starts over and pays the advisor
+  again, a few calls. Each attempt saves its cost as it ends (#318).
+- **The playlist knows its job** (`job_id`, unique): a try killed after the save, before its job was done, finds the
+  playlist and returns it.
+- **Accepted risk: a duplicate.** A try killed between the creation on the provider and its save leaves a playlist
+  there that nothing records, and the next try creates another. Spotify takes no idempotency key: finding the first
+  again would take an intent saved before the call, then a search of the user's playlists to settle it, a cost out
+  of proportion to a playlist the user deletes.
+- **Checked at the POST**: the provider connected, and for a discovery the taste profile found and finished (`409`,
+  `404`). The job keeps the name of the profile checked, so a profile built before it runs does not take its place.
+- **The user's choices only** (prompt, focus, profile, title, target size; the filters of the history): the tuning
+  comes from the settings, as for the CLI. No dry run: its outcome is a list of tracks, not a playlist.
+
 ## API conventions
 
 Set by #252, so that every route answers the same way.

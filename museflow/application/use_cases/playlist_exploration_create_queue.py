@@ -1,0 +1,42 @@
+import logging
+
+from museflow.application.inputs.explore import CreateExplorationPlaylistJobInput
+from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.domain.entities.job import Job
+from museflow.domain.entities.user import User
+from museflow.domain.enums import JobKind
+from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
+
+logger = logging.getLogger(__name__)
+
+
+async def queue_playlist_exploration_create(
+    user: User,
+    job_in: CreateExplorationPlaylistJobInput,
+    uow: UnitOfWorkPort,
+) -> Job:
+    """Records the job that creates an exploration playlist, for a worker to run.
+
+    The check is not atomic: a provider disconnected right after fails the job instead.
+
+    Raises:
+        ProviderAuthTokenNotFoundError: If the user never connected the provider.
+        JobAlreadyActiveError: If an exploration is already pending or running for the user.
+    """
+    async with uow:
+        if await uow.auth_tokens.get(user_id=user.id, provider=job_in.provider) is None:
+            raise ProviderAuthTokenNotFoundError(f"No {job_in.provider} auth token found.")
+
+        job = await uow.jobs.create(
+            Job(
+                user_id=user.id,
+                kind=JobKind.PLAYLIST_EXPLORATION_CREATE,
+                input=job_in.model_dump(mode="json"),
+            )
+        )
+
+    logger.info(
+        f"Exploration playlist queued: job {job.id}",
+        extra={"job_id": str(job.id), "user_id": str(user.id)},
+    )
+    return job

@@ -2,14 +2,26 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import Query
+from fastapi import Request
+from fastapi import Response
+from fastapi import status
 
+from museflow.application.inputs.discovery import CreateDiscoveryPlaylistJobInput
+from museflow.application.inputs.explore import CreateExplorationPlaylistJobInput
+from museflow.application.inputs.playlist import CreateHistoryPlaylistJobInput
+from museflow.application.use_cases.playlist_discovery_create_queue import queue_playlist_discovery_create
+from museflow.application.use_cases.playlist_exploration_create_queue import queue_playlist_exploration_create
+from museflow.application.use_cases.playlist_history_create_queue import queue_playlist_history_create
 from museflow.application.use_cases.playlist_list import get_playlists
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistResponse
 
 router = APIRouter()
@@ -34,3 +46,94 @@ async def list_playlists(
         offset=page_params.offset,
     )
     return PageResponse[PlaylistResponse].model_validate(page)
+
+
+@router.post(
+    "/discovery",
+    name="playlist_discovery_create",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "No taste profile has this name"},
+        status.HTTP_409_CONFLICT: {
+            "model": ProblemDetails,
+            "description": "The provider is not connected, the profile is still building, or a discovery is running",
+        },
+    },
+)
+async def create_discovery_playlist(
+    *,
+    job_in: CreateDiscoveryPlaylistJobInput,
+    request: Request,
+    response: Response,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> JobResponse:
+    """Queues a playlist of tracks the user does not know, suggested by an LLM from their taste profile: poll the job
+    it answers until it is done or failed, then read the playlist by its ID.
+
+    A job that failed saved no playlist: send the request again.
+    """
+    job = await queue_playlist_discovery_create(user=current_user, job_in=job_in, uow=uow)
+
+    response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    return JobResponseAdapter.validate_python(job, from_attributes=True)
+
+
+@router.post(
+    "/exploration",
+    name="playlist_exploration_create",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": ProblemDetails,
+            "description": "The provider is not connected, or an exploration is running",
+        },
+    },
+)
+async def create_exploration_playlist(
+    *,
+    job_in: CreateExplorationPlaylistJobInput,
+    request: Request,
+    response: Response,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> JobResponse:
+    """Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the
+    job it answers until it is done or failed, then read the playlist by its ID.
+
+    A job that failed saved no playlist: send the request again.
+    """
+    job = await queue_playlist_exploration_create(user=current_user, job_in=job_in, uow=uow)
+
+    response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    return JobResponseAdapter.validate_python(job, from_attributes=True)
+
+
+@router.post(
+    "/history",
+    name="playlist_history_create",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": ProblemDetails,
+            "description": "The provider is not connected, or a history playlist is being created",
+        },
+    },
+)
+async def create_history_playlist(
+    *,
+    job_in: CreateHistoryPlaylistJobInput,
+    request: Request,
+    response: Response,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> JobResponse:
+    """Queues a playlist of the user's history tracks, filtered and ordered, with no LLM: poll the job it answers until
+    it is done or failed, then read the playlist by its ID.
+
+    A job that failed saved no playlist: send the request again.
+    """
+    job = await queue_playlist_history_create(user=current_user, job_in=job_in, uow=uow)
+
+    response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    return JobResponseAdapter.validate_python(job, from_attributes=True)

@@ -22,5 +22,7 @@ class Playlist(BaseProviderEntity):
     prompt: str | None = None
     focus: DiscoveryFocus | None = None
 
+    job_id: uuid.UUID | None = None  # the job that created it: a retry of the job finds it, creates no other
+
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
