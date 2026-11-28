@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import uuid
 from unittest import mock
 
 import pytest
@@ -242,6 +243,7 @@ class TestCreateDiscoveryPlaylist:
                 name="Friday night",
                 type=PlaylistType.DISCOVERY,
                 tracks=TrackFactory.batch(2),
+                run_id=uuid.uuid4(),
             )
 
         mock_uow.__aenter__.assert_not_awaited()

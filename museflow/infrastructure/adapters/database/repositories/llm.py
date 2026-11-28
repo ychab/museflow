@@ -16,6 +16,7 @@ from sqlalchemy import SQLColumnExpression
 from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,6 +84,14 @@ class LLMUsageSQLRepository(LLMUsageRepository):
                 "playlist_id": func.coalesce(stmt.excluded.playlist_id, LLMUsageModel.playlist_id),
                 "updated_at": func.now(),
             },
+        )
+        await self.session.execute(stmt)
+
+    async def link_playlist(self, user_id: uuid.UUID, run_id: uuid.UUID, playlist_id: uuid.UUID) -> None:
+        stmt = (
+            update(LLMUsageModel)
+            .where(LLMUsageModel.user_id == user_id, LLMUsageModel.run_id == run_id)
+            .values(playlist_id=playlist_id)
         )
         await self.session.execute(stmt)
 

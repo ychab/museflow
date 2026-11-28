@@ -122,6 +122,27 @@ class TestLLMUsageSQLRepository:
                 ),
             ), f"Record {record.id} not summed"
 
+    async def test__link_playlist__run_only(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        llm_usage_repository: LLMUsageRepository,
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        run_id = uuid.uuid4()
+        run_dbs = await LLMUsageModelFactory.create_batch_async(size=2, user_id=user.id, run_id=run_id)
+        other_run_db = await LLMUsageModelFactory.create_async(user_id=user.id)
+        other_user_db = await LLMUsageModelFactory.create_async(run_id=run_id)
+
+        await llm_usage_repository.link_playlist(user_id=user.id, run_id=run_id, playlist_id=playlist_db.id)
+
+        rows = (await async_session_db.execute(select(LLMUsageModel.id, LLMUsageModel.playlist_id))).all()
+        assert dict(rows) == {
+            **{run_db.id: playlist_db.id for run_db in run_dbs},
+            other_run_db.id: None,
+            other_user_db.id: None,
+        }
+
     async def test__get_list__nominal(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
         other_user_db = await UserModelFactory.create_async()
         newer = LLMUsageRecordFactory.build(user_id=user.id, created_at=datetime(2026, 2, 1, tzinfo=UTC))
