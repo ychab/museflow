@@ -94,7 +94,11 @@ async def playlist_discovery_create_work(job: Job) -> PlaylistCreateJobResult:
             )
             result = await use_case.create_playlist(user=user, config=config)
     finally:
-        _log_cost(job, meter)
+        # For the operator only: the client never sees an amount. A failed try was billed too.
+        logger.info(
+            f"Job {job.id}: LLM cost ${meter.total_cost:.4f}",
+            extra={"job_id": str(job.id), "cost": float(meter.total_cost)},
+        )
 
     return PlaylistCreateJobResult.from_playlist(result.playlist)  # type: ignore[arg-type]
 
@@ -131,7 +135,11 @@ async def playlist_exploration_create_work(job: Job) -> PlaylistCreateJobResult:
             )
             result = await use_case.create_playlist(user=user, config=config)
     finally:
-        _log_cost(job, meter)
+        # For the operator only: the client never sees an amount. A failed try was billed too.
+        logger.info(
+            f"Job {job.id}: LLM cost ${meter.total_cost:.4f}",
+            extra={"job_id": str(job.id), "cost": float(meter.total_cost)},
+        )
 
     return PlaylistCreateJobResult.from_playlist(result.playlist)  # type: ignore[arg-type]
 
@@ -159,11 +167,3 @@ async def playlist_history_create_work(job: Job) -> PlaylistCreateJobResult:
         result = await create_history_playlist(user=user, config=config, uow=uow, provider_library=provider_library)
 
     return PlaylistCreateJobResult.from_playlist(result.playlist)  # type: ignore[arg-type]
-
-
-def _log_cost(job: Job, meter: LLMUsageMeter) -> None:
-    # For the operator only: the client never sees an amount. A failed try was billed too.
-    logger.info(
-        f"Job {job.id}: LLM cost ${meter.total_cost:.4f}",
-        extra={"job_id": str(job.id), "cost": float(meter.total_cost)},
-    )
