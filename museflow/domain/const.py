@@ -6,6 +6,12 @@ OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 
 DISCOVERY_TRACK_SCORE_MIN: Final[int] = 0
 DISCOVERY_TRACK_SCORE_MAX: Final[int] = 10
+# The tracks an advisor playlist aims at: each one more is a pick to pay
+DISCOVERY_PLAYLIST_LIMIT_MAX: Final[int] = 30
+# A request sent to the advisor in every prompt of the run, paid by the token
+DISCOVERY_PROMPT_MAX_LENGTH: Final[int] = 500
+# The tracks of a history playlist, sent to the provider in one creation
+HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 500
 
 # Default tracks per listening period, the period count it aims at past that: each period should hold about one era of
 # the timeline, so a large library is not folded down to 15 eras by many forced merges (10,155 seeds: 50 merges in

@@ -97,6 +97,11 @@ class PlaylistSQLRepository(PlaylistRepository):
         ]
         return replace(playlist_db.to_entity(), tracks=tracks)
 
+    async def get_by_job_id(self, user_id: uuid.UUID, job_id: uuid.UUID) -> Playlist | None:
+        stmt = select(PlaylistModel.id).where(PlaylistModel.user_id == user_id, PlaylistModel.job_id == job_id)
+        playlist_id = (await self.session.execute(stmt)).scalar_one_or_none()
+        return await self.get(user_id, playlist_id) if playlist_id is not None else None
+
     async def get_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
         stmt = (
             select(PlaylistTrackModel.track_id)

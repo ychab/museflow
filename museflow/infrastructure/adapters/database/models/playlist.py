@@ -47,6 +47,13 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     reasoning: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     prompt: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     focus: Mapped[DiscoveryFocus | None] = mapped_column(Enum(DiscoveryFocus), nullable=True, default=None)
+    # Unique: one job creates one playlist, which a retry of the job looks up
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("museflow_job.id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+        default=None,
+    )
 
     @classmethod
     def from_entity(cls, entity: PlaylistEntity) -> PlaylistModel:
@@ -62,6 +69,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             reasoning=entity.reasoning,
             prompt=entity.prompt,
             focus=entity.focus,
+            job_id=entity.job_id,
         )
 
     def to_entity(self) -> PlaylistEntity:
@@ -77,6 +85,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             reasoning=self.reasoning,
             prompt=self.prompt,
             focus=self.focus,
+            job_id=self.job_id,
             created_at=self.created_at,
             updated_at=self.updated_at,
         )

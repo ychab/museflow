@@ -120,6 +120,7 @@ class DiscoveryService:
         reasoning: str | None = None,
         prompt: str | None = None,
         focus: DiscoveryFocus | None = None,
+        job_id: uuid.UUID | None = None,
     ) -> Playlist:
         """Creates the playlist on the provider, then saves it with its tracks, as discoveries the next runs exclude.
 
@@ -143,6 +144,7 @@ class DiscoveryService:
                 reasoning=reasoning,
                 prompt=prompt,
                 focus=focus,
+                job_id=job_id,
                 tracks=tracks_with_ids,
             )
 

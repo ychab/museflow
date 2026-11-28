@@ -16,6 +16,9 @@ from tests.integration.factories.models.user import UserModelFactory
 class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
     __model__ = PlaylistModel
 
+    # A playlist made by hand, as the CLI does: a random job would break the foreign key
+    job_id = None
+
     @post_generated
     @classmethod
     def profile_id(cls) -> uuid.UUID | None:

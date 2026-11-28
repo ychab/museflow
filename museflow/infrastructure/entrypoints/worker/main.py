@@ -41,6 +41,7 @@ celery_app = Celery(
         "museflow.infrastructure.entrypoints.worker.tasks.track.history_import",
         "museflow.infrastructure.entrypoints.worker.tasks.track.enrich",
         "museflow.infrastructure.entrypoints.worker.tasks.taste.build",
+        "museflow.infrastructure.entrypoints.worker.tasks.playlist.create",
     ],
 )
 celery_app.conf.update(

@@ -44,6 +44,11 @@ class PlaylistRepository(ABC):
         ...
 
     @abstractmethod
+    async def get_by_job_id(self, user_id: uuid.UUID, job_id: uuid.UUID) -> Playlist | None:
+        """Return the playlist the job created, with its tracks, or None if it created none."""
+        ...
+
+    @abstractmethod
     async def get_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
         """Return the distinct track IDs across all of the user's playlists of the given type."""
         ...

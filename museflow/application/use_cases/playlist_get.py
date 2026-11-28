@@ -18,3 +18,9 @@ async def get_playlist(
         raise PlaylistNotFoundError()
 
     return playlist
+
+
+async def get_playlist_by_job(user: User, job_id: uuid.UUID, uow: UnitOfWorkPort) -> Playlist | None:
+    """The playlist the job created, or None while it created none: a retry of the job returns it as is."""
+    async with uow:
+        return await uow.playlists.get_by_job_id(user.id, job_id)

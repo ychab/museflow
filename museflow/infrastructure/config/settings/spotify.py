@@ -28,6 +28,8 @@ class SpotifySettings(BaseSettings):
     # provider sends the browser back to the client, which hands the code to the API. Empty: the API connects no one.
     REDIRECT_URIS: list[AnyUrl] = Field(default_factory=list)
 
+    # Off only for a local test server with a self-signed certificate (WireMock)
+    VERIFY_SSL: bool = True
     HTTP_TIMEOUT: float = 30.0
     HTTP_MAX_RETRIES: int = 5
     HTTP_MAX_RETRY_WAIT: int = 60

@@ -1,4 +1,3 @@
-import math
 from contextlib import AsyncExitStack
 from typing import Annotated
 
@@ -11,6 +10,7 @@ from museflow.application.ports.progress import ProgressPort
 from museflow.application.use_cases.playlist_exploration_create import CreateExplorationPlaylistResult
 from museflow.application.use_cases.playlist_exploration_create import CreateExplorationPlaylistUseCase
 from museflow.application.use_cases.user_get import get_user
+from museflow.domain.const import DISCOVERY_PLAYLIST_LIMIT_MAX
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import DiscoveryTrackNoNewError
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
@@ -18,7 +18,6 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.config.loggers.setup import console_stderr
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.playlist import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
@@ -27,6 +26,7 @@ from museflow.infrastructure.entrypoints.cli.options import VerboseOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.display import print_playlist_outcome
+from museflow.infrastructure.utils.playlist import build_exploration_playlist_config
 
 
 @app.command("explore")
@@ -58,7 +58,13 @@ def playlist_explore_command(
     ] = False,
     verbose: VerboseOption = False,
     limit: Annotated[
-        int, typer.Option("--limit", help="Target number of tracks in the generated playlist", min=1, max=30)
+        int,
+        typer.Option(
+            "--limit",
+            help="Target number of tracks in the generated playlist",
+            min=1,
+            max=DISCOVERY_PLAYLIST_LIMIT_MAX,
+        ),
     ] = CreateExplorationPlaylistConfigInput.playlist_limit,
 ) -> None:
     """Play the tracks you don't know from your favourite artists, drawn from your ratings and plays."""
@@ -72,21 +78,8 @@ def playlist_explore_command(
                     email=email,
                     provider=provider,
                     model=model,
-                    config=CreateExplorationPlaylistConfigInput(
-                        prompt=prompt,
-                        title=title,
-                        artists_limit=app_settings.EXPLORE_ARTISTS_LIMIT,
-                        artists_per_attempt=app_settings.EXPLORE_ARTISTS_PER_ATTEMPT,
-                        ratings_confidence=app_settings.STATS_BAYESIAN_CONFIDENCE,
-                        picks_limit=math.ceil(limit * app_settings.DISCOVERY_ADVISOR_LIMIT_RATIO),
-                        catalogue_tracks_pages=app_settings.DISCOVERY_REQUESTED_ARTIST_TRACKS_PAGES,
-                        artist_tracks_concurrency=app_settings.EXPLORE_ARTISTS_CONCURRENCY,
-                        playlist_limit=limit,
-                        max_attempts=app_settings.DISCOVERY_MAX_ATTEMPTS,
-                        max_tracks_per_artist=app_settings.DISCOVERY_MAX_TRACKS_PER_ARTIST,
-                        liked_tracks_score_threshold=app_settings.DISCOVERY_LIKED_SCORE_THRESHOLD,
-                        liked_tracks_limit=app_settings.DISCOVERY_LIKED_TRACKS_LIMIT,
-                        dry_run=dry_run,
+                    config=build_exploration_playlist_config(
+                        prompt=prompt, title=title, playlist_limit=limit, dry_run=dry_run
                     ),
                     meter=meter,
                     progress=progress,

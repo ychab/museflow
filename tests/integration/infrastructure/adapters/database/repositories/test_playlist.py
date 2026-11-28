@@ -13,6 +13,7 @@ from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 
+from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
@@ -219,6 +220,26 @@ class TestPlaylistSQLRepository:
 
         result = await playlist_repository.get(uuid.uuid4(), playlist_db.id)
         assert result is None
+
+    async def test__get_by_job_id__found(self, user: User, playlist_repository: PlaylistRepository) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id)
+        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(
+            user_id=user.id, job_id=job_db.id, track_ids=[track_db.id]
+        )
+        await PlaylistModelFactory.create_async(user_id=user.id)  # Made by hand
+
+        result = await playlist_repository.get_by_job_id(user.id, job_db.id)
+
+        assert result is not None
+        assert (result.id, result.job_id) == (playlist_db.id, job_db.id)
+        assert [track.id for track in result.tracks] == [track_db.id]
+
+    async def test__get_by_job_id__not_found(self, user: User, playlist_repository: PlaylistRepository) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id)
+        await PlaylistModelFactory.create_async(job_id=job_db.id)  # Another user
+
+        assert await playlist_repository.get_by_job_id(user.id, job_db.id) is None
 
     async def test__get_track_ids__filters_by_type_and_user(
         self,

@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from datetime import datetime
 from typing import Annotated
 from typing import Final
@@ -9,10 +10,14 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import TypeAdapter
 
+from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import EnrichField
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import PlaylistHistoryOrderBy
 
 
 class TrackHistoryImportJobInputResponse(BaseModel):
@@ -63,6 +68,49 @@ class TasteBuildJobResultResponse(BaseModel):
     tracks_count: int = Field(description="The tracks the profile was built from")
 
 
+class PlaylistDiscoveryCreateJobInputResponse(BaseModel):
+    provider: MusicProvider
+    prompt: str | None
+    focus: DiscoveryFocus | None
+    profile_name: str = Field(description="The taste profile guiding the advisor, the latest one when none was asked")
+    title: str | None
+    playlist_limit: int
+
+
+class PlaylistExplorationCreateJobInputResponse(BaseModel):
+    provider: MusicProvider
+    prompt: str | None
+    title: str | None
+    playlist_limit: int
+
+
+class PlaylistHistoryCreateJobInputResponse(BaseModel):
+    provider: MusicProvider
+    name_suffix: str | None
+    score_min: int | None
+    score_max: int | None
+    artist_name: str | None
+    genres: list[GenreTag]
+    moods: list[MoodTag]
+    locales: list[str]
+    played_first_min: date | None
+    played_first_max: date | None
+    played_last_min: date | None
+    played_last_max: date | None
+    allow_duplicate: bool
+    group_by_artists: bool
+    sort_by: PlaylistHistoryOrderBy
+    limit: int
+
+
+class PlaylistCreateJobResultResponse(BaseModel):
+    """The playlist created: read it by its ID."""
+
+    playlist_id: uuid.UUID
+    name: str
+    tracks_count: int = Field(description="The tracks of the playlist, fewer than asked when too few were found")
+
+
 class BaseJobResponse(BaseModel):
     """What every kind of job answers; each kind adds its `kind`, `input` and `result`."""
 
@@ -94,9 +142,32 @@ class TasteBuildJobResponse(BaseJobResponse):
     result: TasteBuildJobResultResponse | None = Field(description="What the job returned, once done")
 
 
+class PlaylistDiscoveryCreateJobResponse(BaseJobResponse):
+    kind: Literal[JobKind.PLAYLIST_DISCOVERY_CREATE]
+    input: PlaylistDiscoveryCreateJobInputResponse
+    result: PlaylistCreateJobResultResponse | None = Field(description="What the job returned, once done")
+
+
+class PlaylistExplorationCreateJobResponse(BaseJobResponse):
+    kind: Literal[JobKind.PLAYLIST_EXPLORATION_CREATE]
+    input: PlaylistExplorationCreateJobInputResponse
+    result: PlaylistCreateJobResultResponse | None = Field(description="What the job returned, once done")
+
+
+class PlaylistHistoryCreateJobResponse(BaseJobResponse):
+    kind: Literal[JobKind.PLAYLIST_HISTORY_CREATE]
+    input: PlaylistHistoryCreateJobInputResponse
+    result: PlaylistCreateJobResultResponse | None = Field(description="What the job returned, once done")
+
+
 # A job of any kind, its input and result typed by its `kind`
 JobResponse = Annotated[
-    TrackHistoryImportJobResponse | TrackEnrichJobResponse | TasteBuildJobResponse,
+    TrackHistoryImportJobResponse
+    | TrackEnrichJobResponse
+    | TasteBuildJobResponse
+    | PlaylistDiscoveryCreateJobResponse
+    | PlaylistExplorationCreateJobResponse
+    | PlaylistHistoryCreateJobResponse,
     Field(discriminator="kind"),
 ]
 

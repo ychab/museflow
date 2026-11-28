@@ -72,6 +72,15 @@ class CeleryWorker:
             "OPENROUTER_BASE_URL": os.environ["WIREMOCK_OPENROUTER_BASE_URL"],
             "OPENROUTER_VERIFY_SSL": "false",
             "OPENROUTER_HTTP_MAX_RETRIES": "1",
+            # A model WireMock lists, with a Zero Data Retention endpoint
+            "OPENROUTER_ADVISOR__MODEL": "google/gemini-3.5-flash",
+            # The provider calls go to WireMock, which serves its token endpoint too
+            "SPOTIFY_BASE_URL": os.environ["WIREMOCK_SPOTIFY_BASE_URL"],
+            "SPOTIFY_AUTH_ENDPOINT": f"{os.environ['WIREMOCK_SPOTIFY_BASE_URL']}/authorize",
+            "SPOTIFY_TOKEN_ENDPOINT": f"{os.environ['WIREMOCK_SPOTIFY_BASE_URL']}/api/token",
+            "SPOTIFY_VERIFY_SSL": "false",
+            # The search stubs serve 2 pages per query
+            "MUSEFLOW_DISCOVERY_REQUESTED_ARTIST_TRACKS_PAGES": "2",
             # A retry without waiting
             "MUSEFLOW_WORKER_TASK_RETRY_BACKOFF_MAX_SECONDS": "1",
         }

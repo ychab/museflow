@@ -1,4 +1,3 @@
-import dataclasses
 import logging
 import uuid
 from collections.abc import Callable
@@ -6,6 +5,8 @@ from collections.abc import Coroutine
 from typing import Any
 from typing import ClassVar
 from typing import Protocol
+
+from pydantic import TypeAdapter
 
 from celery import Task
 
@@ -65,4 +66,5 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         logger.warning(f"Job {job_id} failed: {type(e).__name__}", extra={"job_id": str(job_id)})
         raise
 
-    await use_case.finish(dataclasses.asdict(result) if result is not None else None)
+    # In JSON mode: a report may hold an ID, which JSON has no type for
+    await use_case.finish(TypeAdapter(type(result)).dump_python(result, mode="json") if result is not None else None)

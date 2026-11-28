@@ -196,6 +196,7 @@ class CreateExplorationPlaylistUseCase:
             tracks=tracks,
             run_id=run_id,
             prompt=config.prompt,
+            job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateExplorationPlaylistResult(playlist=playlist, tracks=playlist.tracks)
