@@ -91,7 +91,10 @@ class CreateExplorationPlaylistUseCase:
         try:
             result = await self._explore(user, config, run_id, artists, blacklist, liked_tracks)
         finally:
-            await self._save_usages(user, run_id)
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id, run_id=run_id, operation=LLMOperation.EXPLORE, usages=usages
+                )
 
         return result
 
@@ -145,7 +148,10 @@ class CreateExplorationPlaylistUseCase:
                 )
 
             # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
-            await self._save_usages(user, run_id)
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id, run_id=run_id, operation=LLMOperation.EXPLORE, usages=usages
+                )
 
             attempts_run = attempt
             tracks_picked.extend(tracks_picked_now)
@@ -193,10 +199,6 @@ class CreateExplorationPlaylistUseCase:
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateExplorationPlaylistResult(playlist=playlist, tracks=playlist.tracks)
-
-    async def _save_usages(self, user: User, run_id: uuid.UUID) -> None:
-        if usages := self._advisor.pop_usages():
-            await self._llm_usage.save(user_id=user.id, run_id=run_id, operation=LLMOperation.EXPLORE, usages=usages)
 
     @staticmethod
     def _draw_artists(
