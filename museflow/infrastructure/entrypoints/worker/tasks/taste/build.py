@@ -46,9 +46,6 @@ async def taste_build_work(job: Job) -> TasteBuildJobResult:
     job_in = BuildTasteProfileJobInput.model_validate(job.input)
     meter = LLMUsageMeter()
 
-    # Accepted risk: a resumed build reads its periods again, which no longer match its checkpoint if the history
-    # changed in between (an import), or if the job that paused it had another `rated_only`; the profile then mixes
-    # both.
     config = BuildTasteProfileConfigInput(
         name=job_in.name,
         title=job_in.title,

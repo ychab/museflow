@@ -26,6 +26,7 @@ class TasteProfile:
     profiler_metadata: dict[str, Any]
     tracks_count: int
     logic_version: str
+    rated_only: bool = False  # seeded with the tracks the user rated only
 
     status: TasteProfileStatus = TasteProfileStatus.FINISHED
 

@@ -34,7 +34,7 @@ TasteProfileNamePath = Annotated[str, Path(pattern=TASTE_PROFILE_NAME_PATTERN, d
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
-            "description": "The profile is already built, or a build is already running",
+            "description": "The profile is already built, was started with another rated_only, or a build is already running",
         }
     },
 )
@@ -50,7 +50,8 @@ async def build_taste_profile(
     done or failed, then read the profile by its name.
 
     A profile still `building` (its job failed, e.g. paused on a rate limit) resumes from its last period saved: send
-    the same request again. A profile already built must be deleted first.
+    the same request again. It reads back the periods of its first try, whatever was imported or rated since, so it
+    takes the same `rated_only`. A profile already built must be deleted first.
     """
     job = await queue_taste_profile_build(user=current_user, job_in=job_in, uow=uow)
 

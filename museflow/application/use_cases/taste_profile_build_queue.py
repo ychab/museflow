@@ -8,6 +8,7 @@ from museflow.domain.enums import JobKind
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
+from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ async def queue_taste_profile_build(user: User, job_in: BuildTasteProfileJobInpu
 
     Raises:
         TasteProfileAlreadyExistsError: If a finished profile holds the name: delete it first to build it again.
+        TasteProfileRatedOnlyMismatchError: If the profile still building was started with another `rated_only`.
         TasteProfileBuildInProgressError: If a build outside any job (the CLI) holds the profile. Not atomic: a build
             starting right after fails the job at its claim instead.
         JobAlreadyActiveError: If a build is already pending or running for the user, whatever its profile.
@@ -27,6 +29,11 @@ async def queue_taste_profile_build(user: User, job_in: BuildTasteProfileJobInpu
         taste_profile = await uow.taste_profiles.get(user_id=user.id, name=job_in.name)
         if taste_profile is not None and taste_profile.status == TasteProfileStatus.FINISHED:
             raise TasteProfileAlreadyExistsError(f"Taste profile '{job_in.name}' is already built: delete it first")
+        if taste_profile is not None and taste_profile.rated_only != job_in.rated_only:
+            raise TasteProfileRatedOnlyMismatchError(
+                f"Taste profile '{job_in.name}' was started with rated_only={taste_profile.rated_only}: send the same, "
+                f"or delete it to start again"
+            )
 
         if await uow.taste_builds.is_held(user_id=user.id, name=job_in.name):
             raise TasteProfileBuildInProgressError(

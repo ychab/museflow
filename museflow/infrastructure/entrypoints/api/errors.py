@@ -21,6 +21,7 @@ from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
+from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserInactiveError
@@ -143,6 +144,10 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     TasteProfileAlreadyExistsError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="This taste profile is already built: delete it to build it again",
+    ),
+    TasteProfileRatedOnlyMismatchError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        detail="This taste profile was started with another rated_only: send the same to resume it, or delete it",
     ),
     # The checks of an upload, before it is stored
     ArchiveInvalidError: Problem(

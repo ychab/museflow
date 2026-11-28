@@ -3,6 +3,8 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
+from pydantic import TypeAdapter
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +14,7 @@ from museflow.application.inputs.taste import BuildTasteProfileJobInput
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import TasteProfileStatus
+from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
 from museflow.infrastructure.adapters.database.models import TasteProfileBuildModel
@@ -28,6 +31,8 @@ from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 from tests.integration.utils.wiremock import WireMockContext
+from tests.unit.factories.value_objects.taste import ListeningPeriodFactory
+from tests.unit.factories.value_objects.taste import PeriodTrackFactory
 
 
 @pytest.mark.wiremock("openrouter")
@@ -98,9 +103,11 @@ class TestTasteBuildTask:
         async_session_trans: AsyncSession,
         wait_for_job: JobWaiter,
     ) -> None:
-        # Its first try died after the only period, its lease still unexpired: the job is left running
+        # Its first try died after the only period, its lease still unexpired: the job is left running. It cut one period
+        # of 3 tracks; 5 are played by now.
         user_id = (await UserModelFactory.create_async()).id
-        await TrackModelFactory.create_batch_async(size=3, user_id=user_id, played_count=1)
+        await TrackModelFactory.create_batch_async(size=5, user_id=user_id, played_count=1)
+        period = ListeningPeriodFactory.build(tracks=PeriodTrackFactory.batch(size=3))
         job_db = await self._create_job(async_session_trans, user_id, status=JobStatus.RUNNING)
         await TasteProfileModelFactory.create_async(
             user_id=user_id,
@@ -108,6 +115,7 @@ class TestTasteBuildTask:
             status=TasteProfileStatus.BUILDING,
             checkpoint_profile=TasteProfileDataFactory.build(),
             checkpoint_batch_index=1,
+            checkpoint_periods=TypeAdapter(list[ListeningPeriod]).dump_python([period], mode="json"),
         )
         await TasteProfileBuildModelFactory.create_async(
             user_id=user_id,
@@ -129,7 +137,7 @@ class TestTasteBuildTask:
         assert job_db.result == {"name": "winter", "tracks_count": 3}
         profile_db = await self._get_profile(async_session_trans, user_id)
         assert profile_db.status == TasteProfileStatus.FINISHED
-        # Resumed after the period its dead try saved
+        # Resumed after the period its dead try saved, on the tracks it cut
         assert await self._llm_steps(async_session_trans, user_id) == {"profiler reflect"}
         assert not await self._lease_held(async_session_trans, user_id)
 

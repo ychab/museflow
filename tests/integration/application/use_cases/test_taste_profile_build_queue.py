@@ -18,6 +18,7 @@ from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
+from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.infrastructure.adapters.database.models import JobModel
 
 from tests.integration.factories.models.job import JobModelFactory
@@ -55,6 +56,25 @@ class TestQueueTasteProfileBuild:
         job = await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
 
         assert job.input["name"] == job_in.name
+
+    async def test__building__rated_only_mismatch(
+        self,
+        user: User,
+        job_in: BuildTasteProfileJobInput,
+        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(
+            user_id=user.id,
+            name=job_in.name,
+            status=TasteProfileStatus.BUILDING,
+            rated_only=True,
+        )
+
+        with pytest.raises(TasteProfileRatedOnlyMismatchError):
+            await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+
+        assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
 
     async def test__finished(
         self,
