@@ -54,6 +54,7 @@ async def taste_build_work(job: Job) -> TasteBuildJobResult:
         throttling_sleep_seconds=app_settings.TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS,
         lease_duration=timedelta(minutes=app_settings.TASTE_PROFILE_BUILD_LEASE_MINUTES),
         job_id=job.id,
+        default_budgets=app_settings.LLM_BUDGETS,
     )
 
     try:

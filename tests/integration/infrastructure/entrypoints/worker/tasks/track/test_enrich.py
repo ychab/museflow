@@ -15,13 +15,17 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import MoodTag
+from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
+from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 
 from tests.integration.factories.models.job import JobModelFactory
+from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import WAIT_TIMEOUT_SECONDS
@@ -129,3 +133,25 @@ class TestTrackEnrichWork:
         # One batch paid: the track the first try enriched was not sent again
         usage_db = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
         assert usage_db.calls == 1
+
+    async def test__llm_budget__exceeded__stops_after_the_batch(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job: Job,
+    ) -> None:
+        # The user's own budget is crossed by the first batch, the default left far above
+        await LLMBudgetModelFactory.create_async(
+            user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal("0.0001")
+        )
+        await TrackModelFactory.create_batch_async(EnrichTracksConfigInput().batch_size + 1, user_id=user.id)
+
+        with pytest.raises(LLMBudgetExceededError):
+            await track_enrich_work(job)
+
+        # The first batch stays saved with its cost (the WireMock reply enriches one track of it); the second is never
+        # sent, its track left for a job after the period
+        genres = list(await async_session_db.scalars(select(TrackModel.genres)))
+        assert sum(1 for track_genres in genres if track_genres) == 1
+        usage_db = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
+        assert (usage_db.calls, usage_db.cost) == (1, BATCH_COST)

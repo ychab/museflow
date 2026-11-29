@@ -456,6 +456,7 @@ flowchart LR
 | The database, while a batch is saved | A transient error: the task is retried, and resumes | That one batch: accepted risk |
 | The worker or its process, killed | Redelivered or retried: the job resumes | The batch in flight |
 | The configured model, gone from OpenRouter or missing a parameter | The job fails (`LLMModelError`) before any batch. Queuing another one fails alike: the operator fixes the setting | Nothing |
+| The user's [budget](#a-paid-job-is-capped-by-the-users-budget), spent before a batch | The job fails (`LLMBudgetExceededError`), no automatic retry: a job queued after the period resumes | Nothing |
 
 **The cost stays with the owner.** The job's result counts the tracks enriched and the batches failed, never an
 amount: the worker logs the cost of each try, and records it in `museflow_llm_usage`, read with
@@ -502,6 +503,7 @@ flowchart TB
 | What fails | What happens | Paid again |
 |---|---|---|
 | A rate limit, an invalid reply after `@self_heal` | The job fails (`TasteProfileBuildPausedError`): the same request resumes it | Nothing |
+| The user's [budget](#a-paid-job-is-capped-by-the-users-budget), spent before a period or the reflection | The job fails (`LLMBudgetExceededError`): the same request resumes it, once the period is over | Nothing |
 | The database, while a period is saved | A transient error: the task is retried, takes its lease back, resumes | That one period: accepted risk |
 | The worker or its process, killed | Redelivered or retried: the job takes its lease back, resumes | The period in flight, or the reflection |
 | Killed after the profile was saved | The next try returns the profile: the job is done | Nothing |
@@ -582,10 +584,16 @@ flowchart TB
 - **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
   owner runs it.
 
-**Accepted risk: a job already queued runs to its end.** The check runs when the job is queued, not while it runs: a
-job accepted just under the budget may end above it, by the cost of one job of each kind at most, as only one of each
-runs at a time. A playlist costs cents; an enrichment of a whole library or a taste build costs more, so #333 checks the
-budget again between their batches. Two requests at once read the same spend: the same bound holds.
+**The long jobs check it again before each paid step** (#333): an enrichment before each batch, a taste build before
+each period and the reflection, the first included, as a job queued under the budget may start once another one spent
+it. Over it, the job stops with what it paid saved and fails with `LLMBudgetExceededError`, the name of the `429`: the
+client tells a spent quota from a failure, and the job queued again gets the `Retry-After`. A build keeps its
+checkpoint, so that job resumes it; an enrichment is not queued again on its own. A playlist, a few cents, runs to its
+end. The CLI passes no budget: the owner runs it.
+
+**Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one batch of an
+enrichment, one step of a build, or one playlist, as only one job of each kind runs at a time. Two requests at once
+read the same spend: the same bound holds.
 
 Each LLM step also caps the tokens of one reply (`OPENROUTER_<STEP>__MAX_TOKENS`), so that a single runaway answer
 cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-choice-per-step).

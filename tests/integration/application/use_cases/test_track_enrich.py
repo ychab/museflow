@@ -1,4 +1,5 @@
 import io
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +12,9 @@ from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
+from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
@@ -62,6 +65,47 @@ class TestEnrichTracksUseCase:
             await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))
         ).scalar_one()
         assert (row.operation, row.step, row.calls) == (LLMOperation.ENRICH, "enricher", 1)
+
+    async def test__llm_budget__exceeded__stops_before_next_batch(
+        self,
+        use_case: EnrichTracksUseCase,
+        async_session_db: AsyncSession,
+        uow: UnitOfWorkPort,
+        user: User,
+        openrouter_enricher: OpenRouterTrackEnricherAdapter,
+    ) -> None:
+        await TrackModelFactory.create_batch_async(2, user_id=user.id, genres=[], moods=[])
+
+        with pytest.raises(LLMBudgetExceededError):
+            await use_case.enrich(
+                user,
+                EnrichTracksConfigInput(batch_size=1, default_budgets={LLMBudgetPeriod.WEEK: Decimal("0.0001")}),
+            )
+
+        # The first batch crossed the budget: saved with its cost, the second never sent
+        async with uow:
+            tracks = await uow.tracks.get_list(user_id=user.id)
+        assert sorted(bool(track.genres) for track in tracks) == [False, True]
+        row = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
+        assert row.calls == 1
+
+    async def test__llm_budget__exceeded__nothing_sent(
+        self,
+        use_case: EnrichTracksUseCase,
+        async_session_db: AsyncSession,
+        uow: UnitOfWorkPort,
+        user: User,
+        openrouter_enricher: OpenRouterTrackEnricherAdapter,
+    ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+
+        with pytest.raises(LLMBudgetExceededError):
+            await use_case.enrich(user, EnrichTracksConfigInput(default_budgets={LLMBudgetPeriod.DAY: Decimal(0)}))
+
+        async with uow:
+            tracks = await uow.tracks.get_list(user_id=user.id)
+        assert tracks[0].genres == []
+        assert await async_session_db.scalar(select(LLMUsageModel)) is None
 
     async def test__fingerprints__only_those_tracks(
         self,

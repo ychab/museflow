@@ -15,3 +15,5 @@ class BuildTasteProfileConfigInputFactory(DataclassFactory[BuildTasteProfileConf
     lease_duration = timedelta(minutes=15)
     # A CLI build by default: a random job would break the foreign key of the lease
     job_id = None
+    # A CLI build by default: random budgets would stop the build at random
+    default_budgets = None

@@ -52,8 +52,8 @@ class LLMBudgetService:
     async def check(self, user_id: uuid.UUID, default_budgets: LLMBudgetAmounts, now: datetime) -> None:
         """Refuses a paid job to a user who spent their budget of a period.
 
-        Only the job about to be queued is checked: a job accepted just under the budget runs to its end, so the spend
-        may end a little over it (#333 checks again between the batches of the long jobs).
+        Called when a paid job is queued, then by the long jobs before each batch: the batch that crosses the budget is
+        paid, and a playlist accepted just under it runs to its end, so the spend may end a little over it.
 
         Raises:
             LLMBudgetExceededError: If the spend of a period reached its budget; `retry_at` is the latest end of the
