@@ -55,7 +55,7 @@ The CLI also overrides the model for one run: `enrich tracks --model`, `taste bu
 The principle is to spend model capability where one call has outsized influence on the result (the single reflection pass, the merge that every later step builds on) and use the cheapest tier where the work is high-volume and constrained. The defaults stay on Gemini, as before the gateway, but on 3.x models: the 2.5 Flash and Flash Lite models MuseFlow used have no Zero Data Retention endpoint, so ZDR routing refuses them. They were not benchmarked against other vendors, so treat the tiering as a reasoned default, not a measured optimum. Comparing models is now a `--model` flag away.
 
 !!! note "Reasoning tokens count against `MAX_TOKENS`"
-    On reasoning models, the hidden reasoning is billed and counted as output tokens. A low `MAX_TOKENS` can cut the JSON off (`finish_reason: length`), which fails the call as truncated. The defaults leave `MAX_TOKENS` unset for that reason.
+    On reasoning models, the hidden reasoning is billed and counted as output tokens. A low `MAX_TOKENS` can cut the JSON off (`finish_reason: length`), which fails the call as truncated, and the retry is paid again. Each step's default is a wide cap, about twice the longest output measured on that step (#263): it stops a runaway reply, nothing else. The enricher's output grows with its batch size: raise its cap with a larger `--batch-size`.
 
 ## Profiler: periods, merge, reflect
 

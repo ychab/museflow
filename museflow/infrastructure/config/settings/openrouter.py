@@ -50,20 +50,36 @@ class OpenRouterSettings(BaseSettings):
     # Off only for a local test server with a self-signed certificate (WireMock)
     VERIFY_SSL: bool = True
 
-    # The efforts are each model's default in OpenRouter's catalogue, made explicit (`reasoning.default_effort`)
-    ADVISOR: LLMSettings = LLMSettings(MODEL="anthropic/claude-sonnet-5.5", REASONING_EFFORT=ReasoningEffort.HIGH)
+    # The efforts are each model's default in OpenRouter's catalogue, made explicit (`reasoning.default_effort`).
+    # MAX_TOKENS caps what one reply may cost, the reasoning tokens included: about 2x the longest output measured per
+    # step, so that it only stops a runaway reply. The enricher's grows with its batch size.
+    ADVISOR: LLMSettings = LLMSettings(
+        MODEL="anthropic/claude-sonnet-5.5",
+        REASONING_EFFORT=ReasoningEffort.HIGH,
+        MAX_TOKENS=16_384,
+    )
 
-    ENRICHER: LLMSettings = LLMSettings(MODEL="google/gemini-3.1-flash-lite", REASONING_EFFORT=ReasoningEffort.MINIMAL)
+    ENRICHER: LLMSettings = LLMSettings(
+        MODEL="google/gemini-3.1-flash-lite",
+        REASONING_EFFORT=ReasoningEffort.MINIMAL,
+        MAX_TOKENS=49_152,
+    )
 
     PROFILER_SEGMENT: LLMSettings = LLMSettings(
         MODEL="google/gemini-3.1-flash-lite",
         REASONING_EFFORT=ReasoningEffort.MINIMAL,
+        MAX_TOKENS=4_096,
     )
     # Low effort: same profile as the default effort for 56% less on the merge step (#82). This model rejects `none`.
-    PROFILER_MERGE: LLMSettings = LLMSettings(MODEL="google/gemini-3.5-flash", REASONING_EFFORT=ReasoningEffort.LOW)
+    PROFILER_MERGE: LLMSettings = LLMSettings(
+        MODEL="google/gemini-3.5-flash",
+        REASONING_EFFORT=ReasoningEffort.LOW,
+        MAX_TOKENS=4_096,
+    )
     PROFILER_REFLECT: LLMSettings = LLMSettings(
         MODEL="google/gemini-3.1-pro-preview",
         REASONING_EFFORT=ReasoningEffort.MEDIUM,
+        MAX_TOKENS=12_288,
     )
 
     # Zero Data Retention: only route to provider endpoints that neither store prompts and completions nor train on
