@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import anyio
 
 from museflow.domain.enums import JobStatus
-from museflow.infrastructure.adapters.database.models import JobModel
 
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
@@ -22,7 +21,7 @@ class TestRunJob:
         async_session_trans: AsyncSession,
         wait_for_job: JobWaiter,
     ) -> None:
-        job_db = await self._create_job(async_session_trans)
+        job_db = await JobModelFactory.create_async()
 
         job_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
@@ -37,7 +36,7 @@ class TestRunJob:
         async_session_trans: AsyncSession,
         wait_for_job: JobWaiter,
     ) -> None:
-        job_db = await self._create_job(async_session_trans, input={"fail": True})
+        job_db = await JobModelFactory.create_async(input={"fail": True})
 
         job_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
@@ -46,7 +45,7 @@ class TestRunJob:
 
     async def test__running__duplicate__dropped(self, worker: CeleryWorker, async_session_trans: AsyncSession) -> None:
         # Running elsewhere: a fresh message for it is a duplicate of the relay's
-        job_db = await self._create_job(async_session_trans, status=JobStatus.RUNNING)
+        job_db = await JobModelFactory.create_async(status=JobStatus.RUNNING)
 
         job_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
@@ -68,7 +67,7 @@ class TestRunJob:
         wait_for_job: JobWaiter,
     ) -> None:
         started_file = tmp_path / "started"
-        job_db = await self._create_job(async_session_trans, input={"started_file": str(started_file)})
+        job_db = await JobModelFactory.create_async(input={"started_file": str(started_file)})
 
         job_once_killed_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
         with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
@@ -84,9 +83,3 @@ class TestRunJob:
             log_file=tmp_path / "next.log",
         ):
             await wait_for_job(job_db.id, JobStatus.DONE)
-
-    @staticmethod
-    async def _create_job(session: AsyncSession, **kwargs: object) -> JobModel:
-        job_db = await JobModelFactory.create_async(**kwargs)
-        await session.commit()
-        return job_db

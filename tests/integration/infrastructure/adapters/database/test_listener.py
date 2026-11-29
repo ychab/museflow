@@ -22,10 +22,6 @@ class TestPostgresListener:
     def listener(self, database_uri: str, notified: asyncio.Event) -> PostgresListener:
         return PostgresListener(database_uri, channel=CHANNEL, on_notify=notified.set)
 
-    async def _notify(self, async_engine: AsyncEngine) -> None:
-        async with async_engine.begin() as conn:
-            await conn.execute(text(f"NOTIFY {CHANNEL}"))
-
     async def test__nominal(
         self,
         async_engine: AsyncEngine,
@@ -33,7 +29,8 @@ class TestPostgresListener:
         notified: asyncio.Event,
     ) -> None:
         async with listener:
-            await self._notify(async_engine)
+            async with async_engine.begin() as conn:
+                await conn.execute(text(f"NOTIFY {CHANNEL}"))
 
             with anyio.fail_after(5):
                 await notified.wait()
@@ -58,7 +55,8 @@ class TestPostgresListener:
                     await anyio.sleep(0.1)
 
             await listener.ensure_listening()
-            await self._notify(async_engine)
+            async with async_engine.begin() as conn:
+                await conn.execute(text(f"NOTIFY {CHANNEL}"))
 
             with anyio.fail_after(5):
                 await notified.wait()

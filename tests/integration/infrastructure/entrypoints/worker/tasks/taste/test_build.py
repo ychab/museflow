@@ -1,4 +1,3 @@
-import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
+from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import TasteProfileStatus
@@ -29,12 +29,22 @@ from tests.integration.factories.models.taste import TasteProfileBuildModelFacto
 from tests.integration.factories.models.taste import TasteProfileDataFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
-from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 from tests.integration.utils.wiremock import WireMockContext
 from tests.unit.factories.value_objects.taste import ListeningPeriodFactory
 from tests.unit.factories.value_objects.taste import PeriodTrackFactory
+
+
+@pytest.fixture
+async def job_db(request: pytest.FixtureRequest, user: User) -> JobModel:
+    """The job, as the API records it."""
+    return await JobModelFactory.create_async(
+        user_id=user.id,
+        kind=JobKind.TASTE_BUILD,
+        input=BuildTasteProfileJobInput(title="Winter").model_dump(mode="json"),
+        **getattr(request, "param", {}),
+    )
 
 
 @pytest.mark.wiremock("openrouter")
@@ -43,21 +53,24 @@ class TestTasteBuildTask:
         self,
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
+        user: User,
+        job_db: JobModel,
         wait_for_job: JobWaiter,
     ) -> None:
-        user_id = (await UserModelFactory.create_async()).id
-        await TrackModelFactory.create_batch_async(size=3, user_id=user_id, played_count=1)
-        job_db = await _create_job(async_session_trans, user_id)
+        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
 
         taste_build_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.DONE)
         assert job_db.result == {"name": "winter", "tracks_count": 3}
-        profile_db = await _get_profile(async_session_trans, user_id)
+        profile_db = (await async_session_trans.execute(select(TasteProfileModel))).scalar_one()
         assert (profile_db.title, profile_db.status) == ("Winter", TasteProfileStatus.FINISHED)
         # One period, then the reflection
-        assert await _llm_steps(async_session_trans, user_id) == {"profiler segment", "profiler reflect"}
-        assert not await _lease_held(async_session_trans, user_id)
+        assert set(await async_session_trans.scalars(select(LLMUsageModel.step))) == {
+            "profiler segment",
+            "profiler reflect",
+        }
+        assert await async_session_trans.scalar(select(TasteProfileBuildModel)) is None
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
 
 
@@ -68,6 +81,8 @@ class TestTasteBuildWork:
         self,
         openrouter_wiremock: WireMockContext,
         async_session_db: AsyncSession,
+        user: User,
+        job_db: JobModel,
     ) -> None:
         # The segment answered, the reflection rate-limited past the retries of the adapter
         openrouter_wiremock.create_mapping(
@@ -87,29 +102,31 @@ class TestTasteBuildWork:
             required_state="Started",
             new_state="reflect",
         )
-        user_id = (await UserModelFactory.create_async()).id
-        await TrackModelFactory.create_batch_async(size=3, user_id=user_id, played_count=1)
-        job_db = await _create_job(async_session_db, user_id)
+        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
 
         with pytest.raises(TasteProfileBuildPausedError):
             await taste_build_work(job_db.to_entity())
 
-        profile_db = await _get_profile(async_session_db, user_id)
+        profile_db = (await async_session_db.execute(select(TasteProfileModel))).scalar_one()
         assert (profile_db.status, profile_db.checkpoint_batch_index) == (TasteProfileStatus.BUILDING, 1)
-        assert not await _lease_held(async_session_db, user_id)
+        assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None
         # The period stays paid and saved: the same request queues a job that resumes after it
-        assert await _llm_steps(async_session_db, user_id) == {"profiler segment"}
+        assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler segment"}
 
     @pytest.mark.wiremock("openrouter")
-    async def test__redelivered__lease_of_its_dead_try__taken_over(self, async_session_db: AsyncSession) -> None:
+    @pytest.mark.parametrize("job_db", [{"status": JobStatus.RUNNING}], indirect=True)
+    async def test__redelivered__lease_of_its_dead_try__taken_over(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job_db: JobModel,
+    ) -> None:
         # Its first try died after the only period, its lease still unexpired: the job is left running. It cut one period
         # of 3 tracks; 5 are played by now.
-        user_id = (await UserModelFactory.create_async()).id
-        await TrackModelFactory.create_batch_async(size=5, user_id=user_id, played_count=1)
+        await TrackModelFactory.create_batch_async(size=5, user_id=user.id, played_count=1)
         period = ListeningPeriodFactory.build(tracks=PeriodTrackFactory.batch(size=3))
-        job_db = await _create_job(async_session_db, user_id, status=JobStatus.RUNNING)
         await TasteProfileModelFactory.create_async(
-            user_id=user_id,
+            user_id=user.id,
             name="winter",
             status=TasteProfileStatus.BUILDING,
             checkpoint_profile=TasteProfileDataFactory.build(),
@@ -117,7 +134,7 @@ class TestTasteBuildWork:
             checkpoint_periods=TypeAdapter(list[ListeningPeriod]).dump_python([period], mode="json"),
         )
         await TasteProfileBuildModelFactory.create_async(
-            user_id=user_id,
+            user_id=user.id,
             name="winter",
             job_id=job_db.id,
             lease_until=datetime.now(UTC) + timedelta(minutes=10),
@@ -126,54 +143,24 @@ class TestTasteBuildWork:
         result = await taste_build_work(job_db.to_entity())
 
         assert result == TasteBuildJobResult(name="winter", tracks_count=3)
-        profile_db = await _get_profile(async_session_db, user_id)
+        profile_db = (await async_session_db.execute(select(TasteProfileModel))).scalar_one()
         assert profile_db.status == TasteProfileStatus.FINISHED
         # Resumed after the period its dead try saved, on the tracks it cut
-        assert await _llm_steps(async_session_db, user_id) == {"profiler reflect"}
-        assert not await _lease_held(async_session_db, user_id)
+        assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler reflect"}
+        assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None
 
-    async def test__redelivered__finished__returned_without_build(self, async_session_db: AsyncSession) -> None:
+    @pytest.mark.parametrize("job_db", [{"status": JobStatus.RUNNING}], indirect=True)
+    async def test__redelivered__finished__returned_without_build(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job_db: JobModel,
+    ) -> None:
         # Its first try died once the profile was saved, before the job was done
-        user_id = (await UserModelFactory.create_async()).id
-        job_db = await _create_job(async_session_db, user_id, status=JobStatus.RUNNING)
-        await TasteProfileModelFactory.create_async(user_id=user_id, name="winter", tracks_count=120)
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="winter", tracks_count=120)
 
         result = await taste_build_work(job_db.to_entity())
 
         assert result == TasteBuildJobResult(name="winter", tracks_count=120)
-        assert await _llm_steps(async_session_db, user_id) == set()
-        assert not await _lease_held(async_session_db, user_id)
-
-
-async def _create_job(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-    status: JobStatus = JobStatus.PENDING,
-) -> JobModel:
-    """Records the job, as the API does."""
-    job_db = await JobModelFactory.create_async(
-        user_id=user_id,
-        kind=JobKind.TASTE_BUILD,
-        status=status,
-        input=BuildTasteProfileJobInput(title="Winter").model_dump(mode="json"),
-    )
-    await session.commit()
-    return job_db
-
-
-async def _get_profile(session: AsyncSession, user_id: uuid.UUID) -> TasteProfileModel:
-    # The task wrote the row: read it again, not from the identity map
-    statement = (
-        select(TasteProfileModel).where(TasteProfileModel.user_id == user_id).execution_options(populate_existing=True)
-    )
-    return (await session.execute(statement)).scalar_one()
-
-
-async def _llm_steps(session: AsyncSession, user_id: uuid.UUID) -> set[str]:
-    statement = select(LLMUsageModel.step).where(LLMUsageModel.user_id == user_id)
-    return set((await session.execute(statement)).scalars())
-
-
-async def _lease_held(session: AsyncSession, user_id: uuid.UUID) -> bool:
-    statement = select(TasteProfileBuildModel).where(TasteProfileBuildModel.user_id == user_id)
-    return (await session.execute(statement)).first() is not None
+        assert await async_session_db.scalar(select(LLMUsageModel)) is None
+        assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None

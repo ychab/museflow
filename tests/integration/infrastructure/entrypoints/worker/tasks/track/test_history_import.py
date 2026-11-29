@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
+from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveTooLargeError
@@ -22,7 +23,6 @@ from museflow.infrastructure.entrypoints.worker.tasks.track.history_import impor
 
 from tests import ASSETS_DIR
 from tests.integration.factories.models.job import JobModelFactory
-from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 
@@ -31,17 +31,27 @@ SAMPLE_2017: Final[bytes] = (SAMPLES_DIR / "Streaming_History_Audio_2017_2018.js
 SAMPLE_2023: Final[bytes] = (SAMPLES_DIR / "Streaming_History_Audio_2023_2024.json").read_bytes()
 
 
+@pytest.fixture
+async def job_db(user: User, zip_archive: bytes, file_storage: LocalFileStorage) -> JobModel:
+    """The archive stored and its job recorded, as the API does."""
+    job_in = ImportStreamingHistoryJobInput(
+        prefix=f"history/{uuid.uuid4()}",
+        provider=MusicProvider.SPOTIFY,
+        min_ms_played=30_000,
+    )
+    await file_storage.put(user_id=user.id, key=job_in.archive_key, content=zip_archive)
+    return await JobModelFactory.create_async(user_id=user.id, input=job_in.model_dump(mode="json"))
+
+
 class TestTrackHistoryImportTask:
     async def test__nominal(
         self,
         worker: CeleryWorker,
-        zip_archive: bytes,
-        file_storage: LocalFileStorage,
         async_session_trans: AsyncSession,
+        file_storage: LocalFileStorage,
+        job_db: JobModel,
         wait_for_job: JobWaiter,
     ) -> None:
-        job_db = await _create_job(async_session_trans, file_storage, zip_archive)
-
         track_history_import_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.DONE)
@@ -59,7 +69,7 @@ class TestTrackHistoryImportTask:
             "tracks_created": 4,
             "tracks_purged": 0,
         }
-        assert await _count_tracks(async_session_trans, job_db.user_id) == 4
+        assert await async_session_trans.scalar(select(func.count()).select_from(TrackModel)) == 4
         assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
 
 
@@ -83,13 +93,9 @@ class TestTrackHistoryImportWork:
     )
     async def test__path_traversal__file_name_only(
         self,
-        zip_archive: bytes,
         file_storage_dir: Path,
-        file_storage: LocalFileStorage,
-        async_session_db: AsyncSession,
+        job_db: JobModel,
     ) -> None:
-        job_db = await _create_job(async_session_db, file_storage, zip_archive)
-
         report = await track_history_import_work(job_db.to_entity())
 
         # Imported under their name alone: nothing written out of the user's storage
@@ -106,14 +112,7 @@ class TestTrackHistoryImportWork:
         ],
         indirect=True,
     )
-    async def test__same_name__both_kept(
-        self,
-        zip_archive: bytes,
-        file_storage: LocalFileStorage,
-        async_session_db: AsyncSession,
-    ) -> None:
-        job_db = await _create_job(async_session_db, file_storage, zip_archive)
-
+    async def test__same_name__both_kept(self, job_db: JobModel) -> None:
         report = await track_history_import_work(job_db.to_entity())
 
         # Both files read, their plays saved once
@@ -129,48 +128,21 @@ class TestTrackHistoryImportWork:
     async def test__zip_bomb__raised(
         self,
         zip_archive: bytes,
-        file_storage: LocalFileStorage,
         async_session_db: AsyncSession,
+        file_storage: LocalFileStorage,
+        job_db: JobModel,
     ) -> None:
         assert len(zip_archive) < 100 * 1024
-
-        job_db = await _create_job(async_session_db, file_storage, zip_archive)
 
         with pytest.raises(ArchiveTooLargeError):
             await track_history_import_work(job_db.to_entity())
 
-        assert await _count_tracks(async_session_db, job_db.user_id) == 0
+        assert await async_session_db.scalar(select(func.count()).select_from(TrackModel)) == 0
         assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
 
     @pytest.mark.parametrize("zip_archive", [{"Spotify Account Data/Userdata.json": b"{}"}], indirect=True)
-    async def test__no_history_file__raised(
-        self,
-        zip_archive: bytes,
-        file_storage: LocalFileStorage,
-        async_session_db: AsyncSession,
-    ) -> None:
-        job_db = await _create_job(async_session_db, file_storage, zip_archive)
-
+    async def test__no_history_file__raised(self, file_storage: LocalFileStorage, job_db: JobModel) -> None:
         with pytest.raises(StreamingHistoryFilesNotFoundError):
             await track_history_import_work(job_db.to_entity())
 
         assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
-
-
-async def _create_job(session: AsyncSession, file_storage: LocalFileStorage, archive: bytes) -> JobModel:
-    """Stores the archive and records its job, as the API does."""
-    user_db = await UserModelFactory.create_async()
-    job_in = ImportStreamingHistoryJobInput(
-        prefix=f"history/{uuid.uuid4()}",
-        provider=MusicProvider.SPOTIFY,
-        min_ms_played=30_000,
-    )
-    await file_storage.put(user_id=user_db.id, key=job_in.archive_key, content=archive)
-    job_db = await JobModelFactory.create_async(user_id=user_db.id, input=job_in.model_dump(mode="json"))
-    await session.commit()
-    return job_db
-
-
-async def _count_tracks(session: AsyncSession, user_id: uuid.UUID) -> int:
-    statement = select(func.count()).select_from(TrackModel).where(TrackModel.user_id == user_id)
-    return (await session.execute(statement)).scalar_one()
