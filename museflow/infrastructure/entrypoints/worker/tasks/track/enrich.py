@@ -29,7 +29,8 @@ async def track_enrich_work(job: Job) -> EnrichTracksReport:
     """Enriches the tracks missing a field of the job, batch by batch.
 
     A second run (the message redelivered or retried) resumes where the first stopped: each batch is saved once
-    enriched, so its tracks no longer miss the field, and only the rest is paid.
+    enriched, so its tracks no longer miss the field, and only the rest is paid. A reset of the job was done when it was
+    queued: its tracks are found empty, as any others.
     """
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()

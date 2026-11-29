@@ -45,6 +45,8 @@ class TrackHistoryImportJobResultResponse(BaseModel):
 
 class TrackEnrichJobInputResponse(BaseModel):
     fields: list[EnrichField]
+    # A default: the jobs queued before the reset existed have none in their JSON
+    reset: bool = Field(default=False, description="The fields were cleared on every track when the job was queued")
 
 
 class TrackEnrichJobResultResponse(BaseModel):

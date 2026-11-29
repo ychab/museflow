@@ -98,6 +98,10 @@ async def enrich_tracks(
     answers until it is done or failed.
 
     A job that failed midway left the tracks it enriched saved: queue another one, which enriches the rest.
+
+    With `reset`, every track loses the fields asked for when the job is queued, and is enriched again: until the job
+    is done, those tracks have no tags (a taste profile built meanwhile sees them empty), and the old tags are lost.
+    Queue it with budget ahead: a job stopped by the LLM quota leaves the rest empty until the next period.
     """
     job = await queue_track_enrichment(user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow)
 

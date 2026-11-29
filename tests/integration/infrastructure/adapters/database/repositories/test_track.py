@@ -22,7 +22,9 @@ from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
@@ -755,6 +757,27 @@ class TestTrackSQLRepository:
 
         with pytest.raises(TrackNotFoundError):
             await track_repository.rate(user_id=uuid.uuid4(), track_id=track_db.id, score=5)
+
+    async def test__reset_enrichment__clears_the_fields_asked(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(
+            user_id=user.id, genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL], locales=["fr"]
+        )
+        other_db = await TrackModelFactory.create_async(genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL], locales=["fr"])
+
+        count = await track_repository.reset_enrichment(
+            user_id=user.id, fields=frozenset({EnrichField.GENRE, EnrichField.LOCALE})
+        )
+
+        assert count == 1
+        await async_session_db.refresh(track_db)
+        assert (track_db.genres, track_db.moods, track_db.locales) == ([], [MoodTag.CHILL], None)
+        await async_session_db.refresh(other_db)
+        assert (other_db.genres, other_db.moods, other_db.locales) == ([GenreTag.JAZZ], [MoodTag.CHILL], ["fr"])
 
     async def test__reset_score__resets_matching_source(
         self,

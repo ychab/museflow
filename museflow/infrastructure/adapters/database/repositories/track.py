@@ -53,6 +53,12 @@ class TrackSQLRepository(TrackRepository):
         EnrichField.MOOD: "moods",
         EnrichField.LOCALE: "locales",
     }
+    # What a field holds before any enrichment: an empty locales list is an answer (no sung language), only NULL is not
+    _ENRICH_FIELD_CLEARED: Final[dict[EnrichField, list[str] | None]] = {
+        EnrichField.GENRE: [],
+        EnrichField.MOOD: [],
+        EnrichField.LOCALE: None,
+    }
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -383,6 +389,18 @@ class TrackSQLRepository(TrackRepository):
             .where(TrackModel.user_id == user_id)
             .where(TrackModel.source.op("&")(int(source)) != 0)
             .values(score=None)
+            .returning(TrackModel.id)
+        )
+
+        result = await self.session.execute(stmt)
+
+        return len(result.scalars().all())
+
+    async def reset_enrichment(self, user_id: uuid.UUID, fields: frozenset[EnrichField]) -> int:
+        stmt = (
+            update(TrackModel)
+            .where(TrackModel.user_id == user_id)
+            .values({self._ENRICH_FIELD_TO_COLUMN[field]: self._ENRICH_FIELD_CLEARED[field] for field in fields})
             .returning(TrackModel.id)
         )
 
