@@ -5,6 +5,11 @@ Tests are the **contract with our users**: clean, clear and easy to maintain, no
 ## Philosophy
 - **100% branch coverage** is mandatory.
 - **Integration tests** are the primary focus: full flows with a real DB and WireMock.
+- **Plain over DRY** (DAMP: descriptive and meaningful phrases): a test reads top to bottom on its own, arrange, act,
+  assert. Share the arrange only (factories, fixtures named after what they give); write the act and the asserts out
+  in each test, even when repeated. A helper never hides a condition, a branch or the value asserted. Unlike the
+  source code, where a rule lives in one place, a test is factored last: an indirection costs the reader more than
+  the repetition costs the writer.
 - **Unit tests** fill gaps: error branches and edge cases hard to reach via integration.
 - **Do not mirror happy paths**: if integration covers the nominal flow, no unit test for the same.
 - **Coverage is measured on the whole suite**: no dedicated test for a line another test already runs, nor to check a
@@ -43,9 +48,13 @@ museflow/application/use_cases/user_create.py
 
 ## Fixtures
 - Place a fixture as close to its use as possible: class, then module, then `conftest.py`.
-- What several tests set up (a row, a stored file) is a fixture, its variants through `request.param` (`job_db`). A
-  read or a wait made after the act sits in the test when used once or twice; used more, it is a private method of
+- What several tests set up (a row, a stored file) is a fixture, its variants through `request.param`: the
+  attributes it builds with, even many, read well indented in the `parametrize` (`[{"status": JobStatus.RUNNING}]`).
+  A read or a wait made after the act sits in the test when used once or twice; used more, it is a private method of
   the class, never a module function: the reader stays in the test.
+- A fixture is named after what it returns, as in the [naming table](../AGENTS.md#naming): `job` the entity, whether
+  its row is stored (`create_async(...).to_entity()`) or only built (`build()`); `job_db` the SQLAlchemy model, when
+  the test reads it as a row (a column the entity lacks, a `refresh`); `job_in` an input.
 - `scope="session"` for expensive shared setup (DB engine, test DB, logging); `scope="function"` (default) for
   anything that touches state. `autouse=True` only when every test in scope needs it.
 - `request.param` for parametrized fixtures, never module-level `_make_*` helpers.

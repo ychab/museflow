@@ -16,7 +16,6 @@ from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
-from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import PlaylistCreateJobResult
@@ -38,13 +37,14 @@ from tests.integration.infrastructure.entrypoints.worker.conftest import JobWait
 @pytest.mark.wiremock("openrouter", "spotify")
 class TestPlaylistCreateTasks:
     @pytest.fixture
-    async def job_db(self, request: pytest.FixtureRequest, user: User) -> JobModel:
+    async def job(self, request: pytest.FixtureRequest, user: User) -> Job:
         """The job of `request.param`, its kind and its input, as the API records it."""
         kind, job_in = request.param
-        return await JobModelFactory.create_async(user_id=user.id, kind=kind, input=job_in.model_dump(mode="json"))
+        job_db = await JobModelFactory.create_async(user_id=user.id, kind=kind, input=job_in.model_dump(mode="json"))
+        return job_db.to_entity()
 
     @pytest.mark.parametrize(
-        "job_db",
+        "job",
         [
             (
                 JobKind.PLAYLIST_DISCOVERY_CREATE,
@@ -61,14 +61,14 @@ class TestPlaylistCreateTasks:
         async_session_trans: AsyncSession,
         user: User,
         auth_token: OAuthProviderUserToken,
-        job_db: JobModel,
+        job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
         profile_id = (await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")).id
 
-        playlist_discovery_create_task.apply_async(args=(str(job_db.id), str(user.id)), task_id=str(job_db.id))
+        playlist_discovery_create_task.apply_async(args=(str(job.id), str(user.id)), task_id=str(job.id))
 
-        job_db = await wait_for_job(job_db.id, JobStatus.DONE)
+        job_db = await wait_for_job(job.id, JobStatus.DONE)
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.profile_id, playlist_db.job_id) == (
@@ -81,7 +81,7 @@ class TestPlaylistCreateTasks:
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
 
     @pytest.mark.parametrize(
-        "job_db",
+        "job",
         [(JobKind.PLAYLIST_EXPLORATION_CREATE, CreateExplorationPlaylistJobInput(playlist_limit=2))],
         indirect=True,
     )
@@ -91,7 +91,7 @@ class TestPlaylistCreateTasks:
         async_session_trans: AsyncSession,
         user: User,
         auth_token: OAuthProviderUserToken,
-        job_db: JobModel,
+        job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
         # The favourite artist, from the ratings: its catalogue is searched
@@ -99,15 +99,15 @@ class TestPlaylistCreateTasks:
             user_id=user.id, name="Cali Pachanguero", artists=["Grupo Niche"], score=9
         )
 
-        playlist_exploration_create_task.apply_async(args=(str(job_db.id), str(user.id)), task_id=str(job_db.id))
+        playlist_exploration_create_task.apply_async(args=(str(job.id), str(user.id)), task_id=str(job.id))
 
-        job_db = await wait_for_job(job_db.id, JobStatus.DONE)
+        job_db = await wait_for_job(job.id, JobStatus.DONE)
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.EXPLORE, job_db.id)
 
     @pytest.mark.parametrize(
-        "job_db",
+        "job",
         [(JobKind.PLAYLIST_HISTORY_CREATE, CreateHistoryPlaylistJobInput(name_suffix="Winter"))],
         indirect=True,
     )
@@ -117,14 +117,14 @@ class TestPlaylistCreateTasks:
         async_session_trans: AsyncSession,
         user: User,
         auth_token: OAuthProviderUserToken,
-        job_db: JobModel,
+        job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
         await TrackModelFactory.create_batch_async(size=3, user_id=user.id, source=TrackSource.HISTORY, played_count=2)
 
-        playlist_history_create_task.apply_async(args=(str(job_db.id), str(user.id)), task_id=str(job_db.id))
+        playlist_history_create_task.apply_async(args=(str(job.id), str(user.id)), task_id=str(job.id))
 
-        job_db = await wait_for_job(job_db.id, JobStatus.DONE)
+        job_db = await wait_for_job(job.id, JobStatus.DONE)
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {
             "playlist_id": str(playlist_db.id),
