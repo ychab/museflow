@@ -7,7 +7,7 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.types import LLMBudgetAmounts
-from museflow.domain.utils.dates import get_period_bounds
+from museflow.domain.utils.llm import get_period_bounds
 
 logger = logging.getLogger(__name__)
 

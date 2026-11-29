@@ -8,7 +8,7 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.llm_budget_list import get_llm_budgets
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMBudgetPeriod
-from museflow.domain.utils.dates import get_period_bounds
+from museflow.domain.utils.llm import get_period_bounds
 
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory
