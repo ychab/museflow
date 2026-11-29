@@ -30,7 +30,9 @@ The levels come from `--log-level` / `-l` (CLI) and the settings `MUSEFLOW_LOG_L
 `MUSEFLOW_LOG_LEVEL_WORKER` (`INFO` by default: a job's progress goes there) for the `museflow` loggers, `MUSEFLOW_LOG_LEVEL_THIRD_PARTY` for the libraries. Two libraries stay at `WARNING`
 whatever the setting: from `INFO`, `sqlalchemy.engine` logs the SQL with its parameters (tokens, password hashes) and
 `httpx` every URL with its query string. The uvicorn access logs, one line per request, follow
-`MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too: the `museflow-app` container gets it from the shell or `.env`, `INFO` shows them.
+`MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too, `INFO` shows them. The containers of `make up` get the levels of the API, the
+workers and the libraries from the shell or `.env`, as `make run` does; `.envrc` sets the workers to `DEBUG` in
+development.
 
 ### The JSON line
 
