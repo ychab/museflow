@@ -228,7 +228,7 @@ lint-format:  ## Lint and format code
 	uv run ruff format museflow tests
 	uv run mypy
 	uv run deptry .
-	uv run lint-imports
+	uv run lint-imports --no-logo
 
 lint: lint-format
 
@@ -237,7 +237,7 @@ lint-check: ## Lint and check code
 	uv run ruff format --check museflow tests
 	uv run mypy
 	uv run deptry .
-	uv run lint-imports
+	uv run lint-imports --no-logo
 
 precommit: ## Run pre-commit hooks
 	uv run pre-commit run --all-files
