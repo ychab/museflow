@@ -1,6 +1,8 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter
+from fastapi import Depends
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
@@ -9,8 +11,10 @@ from fastapi import status
 from museflow.application.inputs.discovery import CreateDiscoveryPlaylistJobInput
 from museflow.application.inputs.explore import CreateExplorationPlaylistJobInput
 from museflow.application.inputs.playlist import CreateHistoryPlaylistJobInput
+from museflow.application.use_cases.playlist_delete import DeletePlaylistUseCase
 from museflow.application.use_cases.playlist_discovery_create_queue import queue_playlist_discovery_create
 from museflow.application.use_cases.playlist_exploration_create_queue import queue_playlist_exploration_create
+from museflow.application.use_cases.playlist_get import get_playlist
 from museflow.application.use_cases.playlist_history_create_queue import queue_playlist_history_create
 from museflow.application.use_cases.playlist_list import get_playlists
 from museflow.domain.enums import MusicProvider
@@ -18,11 +22,14 @@ from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistSummaryResponse
+from museflow.infrastructure.entrypoints.wiring import Wiring
 
 router = APIRouter()
 
@@ -35,7 +42,7 @@ async def list_playlists(
     page_params: PageParamsDep,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
-) -> PageResponse[PlaylistResponse]:
+) -> PageResponse[PlaylistSummaryResponse]:
     """The user's playlists, the newest first, without their tracks."""
     page = await get_playlists(
         user=current_user,
@@ -45,7 +52,7 @@ async def list_playlists(
         limit=page_params.limit,
         offset=page_params.offset,
     )
-    return PageResponse[PlaylistResponse].model_validate(page)
+    return PageResponse[PlaylistSummaryResponse].model_validate(page)
 
 
 @router.post(
@@ -137,3 +144,58 @@ async def create_history_playlist(
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     return JobResponseAdapter.validate_python(job, from_attributes=True)
+
+
+@router.get("/{playlist_id}", name="playlist_get")
+async def view_playlist(
+    playlist_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> PlaylistResponse:
+    """A playlist with its tracks, in its order."""
+    playlist = await get_playlist(user=current_user, playlist_id=playlist_id, uow=uow)
+    return PlaylistResponse.model_validate(playlist)
+
+
+@router.delete(
+    "/{playlist_id}",
+    name="playlist_delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": ProblemDetails,
+            "description": "With `include_remote`: the provider is not connected",
+        },
+        status.HTTP_502_BAD_GATEWAY: {
+            "model": ProblemDetails,
+            "description": "With `include_remote`: the provider failed, the playlist is kept",
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ProblemDetails,
+            "description": "With `include_remote`: the provider is rate limiting, the playlist is kept",
+        },
+    },
+)
+async def remove_playlist(
+    *,
+    playlist_id: uuid.UUID,
+    include_remote: Annotated[bool, Query(description="Remove it from the provider's library too")] = False,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+    wiring: Annotated[Wiring, Depends(get_wiring)],
+) -> None:
+    """Deletes a playlist, from MuseFlow only, or from the provider's library too: sent again after an error, it
+    finishes the deletion.
+    """
+    use_case = DeletePlaylistUseCase(user_id=current_user.id, uow=uow)
+
+    if not include_remote:
+        await use_case.delete(playlist_id=playlist_id)
+        return
+
+    playlist = await use_case.find(playlist_id=playlist_id)
+
+    # Accepted risk: a request dying once the provider removed it, before it is deleted here, keeps it here. The client
+    # got an error and sends the request again: the provider ignores a playlist it no longer has.
+    async with wiring.build_provider_library(playlist.provider, user=current_user, uow=uow) as provider_library:
+        await use_case.delete_remote(playlist=playlist, provider_libraries={playlist.provider: provider_library})

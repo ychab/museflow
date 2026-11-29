@@ -4,6 +4,7 @@ from dataclasses import field
 from http import HTTPStatus
 from typing import Final
 
+import httpx
 from fastapi import FastAPI
 from fastapi import Request
 from fastapi import status
@@ -16,9 +17,11 @@ from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
+from museflow.domain.exceptions import PlaylistNotFoundError
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
+from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
@@ -137,12 +140,20 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         status=status.HTTP_409_CONFLICT,
         detail="The provider is not connected: connect it first",
     ),
+    # The provider asked for a longer wait than its adapter accepts
+    ProviderRateLimitExceededError: Problem(
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="The provider is busy: try again later, nothing was changed",
+    ),
+    # A provider still failing past its adapter's retries, which logs why
+    httpx.HTTPError: Problem(status=status.HTTP_502_BAD_GATEWAY, detail="The provider failed: nothing was changed"),
     JobNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Job not found"),
     JobAlreadyActiveError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="A job of this kind is already pending or running",
     ),
     TasteProfileNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Taste profile not found"),
+    PlaylistNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Playlist not found"),
     TasteProfileBuildInProgressError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="A build of this taste profile is running",

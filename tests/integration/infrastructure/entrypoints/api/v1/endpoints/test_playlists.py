@@ -1,5 +1,10 @@
+import uuid
+
 from fastapi import status
 from httpx import AsyncClient
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
@@ -8,12 +13,15 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TasteProfileStatus
+from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.utils.wiremock import WireMockContext
 
 
 class TestPlaylistList:
@@ -277,3 +285,132 @@ class TestPlaylistHistoryCreate:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert message in response.json()["errors"][0]["msg"]
+
+
+class TestPlaylistGet:
+    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(uuid.uuid4())))
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        first_db = await TrackModelFactory.create_async(user_id=user.id, score=8)
+        second_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[second_db.id, first_db.id])
+
+        response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        assert (body["id"], body["reasoning"]) == (str(playlist_db.id), playlist_db.reasoning)
+        assert [(track["id"], track["score"]) for track in body["tracks"]] == [
+            (str(second_db.id), None),
+            (str(first_db.id), 8),
+        ]
+
+    async def test__other_user__not_found(self, access_token: str, async_client: AsyncClient) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=(await UserModelFactory.create_async()).id)
+
+        response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["detail"] == "Playlist not found"
+
+
+class TestPlaylistDelete:
+    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(uuid.uuid4())))
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert await async_session_db.scalar(select(PlaylistModel)) is None
+
+    @pytest.mark.wiremock("spotify")
+    @pytest.mark.usefixtures("spotify_settings_wiremock")
+    async def test__include_remote(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.delete(
+            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
+            params={"include_remote": True},
+        )
+
+        # Answered only once WireMock matched the removal from the library: anything else fails as a 502
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert await async_session_db.scalar(select(PlaylistModel)) is None
+
+    @pytest.mark.wiremock("spotify")
+    @pytest.mark.usefixtures("spotify_settings_wiremock")
+    async def test__include_remote__provider_failed__kept(
+        self,
+        spotify_wiremock: WireMockContext,
+        async_session_db: AsyncSession,
+        user: User,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        spotify_wiremock.create_mapping(
+            method="DELETE",
+            url_path="/me/library/items",
+            status=403,
+            json_body={"error": {"status": 403, "message": "Insufficient client scope"}},
+        )
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.delete(
+            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
+            params={"include_remote": True},
+        )
+
+        assert response.status_code == status.HTTP_502_BAD_GATEWAY
+        assert response.json()["detail"] == "The provider failed: nothing was changed"
+        assert await async_session_db.scalar(select(PlaylistModel)) is not None
+
+    async def test__include_remote__provider_not_connected(
+        self,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.delete(
+            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
+            params={"include_remote": True},
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "The provider is not connected: connect it first"
+
+    async def test__other_user__not_found(
+        self,
+        async_session_db: AsyncSession,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=(await UserModelFactory.create_async()).id)
+
+        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)))
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert await async_session_db.scalar(select(PlaylistModel)) is not None
