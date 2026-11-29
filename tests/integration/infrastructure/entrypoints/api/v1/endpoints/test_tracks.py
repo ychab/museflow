@@ -13,7 +13,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
-from museflow.domain.utils.dates import get_period_bounds
+from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app

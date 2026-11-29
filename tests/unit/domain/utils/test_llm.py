@@ -6,7 +6,7 @@ from datetime import timezone
 import pytest
 
 from museflow.domain.enums import LLMBudgetPeriod
-from museflow.domain.utils.dates import get_period_bounds
+from museflow.domain.utils.llm import get_period_bounds
 
 
 class TestGetPeriodBounds:
