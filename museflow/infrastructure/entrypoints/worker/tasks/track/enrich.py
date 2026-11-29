@@ -11,6 +11,7 @@ from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
@@ -33,13 +34,14 @@ async def track_enrich_work(job: Job) -> EnrichTracksReport:
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()
     job_in = EnrichTracksJobInput.model_validate(job.input)
+    config = EnrichTracksConfigInput(fields=job_in.fields, default_budgets=app_settings.LLM_BUDGETS)
     meter = LLMUsageMeter()
 
     try:
         async with wiring.build_enricher(meter=meter) as enricher:
             user = await get_user_by_id(job.user_id, uow=uow)
             use_case = EnrichTracksUseCase(uow=uow, track_enricher=enricher, progress=LogProgressAdapter())
-            report = await use_case.enrich(user=user, config=EnrichTracksConfigInput(fields=job_in.fields))
+            report = await use_case.enrich(user=user, config=config)
     finally:
         # For the operator only: the client never sees an amount. A failed try was billed too.
         logger.info(

@@ -9,6 +9,7 @@ from pydantic import model_validator
 
 from museflow.domain.const import TASTE_PROFILE_NAME_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
+from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.utils.text import slugify
 
 
@@ -26,6 +27,8 @@ class BuildTasteProfileConfigInput:
     lease_duration: timedelta = timedelta(minutes=15)
     # The job running the build, None from the CLI: a new try of the job takes over the lease its dead try left
     job_id: uuid.UUID | None = None
+    # Checked before each period and the reflection, under the user's own budgets; None checks nothing (the CLI)
+    default_budgets: LLMBudgetAmounts | None = None
 
 
 class BuildTasteProfileJobInput(BaseModel):

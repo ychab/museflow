@@ -1,6 +1,7 @@
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from decimal import Decimal
 
 from pydantic import TypeAdapter
 
@@ -14,7 +15,9 @@ from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import TasteProfileStatus
+from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import TasteProfileBuildPausedError
 from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
@@ -25,6 +28,7 @@ from museflow.infrastructure.entrypoints.worker.tasks.taste.build import taste_b
 from museflow.infrastructure.entrypoints.worker.tasks.taste.build import taste_build_work
 
 from tests.integration.factories.models.job import JobModelFactory
+from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileDataFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
@@ -112,6 +116,28 @@ class TestTasteBuildWork:
         assert (profile_db.status, profile_db.checkpoint_batch_index) == (TasteProfileStatus.BUILDING, 1)
         assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None
         # The period stays paid and saved: the same request queues a job that resumes after it
+        assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler segment"}
+
+    @pytest.mark.wiremock("openrouter")
+    async def test__llm_budget__exceeded__paused(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job: Job,
+    ) -> None:
+        # The user's own budget is crossed by the only period, the default left far above
+        await LLMBudgetModelFactory.create_async(
+            user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal("0.000001")
+        )
+        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+
+        with pytest.raises(LLMBudgetExceededError):
+            await taste_build_work(job)
+
+        profile_db = (await async_session_db.execute(select(TasteProfileModel))).scalar_one()
+        assert (profile_db.status, profile_db.checkpoint_batch_index) == (TasteProfileStatus.BUILDING, 1)
+        assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None
+        # The period stays paid and saved, the reflection never sent: a job after the period resumes before it
         assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler segment"}
 
     @pytest.mark.wiremock("openrouter")

@@ -14,6 +14,7 @@ from museflow.application.outputs.progress import StepStarted
 from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.application.services.llm_budget import LLMBudgetService
 from museflow.application.services.llm_usage import LLMUsageService
 from museflow.domain.const import TASTE_BATCH_COUNT_TARGET
 from museflow.domain.const import TASTE_BATCH_SIZE_MIN
@@ -45,6 +46,7 @@ class BuildTasteProfileUseCase:
         self._profiler = profiler
         self._progress = progress
         self._llm_usage = LLMUsageService(uow=uow)
+        self._llm_budget = LLMBudgetService(uow=uow)
 
     async def build_profile(self, user: User, config: BuildTasteProfileConfigInput) -> TasteProfile:
         """Builds the profile, or resumes it from its last checkpoint.
@@ -56,6 +58,9 @@ class BuildTasteProfileUseCase:
             TasteProfileBuildInProgressError: If another build of the profile is running, before any LLM call, or if
                 another build took the profile over from this one, whose lease had expired.
             TasteProfileRatedOnlyMismatchError: If the build resumed had another `rated_only`, before any LLM call.
+            TasteProfileBuildPausedError: If the profiler failed (rate limit, invalid reply): resume it at once.
+            LLMBudgetExceededError: If the user's spend of a period reached its budget, before a period or the
+                reflection: paused as well, the build resumes from its checkpoint once the period is over.
         """
         if config.resume:
             async with self._uow as uow:
@@ -147,6 +152,8 @@ class BuildTasteProfileUseCase:
                     continue
 
                 step = i
+                await self._check_budget(user, config)
+
                 logger.debug(
                     f"Processing taste profile period {i} / {len(periods)} "
                     f"({period.start.date()} to {period.end.date()}, {len(period.tracks)} tracks)"
@@ -195,6 +202,8 @@ class BuildTasteProfileUseCase:
 
             # The merged profile is already checkpointed: a reflection failure is resumable too.
             step = len(periods)
+            await self._check_budget(user, config)
+
             logger.debug("Processing psychographic reflection")
             await self._progress.publish(StepStarted(step=ProgressStep.TASTE_REFLECT))
             current_profile = await self._profiler.reflect_on_profile(cast(TasteProfileData, current_profile))
@@ -231,6 +240,16 @@ class BuildTasteProfileUseCase:
             )
 
         return taste_profile
+
+    async def _check_budget(self, user: User, config: BuildTasteProfileConfigInput) -> None:
+        # Before each period and the reflection, the first included: a job queued under the budget may start once
+        # another one spent it. Not wrapped in TasteProfileBuildPausedError, which says the build may resume at once.
+        # Accepted risk: the step that crosses the budget is paid, so the spend may end one step over it.
+        if config.default_budgets is None:
+            return
+
+        async with self._uow:
+            await self._llm_budget.check(user.id, config.default_budgets, now=datetime.now(UTC))
 
     async def _get_periods(self, user: User, config: BuildTasteProfileConfigInput) -> list[ListeningPeriod]:
         # Cut the listening history into periods holding the same number of plays, each seeded with the tracks most

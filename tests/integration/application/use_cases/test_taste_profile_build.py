@@ -1,7 +1,9 @@
+import dataclasses
 import io
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from decimal import Decimal
 
 from sqlalchemy import func
 from sqlalchemy import select
@@ -13,7 +15,10 @@ from museflow.application.inputs.taste import BuildTasteProfileConfigInput
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.taste_profile_build import BuildTasteProfileUseCase
 from museflow.domain.entities.user import User
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
+from museflow.domain.enums import TasteProfileStatus
+from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileBuildModel
@@ -111,6 +116,48 @@ class TestBuildTasteProfileUseCase:
         assert (
             await async_session_db.execute(select(func.count()).select_from(TasteProfileBuildModel))
         ).scalar_one() == 0
+
+    async def test__llm_budget__exceeded__paused_at_checkpoint(
+        self,
+        user: User,
+        use_case: BuildTasteProfileUseCase,
+        config: BuildTasteProfileConfigInput,
+        async_session_db: AsyncSession,
+    ) -> None:
+        # 2 periods of 2 tracks
+        await TrackModelFactory.create_batch_async(size=4, user_id=user.id, played_count=1)
+
+        with pytest.raises(LLMBudgetExceededError):
+            await use_case.build_profile(
+                user=user,
+                config=dataclasses.replace(config, default_budgets={LLMBudgetPeriod.WEEK: Decimal("0.000001")}),
+            )
+
+        # The first period crossed the budget: checkpointed with its cost, the second never sent
+        profile_db = (await async_session_db.execute(select(TasteProfileModel))).scalar_one()
+        assert (profile_db.status, profile_db.checkpoint_batch_index) == (TasteProfileStatus.BUILDING, 1)
+        assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler segment"}
+        assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None
+
+    async def test__llm_budget__exceeded__paused_before_reflection(
+        self,
+        user: User,
+        use_case: BuildTasteProfileUseCase,
+        config: BuildTasteProfileConfigInput,
+        async_session_db: AsyncSession,
+    ) -> None:
+        # 1 period of 2 tracks
+        await TrackModelFactory.create_batch_async(size=2, user_id=user.id, played_count=1)
+
+        with pytest.raises(LLMBudgetExceededError):
+            await use_case.build_profile(
+                user=user,
+                config=dataclasses.replace(config, default_budgets={LLMBudgetPeriod.WEEK: Decimal("0.000001")}),
+            )
+
+        profile_db = (await async_session_db.execute(select(TasteProfileModel))).scalar_one()
+        assert (profile_db.status, profile_db.checkpoint_batch_index) == (TasteProfileStatus.BUILDING, 1)
+        assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler segment"}
 
     async def test__upsert(
         self,

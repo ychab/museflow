@@ -9,6 +9,7 @@ from pydantic import field_validator
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
+from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.types import LocaleCode
 from museflow.domain.utils.text import validate_locales
 
@@ -23,6 +24,8 @@ class EnrichTracksConfigInput:
     limit: int | None = None
     # Each failed batch may still be billed (e.g. truncated replies): stop after this many failures in a row
     max_consecutive_failures: int = 3
+    # Checked before each batch, under the user's own budgets; None checks nothing (the CLI, the owner's tool)
+    default_budgets: LLMBudgetAmounts | None = None
 
 
 class EnrichTracksJobInput(BaseModel):
