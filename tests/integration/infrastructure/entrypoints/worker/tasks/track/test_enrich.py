@@ -3,6 +3,7 @@ from typing import Final
 
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import anyio
@@ -10,8 +11,11 @@ import pytest
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.inputs.enrich import EnrichTracksJobInput
+from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.application.use_cases.track_enrich_queue import queue_track_enrichment
 from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
+from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
@@ -155,3 +159,35 @@ class TestTrackEnrichWork:
         assert sum(1 for track_genres in genres if track_genres) == 1
         usage_db = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
         assert (usage_db.calls, usage_db.cost) == (1, BATCH_COST)
+
+    async def test__reset__redelivered__resumed(
+        self,
+        async_session_db: AsyncSession,
+        uow: UnitOfWorkPort,
+        user: User,
+    ) -> None:
+        done_db = await TrackModelFactory.create_async(user_id=user.id, genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL])
+        left_db = await TrackModelFactory.create_async(user_id=user.id, genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL])
+        job = await queue_track_enrichment(
+            user=user,
+            job_in=EnrichTracksJobInput(fields=frozenset({EnrichField.GENRE}), reset=True),
+            default_budgets={},
+            uow=uow,
+        )
+        # Its first try died after enriching the first track again: the job is left running
+        await async_session_db.execute(
+            update(TrackModel).where(TrackModel.id == done_db.id).values(genres=[GenreTag.SMOOTH_JAZZ])
+        )
+        await async_session_db.execute(update(JobModel).where(JobModel.id == job.id).values(status=JobStatus.RUNNING))
+        await async_session_db.commit()
+
+        report = await track_enrich_work(job)
+
+        assert report.enriched_count == 1
+        await async_session_db.refresh(done_db)
+        await async_session_db.refresh(left_db)
+        assert done_db.genres == [GenreTag.SMOOTH_JAZZ]
+        assert left_db.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
+        # The reset is paid once: the track the first try enriched again was not sent again
+        usage_db = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
+        assert usage_db.calls == 1

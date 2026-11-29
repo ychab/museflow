@@ -77,7 +77,7 @@ class TestJobGet:
         assert response.status_code == status.HTTP_200_OK
         response_data = response.json()
         assert response_data["kind"] == "track_enrich"
-        assert response_data["input"] == {"fields": ["genre", "locale", "mood"]}
+        assert response_data["input"] == {"fields": ["genre", "locale", "mood"], "reset": False}
         # No fingerprints asked for through the API: none to miss
         assert response_data["result"] == {"enriched_count": 180, "error_count": 1}
 

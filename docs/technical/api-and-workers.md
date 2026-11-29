@@ -443,8 +443,14 @@ flowchart LR
 
 - **No `force`, no `limit`** through the API: both would break the resume. With `force`, a try that resumes can't
   tell the tracks done again from the others and pays the whole library once more; with `limit`, it counts its cap
-  from the tracks left and goes past it. Redoing an enrichment is #313: the fields cleared with the job's insert, so
-  that it resumes like any other.
+  from the tracks left and goes past it.
+- **A `reset` redoes the enrichment** (#313): the fields asked for are cleared on every track of the user when the job
+  is queued, in the transaction of its insert. A job already active fails the insert (`409`) and the tags stay as they
+  were; once queued, the job resumes from the tracks still empty, like any other, and the reset is paid once. Until
+  the job is done the tracks have no tags, and a taste build run meanwhile sees them empty; the old tags are lost,
+  short of `museflow enrich export` before. **Accepted risk**: a job stopped by the
+  [budget](#a-paid-job-is-capped-by-the-users-budget) leaves the tracks it did not reach empty until a job after the
+  period; the route asks to queue a reset with budget ahead.
 - **Neither the model nor the batch size**: they set the cost, the owner's call, in the settings.
 - **A job with nothing to enrich** is done at once, with nothing enriched: queuing reads no track.
 

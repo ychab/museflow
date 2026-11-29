@@ -6,10 +6,13 @@ from email.utils import format_datetime
 from fastapi import status
 from httpx import AsyncClient
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 import pytest
 
 from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
@@ -20,6 +23,7 @@ from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 
 
 class TestTrackStreamingHistoryImport:
@@ -164,14 +168,31 @@ class TestTrackEnrich:
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
         assert response_data["kind"] == "track_enrich"
         assert response_data["status"] == JobStatus.PENDING
-        assert response_data["input"] == {"fields": ["genre", "mood"]}
+        assert response_data["input"] == {"fields": ["genre", "mood"], "reset": False}
         assert response_data["result"] is None
 
     async def test__fields__default_all(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.post(url, json={})
 
         assert response.status_code == status.HTTP_202_ACCEPTED
-        assert response.json()["input"] == {"fields": ["genre", "locale", "mood"]}
+        assert response.json()["input"] == {"fields": ["genre", "locale", "mood"], "reset": False}
+
+    async def test__reset(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        async_session_db: AsyncSession,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(user_id=user.id, genres=[GenreTag.JAZZ])
+
+        response = await async_client.post(url, json={"fields": ["genre"], "reset": True})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json()["input"] == {"fields": ["genre"], "reset": True}
+        await async_session_db.refresh(track_db)
+        assert track_db.genres == []
 
     @pytest.mark.parametrize("fields", [[], ["tempo"]], ids=["empty", "unknown"])
     async def test__fields__invalid(

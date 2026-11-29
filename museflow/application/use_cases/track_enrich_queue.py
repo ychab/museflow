@@ -22,7 +22,10 @@ async def queue_track_enrichment(
     """Records the job that enriches the user's tracks, for a worker to run.
 
     The tracks are not read: a job with nothing to enrich is done at once, which costs a message and spares a second
-    path that would race with the worker anyway.
+    path that would race with the worker anyway. A reset clears their fields with the job, in its transaction: refused,
+    the job leaves the tags as they were; queued, it resumes from the tracks still empty, so the reset is paid once.
+    Accepted risk: a job stopped by the budget (#333) leaves the tracks it did not reach empty until a job after the
+    period.
 
     Raises:
         LLMBudgetExceededError: If the user spent their LLM budget of a period: nothing is queued.
@@ -39,5 +42,11 @@ async def queue_track_enrichment(
             )
         )
 
-    logger.info(f"Enrichment queued: job {job.id}", extra={"job_id": str(job.id), "user_id": str(user.id)})
+        # After the insert: a job already active fails it before the whole library is written
+        reset_count = await uow.tracks.reset_enrichment(user.id, job_in.fields) if job_in.reset else 0
+
+    logger.info(
+        f"Enrichment queued: job {job.id}, {reset_count} track(s) reset",
+        extra={"job_id": str(job.id), "user_id": str(user.id), "reset_count": reset_count},
+    )
     return job

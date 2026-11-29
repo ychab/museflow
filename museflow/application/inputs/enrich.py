@@ -33,7 +33,9 @@ class EnrichTracksJobInput(BaseModel):
 
     A Pydantic model: the API validates it as the request body, the job keeps it as JSON (`model_dump(mode="json")`),
     read back with `model_validate`. Neither `force` nor `limit`: a try that resumes after its worker died finds the
-    tracks left to enrich from the fields still missing, which both would defeat, paying the tracks done again.
+    tracks left to enrich from the fields still missing, which both would defeat, paying the tracks done again. A
+    `reset` clears the fields when the job is queued, not when it runs, for the same reason: the job then resumes as
+    any other.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -42,6 +44,13 @@ class EnrichTracksJobInput(BaseModel):
         default=EnrichTracksConfigInput.fields,
         min_length=1,
         description="The fields to fill on the tracks that lack them, all by default",
+    )
+    reset: bool = Field(
+        default=False,
+        description=(
+            "Clear the fields on every track first, so that all are enriched again: the old tags are lost, and the "
+            "tracks have none until the job is done"
+        ),
     )
 
     @field_serializer("fields")
