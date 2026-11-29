@@ -26,7 +26,7 @@ class TestQueuePlaylistDiscoveryCreate:
         await TasteProfileModelFactory.create_async(user_id=user.id, name="latest")
         job_in = CreateDiscoveryPlaylistJobInput(prompt="lo-fi jazz for focus")
 
-        job = await queue_playlist_discovery_create(user=user, job_in=job_in, uow=uow)
+        job = await queue_playlist_discovery_create(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert (job.kind, job.status) == (JobKind.PLAYLIST_DISCOVERY_CREATE, JobStatus.PENDING)
         # The latest profile, named: a profile built before the job runs does not take its place
@@ -46,7 +46,7 @@ class TestQueuePlaylistDiscoveryCreate:
         await TasteProfileModelFactory.create_async(user_id=user.id, name="latest")
 
         job = await queue_playlist_discovery_create(
-            user=user, job_in=CreateDiscoveryPlaylistJobInput(profile_name="winter"), uow=uow
+            user=user, job_in=CreateDiscoveryPlaylistJobInput(profile_name="winter"), default_budgets={}, uow=uow
         )
 
         assert job.input["profile_name"] == "winter"
@@ -60,7 +60,9 @@ class TestQueuePlaylistDiscoveryCreate:
         await TasteProfileModelFactory.create_async(user_id=user.id)
 
         with pytest.raises(ProviderAuthTokenNotFoundError):
-            await queue_playlist_discovery_create(user=user, job_in=CreateDiscoveryPlaylistJobInput(), uow=uow)
+            await queue_playlist_discovery_create(
+                user=user, job_in=CreateDiscoveryPlaylistJobInput(), default_budgets={}, uow=uow
+            )
 
         assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
 
@@ -76,7 +78,10 @@ class TestQueuePlaylistDiscoveryCreate:
 
         with pytest.raises(TasteProfileNotFoundError):
             await queue_playlist_discovery_create(
-                user=user, job_in=CreateDiscoveryPlaylistJobInput(profile_name=profile_name), uow=uow
+                user=user,
+                job_in=CreateDiscoveryPlaylistJobInput(profile_name=profile_name),
+                default_budgets={},
+                uow=uow,
             )
 
     async def test__profile__building(
@@ -89,6 +94,8 @@ class TestQueuePlaylistDiscoveryCreate:
         await TasteProfileModelFactory.create_async(user_id=user.id, status=TasteProfileStatus.BUILDING)
 
         with pytest.raises(TasteProfileStatusNotReadyError):
-            await queue_playlist_discovery_create(user=user, job_in=CreateDiscoveryPlaylistJobInput(), uow=uow)
+            await queue_playlist_discovery_create(
+                user=user, job_in=CreateDiscoveryPlaylistJobInput(), default_budgets={}, uow=uow
+            )
 
         assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0

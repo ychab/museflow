@@ -459,8 +459,8 @@ flowchart LR
 
 **The cost stays with the owner.** The job's result counts the tracks enriched and the batches failed, never an
 amount: the worker logs the cost of each try, and records it in `museflow_llm_usage`, read with
-`museflow llm usage`. The cost of a process killed is not recorded yet: #312 records it batch by batch, before the
-budget of #263 sums it.
+`museflow llm usage`. A process killed loses at most the batch in flight: the usage is saved with each batch (#312),
+and the [budget](#a-paid-job-is-capped-by-the-users-budget) sums it.
 
 ### A taste profile build resumes from its checkpoint
 
@@ -552,6 +552,44 @@ when rate limiting).
   no longer in the library, and the row goes. No sweeper: checking each playlist on the provider costs a call per
   row, for what a retry settles.
 
+## A paid job is capped by the user's budget
+
+All the users share one OpenRouter key: a user who queues paid jobs in a loop spends the owner's money. Before a paid
+job is queued, the API sums what the user spent over each period that has a budget (#263).
+
+```mermaid
+flowchart TB
+    P["POST of a paid job<br/>enrichment, taste build, discovery, exploration"] --> S["Sum the user's LLM usage<br/>since the start of each period"]
+    S --> C{"Spend below<br/>every budget?"}
+    C -- yes --> J["Job inserted: 202"]:::ok
+    C -- no --> R["429 + Retry-After<br/>nothing queued"]:::fail
+    R -. "figures" .-> L["WARNING log<br/>for the owner"]
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
+- **Calendar periods, in UTC**: the day, and the ISO week from Monday 00:00. A period resets at a known time, so
+  `Retry-After` is that date: the end of the latest period exceeded. Rolling windows would make it depend on when the
+  old spend drops out.
+- **A budget per user and per period**, in `museflow_llm_budget`; a period without a row takes the default of the
+  settings (`MUSEFLOW_LLM_BUDGETS`: $2 a week, no daily cap). The owner sets them with `museflow llm budget`. A
+  budget of 0 forbids any paid job.
+- **`429`, not `402`**: no payment lifts the cap, only time does, and `Retry-After` is the header a client already
+  reads for that.
+- **The user never sees an amount**: the answer only says the quota is used up. The spend and the budget go to a
+  WARNING log; the owner reads the usage with `museflow llm usage`.
+- **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
+  owner runs it.
+
+**Accepted risk: a job already queued runs to its end.** The check runs when the job is queued, not while it runs: a
+job accepted just under the budget may end above it, by the cost of one job of each kind at most, as only one of each
+runs at a time. A playlist costs cents; an enrichment of a whole library or a taste build costs more, so #333 checks the
+budget again between their batches. Two requests at once read the same spend: the same bound holds.
+
+Each LLM step also caps the tokens of one reply (`OPENROUTER_<STEP>__MAX_TOKENS`), so that a single runaway answer
+cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-choice-per-step).
+
 ## API conventions
 
 Set by #252, so that every route answers the same way.
@@ -576,7 +614,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 | `401` | No valid access token |
 | `404` | Not found, **or another user's**: a client never learns that an ID exists |
 | `409` | A conflict with the current state: a job of this kind already running |
-| `429` | A rate limit (#264), with `Retry-After` |
+| `429` | A rate limit (#264), or the user's LLM quota used up (#263), with `Retry-After` |
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |
 | `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed |
 

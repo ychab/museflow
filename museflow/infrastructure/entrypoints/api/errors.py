@@ -1,7 +1,9 @@
 import logging
 from dataclasses import dataclass
 from dataclasses import field
+from email.utils import format_datetime
 from http import HTTPStatus
+from typing import Any
 from typing import Final
 
 from fastapi import FastAPI
@@ -16,12 +18,14 @@ from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
+from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import PlaylistNotFoundError
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
+from museflow.domain.exceptions import RetryLaterError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
@@ -68,7 +72,12 @@ class ProblemDetailsHandler:
     async def handle_domain_error(self, request: Request, exc: Exception) -> JSONResponse:
         # A subclass gets the problem of its closest mapped parent, as Starlette picked this handler
         problem = next(self._problems[cls] for cls in type(exc).__mro__ if cls in self._problems)
-        return self._respond(request, status_code=problem.status, detail=problem.detail, headers=problem.headers)
+
+        headers = dict(problem.headers)
+        if isinstance(exc, RetryLaterError):
+            headers["Retry-After"] = format_datetime(exc.retry_at, usegmt=True)
+
+        return self._respond(request, status_code=problem.status, detail=problem.detail, headers=headers)
 
     async def handle_http_error(self, request: Request, exc: Exception) -> JSONResponse:
         # Raised by the dependencies (authentication, redirect URI) and by Starlette (404, 405)
@@ -148,6 +157,11 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ProviderRequestError: Problem(
         status=status.HTTP_502_BAD_GATEWAY, detail="The provider failed: nothing was changed"
     ),
+    # Never an amount: the backend logs the figures
+    LLMBudgetExceededError: Problem(
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="The LLM quota of the period is used up: try again after the date in Retry-After",
+    ),
     JobNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Job not found"),
     JobAlreadyActiveError: Problem(
         status=status.HTTP_409_CONFLICT,
@@ -177,4 +191,13 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         detail="The file is not a readable zip archive",
     ),
     ArchiveTooLargeError: Problem(status=status.HTTP_413_CONTENT_TOO_LARGE, detail="The archive is too large"),
+}
+
+# The OpenAPI answer of a route that queues a paid job
+LLM_BUDGET_EXCEEDED_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "The user's LLM quota of the period is used up",
+    "headers": {
+        "Retry-After": {"description": "When the quota is renewed, as an HTTP date", "schema": {"type": "string"}}
+    },
 }

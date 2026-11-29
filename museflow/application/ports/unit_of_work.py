@@ -7,6 +7,7 @@ from museflow.application.ports.repositories.auth import OAuthProviderStateRepos
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
 from museflow.application.ports.repositories.job import JobRepository
+from museflow.application.ports.repositories.llm import LLMBudgetRepository
 from museflow.application.ports.repositories.llm import LLMUsageRepository
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.application.ports.repositories.taste import TasteProfileRepository
@@ -34,6 +35,7 @@ class UnitOfWorkPort(ABC):
     blacklist: BlacklistRepository
     playlists: PlaylistRepository
     llm_usage: LLMUsageRepository
+    llm_budgets: LLMBudgetRepository
     jobs: JobRepository
 
     @abstractmethod

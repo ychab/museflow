@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from museflow.domain.types import ProviderPageErrorCodes
 
 # --- User exceptions ---
@@ -22,6 +24,14 @@ class UserInvalidCredentialsError(Exception): ...
 
 
 class RateLimitExceededError(Exception): ...
+
+
+class RetryLaterError(Exception):
+    """A refusal that ends at a known time: the same request may succeed from `retry_at` on."""
+
+    def __init__(self, msg: str, retry_at: datetime) -> None:
+        super().__init__(msg)
+        self.retry_at = retry_at
 
 
 # --- Security exceptions ---
@@ -158,6 +168,12 @@ class PlaylistNotFoundError(Exception): ...
 
 
 class PlaylistNoTracksError(Exception): ...
+
+
+# --- LLM budget exceptions ---
+
+
+class LLMBudgetExceededError(RetryLaterError): ...
 
 
 # --- Job exceptions ---

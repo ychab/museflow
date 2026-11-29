@@ -32,7 +32,7 @@ class TestQueueTasteProfileBuild:
         return BuildTasteProfileJobInput(title="Soirées d'hiver")
 
     async def test__nominal(self, user: User, job_in: BuildTasteProfileJobInput, uow: UnitOfWorkPort) -> None:
-        job = await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+        job = await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert job.kind == JobKind.TASTE_BUILD
         assert job.status == JobStatus.PENDING
@@ -53,7 +53,7 @@ class TestQueueTasteProfileBuild:
             status=TasteProfileStatus.BUILDING,
         )
 
-        job = await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+        job = await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert job.input["name"] == job_in.name
 
@@ -72,7 +72,7 @@ class TestQueueTasteProfileBuild:
         )
 
         with pytest.raises(TasteProfileRatedOnlyMismatchError):
-            await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+            await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
 
@@ -86,7 +86,7 @@ class TestQueueTasteProfileBuild:
         await TasteProfileModelFactory.create_async(user_id=user.id, name=job_in.name)
 
         with pytest.raises(TasteProfileAlreadyExistsError):
-            await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+            await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
 
@@ -104,7 +104,7 @@ class TestQueueTasteProfileBuild:
         )
 
         with pytest.raises(TasteProfileBuildInProgressError):
-            await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+            await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
 
@@ -123,4 +123,4 @@ class TestQueueTasteProfileBuild:
         )
 
         with pytest.raises(JobAlreadyActiveError):
-            await queue_taste_profile_build(user=user, job_in=job_in, uow=uow)
+            await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)

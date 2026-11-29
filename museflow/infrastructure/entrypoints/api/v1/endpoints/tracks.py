@@ -15,8 +15,10 @@ from museflow.application.use_cases.track_history_import_queue import queue_hist
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.entrypoints.api.dependencies import ArchiveReaderDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
@@ -78,7 +80,10 @@ async def import_streaming_history(
     "/enrichment",
     name="track_enrich",
     status_code=status.HTTP_202_ACCEPTED,
-    responses={status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "An enrichment is already running"}},
+    responses={
+        status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "An enrichment is already running"},
+        status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
+    },
 )
 async def enrich_tracks(
     *,
@@ -86,6 +91,7 @@ async def enrich_tracks(
     request: Request,
     response: Response,
     current_user: CurrentUserDep,
+    default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
 ) -> JobResponse:
     """Queues the enrichment of the tracks missing a field (genres, moods, sung languages) by an LLM: poll the job it
@@ -93,7 +99,7 @@ async def enrich_tracks(
 
     A job that failed midway left the tracks it enriched saved: queue another one, which enriches the rest.
     """
-    job = await queue_track_enrichment(user=current_user, job_in=job_in, uow=uow)
+    job = await queue_track_enrichment(user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow)
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     return JobResponseAdapter.validate_python(job, from_attributes=True)

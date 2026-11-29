@@ -20,9 +20,11 @@ from museflow.application.use_cases.playlist_list import get_playlists
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import get_wiring
+from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
@@ -65,6 +67,7 @@ async def list_playlists(
             "model": ProblemDetails,
             "description": "The provider is not connected, the profile is still building, or a discovery is running",
         },
+        status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
     },
 )
 async def create_discovery_playlist(
@@ -73,6 +76,7 @@ async def create_discovery_playlist(
     request: Request,
     response: Response,
     current_user: CurrentUserDep,
+    default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
 ) -> JobResponse:
     """Queues a playlist of tracks the user does not know, suggested by an LLM from their taste profile: poll the job
@@ -80,7 +84,9 @@ async def create_discovery_playlist(
 
     A job that failed saved no playlist: send the request again.
     """
-    job = await queue_playlist_discovery_create(user=current_user, job_in=job_in, uow=uow)
+    job = await queue_playlist_discovery_create(
+        user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow
+    )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     return JobResponseAdapter.validate_python(job, from_attributes=True)
@@ -95,6 +101,7 @@ async def create_discovery_playlist(
             "model": ProblemDetails,
             "description": "The provider is not connected, or an exploration is running",
         },
+        status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
     },
 )
 async def create_exploration_playlist(
@@ -103,6 +110,7 @@ async def create_exploration_playlist(
     request: Request,
     response: Response,
     current_user: CurrentUserDep,
+    default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
 ) -> JobResponse:
     """Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the
@@ -110,7 +118,9 @@ async def create_exploration_playlist(
 
     A job that failed saved no playlist: send the request again.
     """
-    job = await queue_playlist_exploration_create(user=current_user, job_in=job_in, uow=uow)
+    job = await queue_playlist_exploration_create(
+        user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow
+    )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     return JobResponseAdapter.validate_python(job, from_attributes=True)

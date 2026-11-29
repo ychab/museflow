@@ -13,8 +13,10 @@ from museflow.application.use_cases.taste_profile_get import get_taste_profile
 from museflow.application.use_cases.taste_profile_list import get_taste_profiles
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
@@ -35,7 +37,8 @@ TasteProfileNamePath = Annotated[str, Path(pattern=TASTE_PROFILE_NAME_PATTERN, d
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
             "description": "The profile is already built, was started with another rated_only, or a build is already running",
-        }
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
     },
 )
 async def build_taste_profile(
@@ -44,6 +47,7 @@ async def build_taste_profile(
     request: Request,
     response: Response,
     current_user: CurrentUserDep,
+    default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
 ) -> JobResponse:
     """Queues the build of a taste profile from the listening history, by an LLM: poll the job it answers until it is
@@ -53,7 +57,7 @@ async def build_taste_profile(
     the same request again. It reads back the periods of its first try, whatever was imported or rated since, so it
     takes the same `rated_only`. A profile already built must be deleted first.
     """
-    job = await queue_taste_profile_build(user=current_user, job_in=job_in, uow=uow)
+    job = await queue_taste_profile_build(user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow)
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     return JobResponseAdapter.validate_python(job, from_attributes=True)

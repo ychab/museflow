@@ -88,3 +88,54 @@ museflow llm import [--email <email>] --input <path>
 | `--input` | required | Path to the input YAML file. |
 
 **Output.** `Imported <n> LLM usage row(s) (<m> already there).`. A missing file or invalid YAML ends with an error.
+
+## `llm budget`
+
+Caps what a user may spend on LLM calls through the API, per calendar period in UTC: the `day`, and the ISO `week`
+from Monday 00:00. Over a budget, the API refuses the user's paid jobs (enrichment, taste build, discovery and
+exploration playlists) with a `429` until the period ends; a job already queued runs to its end. The CLI is never
+capped. A period without a budget of its own takes the default of the settings, `MUSEFLOW_LLM_BUDGETS` (JSON,
+`{"week": 2}` by default: $2 a week, no daily cap).
+
+### `llm budget view`
+
+Shows the user's budgets, what they spent over the current periods, and when each one resets. It reads the local
+database only.
+
+```bash
+museflow llm budget view [--email <email>]
+```
+
+**Output.** A table with the period, the budget (`(default)` when it comes from the settings), the spend and the reset
+time in UTC; a period over its budget is shown in red. `No LLM budget caps the spend of <email>.` when no period has a
+budget.
+
+### `llm budget set`
+
+Gives the user a budget of their own for a period, in place of the default. `0` forbids any paid job.
+
+```bash
+museflow llm budget set [--email <email>] --period day|week --amount <usd>
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--period` | required | The period the budget caps: `day` or `week`. |
+| `--amount` | required | The most the user may spend over the period, in USD. |
+
+**Output.** `LLM budget of <email> per <period>: $<amount>.`
+
+### `llm budget reset`
+
+Gives the user the default budget of a period again.
+
+```bash
+museflow llm budget reset [--email <email>] --period day|week
+```
+
+**Output.** `LLM budget of <email> per <period>: back to the default.`, or `already the default.` when the user had
+no budget of their own.
+
+!!! note
+    The budgets live in the database and have no export: after a database reset, set them again.

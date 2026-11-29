@@ -13,7 +13,9 @@ from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.entities.llm import LLMBudget
 from museflow.domain.entities.llm import LLMUsageRecord
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.llm import LLMUsage
@@ -108,3 +110,23 @@ class LLMUsageModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             playlist_id=self.playlist_id,
             created_at=self.created_at,
         )
+
+
+class LLMBudgetModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
+    __tablename__ = "museflow_llm_budget"
+    __table_args__ = (UniqueConstraint("user_id", "period", name="uq_museflow_llm_budget_user_period"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("museflow_user.id", ondelete="CASCADE"),
+        nullable=False,
+        sort_order=-50,
+    )
+    period: Mapped[LLMBudgetPeriod] = mapped_column(Enum(LLMBudgetPeriod), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False)
+
+    @classmethod
+    def from_entity(cls, entity: LLMBudget) -> LLMBudgetModel:
+        return cls(id=entity.id, user_id=entity.user_id, period=entity.period, amount=entity.amount)
+
+    def to_entity(self) -> LLMBudget:
+        return LLMBudget(id=self.id, user_id=self.user_id, period=self.period, amount=self.amount)

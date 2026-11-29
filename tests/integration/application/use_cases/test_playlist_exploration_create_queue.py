@@ -19,7 +19,7 @@ class TestQueuePlaylistExplorationCreate:
     async def test__nominal(self, user: User, auth_token: OAuthProviderUserToken, uow: UnitOfWorkPort) -> None:
         job_in = CreateExplorationPlaylistJobInput(title="Deep cuts", playlist_limit=5)
 
-        job = await queue_playlist_exploration_create(user=user, job_in=job_in, uow=uow)
+        job = await queue_playlist_exploration_create(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert (job.kind, job.status) == (JobKind.PLAYLIST_EXPLORATION_CREATE, JobStatus.PENDING)
         assert job.input == {"provider": "spotify", "prompt": None, "title": "Deep cuts", "playlist_limit": 5}
@@ -31,6 +31,8 @@ class TestQueuePlaylistExplorationCreate:
         async_session_db: AsyncSession,
     ) -> None:
         with pytest.raises(ProviderAuthTokenNotFoundError):
-            await queue_playlist_exploration_create(user=user, job_in=CreateExplorationPlaylistJobInput(), uow=uow)
+            await queue_playlist_exploration_create(
+                user=user, job_in=CreateExplorationPlaylistJobInput(), default_budgets={}, uow=uow
+            )
 
         assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
