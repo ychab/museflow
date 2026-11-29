@@ -3,6 +3,7 @@ from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Final
 
 from sqlalchemy import select
@@ -13,6 +14,8 @@ import pytest
 
 from museflow.domain.enums import JobStatus
 from museflow.infrastructure.adapters.database.models import JobModel
+from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.entrypoints.worker import dependencies
 
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 
@@ -43,6 +46,15 @@ def worker(
         yield worker
 
     print(worker.logs)
+
+
+@pytest.fixture
+def worker_wiring(wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> Wiring:
+    """The wiring `get_wiring()` hands to a task's work called in the test, with no worker: on the test database, each
+    unit of work block in a savepoint of the test transaction.
+    """
+    monkeypatch.setattr(dependencies, "process", SimpleNamespace(wiring=wiring))
+    return wiring
 
 
 @pytest.fixture

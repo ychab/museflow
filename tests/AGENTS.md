@@ -101,15 +101,25 @@ in `tests/integration/infrastructure/entrypoints/worker/`:
 - `stub_tasks.py`: stub tasks, loaded by the test workers only (`--include`), that prove the Celery setup itself
   (retries, dead letters, a lost worker, routing): a real task is tested on what it does, never bent to fail on
   demand;
-- `conftest.py`: the `worker` fixture, for every test of a task; `broker_url` (the virtual host) and
-  `broker_connection` sit in `tests/integration/conftest.py`, for any test that publishes.
+- `conftest.py`: the `worker` fixture, for a test that needs a worker, and `worker_wiring`, for a test that calls
+  a task's `*_work` coroutine itself; `broker_url` (the virtual host) and `broker_connection` sit in
+  `tests/integration/conftest.py`, for any test that publishes.
+
+A worker costs seconds per test, its work a fraction of one: each test of a task picks its level by what it proves.
+
+| Level | For |
+|---|---|
+| A real worker (`worker`), in `Test<Task>Task` | The happy path of each task, end to end, and what only Celery shows: routing, retries, dead letters, a lost worker or process |
+| The `*_work` coroutine called in the test (`worker_wiring`), in `Test<Task>Work` | The rest of what the task does: a resume, a guard, its files; on the real database, WireMock if the task calls it |
+| A unit test | The errors our code decides, as anywhere else |
 
 Coverage measures those processes too (`patch` in `[tool.coverage.run]`), except one that the test kills.
 
 ## Markers
 - `@pytest.mark.slow`: skipped by default, run with `--slow`.
 - `@pytest.mark.spotify_live`: requires `--spotify-refresh-token`, hits real Spotify.
-- `@pytest.mark.wiremock`: required on any integration class using WireMock (prevents xdist flakiness).
+- `@pytest.mark.wiremock`: required on any integration test using WireMock, on its class when all of them do (prevents
+  xdist flakiness): a marked test runs in the serial group, so a test that never calls WireMock goes unmarked.
 
 ## Dead End Protocol
 After 3 failed fix attempts on the same problem, stop and report structured options A/B/C. Full template in the

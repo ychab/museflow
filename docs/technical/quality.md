@@ -51,6 +51,11 @@ RabbitMQ virtual host of its own, as it gets a database: parallel tests never ta
 worker of `make up` (on the default virtual host) never sees them, so the worker tests need no xdist group. Coverage
 follows the worker into its processes (`patch = ["subprocess", "fork", "_exit"]`).
 
+**A worker only where Celery is what the test proves.** A worker costs a few seconds per test to start and stop, the
+test itself a fraction of a second. So a test of a task starts one for its happy path and for what only Celery shows
+(routing, retries, dead letters, a lost process); the rest of what the task does (a resume, a guard, its files) calls
+its `*_work` coroutine in the test, through the `worker_wiring` fixture, on the test database.
+
 <div class="seq">
 <script type="application/json">
 {
@@ -185,7 +190,7 @@ follows the worker into its processes (`patch = ["subprocess", "fork", "_exit"]`
     {
       "from": "py",
       "to": "main",
-      "text": "SIGTERM: a warm shutdown, as <code>docker compose stop</code>",
+      "text": "SIGQUIT: a cold shutdown, the test being over (the warm one waits on billiard's pauses)",
       "detail": "<code>CeleryWorker.stop()</code>"
     },
     {

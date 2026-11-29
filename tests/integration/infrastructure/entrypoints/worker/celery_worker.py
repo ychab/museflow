@@ -64,9 +64,6 @@ class CeleryWorker:
             "BROKER_URL": self._broker_url,
             "DATABASE_URI": self._database_uri,
             "MUSEFLOW_FILE_STORAGE_DIR": str(self._file_storage_dir),
-            # Caps small enough for a test's zip bomb to stay small
-            "MUSEFLOW_HISTORY_EXTRACTED_FILE_MAX_SIZE_MB": "1",
-            "MUSEFLOW_HISTORY_EXTRACTED_TOTAL_MAX_SIZE_MB": "2",
             "MUSEFLOW_LOG_HANDLERS_WORKER": '["console"]',
             # The LLM calls go to WireMock, tried once
             "OPENROUTER_BASE_URL": os.environ["WIREMOCK_OPENROUTER_BASE_URL"],
@@ -112,8 +109,12 @@ class CeleryWorker:
         self._wait_ready()
 
     def stop(self) -> None:
-        """A warm shutdown, as `docker compose stop` asks; nothing left to do once killed."""
-        self._process.terminate()
+        """A cold shutdown: the test is over, no task left to finish; nothing left to do once killed.
+
+        The warm one, which `docker compose stop` asks, takes over a second longer on an idle worker: billiard pauses a
+        second in each child before it exits, and its threads wake once a second to see the pool stopped.
+        """
+        self._process.send_signal(signal.SIGQUIT)
         self._process.wait(timeout=10)
 
     def kill(self) -> None:
