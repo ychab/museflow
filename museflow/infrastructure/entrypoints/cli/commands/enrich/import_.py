@@ -19,7 +19,7 @@ from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
 
 
-@app.command("import", help="Import track enrichment data (genres and moods) from a YAML file.")
+@app.command("import", help="Import track enrichment data (genres, moods and sung languages) from a YAML file.")
 def enrich_import_command(
     email: EmailOption,
     input_path: Annotated[Path, typer.Option("--input", help="Path to the input YAML file")],
