@@ -12,6 +12,9 @@ x-app-env: &app-env
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-dummy-api-key}
   MUSEFLOW_JWT_SIGNING_KEY: ${MUSEFLOW_JWT_SIGNING_KEY:-dummy-jwt-signing-key-wUthyXrnRohATQkaVqIL8RRfdSoSuKQf}
   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: ${MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY:-dummy-token-encryption-key-Hq3vZt8LmRw2KpXc}
+  # From the shell or .env, as for `make run`: production defaults otherwise
+  MUSEFLOW_LOG_LEVEL_API: ${MUSEFLOW_LOG_LEVEL_API:-WARNING}
+  MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
   # INFO shows uvicorn's access logs (one line per request)
   MUSEFLOW_LOG_LEVEL_THIRD_PARTY: ${MUSEFLOW_LOG_LEVEL_THIRD_PARTY:-WARNING}
 
