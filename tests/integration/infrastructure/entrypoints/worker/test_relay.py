@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import anyio
 import pytest
-from kombu import Message
 from kombu import Queue
 
 from museflow.domain.entities.job import Job
@@ -69,18 +68,24 @@ class TestRelay:
         job_before_db = await JobModelFactory.create_async()
         await async_session_trans.commit()
 
-        message = await self._wait_for_message(batch_queue)
+        with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
+            while (message := batch_queue.get(no_ack=True)) is None:
+                await anyio.sleep(0.1)
         assert message.decode()[0] == [str(job_before_db.id), str(job_before_db.user_id)]
 
         # Created as the API does, while it listens: the notification wakes it up, well before its next poll
-        await self._wait_for_log(log_file, "Relay started")
+        with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
+            while not (log_file.exists() and "Relay started" in log_file.read_text()):
+                await anyio.sleep(0.1)
         user_db = await UserModelFactory.create_async()
         job_after = await JobSQLRepository(async_session_trans).create(
             Job(user_id=user_db.id, kind=JobKind.TRACK_HISTORY_IMPORT)
         )
         await async_session_trans.commit()
 
-        message = await self._wait_for_message(batch_queue, timeout=3.0)
+        with anyio.fail_after(3.0):
+            while (message := batch_queue.get(no_ack=True)) is None:
+                await anyio.sleep(0.1)
         assert message.decode()[0] == [str(job_after.id), str(job_after.user_id)]
 
         # Stopped as `docker compose stop` asks
@@ -90,17 +95,3 @@ class TestRelay:
         published = (await async_session_trans.scalars(select(JobModel.published_at))).all()
         assert len(published) == 2
         assert all(published_at is not None for published_at in published)
-
-    @staticmethod
-    async def _wait_for_message(queue: Queue, timeout: float = WAIT_TIMEOUT_SECONDS) -> Message:
-        with anyio.fail_after(timeout):
-            while (message := queue.get(no_ack=True)) is None:
-                await anyio.sleep(0.1)
-
-        return message
-
-    @staticmethod
-    async def _wait_for_log(log_file: Path, text: str) -> None:
-        with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
-            while not (log_file.exists() and text in log_file.read_text()):
-                await anyio.sleep(0.1)

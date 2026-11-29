@@ -1,4 +1,3 @@
-import uuid
 from collections.abc import Awaitable
 from collections.abc import Callable
 
@@ -38,28 +37,39 @@ from tests.integration.infrastructure.entrypoints.worker.conftest import JobWait
 
 @pytest.mark.wiremock("openrouter", "spotify")
 class TestPlaylistCreateTasks:
+    @pytest.fixture
+    async def job_db(self, request: pytest.FixtureRequest, user: User) -> JobModel:
+        """The job of `request.param`, its kind and its input, as the API records it."""
+        kind, job_in = request.param
+        return await JobModelFactory.create_async(user_id=user.id, kind=kind, input=job_in.model_dump(mode="json"))
+
+    @pytest.mark.parametrize(
+        "job_db",
+        [
+            (
+                JobKind.PLAYLIST_DISCOVERY_CREATE,
+                CreateDiscoveryPlaylistJobInput(
+                    prompt="lo-fi jazz and soul for focus", profile_name="winter", playlist_limit=2
+                ),
+            )
+        ],
+        indirect=True,
+    )
     async def test__discovery__nominal(
         self,
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
         user: User,
         auth_token: OAuthProviderUserToken,
+        job_db: JobModel,
         wait_for_job: JobWaiter,
     ) -> None:
         profile_id = (await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")).id
-        job_db = await self._create_job(
-            async_session_trans,
-            user.id,
-            JobKind.PLAYLIST_DISCOVERY_CREATE,
-            CreateDiscoveryPlaylistJobInput(
-                prompt="lo-fi jazz and soul for focus", profile_name="winter", playlist_limit=2
-            ),
-        )
 
         playlist_discovery_create_task.apply_async(args=(str(job_db.id), str(user.id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.DONE)
-        playlist_db = await self._get_playlist(async_session_trans, user.id)
+        playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.profile_id, playlist_db.job_id) == (
             PlaylistType.DISCOVERY,
@@ -70,78 +80,58 @@ class TestPlaylistCreateTasks:
         assert sorted(rows) == [("advisor_artists", playlist_db.id), ("advisor_picks", playlist_db.id)]
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
 
+    @pytest.mark.parametrize(
+        "job_db",
+        [(JobKind.PLAYLIST_EXPLORATION_CREATE, CreateExplorationPlaylistJobInput(playlist_limit=2))],
+        indirect=True,
+    )
     async def test__exploration__nominal(
         self,
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
         user: User,
         auth_token: OAuthProviderUserToken,
+        job_db: JobModel,
         wait_for_job: JobWaiter,
     ) -> None:
         # The favourite artist, from the ratings: its catalogue is searched
         await TrackModelFactory.create_async(
             user_id=user.id, name="Cali Pachanguero", artists=["Grupo Niche"], score=9
         )
-        job_db = await self._create_job(
-            async_session_trans,
-            user.id,
-            JobKind.PLAYLIST_EXPLORATION_CREATE,
-            CreateExplorationPlaylistJobInput(playlist_limit=2),
-        )
 
         playlist_exploration_create_task.apply_async(args=(str(job_db.id), str(user.id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.DONE)
-        playlist_db = await self._get_playlist(async_session_trans, user.id)
+        playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.EXPLORE, job_db.id)
 
+    @pytest.mark.parametrize(
+        "job_db",
+        [(JobKind.PLAYLIST_HISTORY_CREATE, CreateHistoryPlaylistJobInput(name_suffix="Winter"))],
+        indirect=True,
+    )
     async def test__history__nominal(
         self,
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
         user: User,
         auth_token: OAuthProviderUserToken,
+        job_db: JobModel,
         wait_for_job: JobWaiter,
     ) -> None:
         await TrackModelFactory.create_batch_async(size=3, user_id=user.id, source=TrackSource.HISTORY, played_count=2)
-        job_db = await self._create_job(
-            async_session_trans,
-            user.id,
-            JobKind.PLAYLIST_HISTORY_CREATE,
-            CreateHistoryPlaylistJobInput(name_suffix="Winter"),
-        )
 
         playlist_history_create_task.apply_async(args=(str(job_db.id), str(user.id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.DONE)
-        playlist_db = await self._get_playlist(async_session_trans, user.id)
+        playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {
             "playlist_id": str(playlist_db.id),
             "name": "[MF] - History - Winter",
             "tracks_count": 3,
         }
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.HISTORY, job_db.id)
-
-    @staticmethod
-    async def _create_job(
-        session: AsyncSession,
-        user_id: uuid.UUID,
-        kind: JobKind,
-        job_in: CreateDiscoveryPlaylistJobInput | CreateExplorationPlaylistJobInput | CreateHistoryPlaylistJobInput,
-    ) -> JobModel:
-        """Records the job, as the API does; the test sends the task, as the relay does."""
-        job_db = await JobModelFactory.create_async(user_id=user_id, kind=kind, input=job_in.model_dump(mode="json"))
-        await session.commit()
-        return job_db
-
-    @staticmethod
-    async def _get_playlist(session: AsyncSession, user_id: uuid.UUID) -> PlaylistModel:
-        # The worker wrote the row: read it again, not from the identity map
-        statement = (
-            select(PlaylistModel).where(PlaylistModel.user_id == user_id).execution_options(populate_existing=True)
-        )
-        return (await session.execute(statement)).scalar_one()
 
 
 @pytest.mark.usefixtures("worker_wiring")

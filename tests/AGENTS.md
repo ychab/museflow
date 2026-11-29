@@ -43,6 +43,9 @@ museflow/application/use_cases/user_create.py
 
 ## Fixtures
 - Place a fixture as close to its use as possible: class, then module, then `conftest.py`.
+- What several tests set up (a row, a stored file) is a fixture, its variants through `request.param` (`job_db`). A
+  read or a wait made after the act sits in the test when used once or twice; used more, it is a private method of
+  the class, never a module function: the reader stays in the test.
 - `scope="session"` for expensive shared setup (DB engine, test DB, logging); `scope="function"` (default) for
   anything that touches state. `autouse=True` only when every test in scope needs it.
 - `request.param` for parametrized fixtures, never module-level `_make_*` helpers.
