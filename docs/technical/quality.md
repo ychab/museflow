@@ -6,6 +6,7 @@ The testing rules are written in [`tests/AGENTS.md`](https://github.com/ychab/mu
 
 | Principle | In practice |
 |---|---|
+| **Plain over DRY (DAMP)** | A test reads top to bottom on its own: *descriptive and meaningful phrases* over *don't repeat yourself*. The arrange is shared through factories and fixtures named after what they give; the act and the asserts are written out in each test, even when repeated, so no helper hides what is checked. The source code is DRY, a rule living in one place; a test is factored last, as an indirection costs the reader more than the repetition costs the writer |
 | **Integration tests are the primary focus** | Full flows run against a real PostgreSQL and WireMock stand-ins for Spotify and OpenRouter, so SQL (including the `ON CONFLICT` merge rules), HTTP mapping and use-case orchestration are exercised together |
 | **Unit tests fill gaps** | Error branches and edge cases that are awkward to reach end to end: rate-limit exhaustion, invalid LLM replies, empty inputs. Ports are replaced with `mock.AsyncMock` / `mock.Mock(spec=Port)` |
 | **No fake in-memory repositories** | A fake repository is a second implementation that can disagree with the real one. The real one runs against a real database; the mock only asserts calls |

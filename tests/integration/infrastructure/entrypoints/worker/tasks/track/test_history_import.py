@@ -9,12 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
+from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
-from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
@@ -32,7 +32,7 @@ SAMPLE_2023: Final[bytes] = (SAMPLES_DIR / "Streaming_History_Audio_2023_2024.js
 
 
 @pytest.fixture
-async def job_db(user: User, zip_archive: bytes, file_storage: LocalFileStorage) -> JobModel:
+async def job(user: User, zip_archive: bytes, file_storage: LocalFileStorage) -> Job:
     """The archive stored and its job recorded, as the API does."""
     job_in = ImportStreamingHistoryJobInput(
         prefix=f"history/{uuid.uuid4()}",
@@ -40,7 +40,8 @@ async def job_db(user: User, zip_archive: bytes, file_storage: LocalFileStorage)
         min_ms_played=30_000,
     )
     await file_storage.put(user_id=user.id, key=job_in.archive_key, content=zip_archive)
-    return await JobModelFactory.create_async(user_id=user.id, input=job_in.model_dump(mode="json"))
+    job_db = await JobModelFactory.create_async(user_id=user.id, input=job_in.model_dump(mode="json"))
+    return job_db.to_entity()
 
 
 class TestTrackHistoryImportTask:
@@ -49,12 +50,12 @@ class TestTrackHistoryImportTask:
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
         file_storage: LocalFileStorage,
-        job_db: JobModel,
+        job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
-        track_history_import_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
+        track_history_import_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
 
-        job_db = await wait_for_job(job_db.id, JobStatus.DONE)
+        job_db = await wait_for_job(job.id, JobStatus.DONE)
 
         # The sample files, nested in a folder of the archive: 6 plays read, 2 too short
         assert job_db.result == {
@@ -94,9 +95,9 @@ class TestTrackHistoryImportWork:
     async def test__path_traversal__file_name_only(
         self,
         file_storage_dir: Path,
-        job_db: JobModel,
+        job: Job,
     ) -> None:
-        report = await track_history_import_work(job_db.to_entity())
+        report = await track_history_import_work(job)
 
         # Imported under their name alone: nothing written out of the user's storage
         assert report.tracks_created == 4
@@ -112,8 +113,8 @@ class TestTrackHistoryImportWork:
         ],
         indirect=True,
     )
-    async def test__same_name__both_kept(self, job_db: JobModel) -> None:
-        report = await track_history_import_work(job_db.to_entity())
+    async def test__same_name__both_kept(self, job: Job) -> None:
+        report = await track_history_import_work(job)
 
         # Both files read, their plays saved once
         assert (report.items_read, report.plays_created) == (6, 2)
@@ -130,19 +131,19 @@ class TestTrackHistoryImportWork:
         zip_archive: bytes,
         async_session_db: AsyncSession,
         file_storage: LocalFileStorage,
-        job_db: JobModel,
+        job: Job,
     ) -> None:
         assert len(zip_archive) < 100 * 1024
 
         with pytest.raises(ArchiveTooLargeError):
-            await track_history_import_work(job_db.to_entity())
+            await track_history_import_work(job)
 
         assert await async_session_db.scalar(select(func.count()).select_from(TrackModel)) == 0
-        assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
+        assert await file_storage.list_keys(user_id=job.user_id, prefix="history") == []
 
     @pytest.mark.parametrize("zip_archive", [{"Spotify Account Data/Userdata.json": b"{}"}], indirect=True)
-    async def test__no_history_file__raised(self, file_storage: LocalFileStorage, job_db: JobModel) -> None:
+    async def test__no_history_file__raised(self, file_storage: LocalFileStorage, job: Job) -> None:
         with pytest.raises(StreamingHistoryFilesNotFoundError):
-            await track_history_import_work(job_db.to_entity())
+            await track_history_import_work(job)
 
-        assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
+        assert await file_storage.list_keys(user_id=job.user_id, prefix="history") == []

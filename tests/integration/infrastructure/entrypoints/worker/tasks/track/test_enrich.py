@@ -10,6 +10,7 @@ import pytest
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.inputs.enrich import EnrichTracksJobInput
+from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
@@ -32,14 +33,15 @@ BATCH_COST: Final[Decimal] = Decimal("0.000196")
 
 
 @pytest.fixture
-async def job_db(request: pytest.FixtureRequest, user: User) -> JobModel:
+async def job(request: pytest.FixtureRequest, user: User) -> Job:
     """The job, as the API records it."""
-    return await JobModelFactory.create_async(
+    job_db = await JobModelFactory.create_async(
         user_id=user.id,
         kind=JobKind.TRACK_ENRICH,
         input=EnrichTracksJobInput().model_dump(mode="json"),
         **getattr(request, "param", {}),
     )
+    return job_db.to_entity()
 
 
 @pytest.mark.wiremock("openrouter")
@@ -49,14 +51,14 @@ class TestTrackEnrichTask:
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
         user: User,
-        job_db: JobModel,
+        job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
         track_db = await TrackModelFactory.create_async(user_id=user.id)
 
-        track_enrich_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
+        track_enrich_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
 
-        job_db = await wait_for_job(job_db.id, JobStatus.DONE)
+        job_db = await wait_for_job(job.id, JobStatus.DONE)
         assert job_db.result == {"enriched_count": 1, "error_count": 0, "not_found_count": 0}
         await async_session_trans.refresh(track_db)
         assert track_db.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
@@ -70,7 +72,7 @@ class TestTrackEnrichTask:
         worker: CeleryWorker,
         async_session_trans: AsyncSession,
         user: User,
-        job_db: JobModel,
+        job: Job,
     ) -> None:
         # Three batches: the first two answered, the third answered too late, as the worker is killed while it waits
         for required_state, new_state, delay in [
@@ -90,7 +92,7 @@ class TestTrackEnrichTask:
             )
         await TrackModelFactory.create_batch_async(2 * EnrichTracksConfigInput().batch_size + 1, user_id=user.id)
 
-        track_enrich_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
+        track_enrich_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
         with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
             while await async_session_trans.scalar(select(func.sum(LLMUsageModel.calls))) != 2:
                 await anyio.sleep(0.2)
@@ -99,15 +101,15 @@ class TestTrackEnrichTask:
         # What the two batches cost outlives the process, which never reached the end of its run
         usage_db = (await async_session_trans.execute(select(LLMUsageModel))).scalar_one()
         assert (usage_db.calls, usage_db.cost) == (2, 2 * BATCH_COST)
-        await async_session_trans.refresh(job_db)
+        job_db = await async_session_trans.get_one(JobModel, job.id, populate_existing=True)
         assert job_db.status == JobStatus.RUNNING
 
 
 @pytest.mark.usefixtures("worker_wiring", "openrouter_settings_wiremock")
 @pytest.mark.wiremock("openrouter")
 class TestTrackEnrichWork:
-    @pytest.mark.parametrize("job_db", [{"status": JobStatus.RUNNING}], indirect=True)
-    async def test__redelivered__resumed(self, async_session_db: AsyncSession, user: User, job_db: JobModel) -> None:
+    @pytest.mark.parametrize("job", [{"status": JobStatus.RUNNING}], indirect=True)
+    async def test__redelivered__resumed(self, async_session_db: AsyncSession, user: User, job: Job) -> None:
         # Its first try died after enriching the first track: the job is left running
         done_db = await TrackModelFactory.create_async(
             user_id=user.id,
@@ -117,7 +119,7 @@ class TestTrackEnrichWork:
         )
         left_db = await TrackModelFactory.create_async(user_id=user.id)
 
-        report = await track_enrich_work(job_db.to_entity())
+        report = await track_enrich_work(job)
 
         assert report.enriched_count == 1
         await async_session_db.refresh(done_db)
