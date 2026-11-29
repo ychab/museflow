@@ -87,6 +87,7 @@ from museflow.infrastructure.config.settings.broker import broker_settings
 from museflow.infrastructure.config.settings.database import database_settings
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
 from museflow.infrastructure.entrypoints.worker.main import celery_app
@@ -604,6 +605,16 @@ def openrouter_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(openrouter_settings, "BASE_URL", HttpUrl(os.environ["WIREMOCK_OPENROUTER_BASE_URL"]))
     monkeypatch.setattr(openrouter_settings, "VERIFY_SSL", False)
     monkeypatch.setattr(OpenRouterClient.make_api_call.retry, "stop", stop_after_attempt(1))
+
+
+@pytest.fixture
+def spotify_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Points the Spotify client built by the wiring at WireMock, which serves a self-signed certificate."""
+    base_url = os.environ["WIREMOCK_SPOTIFY_BASE_URL"]
+    monkeypatch.setattr(spotify_settings, "BASE_URL", HttpUrl(base_url))
+    monkeypatch.setattr(spotify_settings, "TOKEN_ENDPOINT", HttpUrl(f"{base_url}/api/token"))
+    monkeypatch.setattr(spotify_settings, "VERIFY_SSL", False)
+    monkeypatch.setattr(SpotifyOAuthAdapter.make_api_call.retry, "stop", stop_after_attempt(1))
 
 
 # --- Security impl helper ---
