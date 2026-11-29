@@ -4,7 +4,6 @@ from dataclasses import field
 from http import HTTPStatus
 from typing import Final
 
-import httpx
 from fastapi import FastAPI
 from fastapi import Request
 from fastapi import status
@@ -22,6 +21,7 @@ from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
@@ -145,8 +145,9 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         status=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail="The provider is busy: try again later, nothing was changed",
     ),
-    # A provider still failing past its adapter's retries, which logs why
-    httpx.HTTPError: Problem(status=status.HTTP_502_BAD_GATEWAY, detail="The provider failed: nothing was changed"),
+    ProviderRequestError: Problem(
+        status=status.HTTP_502_BAD_GATEWAY, detail="The provider failed: nothing was changed"
+    ),
     JobNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Job not found"),
     JobAlreadyActiveError: Problem(
         status=status.HTTP_409_CONFLICT,

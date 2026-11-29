@@ -3,6 +3,8 @@ import logging
 from typing import Any
 from typing import Final
 
+import httpx
+
 from museflow.application.mappers.auth import to_auth_token_create_input
 from museflow.application.mappers.auth import to_auth_token_update_input
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -11,6 +13,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.mappers.auth import to_token_payload
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
@@ -79,6 +82,8 @@ class SpotifyOAuthSessionClient:
             ProviderAuthTokenNotFoundError: If the refresh token has expired or been revoked by
                 Spotify (`invalid_grant`). The stored token is discarded and the user must
                 reconnect via the OAuth sign-in flow.
+            ProviderRateLimitExceededError: If Spotify still rate limits the call past the retries.
+            ProviderRequestError: If Spotify still refuses or fails the call past the retries.
         """
         # Proactive refresh check: prevents unnecessary 401s if we already know it's expired
         if self.auth_token.is_expired(buffer_seconds=self.token_buffer_seconds):
@@ -112,9 +117,13 @@ class SpotifyOAuthSessionClient:
                 )
             except RateLimitRetry as e:
                 raise ProviderRateLimitExceededError("Spotify rate limit exceeded after max retries") from e
+            except httpx.HTTPError as e:
+                raise ProviderRequestError(f"Spotify {method} {endpoint} failed") from e
 
         except RateLimitRetry as e:
             raise ProviderRateLimitExceededError("Spotify rate limit exceeded after max retries") from e
+        except httpx.HTTPError as e:
+            raise ProviderRequestError(f"Spotify {method} {endpoint} failed") from e
 
         return response
 

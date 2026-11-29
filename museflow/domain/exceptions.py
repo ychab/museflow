@@ -54,6 +54,10 @@ class ProviderPageValidationError(Exception):
 class ProviderRateLimitExceededError(RateLimitExceededError): ...
 
 
+class ProviderRequestError(Exception):
+    """The provider still refuses or fails a call past its adapter's retries: the adapter logged why."""
+
+
 class ProviderNoActiveDeviceError(Exception): ...
 
 

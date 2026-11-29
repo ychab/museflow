@@ -542,9 +542,10 @@ flowchart TB
   comes from the settings, as for the CLI. No dry run: its outcome is a list of tracks, not a playlist.
 
 **Read and deleted without a job (#254).** `GET /playlists/{playlist_id}` answers it with its tracks, in its order.
-`DELETE /playlists/{playlist_id}` deletes it here; with `include_remote`, it removes it from the provider's library
-first, inside the request: one short call, not worth a job and its polling. The provider failing leaves it here
-(`502`, `503` when rate limiting).
+`DELETE /playlists/{playlist_id}` removes it from the provider's library first, inside the request: one short call,
+not worth a job and its polling. A user deleting a playlist expects it gone everywhere; `include_remote=false` keeps
+it on the provider, the way out when the provider is disconnected. The provider failing leaves it here (`502`, `503`
+when rate limiting).
 
 - **Accepted risk: kept here, gone from the provider.** A request dying between the removal on the provider and the
   delete here keeps the row. The client got an error and sends the request again: the provider ignores a playlist
@@ -577,7 +578,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 | `409` | A conflict with the current state: a job of this kind already running |
 | `429` | A rate limit (#264), with `Retry-After` |
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |
-| `502` / `503` | A provider called inside the request failed past its retries, or rate limits it: nothing was changed |
+| `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed |
 
 ### Pagination: offset, then cursor where a collection grows
 
