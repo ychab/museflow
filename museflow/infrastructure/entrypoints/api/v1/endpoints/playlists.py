@@ -164,27 +164,30 @@ async def view_playlist(
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
-            "description": "With `include_remote`: the provider is not connected",
+            "description": "Unless `include_remote` is false: the provider is not connected",
         },
         status.HTTP_502_BAD_GATEWAY: {
             "model": ProblemDetails,
-            "description": "With `include_remote`: the provider failed, the playlist is kept",
+            "description": "Unless `include_remote` is false: the provider failed, the playlist is kept",
         },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ProblemDetails,
-            "description": "With `include_remote`: the provider is rate limiting, the playlist is kept",
+            "description": "Unless `include_remote` is false: the provider is rate limiting, the playlist is kept",
         },
     },
 )
 async def remove_playlist(
     *,
     playlist_id: uuid.UUID,
-    include_remote: Annotated[bool, Query(description="Remove it from the provider's library too")] = False,
+    include_remote: Annotated[
+        bool,
+        Query(description="Remove it from the provider's library too; false keeps it there, as when disconnected"),
+    ] = True,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
     wiring: Annotated[Wiring, Depends(get_wiring)],
 ) -> None:
-    """Deletes a playlist, from MuseFlow only, or from the provider's library too: sent again after an error, it
+    """Deletes a playlist, from the provider's library too unless told otherwise: sent again after an error, it
     finishes the deletion.
     """
     use_case = DeletePlaylistUseCase(user_id=current_user.id, uow=uow)

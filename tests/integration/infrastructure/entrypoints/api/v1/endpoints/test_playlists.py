@@ -323,7 +323,7 @@ class TestPlaylistDelete:
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    async def test__nominal(
+    async def test__local_only(
         self,
         async_session_db: AsyncSession,
         user: User,
@@ -332,14 +332,17 @@ class TestPlaylistDelete:
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
 
-        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)))
+        response = await async_client.delete(
+            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
+            params={"include_remote": False},
+        )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert await async_session_db.scalar(select(PlaylistModel)) is None
 
     @pytest.mark.wiremock("spotify")
     @pytest.mark.usefixtures("spotify_settings_wiremock")
-    async def test__include_remote(
+    async def test__nominal(
         self,
         async_session_db: AsyncSession,
         user: User,
@@ -349,10 +352,7 @@ class TestPlaylistDelete:
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
 
-        response = await async_client.delete(
-            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
-            params={"include_remote": True},
-        )
+        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)))
 
         # Answered only once WireMock matched the removal from the library: anything else fails as a 502
         assert response.status_code == status.HTTP_204_NO_CONTENT
@@ -360,7 +360,7 @@ class TestPlaylistDelete:
 
     @pytest.mark.wiremock("spotify")
     @pytest.mark.usefixtures("spotify_settings_wiremock")
-    async def test__include_remote__provider_failed__kept(
+    async def test__provider_failed__kept(
         self,
         spotify_wiremock: WireMockContext,
         async_session_db: AsyncSession,
@@ -371,22 +371,19 @@ class TestPlaylistDelete:
     ) -> None:
         spotify_wiremock.create_mapping(
             method="DELETE",
-            url_path="/me/library/items",
+            url_path="/me/library",
             status=403,
             json_body={"error": {"status": 403, "message": "Insufficient client scope"}},
         )
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
 
-        response = await async_client.delete(
-            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
-            params={"include_remote": True},
-        )
+        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)))
 
         assert response.status_code == status.HTTP_502_BAD_GATEWAY
         assert response.json()["detail"] == "The provider failed: nothing was changed"
         assert await async_session_db.scalar(select(PlaylistModel)) is not None
 
-    async def test__include_remote__provider_not_connected(
+    async def test__provider_not_connected(
         self,
         user: User,
         access_token: str,
@@ -394,10 +391,7 @@ class TestPlaylistDelete:
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
 
-        response = await async_client.delete(
-            app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)),
-            params={"include_remote": True},
-        )
+        response = await async_client.delete(app.url_path_for("playlist_delete", playlist_id=str(playlist_db.id)))
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["detail"] == "The provider is not connected: connect it first"

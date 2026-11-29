@@ -164,8 +164,8 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
     async def delete_playlist(self, provider_playlist_id: str) -> None:
         await self._execute_request(
             method="DELETE",
-            endpoint="/me/library/items",
-            json_data={"ids": [provider_playlist_id], "type": "playlist"},
+            endpoint="/me/library",
+            params={"uris": f"spotify:playlist:{provider_playlist_id}"},
         )
 
     async def play_track(self, track_provider_id: str) -> None:

@@ -232,7 +232,8 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             )
             raise e
 
-        if response.status_code == codes.NO_CONTENT:
+        # Some writes answer 200 with an empty body (DELETE /me/library), not a 204
+        if response.status_code == codes.NO_CONTENT or not response.content:
             return {}
 
         return cast(dict[str, Any], response.json())
