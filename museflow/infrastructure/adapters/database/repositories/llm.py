@@ -13,6 +13,7 @@ from typing import Final
 from sqlalchemy import Row
 from sqlalchemy import Select
 from sqlalchemy import SQLColumnExpression
+from sqlalchemy import delete
 from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
@@ -23,11 +24,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from museflow.application.outputs.llm import LLMUsageGroup
 from museflow.application.outputs.llm import LLMUsageSummary
 from museflow.application.outputs.llm import LLMUsageTotals
+from museflow.application.ports.repositories.llm import LLMBudgetRepository
 from museflow.application.ports.repositories.llm import LLMUsageRepository
+from museflow.domain.entities.llm import LLMBudget
 from museflow.domain.entities.llm import LLMUsageRecord
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import LLMUsageGroupBy
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models.llm import LLMBudgetModel
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
 
@@ -94,6 +99,13 @@ class LLMUsageSQLRepository(LLMUsageRepository):
             .values(playlist_id=playlist_id)
         )
         await self.session.execute(stmt)
+
+    async def sum_cost(self, user_id: uuid.UUID, since: datetime) -> Decimal:
+        stmt = select(func.coalesce(func.sum(LLMUsageModel.cost), 0)).where(
+            LLMUsageModel.user_id == user_id,
+            LLMUsageModel.created_at >= since,
+        )
+        return Decimal((await self.session.execute(stmt)).scalar_one())
 
     async def summarize(
         self,
@@ -224,6 +236,46 @@ class LLMUsageSQLRepository(LLMUsageRepository):
             cost=Decimal(row.cost),
             duration=row.duration,
         )
+
+
+class LLMBudgetSQLRepository(LLMBudgetRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get_list(self, user_id: uuid.UUID) -> list[LLMBudget]:
+        stmt = select(LLMBudgetModel).where(LLMBudgetModel.user_id == user_id).order_by(LLMBudgetModel.period)
+        return [row.to_entity() for row in (await self.session.execute(stmt)).scalars()]
+
+    async def upsert(self, budget: LLMBudget) -> LLMBudget:
+        budget_db = LLMBudgetModel.from_entity(budget)
+
+        insert_stmt = pg_insert(LLMBudgetModel).values(
+            id=budget_db.id,
+            user_id=budget_db.user_id,
+            period=budget_db.period,
+            amount=budget_db.amount,
+        )
+        # A row of the period already loaded in the session would come back with its old amount without
+        # `populate_existing`.
+        upsert_stmt = (
+            insert_stmt.on_conflict_do_update(
+                index_elements=["user_id", "period"],
+                set_={"amount": insert_stmt.excluded.amount, "updated_at": func.now()},
+            )
+            .returning(LLMBudgetModel)
+            .execution_options(populate_existing=True)
+        )
+
+        row: LLMBudgetModel = (await self.session.execute(upsert_stmt)).scalar_one()
+        return row.to_entity()
+
+    async def delete(self, user_id: uuid.UUID, period: LLMBudgetPeriod) -> bool:
+        stmt = (
+            delete(LLMBudgetModel)
+            .where(LLMBudgetModel.user_id == user_id, LLMBudgetModel.period == period)
+            .returning(LLMBudgetModel.id)
+        )
+        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
 
 
 @dataclass(frozen=True, kw_only=True)

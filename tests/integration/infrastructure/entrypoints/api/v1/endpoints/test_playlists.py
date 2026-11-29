@@ -1,4 +1,8 @@
 import uuid
+from datetime import UTC
+from datetime import datetime
+from decimal import Decimal
+from email.utils import format_datetime
 
 from fastapi import status
 from httpx import AsyncClient
@@ -11,12 +15,15 @@ import pytest
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TasteProfileStatus
+from museflow.domain.utils.dates import get_period_bounds
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.main import app
 
+from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
@@ -199,6 +206,22 @@ class TestPlaylistDiscoveryCreate:
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["detail"] == "This taste profile is still building: wait for its build to finish"
 
+    async def test__llm_budget_exceeded(
+        self, url: str, user: User, access_token: str, async_client: AsyncClient
+    ) -> None:
+        # A budget of 0 forbids any paid job.
+        await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
+        _, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, datetime.now(UTC))
+
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert response.headers["Retry-After"] == format_datetime(week_end, usegmt=True)
+        assert (
+            response.json()["detail"]
+            == "The LLM quota of the period is used up: try again after the date in Retry-After"
+        )
+
 
 class TestPlaylistExplorationCreate:
     async def test__nominal(
@@ -221,6 +244,20 @@ class TestPlaylistExplorationCreate:
             "title": None,
             "playlist_limit": 10,
         }
+
+    async def test__llm_budget_exceeded(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        # A budget of 0 forbids any paid job.
+        await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
+        _, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, datetime.now(UTC))
+
+        response = await async_client.post(app.url_path_for("playlist_exploration_create"), json={})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert response.headers["Retry-After"] == format_datetime(week_end, usegmt=True)
+        assert (
+            response.json()["detail"]
+            == "The LLM quota of the period is used up: try again after the date in Retry-After"
+        )
 
 
 class TestPlaylistHistoryCreate:
@@ -285,6 +322,21 @@ class TestPlaylistHistoryCreate:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert message in response.json()["errors"][0]["msg"]
+
+    async def test__llm_budget_exceeded__free(
+        self,
+        url: str,
+        user: User,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        # No LLM call: the budget does not apply.
+        await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
+
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
 
 
 class TestPlaylistGet:

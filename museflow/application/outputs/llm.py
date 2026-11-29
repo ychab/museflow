@@ -1,6 +1,9 @@
 from dataclasses import dataclass
+from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
+
+from museflow.domain.enums import LLMBudgetPeriod
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,3 +36,14 @@ class LLMUsageSummary:
 
     groups: list[LLMUsageGroup]
     total: LLMUsageTotals
+
+
+@dataclass(frozen=True, kw_only=True)
+class LLMBudgetStatus:
+    """Where a user stands against the LLM budget of the current period."""
+
+    period: LLMBudgetPeriod
+    amount: Decimal
+    is_default: bool  # the default of the settings, the user having no budget of their own for the period
+    spent: Decimal
+    resets_at: datetime  # the start of the next period

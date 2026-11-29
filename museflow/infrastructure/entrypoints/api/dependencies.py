@@ -27,6 +27,8 @@ from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
+from museflow.domain.types import LLMBudgetAmounts
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
@@ -72,6 +74,10 @@ def get_file_storage(wiring: Annotated[Wiring, Depends(get_wiring)]) -> FileStor
 
 def get_archive_reader(wiring: Annotated[Wiring, Depends(get_wiring)]) -> ArchivePort:
     return wiring.build_archive_reader()
+
+
+def get_default_llm_budgets() -> LLMBudgetAmounts:
+    return app_settings.LLM_BUDGETS
 
 
 def get_page_params(
@@ -160,4 +166,5 @@ ProviderOAuthDep = Annotated[ProviderOAuthPort, Depends(get_provider_oauth)]
 FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
 PageParamsDep = Annotated[PageParams, Depends(get_page_params)]
+DefaultLLMBudgetsDep = Annotated[LLMBudgetAmounts, Depends(get_default_llm_budgets)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]

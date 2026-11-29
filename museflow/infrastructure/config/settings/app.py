@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 from typing import Literal
@@ -11,6 +12,7 @@ from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
 from museflow import BASE_DIR
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.types import LogHandler
 from museflow.infrastructure.types import LogLevel
 
@@ -81,6 +83,12 @@ class AppSettings(BaseSettings):
     WORKER_TASK_MAX_RETRIES: int = Field(default=5, ge=0)
     WORKER_TASK_RETRY_BACKOFF_MAX_SECONDS: int = Field(default=600, ge=1)
 
+    # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs; a period left
+    # out has no cap. A user's own budgets (`llm budget set`) take precedence. JSON: {"day": 0.5, "week": 2}
+    LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
+        default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
+    )
+
     TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS: float = 0.0
     # How long a build holds its profile without saving a checkpoint; longer than its slowest period.
     TASTE_PROFILE_BUILD_LEASE_MINUTES: int = Field(default=15, ge=1)
@@ -128,6 +136,7 @@ class AppSettings(BaseSettings):
     BACKEND_CORS_ALLOW_CREDENTIALS: bool = False
     BACKEND_CORS_EXPOSE_HEADERS: list[str] = [
         "Content-Disposition",
+        "Retry-After",
         "X-Total-Count",
         "X-Response-Time",
     ]

@@ -1,6 +1,8 @@
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from decimal import Decimal
+from email.utils import format_datetime
 
 from fastapi import status
 from httpx import AsyncClient
@@ -9,9 +11,12 @@ import pytest
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import TasteProfileStatus
+from museflow.domain.utils.dates import get_period_bounds
 from museflow.infrastructure.entrypoints.api.main import app
 
+from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 
@@ -36,6 +41,22 @@ class TestTasteProfileBuild:
         assert response_data["status"] == JobStatus.PENDING
         assert response_data["input"] == {"name": "soirees-d-hiver", "title": "Soirées d'hiver", "rated_only": True}
         assert response_data["result"] is None
+
+    async def test__llm_budget_exceeded(
+        self, url: str, user: User, access_token: str, async_client: AsyncClient
+    ) -> None:
+        # A budget of 0 forbids any paid job.
+        await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
+        _, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, datetime.now(UTC))
+
+        response = await async_client.post(url, json={"title": "Winter"})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert response.headers["Retry-After"] == format_datetime(week_end, usegmt=True)
+        assert (
+            response.json()["detail"]
+            == "The LLM quota of the period is used up: try again after the date in Retry-After"
+        )
 
     async def test__title__no_slug(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.post(url, json={"title": "!!!"})

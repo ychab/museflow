@@ -91,6 +91,12 @@ class LLMOperation(StrEnum):
     EXPLORE = "explore"  # `playlist explore`: advisor calls
 
 
+class LLMBudgetPeriod(StrEnum):
+    # A calendar period over which a user's LLM spend is capped, in UTC
+    DAY = "day"  # from 00:00
+    WEEK = "week"  # the ISO week, from Monday 00:00
+
+
 class ProgressStep(StrEnum):
     # A step of a long-running flow, announced to the progress display before it runs
     DISCOVERY_ARTISTS = "discovery_artists"  # the advisor suggests artists for the request

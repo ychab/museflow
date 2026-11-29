@@ -16,7 +16,7 @@ class TestQueueTrackEnrichment:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort) -> None:
         job_in = EnrichTracksJobInput(fields=frozenset({EnrichField.MOOD, EnrichField.GENRE}))
 
-        job = await queue_track_enrichment(user=user, job_in=job_in, uow=uow)
+        job = await queue_track_enrichment(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert job.kind == JobKind.TRACK_ENRICH
         assert job.status == JobStatus.PENDING
@@ -33,12 +33,12 @@ class TestQueueTrackEnrichment:
         )
 
         with pytest.raises(JobAlreadyActiveError):
-            await queue_track_enrichment(user=user, job_in=EnrichTracksJobInput(), uow=uow)
+            await queue_track_enrichment(user=user, job_in=EnrichTracksJobInput(), default_budgets={}, uow=uow)
 
     async def test__other_kind_active(self, user: User, uow: UnitOfWorkPort) -> None:
         # One job of each kind at a time: an import running does not hold the enrichment back
         await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
 
-        job = await queue_track_enrichment(user=user, job_in=EnrichTracksJobInput(), uow=uow)
+        job = await queue_track_enrichment(user=user, job_in=EnrichTracksJobInput(), default_budgets={}, uow=uow)
 
         assert job.input == {"fields": ["genre", "locale", "mood"]}

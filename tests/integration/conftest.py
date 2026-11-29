@@ -37,6 +37,7 @@ from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
+from museflow.application.ports.repositories.llm import LLMBudgetRepository
 from museflow.application.ports.repositories.llm import LLMUsageRepository
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.application.ports.repositories.taste import TasteProfileRepository
@@ -62,6 +63,7 @@ from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderStateSQLRepository
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderTokenSQLRepository
 from museflow.infrastructure.adapters.database.repositories.blacklist import BlacklistSQLRepository
+from museflow.infrastructure.adapters.database.repositories.llm import LLMBudgetSQLRepository
 from museflow.infrastructure.adapters.database.repositories.llm import LLMUsageSQLRepository
 from museflow.infrastructure.adapters.database.repositories.playlist import PlaylistSQLRepository
 from museflow.infrastructure.adapters.database.repositories.taste import TasteProfileSQLRepository
@@ -326,6 +328,11 @@ def playlist_repository(async_session_db: AsyncSession) -> PlaylistRepository:
 @pytest.fixture
 def llm_usage_repository(async_session_db: AsyncSession) -> LLMUsageRepository:
     return LLMUsageSQLRepository(async_session_db)
+
+
+@pytest.fixture
+def llm_budget_repository(async_session_db: AsyncSession) -> LLMBudgetRepository:
+    return LLMBudgetSQLRepository(async_session_db)
 
 
 @pytest.fixture

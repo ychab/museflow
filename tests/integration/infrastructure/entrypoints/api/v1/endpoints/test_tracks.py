@@ -1,3 +1,8 @@
+from datetime import UTC
+from datetime import datetime
+from decimal import Decimal
+from email.utils import format_datetime
+
 from fastapi import status
 from httpx import AsyncClient
 
@@ -7,11 +12,14 @@ from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import LLMBudgetPeriod
+from museflow.domain.utils.dates import get_period_bounds
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.job import JobModelFactory
+from tests.integration.factories.models.llm import LLMUsageModelFactory
 
 
 class TestTrackStreamingHistoryImport:
@@ -176,6 +184,30 @@ class TestTrackEnrich:
         response = await async_client.post(url, json={"fields": fields})
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    async def test__llm_budget_exceeded(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        # The default budget of the week: $2.
+        await LLMUsageModelFactory.create_async(user_id=user.id, cost=Decimal("2.0625"))
+        _, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, datetime.now(UTC))
+
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert response.headers["Retry-After"] == format_datetime(week_end, usegmt=True)
+        assert (
+            response.json()["detail"]
+            == "The LLM quota of the period is used up: try again after the date in Retry-After"
+        )
+        assert "2.0625" not in response.text
+
+        response = await async_client.get(app.url_path_for("job_list"))
+        assert response.json()["items"] == []
 
     async def test__already_active(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
         await JobModelFactory.create_async(

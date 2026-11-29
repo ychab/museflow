@@ -1,5 +1,7 @@
 import re
 from datetime import date
+from decimal import Decimal
+from decimal import InvalidOperation
 from typing import Annotated
 from typing import Final
 from typing import get_args
@@ -46,6 +48,18 @@ def parse_date(value: str) -> date:
         return date.fromisoformat(value)
     except ValueError as e:
         raise typer.BadParameter(f"Date must be in YYYY-MM-DD format, got '{value}'") from e
+
+
+def parse_amount(value: str) -> Decimal:
+    try:
+        amount = Decimal(value)
+    except InvalidOperation as e:
+        raise typer.BadParameter(f"Amount must be a number, got '{value}'") from e
+
+    if not amount.is_finite() or amount < 0:
+        raise typer.BadParameter(f"Amount must be 0 or more, got '{value}'")
+
+    return amount
 
 
 def parse_locale(value: str) -> LocaleCode:
