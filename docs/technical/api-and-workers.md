@@ -420,6 +420,8 @@ over 1 MB is refused (`413`, a problem details body as the API's), over the arch
 clients, and receives a body whole before passing it on, so that a slow upload holds no API worker. The API trusts it
 with the size of a body, and reads an upload whole: it is never reached without the proxy. The archive cap is
 `MUSEFLOW_HISTORY_UPLOAD_ARCHIVE_MAX_SIZE_MB` in `docker-compose.yml`.
+It looks up the app's address through Docker's DNS again every few seconds: a recreated app container gets a new
+address, which a proxy resolving it once at startup would keep calling, answering `502` until it restarts.
 
 ## A paid job resumes from its data
 
