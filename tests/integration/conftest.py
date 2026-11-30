@@ -742,7 +742,7 @@ def spotify_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def get_access_token_manager() -> AccessTokenManagerPort:
-    return JwtAccessTokenManager()
+    return JwtAccessTokenManager(key=app_settings.JWT_SIGNING_KEY)
 
 
 def get_state_token_generator() -> StateTokenGeneratorPort:

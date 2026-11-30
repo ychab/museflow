@@ -37,8 +37,12 @@ class AppSettings(BaseSettings):
 
     LOCALE: str = Field(default="en-US", pattern=r"^[a-z]{2}-[A-Z]{2}$")
 
-    # The JWT access tokens of the API. The key signs them: whoever holds it can sign in as any user
+    # The JWT access tokens of the API. The key signs them: whoever holds it can sign in as any user. To rotate it,
+    # move it to the fallbacks, set a new one, then drop the fallback once JWT_EXPIRE_MINUTES have passed: see
+    # docs/technical/api-authentication.md
     JWT_SIGNING_KEY: SecretStr = Field(..., min_length=32)
+    # Former keys, which still verify the tokens they signed until these expire
+    JWT_SIGNING_KEY_FALLBACKS: list[Annotated[SecretStr, Field(min_length=32)]] = Field(default_factory=list)
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 30
 
