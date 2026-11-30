@@ -20,6 +20,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import get_session_fac
 from museflow.infrastructure.entrypoints.api.errors import PROBLEMS
 from museflow.infrastructure.entrypoints.api.errors import ProblemDetailsHandler
 from museflow.infrastructure.entrypoints.api.schemas import HealthCheckResponse
+from museflow.infrastructure.entrypoints.api.v1.endpoints.blacklist import router as blacklist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import router as job_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.playlists import router as playlist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.provider import router as provider_router
@@ -73,6 +74,7 @@ api_v1_router.include_router(playlist_router, prefix="/playlists", tags=["playli
 api_v1_router.include_router(job_router, prefix="/jobs", tags=["jobs"])
 api_v1_router.include_router(track_router, prefix="/tracks", tags=["tracks"])
 api_v1_router.include_router(rating_router, prefix="/tracks", tags=["track ratings"])
+api_v1_router.include_router(blacklist_router, prefix="/blacklist", tags=["blacklist"])
 api_v1_router.include_router(taste_profile_router, prefix="/taste-profiles", tags=["taste profiles"])
 api_v1_router.include_router(provider_router, prefix="/{provider}", tags=["provider"])
 

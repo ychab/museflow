@@ -28,3 +28,29 @@ class BlacklistRepository(ABC):
 
     @abstractmethod
     async def get(self, user_id: uuid.UUID) -> UserBlacklist: ...
+
+    @abstractmethod
+    async def get_artists(
+        self,
+        user_id: uuid.UUID,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[BlacklistedArtist]:
+        """The user's blacklisted artists, the newest first."""
+        ...
+
+    @abstractmethod
+    async def count_artists(self, user_id: uuid.UUID) -> int: ...
+
+    @abstractmethod
+    async def get_tracks(
+        self,
+        user_id: uuid.UUID,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[BlacklistedTrack]:
+        """The user's blacklisted tracks, the newest first."""
+        ...
+
+    @abstractmethod
+    async def count_tracks(self, user_id: uuid.UUID) -> int: ...

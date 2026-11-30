@@ -1,6 +1,7 @@
 import uuid
 
 from sqlalchemy import delete
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,3 +90,49 @@ class BlacklistSQLRepository(BlacklistRepository):
             artists=[row.to_entity() for row in artists_result.scalars().all()],
             tracks=[row.to_entity() for row in tracks_result.scalars().all()],
         )
+
+    async def get_artists(
+        self,
+        user_id: uuid.UUID,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[BlacklistedArtist]:
+        stmt = (
+            select(BlacklistedArtistModel)
+            .where(BlacklistedArtistModel.user_id == user_id)
+            # The ID breaks the ties: pages stay stable between two calls
+            .order_by(BlacklistedArtistModel.created_at.desc(), BlacklistedArtistModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+
+        result = await self.session.execute(stmt)
+        return [row.to_entity() for row in result.scalars()]
+
+    async def count_artists(self, user_id: uuid.UUID) -> int:
+        stmt = (
+            select(func.count()).select_from(BlacklistedArtistModel).where(BlacklistedArtistModel.user_id == user_id)
+        )
+        return (await self.session.execute(stmt)).scalar_one()
+
+    async def get_tracks(
+        self,
+        user_id: uuid.UUID,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[BlacklistedTrack]:
+        stmt = (
+            select(BlacklistedTrackModel)
+            .where(BlacklistedTrackModel.user_id == user_id)
+            # The ID breaks the ties: pages stay stable between two calls
+            .order_by(BlacklistedTrackModel.created_at.desc(), BlacklistedTrackModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+
+        result = await self.session.execute(stmt)
+        return [row.to_entity() for row in result.scalars()]
+
+    async def count_tracks(self, user_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(BlacklistedTrackModel).where(BlacklistedTrackModel.user_id == user_id)
+        return (await self.session.execute(stmt)).scalar_one()
