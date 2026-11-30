@@ -10,7 +10,6 @@ from redis.exceptions import RedisError
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.rate_limit import RateLimit
-from museflow.infrastructure.config.settings.redis import redis_settings
 
 # GCRA (generic cell rate algorithm). The key holds one date, in microseconds: when its queue of hits will be empty
 # (the theoretical arrival time). A hit adds one interval to it, and is allowed while the new date stays within
@@ -36,22 +35,6 @@ if ARGV[3] == '1' then
 end
 return -1
 """
-
-
-def create_redis_client_from_settings() -> Redis:
-    """Builds the Redis client of a process: it connects on its first command, and is closed (`aclose`) on shutdown.
-
-    Raises:
-        RuntimeError: If the Redis settings are missing.
-    """
-    if redis_settings.URL is None:
-        raise RuntimeError("Did you forget to export REDIS_ env vars?")
-
-    return Redis.from_url(
-        redis_settings.URL.get_secret_value(),
-        socket_timeout=redis_settings.SOCKET_TIMEOUT_SECONDS,
-        socket_connect_timeout=redis_settings.SOCKET_TIMEOUT_SECONDS,
-    )
 
 
 class RedisRateLimiter(RateLimiterPort):

@@ -1,7 +1,7 @@
 import pytest
 
-from museflow.infrastructure.adapters.database.session import create_engine_from_settings
 from museflow.infrastructure.config.settings.database import database_settings
+from museflow.infrastructure.resources.postgresql import create_engine_from_settings
 
 
 class TestCreateEngineFromSettings:

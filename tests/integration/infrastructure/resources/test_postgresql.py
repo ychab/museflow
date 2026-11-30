@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 import pytest
 
 from museflow.application.ports.security import TokenCipherPort
-from museflow.infrastructure.adapters.database.session import create_engine
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.config.settings.database import database_settings
+from museflow.infrastructure.resources.postgresql import create_engine
 
 
 class TestCreateEngine:

@@ -49,10 +49,11 @@ museflow/
 │                    # archive)
 └── infrastructure/  # Implements ports
     ├── adapters/    # database (models, repositories, unit of work), providers, advisors, enrichers, profilers, progress,
-    │                # storage, archive, queue
+    │                # storage, archive, queue, rate limiter
     ├── config/settings/
     ├── entrypoints/ # api (FastAPI), cli (Typer), worker (Celery, and the relay publishing the jobs), wiring.py (the
     │                # adapters, built for all of them)
+    ├── resources/   # the clients of the process, one module per server: postgresql (engine, session factory), redis
     └── utils/       # pure helpers shared by adapters and entrypoints (formatting)
 ```
 
@@ -115,7 +116,9 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   through its own `get_wiring` (a FastAPI dependency, `cli/dependencies.py`). Its methods are `build_*`
   (`wiring.build_provider_library(...)`): a new instance the caller owns, an async context manager when the adapter
   holds a client, apart from a CRUD `create` and from the `get_*` that hand over what the entrypoint already holds.
-  A resource of the process (a pool, a client) goes in `open()` and the constructor, never in a `build_*` signature.
+  A resource of the process (a pool, a client) goes in `open()` and the constructor, never in a `build_*` signature;
+  its factory lives in `infrastructure/resources/`, which imports no adapter nor entrypoint (import-linter): the
+  adapters get the client, they never build it.
   The wiring imports no entrypoint nor framework (import-linter).
 - **Models** (canonical: `database/models/track.py`):
   - A schema change never adds a migration while in development: follow `migrations/AGENTS.md`.
