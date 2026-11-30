@@ -9,8 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
 from museflow.domain.entities.blacklist import BlacklistedArtist
 from museflow.domain.entities.blacklist import BlacklistedTrack
-from museflow.domain.utils.text import generate_fingerprint
-from museflow.domain.utils.text import normalize_text
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.infrastructure.adapters.database.models.blacklist import BlacklistedArtistModel
 from museflow.infrastructure.adapters.database.models.blacklist import BlacklistedTrackModel
@@ -21,11 +19,14 @@ class BlacklistSQLRepository(BlacklistRepository):
         self.session = session
 
     async def add_artist(self, user_id: uuid.UUID, artist_name: str) -> BlacklistedArtist:
+        # Built first, so that its rules refuse a bad name before any write, and the fingerprint is the entity's
+        artist = BlacklistedArtist(id=uuid.uuid4(), user_id=user_id, artist_name=artist_name)
+
         insert_stmt = pg_insert(BlacklistedArtistModel).values(
-            id=uuid.uuid4(),
-            user_id=user_id,
-            artist_name=artist_name,
-            fingerprint=normalize_text(artist_name),
+            id=artist.id,
+            user_id=artist.user_id,
+            artist_name=artist.artist_name,
+            fingerprint=artist.fingerprint,
         )
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=["user_id", "fingerprint"],
@@ -37,12 +38,15 @@ class BlacklistSQLRepository(BlacklistRepository):
         return row.to_entity()
 
     async def add_track(self, user_id: uuid.UUID, name: str, artist_name: str) -> BlacklistedTrack:
+        # Built first, so that its rules refuse a bad name before any write, and the fingerprint is the entity's
+        track = BlacklistedTrack(id=uuid.uuid4(), user_id=user_id, name=name, artist_name=artist_name)
+
         insert_stmt = pg_insert(BlacklistedTrackModel).values(
-            id=uuid.uuid4(),
-            user_id=user_id,
-            name=name,
-            artist_name=artist_name,
-            fingerprint=generate_fingerprint(name, [artist_name]),
+            id=track.id,
+            user_id=track.user_id,
+            name=track.name,
+            artist_name=track.artist_name,
+            fingerprint=track.fingerprint,
         )
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=["user_id", "fingerprint"],
