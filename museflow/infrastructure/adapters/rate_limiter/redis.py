@@ -1,4 +1,5 @@
 import hashlib
+import logging
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -8,8 +9,11 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from museflow.application.ports.rate_limiter import RateLimiterPort
+from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.rate_limit import RateLimit
+
+logger = logging.getLogger(__name__)
 
 # GCRA (generic cell rate algorithm). The key holds one date, in microseconds: when its queue of hits will be empty
 # (the theoretical arrival time). A hit adds one interval to it, and is allowed while the new date stays within
@@ -48,19 +52,21 @@ class RedisRateLimiter(RateLimiterPort):
         self._script = client.register_script(_GCRA_SCRIPT)
         self._key_prefix = key_prefix
 
-    async def peek(self, scope: str, subject: str, limit: RateLimit) -> datetime | None:
+    async def peek(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
         return await self._run(scope, subject, limit, consume=False)
 
-    async def hit(self, scope: str, subject: str, limit: RateLimit) -> datetime | None:
+    async def hit(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
         return await self._run(scope, subject, limit, consume=True)
 
-    async def _run(self, scope: str, subject: str, limit: RateLimit, consume: bool) -> datetime | None:
+    async def _run(self, scope: RateLimitScope, subject: str, limit: RateLimit, consume: bool) -> datetime | None:
         key = f"{self._key_prefix}:{scope}:{hashlib.sha256(subject.encode()).hexdigest()}"
         args = [self._to_microseconds(limit.interval), self._to_microseconds(limit.period), int(consume)]
 
         try:
             allowed_at = await self._script(keys=[key], args=args)
         except RedisError as e:
+            # The callers refuse or wait without a word: the cause of the outage is told here
+            logger.warning(f"The rate limiter cannot reach Redis for the scope {scope}", exc_info=True)
             raise RateLimiterUnavailableError(f"The rate limiter cannot answer for the scope {scope}") from e
 
         if allowed_at < 0:
