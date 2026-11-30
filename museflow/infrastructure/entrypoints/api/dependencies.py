@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 import uuid
 from collections.abc import AsyncGenerator
@@ -20,6 +21,7 @@ import jwt
 
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -27,7 +29,10 @@ from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import RateLimitScope
+from museflow.domain.exceptions import TooManyAttemptsError
 from museflow.domain.types import LLMBudgetAmounts
+from museflow.domain.types import RateLimits
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
@@ -78,6 +83,62 @@ def get_archive_reader(wiring: Annotated[Wiring, Depends(get_wiring)]) -> Archiv
 
 def get_default_llm_budgets() -> LLMBudgetAmounts:
     return app_settings.LLM_BUDGETS
+
+
+def get_rate_limiter(wiring: Annotated[Wiring, Depends(get_wiring)]) -> RateLimiterPort:
+    return wiring.build_rate_limiter()
+
+
+def get_auth_rate_limits() -> RateLimits:
+    return {
+        RateLimitScope.LOGIN_EMAIL: app_settings.RATE_LIMIT_LOGIN_EMAIL,
+        RateLimitScope.LOGIN_IP: app_settings.RATE_LIMIT_LOGIN_IP,
+        RateLimitScope.REGISTER_IP: app_settings.RATE_LIMIT_REGISTER_IP,
+    }
+
+
+def get_client_ip(request: Request) -> str:
+    """The address of the client, as the rate limits count it.
+
+    uvicorn reads it from the `X-Forwarded-For` the proxy sets. An IPv6 address counts by its /64 network: a provider
+    hands a whole /64 to each subscriber, who could take a new address, so a new budget, for every attempt.
+    """
+    # No client: a transport that gives no address. They share one budget, rather than none.
+    host = request.client.host if request.client else "unknown"
+
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.IPv6Network((address, 64), strict=False))
+    return str(address)
+
+
+async def check_registration_rate_limit(
+    client_ip: Annotated[str, Depends(get_client_ip)],
+    limits: Annotated[RateLimits, Depends(get_auth_rate_limits)],
+    rate_limiter: Annotated[RateLimiterPort, Depends(get_rate_limiter)],
+) -> None:
+    """Counts every registration of the address, refused ones included: a `409` tells whether an email has an account.
+
+    A guard of the route rather than a step of `create_user`: the CLI creates users too, with no address to count.
+
+    Raises:
+        TooManyAttemptsError: If the address registered too often lately.
+        RateLimiterUnavailableError: If the rate limiter cannot answer: the registration is refused rather than
+            unlimited.
+    """
+    scope = RateLimitScope.REGISTER_IP
+    retry_at = await rate_limiter.hit(scope, client_ip, limits[scope])
+
+    if retry_at is not None:
+        # Not the address: a log never holds it in clear
+        logger.warning(f"Registration refused by its rate limit until {retry_at.isoformat()}")
+        raise TooManyAttemptsError("Too many registrations", retry_at=retry_at)
 
 
 def get_page_params(
@@ -167,4 +228,7 @@ FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
 PageParamsDep = Annotated[PageParams, Depends(get_page_params)]
 DefaultLLMBudgetsDep = Annotated[LLMBudgetAmounts, Depends(get_default_llm_budgets)]
+RateLimiterDep = Annotated[RateLimiterPort, Depends(get_rate_limiter)]
+AuthRateLimitsDep = Annotated[RateLimits, Depends(get_auth_rate_limits)]
+ClientIpDep = Annotated[str, Depends(get_client_ip)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
@@ -13,6 +14,7 @@ from pydantic_settings import SettingsConfigDict
 
 from museflow import BASE_DIR
 from museflow.domain.enums import LLMBudgetPeriod
+from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.types import LogHandler
 from museflow.infrastructure.types import LogLevel
 
@@ -88,6 +90,13 @@ class AppSettings(BaseSettings):
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
+
+    # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or
+    # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the registration every attempt.
+    RATE_LIMIT_LOGIN_EMAIL: RateLimit = RateLimit(hits=10, period=timedelta(minutes=15))
+    # Looser than per email: the people of one home or office share an address
+    RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
+    RATE_LIMIT_REGISTER_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
 
     TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS: float = 0.0
     # How long a build holds its profile without saving a checkpoint; longer than its slowest period.

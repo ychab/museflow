@@ -12,16 +12,25 @@ from museflow.application.use_cases.user_create import create_user
 from museflow.application.use_cases.user_delete import delete_user
 from museflow.application.use_cases.user_update import update_user
 from museflow.infrastructure.entrypoints.api.dependencies import AccessTokenManagerDep
+from museflow.infrastructure.entrypoints.api.dependencies import AuthRateLimitsDep
+from museflow.infrastructure.entrypoints.api.dependencies import ClientIpDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PasswordHasherDep
+from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.dependencies import check_registration_rate_limit
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
 
 router = APIRouter()
 
 
-@router.post("/register", name="user_register", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    name="user_register",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(check_registration_rate_limit)],
+)
 async def register(
     user_in: UserCreateInput,
     uow: UnitOfWorkDep,
@@ -42,15 +51,21 @@ async def register(
 @router.post("/login", name="user_login")
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    client_ip: ClientIpDep,
+    limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
     password_hasher: PasswordHasherDep,
     access_token_manager: AccessTokenManagerDep,
+    rate_limiter: RateLimiterDep,
 ) -> UserWithToken:
     user = await authenticate_user(
         email=form_data.username,
         password=form_data.password,
+        client_ip=client_ip,
+        limits=limits,
         uow=uow,
         password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
     )
 
     access_token = access_token_manager.create(data={"sub": str(user.id)})

@@ -26,12 +26,14 @@ from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
+from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.exceptions import RetryLaterError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfileStatusNotReadyError
+from museflow.domain.exceptions import TooManyAttemptsError
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
@@ -144,6 +146,16 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         headers={"WWW-Authenticate": "Bearer"},
     ),
     UserInactiveError: Problem(status=status.HTTP_403_FORBIDDEN, detail="User account is inactive"),
+    # Neither the limit nor what it counts: the client only learns when to try again
+    TooManyAttemptsError: Problem(
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="Too many attempts: try again after the date in Retry-After",
+    ),
+    # The authentication fails closed: unlimited attempts while Redis is down would open it to guessing
+    RateLimiterUnavailableError: Problem(
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Authentication is unavailable: try again later",
+    ),
     ProviderOAuthStateInvalidError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired state"),
     # The adapter logs why the provider refused the code
     ProviderExchangeCodeError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Failed to exchange code"),

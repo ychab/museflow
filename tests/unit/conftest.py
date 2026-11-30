@@ -11,6 +11,7 @@ from museflow.application.ports.enrichers.track import TrackEnricherPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
@@ -57,6 +58,15 @@ from tests.unit.factories.value_objects.discovery import DiscoveryArtistStrategy
 @pytest.fixture
 def mock_password_hasher() -> mock.Mock:
     return mock.Mock(spec=PasswordHasherPort)
+
+
+@pytest.fixture
+def mock_rate_limiter() -> mock.AsyncMock:
+    """A rate limiter that allows every hit, unless the test says otherwise."""
+    rate_limiter = mock.AsyncMock(spec=RateLimiterPort)
+    rate_limiter.peek.return_value = None
+    rate_limiter.hit.return_value = None
+    return rate_limiter
 
 
 @pytest.fixture

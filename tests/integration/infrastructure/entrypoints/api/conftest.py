@@ -80,7 +80,13 @@ async def async_client(
     else:
         session_factory = uow_session_factory
 
-    wiring = Wiring(session_factory, redis_client)
+    # The rate limits count in the Redis of the test process, unless the test asks for the unavailable one
+    if "unavailable_redis_client" in request.fixturenames:
+        redis = request.getfixturevalue("unavailable_redis_client")
+    else:
+        redis = redis_client
+
+    wiring = Wiring(session_factory, redis)
     app.dependency_overrides[get_wiring] = lambda: wiring
 
     # Override Spotify client if fixture is used
