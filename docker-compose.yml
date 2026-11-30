@@ -139,6 +139,9 @@ services:
         condition: service_healthy
       migration:
         condition: service_completed_successfully
+      # The rate limits of the authentication
+      redis:
+        condition: service_healthy
     networks:
       - museflow-network
     restart: unless-stopped
