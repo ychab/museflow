@@ -3,12 +3,13 @@
 # it whole, before any check of the route or the access token. The official image fills the ${...} of this template
 # from the environment at startup (envsubst); nginx's own variables ($host) stay as they are.
 
-upstream museflow_api {
-    server app:8000;
-}
-
 server {
     listen 80;
+
+    # Docker's DNS, asked again once its answer expires: a recreated app container gets a new address, which a static
+    # upstream would miss until the proxy restarts (a 502). Only a name held in a variable is looked up per request.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $museflow_api http://app:8000;
 
     # Every route takes a small JSON body: 1 MB is plenty
     client_max_body_size 1m;
@@ -29,11 +30,11 @@ server {
     # An archive a few hundred bytes under the cap may be refused here first: a 413 either way.
     location = /api/v1/tracks/streaming-history {
         client_max_body_size ${MUSEFLOW_HISTORY_UPLOAD_ARCHIVE_MAX_SIZE_MB}m;
-        proxy_pass http://museflow_api;
+        proxy_pass $museflow_api;
     }
 
     location / {
-        proxy_pass http://museflow_api;
+        proxy_pass $museflow_api;
     }
 
     location @content_too_large {
