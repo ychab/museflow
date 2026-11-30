@@ -36,7 +36,7 @@ async def update_user(
         if existing:
             raise UserEmailAlreadyExistsError()
 
-    hashed_password = password_hasher.hash(user_in.password) if user_in.password else None
+    hashed_password = await password_hasher.hash(user_in.password) if user_in.password else None
 
     async with uow:
         return await uow.users.update(user.id, user_in, hashed_password)

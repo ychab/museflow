@@ -1,3 +1,4 @@
+from concurrent.futures import Executor
 from unittest import mock
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +17,7 @@ from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory
 
 @pytest.fixture
 def wiring() -> Wiring:
-    return Wiring(mock.Mock(spec=async_sessionmaker[AsyncSession]), mock.Mock(spec=Redis))
+    return Wiring(mock.Mock(spec=async_sessionmaker[AsyncSession]), mock.Mock(spec=Redis), mock.Mock(spec=Executor))
 
 
 class TestBuildProviderOAuth:

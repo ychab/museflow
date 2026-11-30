@@ -56,8 +56,8 @@ from tests.unit.factories.value_objects.discovery import DiscoveryArtistStrategy
 
 
 @pytest.fixture
-def mock_password_hasher() -> mock.Mock:
-    return mock.Mock(spec=PasswordHasherPort)
+def mock_password_hasher() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=PasswordHasherPort)
 
 
 @pytest.fixture

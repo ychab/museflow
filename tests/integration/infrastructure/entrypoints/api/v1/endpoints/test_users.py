@@ -71,7 +71,7 @@ class TestUserRegister:
 
         user = await user_repository.get_by_email(payload["email"])
         assert user is not None
-        assert password_hasher.verify(payload["password"], user.hashed_password) is True
+        assert await password_hasher.verify(payload["password"], user.hashed_password) is True
 
         decoded_token = access_token_manager.decode(response_data["access_token"])
         assert decoded_token["sub"] == str(user.id)
@@ -408,7 +408,7 @@ class TestUserCurrentUpdate:
         user_db = result.scalar_one()
 
         assert user_db.email == response_data["email"] == payload["email"]
-        assert password_hasher.verify(payload["password"], user_db.hashed_password) is True
+        assert await password_hasher.verify(payload["password"], user_db.hashed_password) is True
 
     async def test__update_email__already_exists(
         self,

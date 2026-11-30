@@ -12,7 +12,7 @@ class PasswordHasherPort(ABC):
     """
 
     @abstractmethod
-    def hash(self, password: str) -> str:
+    async def hash(self, password: str) -> str:
         """Hashes a plain text password.
 
         Args:
@@ -24,7 +24,7 @@ class PasswordHasherPort(ABC):
         pass
 
     @abstractmethod
-    def verify(self, plain_password: str, hashed_password: str) -> bool:
+    async def verify(self, plain_password: str, hashed_password: str) -> bool:
         """Verifies a plain password against a previously hashed password.
 
         Args:
@@ -37,7 +37,7 @@ class PasswordHasherPort(ABC):
         pass
 
     @abstractmethod
-    def verify_simulate(self, plain_password: str) -> None:
+    async def verify_simulate(self, plain_password: str) -> None:
         """Does the work of `verify` when there is no hashed password to check against.
 
         An unknown user then takes as long to reject as a wrong password, so the response time doesn't reveal whether

@@ -26,4 +26,4 @@ class TestUsersCreateLogic:
         assert user_db.id == user.id
         assert user_db.email == user.email == email
         assert user_db.is_active is True
-        assert password_hasher.verify(password, user_db.hashed_password) is True
+        assert await password_hasher.verify(password, user_db.hashed_password) is True

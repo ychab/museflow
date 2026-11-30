@@ -30,4 +30,4 @@ class TestUsersUpdateLogic:
         assert user_db is not None
         assert user_db.email == email
         assert user_db.is_active is True
-        assert password_hasher.verify(password, user_db.hashed_password) is True
+        assert await password_hasher.verify(password, user_db.hashed_password) is True

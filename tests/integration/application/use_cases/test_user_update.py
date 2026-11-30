@@ -98,4 +98,4 @@ class TestUpdateUserUseCase:
         result = await async_session_db.execute(stmt)
         user_db = result.scalar_one()
 
-        assert password_hasher.verify(password, user_db.hashed_password) is True
+        assert await password_hasher.verify(password, user_db.hashed_password) is True

@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 import pytest
@@ -10,14 +11,27 @@ from museflow.domain.exceptions import TokenDecryptionError
 
 
 class TestArgon2PasswordHasher:
-    def test__verify__nominal(self, password_hasher: PasswordHasherPort) -> None:
+    async def test__verify__nominal(self, password_hasher: PasswordHasherPort) -> None:
         password = "testtest"
-        hashed_password = password_hasher.hash(password)
-        assert password_hasher.verify(password, hashed_password) is True
+        hashed_password = await password_hasher.hash(password)
+        assert await password_hasher.verify(password, hashed_password) is True
 
-    def test__verify__wrong(self, password_hasher: PasswordHasherPort) -> None:
-        hashed_password = password_hasher.hash("blahblah")
-        assert password_hasher.verify("testtest", hashed_password) is False
+    async def test__verify__wrong(self, password_hasher: PasswordHasherPort) -> None:
+        hashed_password = await password_hasher.hash("blahblah")
+        assert await password_hasher.verify("testtest", hashed_password) is False
+
+    async def test__verify__event_loop_free(self, password_hasher: PasswordHasherPort) -> None:
+        hashed_password = await password_hasher.hash("testtest")
+
+        verify = asyncio.create_task(password_hasher.verify("testtest", hashed_password))
+        loop_turns = 0
+        while not verify.done():
+            await asyncio.sleep(0)
+            loop_turns += 1
+
+        assert await verify is True
+        # A hash run in the event loop would end within the first turn: no other request would be served meanwhile
+        assert loop_turns > 1
 
 
 class TestJwtAccessTokenManager:

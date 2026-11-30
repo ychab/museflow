@@ -4,6 +4,8 @@ import re
 from collections.abc import AsyncGenerator
 from collections.abc import Iterable
 from collections.abc import Iterator
+from concurrent.futures import Executor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -365,8 +367,15 @@ def batch_queue(broker_connection: Connection) -> Queue:
 
 
 @pytest.fixture
-def password_hasher() -> PasswordHasherPort:
-    return get_password_hasher()
+def password_hashing_executor() -> Iterator[Executor]:
+    executor = ThreadPoolExecutor(max_workers=app_settings.PASSWORD_HASHING_THREADS)
+    yield executor
+    executor.shutdown()
+
+
+@pytest.fixture
+def password_hasher(password_hashing_executor: Executor) -> PasswordHasherPort:
+    return Argon2PasswordHasher(password_hashing_executor)
 
 
 @pytest.fixture
@@ -466,9 +475,13 @@ def uow(uow_session_factory: async_sessionmaker[AsyncSession], token_cipher: Tok
 
 
 @pytest.fixture
-def wiring(uow_session_factory: async_sessionmaker[AsyncSession], redis_client: Redis) -> Wiring:
+def wiring(
+    uow_session_factory: async_sessionmaker[AsyncSession],
+    redis_client: Redis,
+    password_hashing_executor: Executor,
+) -> Wiring:
     """The wiring of the entrypoints, on the test database and the Redis keys of the test process."""
-    return Wiring(uow_session_factory, redis_client)
+    return Wiring(uow_session_factory, redis_client, password_hashing_executor)
 
 
 # --- File storage impl ---
@@ -726,10 +739,6 @@ def spotify_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # --- Security impl helper ---
-
-
-def get_password_hasher() -> PasswordHasherPort:
-    return Argon2PasswordHasher()
 
 
 def get_access_token_manager() -> AccessTokenManagerPort:
