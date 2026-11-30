@@ -64,5 +64,4 @@ class TestAddToBlacklistUseCase:
         with pytest.raises(ValueError, match="artist_name must not be blank"):
             await use_case.add_artist(user_id=user.id, artist_name="   ")
 
-        # Refused as the saved row comes back: its block is rolled back
         assert await async_session_db.scalar(select(BlacklistedArtistModel)) is None
