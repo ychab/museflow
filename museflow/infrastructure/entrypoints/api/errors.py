@@ -31,6 +31,7 @@ from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfileStatusNotReadyError
+from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserInactiveError
@@ -169,6 +170,7 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ),
     TasteProfileNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Taste profile not found"),
     PlaylistNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Playlist not found"),
+    TrackNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Track not found"),
     TasteProfileBuildInProgressError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="A build of this taste profile is running",

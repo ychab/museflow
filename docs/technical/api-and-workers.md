@@ -562,6 +562,22 @@ when rate limiting).
   no longer in the library, and the row goes. No sweeper: checking each playlist on the provider costs a call per
   row, for what a retry settles.
 
+## The rating loop belongs to the client
+
+The CLI rates in one interactive loop: it lists the tracks, then asks for a score, a skip or a blacklist, one track at
+a time. Over HTTP the client drives that loop (#257), and each answer is its own request, saved at once:
+
+- **`GET /tracks/rating-queue?source=history|discovery`**: the next tracks to rate, none rated yet. The history ones
+  come the most played first, without those skipped for good, and can be narrowed to one `artist`; the discovery
+  ones come the newest first. Each track carries its provider links, so that the client opens it there: playback on
+  a device stays CLI-only.
+- **`PUT /tracks/{track_id}/rating`** with a `score`, and **`PUT /tracks/{track_id}/skip`** to skip it for good: both
+  idempotent, `204`. Another user's track is a `404`.
+- **`DELETE /tracks/ratings?source=…`** clears the ratings of a source, as the CLI `--reset`: the tracks come back to
+  the queue.
+- **A playlist** is rated from `GET /playlists/{playlist_id}`, whose tracks carry their score: no queue repeats it.
+  The blacklist after a low score goes through the blacklist routes (#253).
+
 ## A paid job is capped by the user's budget
 
 All the users share one OpenRouter key: a user who queues paid jobs in a loop spends the owner's money. Before a paid
@@ -637,6 +653,8 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 ### Pagination: offset, then cursor where a collection grows
 
 - **Offset by default**: `limit` and `offset`; the response holds `items`, `total`, `limit`, `offset`.
+- **No offset for the rating queue (#257)**: a rated track leaves it, so an offset would skip tracks. It takes a
+  `limit` only and answers a plain list: the client rates it, then asks again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
   a `next_cursor` instead of a `total`.
 
