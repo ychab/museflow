@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import pytest
 from jwt import InvalidTokenError
+from redis.asyncio import Redis
 
 from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
@@ -28,7 +29,7 @@ class TestGetWiring:
 class TestGetUnitOfWork:
     def test__new_instance_per_call(self) -> None:
         # FastAPI caches it per request only: two requests never share a unit of work.
-        wiring = Wiring(mock.Mock(spec=async_sessionmaker))
+        wiring = Wiring(mock.Mock(spec=async_sessionmaker), mock.Mock(spec=Redis))
         uow = get_unit_of_work(wiring)
         assert isinstance(uow, SQLUnitOfWork)
         assert get_unit_of_work(wiring) is not uow

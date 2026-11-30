@@ -34,6 +34,10 @@ class RetryLaterError(Exception):
         self.retry_at = retry_at
 
 
+class RateLimiterUnavailableError(Exception):
+    """The shared rate limiter cannot answer: whether a hit is allowed is unknown."""
+
+
 # --- Security exceptions ---
 
 

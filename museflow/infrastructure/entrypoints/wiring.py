@@ -7,6 +7,8 @@ from pydantic import AnyUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from redis.asyncio import Redis
+
 from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
@@ -14,6 +16,7 @@ from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -37,6 +40,8 @@ from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRou
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
+from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
+from museflow.infrastructure.adapters.rate_limiter.redis import create_redis_client_from_settings
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
@@ -44,6 +49,7 @@ from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.config.settings.redis import redis_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
 
 
@@ -56,8 +62,9 @@ class Wiring:
     adapter holds a client to close.
     """
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], redis_client: Redis) -> None:
         self._session_factory = session_factory
+        self._redis_client = redis_client
 
     @classmethod
     @asynccontextmanager
@@ -68,9 +75,11 @@ class Wiring:
         on exit.
         """
         engine = create_engine_from_settings()
+        redis_client = create_redis_client_from_settings()
         try:
-            yield cls(create_session_factory(engine))
+            yield cls(create_session_factory(engine), redis_client)
         finally:
+            await redis_client.aclose()
             await engine.dispose()
 
     @property
@@ -99,6 +108,9 @@ class Wiring:
             key=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY,
             fallback_keys=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS,
         )
+
+    def build_rate_limiter(self) -> RateLimiterPort:
+        return RedisRateLimiter(self._redis_client, key_prefix=f"{redis_settings.KEY_PREFIX}:rate_limit")
 
     # --- Files ---
 
