@@ -1,3 +1,8 @@
+from collections.abc import Iterator
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 from httpx import AsyncClient
@@ -7,15 +12,30 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from redis.asyncio import Redis
 
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.domain.entities.user import User
+from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.user import UserModelFactory
+
+
+@pytest.fixture
+def tight_rate_limits(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Two hits a minute in every scope, unless the test gives other hits per setting: a limit is reached in a few
+    requests."""
+    hits: dict[str, int] = getattr(request, "param", {})
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        for name in ("RATE_LIMIT_LOGIN_EMAIL", "RATE_LIMIT_LOGIN_IP", "RATE_LIMIT_REGISTER_IP"):
+            monkeypatch.setattr(app_settings, name, RateLimit(hits=hits.get(name, 2), period=timedelta(minutes=1)))
+        yield
 
 
 class TestUserRegister:
@@ -81,6 +101,36 @@ class TestUserRegister:
             "detail": "Email already registered",
             "instance": url,
         }
+
+    async def test__rate_limited(self, user: User, tight_rate_limits: None, async_client: AsyncClient) -> None:
+        url = app.url_path_for("user_register")
+
+        response = await async_client.post(url, json={"email": "foo@example.com", "password": "testtest"})
+        assert response.status_code == status.HTTP_201_CREATED
+        # A refused registration counts too: a 409 tells whether an email has an account
+        response = await async_client.post(url, json={"email": user.email, "password": "testtest"})
+        assert response.status_code == status.HTTP_409_CONFLICT
+
+        response = await async_client.post(url, json={"email": "bar@example.com", "password": "testtest"})
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert response.headers["content-type"] == "application/problem+json"
+        retry_at = parsedate_to_datetime(response.headers["Retry-After"])
+        # One interval of 30 s after the first registration, to the second of an HTTP date
+        assert datetime.now(UTC) < retry_at <= datetime.now(UTC) + timedelta(seconds=31)
+        assert response.json() == {
+            "type": "about:blank",
+            "title": "Too Many Requests",
+            "status": 429,
+            "detail": "Too many attempts: try again after the date in Retry-After",
+            "instance": url,
+        }
+
+    async def test__rate_limiter_unavailable(self, unavailable_redis_client: Redis, async_client: AsyncClient) -> None:
+        url = app.url_path_for("user_register")
+
+        response = await async_client.post(url, json={"email": "foo@example.com", "password": "testtest"})
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["detail"] == "Authentication is unavailable: try again later"
 
 
 class TestUserLogin:
@@ -155,6 +205,86 @@ class TestUserLogin:
 
         response_data = response.json()
         assert "User account is inactive" in response_data["detail"]
+
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_LOGIN_IP": 10}], indirect=True)
+    async def test__rate_limited__email(
+        self,
+        user: User,
+        tight_rate_limits: None,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "wrong"})
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        # Another case of the same email: the same budget
+        response = await async_client.post(
+            url, headers=headers, data={"username": user.email.upper(), "password": "wrong"}
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+        # Refused even with the right password: the limit answers before it is checked
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "testtest"})
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        retry_at = parsedate_to_datetime(response.headers["Retry-After"])
+        assert datetime.now(UTC) < retry_at <= datetime.now(UTC) + timedelta(seconds=31)
+        assert response.json()["detail"] == "Too many attempts: try again after the date in Retry-After"
+
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_LOGIN_EMAIL": 10}], indirect=True)
+    async def test__rate_limited__ip(
+        self,
+        user: User,
+        tight_rate_limits: None,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+
+        # Unknown emails count as wrong passwords
+        response = await async_client.post(
+            url, headers=headers, data={"username": "foo@example.com", "password": "testtest"}
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        response = await async_client.post(
+            url, headers=headers, data={"username": "bar@example.com", "password": "testtest"}
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+        # Another email, from the same address
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "testtest"})
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
+    async def test__success__consumes_nothing(
+        self,
+        user: User,
+        tight_rate_limits: None,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        payload: dict[str, Any] = {"username": user.email, "password": "testtest"}
+
+        for _ in range(3):
+            response = await async_client.post(url, headers=headers, data=payload)
+            assert response.status_code == status.HTTP_200_OK
+
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "wrong"})
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__rate_limiter_unavailable(
+        self,
+        user: User,
+        unavailable_redis_client: Redis,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        payload: dict[str, Any] = {"username": user.email, "password": "testtest"}
+
+        response = await async_client.post(url, headers=headers, data=payload)
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["detail"] == "Authentication is unavailable: try again later"
 
 
 class TestUserCurrentInfo:

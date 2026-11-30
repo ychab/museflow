@@ -13,6 +13,7 @@ from redis.asyncio import Redis
 
 from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
+from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.dependencies import get_redirect_uri
 from museflow.infrastructure.entrypoints.api.dependencies import get_unit_of_work
@@ -24,6 +25,25 @@ class TestGetWiring:
     def test__opened_by_the_lifespan(self) -> None:
         request = mock.Mock()
         assert get_wiring(request) is request.app.state.wiring
+
+
+class TestGetClientIp:
+    @pytest.mark.parametrize(
+        ("host", "expected"),
+        [
+            pytest.param("203.0.113.7", "203.0.113.7", id="ipv4"),
+            pytest.param("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64", id="ipv6_by_its_64"),
+            pytest.param("::ffff:203.0.113.7", "203.0.113.7", id="ipv4_mapped"),
+            pytest.param("testclient", "testclient", id="not_an_address"),
+        ],
+    )
+    def test__nominal(self, host: str, expected: str) -> None:
+        request = mock.Mock(client=mock.Mock(host=host))
+        assert get_client_ip(request) == expected
+
+    def test__no_client(self) -> None:
+        request = mock.Mock(client=None)
+        assert get_client_ip(request) == "unknown"
 
 
 class TestGetUnitOfWork:

@@ -35,6 +35,7 @@ from museflow.application.inputs.auth import OAuthProviderUserTokenUpdateInput
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
@@ -56,6 +57,7 @@ from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
+from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
@@ -91,6 +93,7 @@ from museflow.infrastructure.config.settings.openrouter import LLMSettings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
 from museflow.infrastructure.config.settings.redis import redis_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.entrypoints.api.dependencies import get_auth_rate_limits
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
 from museflow.infrastructure.entrypoints.worker.main import celery_app
@@ -289,6 +292,26 @@ async def redis_client(redis_key_prefix: str) -> AsyncGenerator[Redis]:
     async for key in client.scan_iter(match=f"{redis_key_prefix}:*"):
         await client.delete(key)
     await client.aclose()
+
+
+@pytest.fixture
+async def unavailable_redis_client() -> AsyncGenerator[Redis]:
+    """A client of a Redis that doesn't exist: nothing listens on port 1, the connection is refused at once."""
+    client = Redis(host="127.0.0.1", port=1, socket_connect_timeout=1)
+
+    yield client
+
+    await client.aclose()
+
+
+@pytest.fixture
+def rate_limiter(wiring: Wiring) -> RateLimiterPort:
+    return wiring.build_rate_limiter()
+
+
+@pytest.fixture
+def auth_rate_limits() -> RateLimits:
+    return get_auth_rate_limits()
 
 
 # --- Broker ---

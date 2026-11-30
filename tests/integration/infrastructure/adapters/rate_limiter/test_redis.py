@@ -1,5 +1,4 @@
 import asyncio
-from collections.abc import AsyncGenerator
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -12,21 +11,9 @@ from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
-from museflow.infrastructure.entrypoints.wiring import Wiring
 
 
 class TestRedisRateLimiter:
-    @pytest.fixture
-    def rate_limiter(self, wiring: Wiring) -> RateLimiterPort:
-        return wiring.build_rate_limiter()
-
-    @pytest.fixture
-    async def unavailable_redis_client(self) -> AsyncGenerator[Redis]:
-        # Nothing listens on port 1: the connection is refused at once
-        client = Redis(host="127.0.0.1", port=1, socket_connect_timeout=1)
-        yield client
-        await client.aclose()
-
     async def test__hit__nominal(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=3, period=timedelta(minutes=1))
 
