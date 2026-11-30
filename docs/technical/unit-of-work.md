@@ -219,7 +219,7 @@ snapshot and the pool slot described above. Nobody notices until load grows: wit
 pool and `max_connections` run out, and a migration waiting for a lock makes every later query wait behind it.
 
 So the engine asks PostgreSQL to end any session that stays idle inside a transaction for too long
-([`session.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/session.py)):
+([`resources/postgresql.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/resources/postgresql.py)):
 
 ```python
 connect_args={

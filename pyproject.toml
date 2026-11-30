@@ -246,6 +246,16 @@ source_modules = ["museflow.infrastructure.adapters"]
 forbidden_modules = ["museflow.infrastructure.entrypoints"]
 
 [[tool.importlinter.contracts]]
+# The wiring opens them and hands them to the adapters: a resource builds no adapter.
+name = "Resources import no adapter nor entrypoint"
+type = "forbidden"
+source_modules = ["museflow.infrastructure.resources"]
+forbidden_modules = [
+    "museflow.infrastructure.adapters",
+    "museflow.infrastructure.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
 name = "API, CLI and worker entrypoints are independent"
 type = "independence"
 modules = [

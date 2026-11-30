@@ -32,8 +32,6 @@ from museflow.infrastructure.adapters.archive.zip import ArchiveLimits
 from museflow.infrastructure.adapters.archive.zip import ZipArchiveAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
-from museflow.infrastructure.adapters.database.session import create_engine_from_settings
-from museflow.infrastructure.adapters.database.session import create_session_factory
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
@@ -41,7 +39,6 @@ from museflow.infrastructure.adapters.providers.spotify.history import SpotifySt
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
-from museflow.infrastructure.adapters.rate_limiter.redis import create_redis_client_from_settings
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
@@ -51,6 +48,9 @@ from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
 from museflow.infrastructure.config.settings.redis import redis_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.resources.postgresql import create_engine_from_settings
+from museflow.infrastructure.resources.postgresql import create_session_factory
+from museflow.infrastructure.resources.redis import create_redis_client_from_settings
 
 
 class Wiring:
