@@ -1,9 +1,13 @@
 import re
+import string
 import unicodedata
+from typing import Final
 
 from unidecode import unidecode
 
 from museflow.domain.types import LocaleCode
+
+_ASCII_LOWERCASE: Final[dict[int, int]] = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 def validate_locale(value: object) -> LocaleCode | None:
@@ -49,6 +53,14 @@ def normalize_text(text: str) -> str:
     text = re.sub(r"[^\w\s]", "", text)
 
     return " ".join(text.split())
+
+
+def normalize_email(email: str) -> str:
+    # The standard lets the part before the @ depend on the case, no mail server does: one spelling is one account.
+    # NFC, as the email validation does: a character typed decomposed is the same address. Then the ASCII letters
+    # only: `lower()` turns some other capitals into another spelling (İ into i and a combining dot), which may be
+    # someone else's address.
+    return unicodedata.normalize("NFC", email.strip()).translate(_ASCII_LOWERCASE)
 
 
 def strip_control_chars(text: str) -> str:

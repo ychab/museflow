@@ -90,6 +90,31 @@ class TestUserRegister:
         assert response.headers["content-type"] == "application/problem+json"
         assert "String should have at least 8 characters" in response_data["errors"][0]["msg"]
 
+    async def test__email_lowercased(self, user_repository: UserRepository, async_client: AsyncClient) -> None:
+        payload: dict[str, Any] = {
+            "email": "Foo.Bar@Example.com",
+            "password": "testtest",
+        }
+        url = app.url_path_for("user_register")
+
+        response = await async_client.post(url, json=payload)
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.json()["user"]["email"] == "foo.bar@example.com"
+
+        user = await user_repository.get_by_email("foo.bar@example.com")
+        assert user is not None
+
+    async def test__user_already_exists__other_case(self, user: User, async_client: AsyncClient) -> None:
+        payload: dict[str, Any] = {
+            "email": user.email.upper(),
+            "password": "testtest",
+        }
+        url = app.url_path_for("user_register")
+
+        response = await async_client.post(url, json=payload)
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "Email already registered"
+
     async def test__user_already_exists(self, user: User, async_client: AsyncClient) -> None:
         payload: dict[str, Any] = {
             "email": user.email,
@@ -167,6 +192,18 @@ class TestUserLogin:
 
         decoded_token = access_token_manager.decode(response_data["access_token"])
         assert decoded_token["sub"] == str(user.id)
+
+    async def test__email_other_case(self, async_client: AsyncClient, user: User) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        payload: dict[str, Any] = {
+            "username": f"  {user.email.upper()} ",
+            "password": "testtest",
+        }
+
+        response = await async_client.post(url, headers=headers, data=payload)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["user"]["id"] == str(user.id)
 
     async def test__email_invalid(self, async_client: AsyncClient) -> None:
         url = app.url_path_for("user_login")
@@ -427,6 +464,22 @@ class TestUserCurrentUpdate:
 
         response_data = response.json()
         assert response_data["detail"] == "Email already registered"
+
+    async def test__update_email__already_exists__other_case(
+        self,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        user_other = await UserModelFactory.create_async()
+        payload: dict[str, Any] = {
+            "email": str(user_other.email).upper(),
+        }
+        url = app.url_path_for("user_me")
+
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "Email already registered"
 
 
 class TestUserCurrentDelete:

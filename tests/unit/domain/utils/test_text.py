@@ -1,5 +1,6 @@
 import pytest
 
+from museflow.domain.utils.text import normalize_email
 from museflow.domain.utils.text import normalize_text
 from museflow.domain.utils.text import slugify
 from museflow.domain.utils.text import strip_control_chars
@@ -32,6 +33,20 @@ class TestSlugify:
     )
     def test__nominal(self, text: str, max_length: int, expected: str) -> None:
         assert slugify(text, max_length=max_length) == expected
+
+
+class TestNormalizeEmail:
+    @pytest.mark.parametrize(
+        ("email", "expected"),
+        [
+            pytest.param(" Jane.Doe@Example.COM ", "jane.doe@example.com", id="ascii-lowercased"),
+            pytest.param("\u212aate@example.com", "kate@example.com", id="kelvin-sign-canonical-k"),
+            pytest.param("\u0130van@example.com", "\u0130van@example.com", id="dotted-capital-i-kept"),
+            pytest.param("jose\u0301@example.com", "jos\u00e9@example.com", id="accent-composed"),
+        ],
+    )
+    def test__nominal(self, email: str, expected: str) -> None:
+        assert normalize_email(email) == expected
 
 
 class TestStripControlChars:

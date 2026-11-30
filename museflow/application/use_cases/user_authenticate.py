@@ -12,6 +12,7 @@ from museflow.domain.exceptions import TooManyAttemptsError
 from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
 from museflow.domain.types import RateLimits
+from museflow.domain.utils.text import normalize_email
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +51,11 @@ async def authenticate_user(
             which, so the answer reveals no account.
         UserInactiveError: If the user account is not active.
     """
-    # Another case of one email is another subject for the limiter: without this, each spelling gets its own budget
-    email_subject = email.strip().lower()
+    # One spelling for the lookup and the limiter: another case would get a budget of its own
+    email = normalize_email(email)
     subjects = {
-        RateLimitScope.LOGIN_EMAIL_IP: f"{email_subject}|{client_ip}",
-        RateLimitScope.LOGIN_EMAIL: email_subject,
+        RateLimitScope.LOGIN_EMAIL_IP: f"{email}|{client_ip}",
+        RateLimitScope.LOGIN_EMAIL: email,
         RateLimitScope.LOGIN_IP: client_ip,
     }
 

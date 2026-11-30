@@ -1,11 +1,16 @@
 from typing import Annotated
 from typing import Self
 
+from pydantic import AfterValidator
 from pydantic import EmailStr
 from pydantic import Field
 from pydantic import model_validator
 
 from museflow.application.inputs.base import BaseInput
+from museflow.domain.utils.text import normalize_email
+
+# Stored as normalized: the unique index and the lookups then ignore the case
+Email = Annotated[EmailStr, AfterValidator(normalize_email)]
 
 
 class UserCreateInput(BaseInput):
@@ -14,7 +19,7 @@ class UserCreateInput(BaseInput):
     Requires an email address and a password, with password length constraints.
     """
 
-    email: EmailStr
+    email: Email
     password: Annotated[str, Field(min_length=8, max_length=100)]
 
 
@@ -26,7 +31,7 @@ class UserUpdateInput(BaseInput):
     and that provided fields are not set to None.
     """
 
-    email: EmailStr | None = None
+    email: Email | None = None
     password: str | None = Field(default=None, min_length=8, max_length=100)
 
     @model_validator(mode="after")
