@@ -47,7 +47,7 @@ flowchart LR
 |---|---|---|
 | Task queue | Celery | A custom queue: retries, acknowledgements and dead letters to rewrite. Lighter ones (arq, Dramatiq): Celery is the one most codebases use |
 | Broker | RabbitMQ | Redis: a dead worker's task comes back only after a visibility timeout, where RabbitMQ redelivers it at once |
-| Shared state | Redis: rate limits (#264), the Spotify limiter (#268) | PostgreSQL: a counter written on every request belongs in memory |
+| Shared state | Redis: one rate limiter (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
 | Job state | A `jobs` table (#261) | A Celery result backend: keyed by task, expiring, unaware of users |
 | Publishing a job | A relay reads the `jobs` table (#261) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |
@@ -647,6 +647,44 @@ read the same spend: the same bound holds.
 
 Each LLM step also caps the tokens of one reply (`OPENROUTER_<STEP>__MAX_TOKENS`), so that a single runaway answer
 cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-choice-per-step).
+
+## Rate limits are shared in Redis
+
+The API and the workers count against one Redis, so that a limit holds across processes (#346). Each key stores one
+date, and one Lua script decides: GCRA, the generic cell rate algorithm.
+
+```mermaid
+flowchart TB
+    H["hit: scope, subject, limit"] --> T["Read the key's date<br/>(empty queue: now)"]
+    T --> N["Add one interval<br/>interval = period / hits"]
+    N --> C{"Still within<br/>now + period?"}
+    C -- yes --> A["Allowed: the date is saved<br/>expiring when the queue empties"]:::ok
+    C -- no --> R["Refused, nothing saved<br/>back with the date it will be allowed"]:::fail
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
+The date is when the queue of hits will be empty. With 10 hits per 15 minutes, each hit adds 90 seconds to it:
+
+| Hits in a row | Answer |
+|---|---|
+| 1 to 10 | Allowed: the date ends at most 15 minutes ahead |
+| 11th | Refused, allowed again in 90 seconds: one hit comes back every interval |
+| None for 15 minutes | The key has expired: 10 hits allowed again |
+
+- **GCRA, not a counter per window**: the whole state is one date, the wait before the next hit is exact, and the
+  budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
+  its boundary.
+- **The port answers, the caller decides**: `hit` and `peek` (which consumes nothing) return the date a refused hit
+  will be allowed. The authentication refuses with a `429`, Spotify would wait until that date.
+- **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
+  time: two hits never read the same date.
+- **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email
+  or an address. A key expires once its queue is empty: nothing to purge.
+- **Redis unavailable** raises `RateLimiterUnavailableError`; each caller chooses whether it refuses or goes on.
+- **One logical Redis**: several independent ones would each count apart. A deployment that cannot lose it makes it
+  highly available (Sentinel, or a managed service); losing its keys in a failover only resets the limits.
 
 ## API conventions
 
