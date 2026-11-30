@@ -64,8 +64,10 @@ services:
       POSTGRES_USER: ${DATABASE_USER:-museflow}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-museflow}
       POSTGRES_DB: ${DATABASE_PATH:-museflow}
+    # On the loopback only: Docker opens its published ports past the host's firewall, and only the host's tools and
+    # tests reach these services; the proxy is the one door to the network
     ports:
-      - ${DATABASE_PORT:-5432}:5432
+      - 127.0.0.1:${DATABASE_PORT:-5432}:5432
     volumes:
       - db_data:/var/lib/postgresql
     healthcheck:
@@ -85,8 +87,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${BROKER_USER:-museflow}
       RABBITMQ_DEFAULT_PASS: ${BROKER_PASSWORD:-museflow}
     ports:
-      - ${BROKER_PORT:-5672}:5672
-      - ${BROKER_MANAGEMENT_PORT:-15672}:15672
+      - 127.0.0.1:${BROKER_PORT:-5672}:5672
+      - 127.0.0.1:${BROKER_MANAGEMENT_PORT:-15672}:15672
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -103,7 +105,7 @@ services:
     image: redis:8.4
     container_name: museflow-redis
     ports:
-      - ${REDIS_PORT:-6379}:6379
+      - 127.0.0.1:${REDIS_PORT:-6379}:6379
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -218,8 +220,8 @@ services:
     image: wiremock/wiremock:3.13.2
     container_name: museflow-wiremock-spotify
     ports:
-      - "8081:8080"
-      - "8444:8443"
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:8444:8443"
     volumes:
       - ./tests/assets/wiremock/spotify:/home/wiremock
     command: ["--verbose", "--https-port", "8443", "--global-response-templating"]
@@ -230,8 +232,8 @@ services:
     image: wiremock/wiremock:3.13.2
     container_name: museflow-wiremock-openrouter
     ports:
-      - "8082:8080"
-      - "8445:8443"
+      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8445:8443"
     volumes:
       - ./tests/assets/wiremock/openrouter:/home/wiremock
     command: ["--verbose", "--https-port", "8443", "--global-response-templating"]
