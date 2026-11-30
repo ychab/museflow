@@ -1,0 +1,35 @@
+from abc import ABC
+from abc import abstractmethod
+from datetime import datetime
+
+from museflow.domain.value_objects.rate_limit import RateLimit
+
+
+class RateLimiterPort(ABC):
+    """Rate limits shared by every process: the API and the workers count against the same state.
+
+    A limit applies to a subject (an email, an IP address) within a scope (the login per email). A refusal raises
+    nothing: the caller decides whether it refuses the request or waits until the date returned.
+    """
+
+    @abstractmethod
+    async def peek(self, scope: str, subject: str, limit: RateLimit) -> datetime | None:
+        """Whether a hit would be allowed now, without consuming it.
+
+        Returns:
+            None if it would be, otherwise the date from which it will be.
+
+        Raises:
+            RateLimiterUnavailableError: If the limiter cannot answer.
+        """
+
+    @abstractmethod
+    async def hit(self, scope: str, subject: str, limit: RateLimit) -> datetime | None:
+        """Consumes a hit if it is allowed now; a refused hit consumes nothing.
+
+        Returns:
+            None if it was allowed, otherwise the date from which it will be.
+
+        Raises:
+            RateLimiterUnavailableError: If the limiter cannot answer.
+        """

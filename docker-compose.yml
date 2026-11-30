@@ -5,6 +5,7 @@ x-common-env: &common-env
 x-app-env: &app-env
   <<: *common-env
   BROKER_URL: amqp://${BROKER_USER:-museflow}:${BROKER_PASSWORD:-museflow}@rabbitmq:5672//
+  REDIS_URL: redis://redis:6379/0
   SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-dummy-client-id}
   SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-dummy-client-secret}
   SPOTIFY_REDIRECT_URIS: ${SPOTIFY_REDIRECT_URIS:-[]}

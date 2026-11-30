@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import pytest
+from redis.asyncio import Redis
 
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.domain.entities.user import User
@@ -48,6 +49,7 @@ def access_token(access_token_manager: AccessTokenManagerPort, user: User) -> st
 async def async_client(
     mock_api_logger: None,
     uow_session_factory: async_sessionmaker[AsyncSession],
+    redis_client: Redis,
     request: pytest.FixtureRequest,
 ) -> AsyncGenerator[AsyncClient]:
     """
@@ -78,7 +80,7 @@ async def async_client(
     else:
         session_factory = uow_session_factory
 
-    wiring = Wiring(session_factory)
+    wiring = Wiring(session_factory, redis_client)
     app.dependency_overrides[get_wiring] = lambda: wiring
 
     # Override Spotify client if fixture is used

@@ -26,6 +26,7 @@ from sqlalchemy.orm import ORMExecuteState
 import pytest
 from kombu import Connection
 from kombu import Queue
+from redis.asyncio import Redis
 from rich.console import Console
 from tenacity import stop_after_attempt
 
@@ -79,6 +80,7 @@ from museflow.infrastructure.adapters.providers.spotify.history import SpotifySt
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOAuthSessionClient
+from museflow.infrastructure.adapters.rate_limiter.redis import create_redis_client_from_settings
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
@@ -89,6 +91,7 @@ from museflow.infrastructure.config.settings.broker import broker_settings
 from museflow.infrastructure.config.settings.database import database_settings
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.config.settings.redis import redis_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
@@ -362,9 +365,9 @@ def uow(uow_session_factory: async_sessionmaker[AsyncSession], token_cipher: Tok
 
 
 @pytest.fixture
-def wiring(uow_session_factory: async_sessionmaker[AsyncSession]) -> Wiring:
-    """The wiring of the entrypoints, on the test database."""
-    return Wiring(uow_session_factory)
+def wiring(uow_session_factory: async_sessionmaker[AsyncSession], redis_client: Redis) -> Wiring:
+    """The wiring of the entrypoints, on the test database and the Redis keys of the test process."""
+    return Wiring(uow_session_factory, redis_client)
 
 
 # --- File storage impl ---
@@ -641,6 +644,36 @@ def get_state_token_generator() -> StateTokenGeneratorPort:
 
 def get_token_cipher() -> TokenCipherPort:
     return AesSivTokenCipher(key=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY)
+
+
+# --- Redis ---
+
+
+@pytest.fixture(scope="session")
+def redis_key_prefix(worker_id: str) -> Iterator[str]:
+    """The key prefix of the test process, for the session.
+
+    Its own keys: no other process (the stack of `make up`, another xdist process) reads or counts its hits.
+    """
+    prefix = f"test_museflow_{worker_id}"
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(redis_settings, "KEY_PREFIX", prefix)
+        yield prefix
+
+
+@pytest.fixture
+async def redis_client(redis_key_prefix: str) -> AsyncGenerator[Redis]:
+    """A Redis client whose keys are deleted after the test: a test never counts the hits of the one before.
+
+    A key left by an interrupted session expires on its own.
+    """
+    client = create_redis_client_from_settings()
+    yield client
+
+    async for key in client.scan_iter(match=f"{redis_key_prefix}:*"):
+        await client.delete(key)
+    await client.aclose()
 
 
 # --- Broker ---

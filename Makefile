@@ -59,7 +59,7 @@ $(BUMP_TARGETS): bump-%:
 # Docker
 ########
 
-.PHONY: ps logs up up-db up-broker up-wiremock up-test down restart reload reset
+.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-test down restart reload reset
 
 ps:  ## List containers
 	docker compose ps --all
@@ -76,10 +76,13 @@ up-db:  ## Start database container only
 up-broker:  ## Start the RabbitMQ container only
 	docker compose up --detach --wait rabbitmq
 
+up-redis:  ## Start the Redis container only
+	docker compose up --detach --wait redis
+
 up-wiremock:  ## Start wiremock containers only
 	docker compose up --detach --wait wiremock-spotify wiremock-openrouter
 
-up-test: up-db up-broker up-wiremock  ## Start the DB, RabbitMQ and Wiremock containers
+up-test: up-db up-broker up-redis up-wiremock  ## Start the DB, RabbitMQ, Redis and Wiremock containers
 
 down: ## Stop containers
 	docker compose --profile "*" down --remove-orphans
