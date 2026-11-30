@@ -2,10 +2,15 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
+from pydantic import SecretStr
+
+import jwt
 import pytest
 from argon2 import PasswordHasher as Argon2Hasher
 
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
+from museflow.infrastructure.adapters.security import JwtAccessTokenManager
+from museflow.infrastructure.config.settings.app import app_settings
 
 
 class TestArgon2PasswordHasher:
@@ -31,3 +36,40 @@ class TestArgon2PasswordHasher:
         _, dummy_hash, password = spy_argon2_verify.call_args.args
         assert password == "testtest"
         assert Argon2Hasher().check_needs_rehash(dummy_hash) is False
+
+
+class TestJwtAccessTokenManager:
+    @pytest.fixture
+    def former_key(self) -> SecretStr:
+        return SecretStr("former-signing-key-0123456789abcdef")
+
+    @pytest.fixture
+    def new_key(self) -> SecretStr:
+        return SecretStr("new-signing-key-0123456789abcdef0123")
+
+    def test__decode__fallback_key(self, former_key: SecretStr, new_key: SecretStr) -> None:
+        token = JwtAccessTokenManager(key=former_key).create({"sub": "user-id"})
+
+        payload = JwtAccessTokenManager(key=new_key, fallback_keys=[former_key]).decode(token)
+
+        assert payload["sub"] == "user-id"
+
+    def test__create__current_key(self, former_key: SecretStr, new_key: SecretStr) -> None:
+        token = JwtAccessTokenManager(key=new_key, fallback_keys=[former_key]).create({"sub": "user-id"})
+
+        payload = JwtAccessTokenManager(key=new_key).decode(token)
+
+        assert payload["sub"] == "user-id"
+
+    def test__decode__unknown_key(self, former_key: SecretStr, new_key: SecretStr) -> None:
+        token = JwtAccessTokenManager(key=former_key).create({"sub": "user-id"})
+
+        with pytest.raises(jwt.InvalidTokenError, match="The token names no known signing key"):
+            JwtAccessTokenManager(key=new_key).decode(token)
+
+    def test__decode__no_kid(self, new_key: SecretStr) -> None:
+        # Signed with a known key all the same: a token issued before the key ids is refused
+        token = jwt.encode({"sub": "user-id"}, new_key.get_secret_value(), algorithm=app_settings.JWT_ALGORITHM)
+
+        with pytest.raises(jwt.InvalidTokenError, match="The token names no known signing key"):
+            JwtAccessTokenManager(key=new_key).decode(token)

@@ -112,7 +112,10 @@ class Wiring:
         return Argon2PasswordHasher(self._password_hashing_executor)
 
     def build_access_token_manager(self) -> AccessTokenManagerPort:
-        return JwtAccessTokenManager()
+        return JwtAccessTokenManager(
+            key=app_settings.JWT_SIGNING_KEY,
+            fallback_keys=app_settings.JWT_SIGNING_KEY_FALLBACKS,
+        )
 
     def build_state_token_generator(self) -> StateTokenGeneratorPort:
         return SystemStateTokenGenerator()

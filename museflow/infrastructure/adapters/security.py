@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import hmac
 import random
 import secrets
 import string
@@ -65,11 +67,19 @@ class Argon2PasswordHasher(PasswordHasherPort):
 
 
 class JwtAccessTokenManager(AccessTokenManagerPort):
-    """An implementation of the `AccessTokenManagerPort` using JSON Web Tokens (JWT).
+    """An implementation of the `AccessTokenManagerPort` using JSON Web Tokens (JWT), from the `PyJWT` library.
 
-    This class handles the creation and decoding of JWTs for user authentication,
-    relying on the `PyJWT` library.
+    The current key signs; the former ones only verify, so that the key changes without logging anyone out. Each token
+    names its key in the `kid` header: computed from the key, never configured. A token whose `kid` names none of the
+    keys is refused before any signature is checked.
     """
+
+    _KEY_ID_LENGTH: Final[int] = 16
+    _KEY_ID_INFO: Final[bytes] = b"museflow jwt key id"
+
+    def __init__(self, key: SecretStr, fallback_keys: Sequence[SecretStr] = ()) -> None:
+        self._signing_key_id = self._key_id(key)
+        self._keys = {self._key_id(secret): secret.get_secret_value() for secret in (key, *fallback_keys)}
 
     def create(self, data: dict[str, Any]) -> str:
         to_encode = data.copy()
@@ -78,13 +88,26 @@ class JwtAccessTokenManager(AccessTokenManagerPort):
         to_encode.update({"exp": expire, "iat": datetime.now(UTC)})
 
         return jwt.encode(
-            to_encode, app_settings.JWT_SIGNING_KEY.get_secret_value(), algorithm=app_settings.JWT_ALGORITHM
+            to_encode,
+            self._keys[self._signing_key_id],
+            algorithm=app_settings.JWT_ALGORITHM,
+            headers={"kid": self._signing_key_id},
         )
 
     def decode(self, token: str) -> dict[str, Any]:
-        return jwt.decode(
-            token, app_settings.JWT_SIGNING_KEY.get_secret_value(), algorithms=[app_settings.JWT_ALGORITHM]
-        )
+        key = self._keys.get(jwt.get_unverified_header(token).get("kid", ""))
+        if key is None:
+            raise jwt.InvalidTokenError("The token names no known signing key")
+
+        return jwt.decode(token, key, algorithms=[app_settings.JWT_ALGORITHM])
+
+    @classmethod
+    def _key_id(cls, secret: SecretStr) -> str:
+        # An HMAC keyed by the key itself, not its hash: the id tells nothing about the key, not even that two
+        # deployments share one
+        return hmac.new(secret.get_secret_value().encode(), cls._KEY_ID_INFO, hashlib.sha256).hexdigest()[
+            : cls._KEY_ID_LENGTH
+        ]
 
 
 class AesSivTokenCipher(TokenCipherPort):
