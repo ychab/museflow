@@ -59,6 +59,20 @@ class TestRatePlaylistParserCommand:
         output = clean_typer_text(result.output)
         assert "--play-provider requires --play" in output
 
+    def test__reset__with_playlist_id(
+        self,
+        mock_rate_playlist_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        result = runner.invoke(
+            app, ["rate", "playlist", "--email", "test@example.com", "--reset", str(uuid.uuid4())], input="y\n"
+        )
+
+        assert result.exit_code != 0
+        assert "--reset clears every discovery track score: it takes no playlist" in clean_typer_text(result.output)
+        mock_rate_playlist_logic.assert_not_awaited()
+
     def test__limit__zero(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["rate", "playlist", "--email", "test@example.com", "--limit", "0"])
         assert result.exit_code != 0
@@ -93,6 +107,41 @@ class TestRatePlaylistCommand:
     def mock_rate_playlist_logic(self) -> Iterable[mock.AsyncMock]:
         with mock.patch(f"{TARGET_PATH}.rate_playlist_logic", new_callable=mock.AsyncMock) as patched:
             yield patched
+
+    @pytest.fixture(autouse=True)
+    def mock_rate_playlist_reset_logic(self) -> Iterable[mock.AsyncMock]:
+        with mock.patch(f"{TARGET_PATH}.rate_playlist_reset_logic", new_callable=mock.AsyncMock) as patched:
+            yield patched
+
+    def test__reset(
+        self,
+        mock_rate_playlist_logic: mock.AsyncMock,
+        mock_rate_playlist_reset_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        mock_rate_playlist_reset_logic.return_value = 5
+        mock_rate_playlist_logic.return_value = RatePlaylistResult(no_tracks=True)
+
+        result = runner.invoke(app, ["rate", "playlist", "--email", "test@example.com", "--reset"], input="y\n")
+
+        assert result.exit_code == 0
+        mock_rate_playlist_reset_logic.assert_awaited_once_with(email="test@example.com")
+        mock_rate_playlist_logic.assert_awaited_once()
+        output = clean_typer_text(result.output)
+        assert output.index("Reset 5 score(s).") < output.index("No unrated discovery tracks.")
+
+    def test__reset__declined(
+        self,
+        mock_rate_playlist_logic: mock.AsyncMock,
+        mock_rate_playlist_reset_logic: mock.AsyncMock,
+        runner: CliRunner,
+    ) -> None:
+        result = runner.invoke(app, ["rate", "playlist", "--email", "test@example.com", "--reset"], input="n\n")
+
+        assert result.exit_code == 1
+        mock_rate_playlist_reset_logic.assert_not_awaited()
+        mock_rate_playlist_logic.assert_not_awaited()
 
     def test__nominal(self, mock_rate_playlist_logic: mock.AsyncMock, runner: CliRunner) -> None:
         mock_rate_playlist_logic.return_value = RatePlaylistResult(

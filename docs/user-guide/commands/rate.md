@@ -56,8 +56,8 @@ number of cleared scores is printed.
 
 ## `rate playlist`
 
-Interactively rates the tracks of a discovery playlist, or, when no playlist is given, the queue of all unrated
-discovery tracks.
+Interactively rates the tracks of a discovery playlist, or, when no playlist is given, all the unrated discovery
+tracks.
 
 ```bash
 museflow rate playlist [playlist_id] [--email <email>] [OPTIONS]
@@ -67,6 +67,7 @@ museflow rate playlist [playlist_id] [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `playlist_id` | none | Playlist UUID to rate. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--reset` | off | Clear all existing discovery track scores before rating. Without a playlist only (an error otherwise). |
 | `--limit` | `20` | Max unrated tracks to show (queue mode only). |
 | `--play` | off | Play each track before rating. |
 | `--play-provider` | `spotify` | Provider to use for playback. Requires `--play` (an error otherwise). |
@@ -78,7 +79,8 @@ museflow rate playlist --play
 museflow rate playlist 3f2b8c1e-0000-4000-8000-000000000000
 ```
 
-**Output.** Same prompts and summary as `rate history`, or `No unrated discovery tracks.`.
+**Output.** Same prompts and summary as `rate history`, or `No unrated discovery tracks.`. With `--reset`, a
+confirmation is asked first and the number of cleared scores is printed.
 
 ## `rate export`
 
