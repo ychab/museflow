@@ -11,6 +11,8 @@ from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
 class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_user"
 
+    # Lowercased by the inputs, which every write goes through. Accepted risk: no CHECK backs it, as the repository
+    # turns an integrity error into an email already taken, and a broken check would answer a misleading 409
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
 
