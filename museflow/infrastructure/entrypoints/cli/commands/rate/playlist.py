@@ -106,9 +106,9 @@ async def rate_playlist_logic(
         use_case = RateTrackUseCase(user_id=user.id, provider=provider, uow=uow, provider_library=provider_library)
 
         if playlist_id is not None:
-            tracks = await use_case.find_playlist(playlist_id=playlist_id)
+            tracks = await use_case.find_playlist_tracks(playlist_id=playlist_id)
         else:
-            tracks = await use_case.find_discovery(limit=limit)
+            tracks = await use_case.find_discovery_tracks(limit=limit)
 
         if not tracks:
             return RatePlaylistResult(no_tracks=True)

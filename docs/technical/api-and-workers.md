@@ -565,17 +565,23 @@ when rate limiting).
 ## The rating loop belongs to the client
 
 The CLI rates in one interactive loop: it lists the tracks, then asks for a score, a skip or a blacklist, one track at
-a time. Over HTTP the client drives that loop (#257), and each answer is its own request, saved at once:
+a time. Over HTTP the client drives that loop (#257), and each answer is its own request, saved at once. A rating is
+a value of its track, not a resource of its own: its routes live under `/tracks`, grouped in a "track ratings" section
+of the OpenAPI docs.
 
-- **`GET /tracks/rating-queue?source=history|discovery`**: the next tracks to rate, none rated yet. The history ones
-  come the most played first, without those skipped for good, and can be narrowed to one `artist`; the discovery
-  ones come the newest first. Each track carries its provider links, so that the client opens it there: playback on
-  a device stays CLI-only.
-- **`PUT /tracks/{track_id}/rating`** with a `score`, and **`PUT /tracks/{track_id}/skip`** to skip it for good: both
-  idempotent, `204`. Another user's track is a `404`.
-- **`DELETE /tracks/ratings?source=…`** clears the ratings of a source, as the CLI `--reset`: the tracks come back to
-  the queue.
-- **A playlist** is rated from `GET /playlists/{playlist_id}`, whose tracks carry their score: no queue repeats it.
+```
+GET    /tracks/unrated?source=history|discovery&artist=&limit=   the next tracks to rate
+PUT    /tracks/{track_id}/rating        {"score": 8}             rate it, or rate it again
+PUT    /tracks/{track_id}/rating/skip                            never ask for its rating again
+DELETE /tracks/ratings?source=history                            clear the ratings of a source
+```
+
+- **The unrated tracks**: the history ones the most played first, without those whose rating was skipped for good,
+  and can be narrowed to one `artist`; the discovery ones the newest first. Each track carries its provider links,
+  so that the client opens it there: playback on a device stays CLI-only.
+- **Rating and skipping are idempotent** (`204`); another user's track is a `404`. Clearing the ratings of a source,
+  as the CLI `--reset`, makes its tracks unrated again.
+- **A playlist** is rated from `GET /playlists/{playlist_id}`, whose tracks carry their score: no list repeats it.
   The blacklist after a low score goes through the blacklist routes (#253).
 
 ## A paid job is capped by the user's budget
@@ -653,8 +659,8 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 ### Pagination: offset, then cursor where a collection grows
 
 - **Offset by default**: `limit` and `offset`; the response holds `items`, `total`, `limit`, `offset`.
-- **No offset for the rating queue (#257)**: a rated track leaves it, so an offset would skip tracks. It takes a
-  `limit` only and answers a plain list: the client rates it, then asks again.
+- **No offset for the unrated tracks (#257)**: a rated track leaves the list, so an offset would skip tracks. It
+  takes a `limit` only and answers a plain list: the client rates it, then asks again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
   a `next_cursor` instead of a `total`.
 
