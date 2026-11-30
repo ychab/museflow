@@ -57,6 +57,56 @@ class TestRedisRateLimiter:
         assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
         assert await rate_limiter.peek(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is not None
 
+    async def test__refund__gives_a_hit_back(self, rate_limiter: RateLimiterPort) -> None:
+        limit = RateLimit(hits=1, period=timedelta(minutes=1))
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is not None
+
+        await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
+
+    async def test__refund__last_hit__key_deleted(
+        self,
+        rate_limiter: RateLimiterPort,
+        redis_client: Redis,
+        redis_key_prefix: str,
+    ) -> None:
+        limit = RateLimit(hits=2, period=timedelta(minutes=1))
+        await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+        await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+        assert [key async for key in redis_client.scan_iter(match=f"{redis_key_prefix}:*")] == []
+
+    async def test__refund__no_key__nothing_written(
+        self,
+        rate_limiter: RateLimiterPort,
+        redis_client: Redis,
+        redis_key_prefix: str,
+    ) -> None:
+        limit = RateLimit(hits=2, period=timedelta(minutes=1))
+
+        await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+        assert [key async for key in redis_client.scan_iter(match=f"{redis_key_prefix}:*")] == []
+
+    async def test__refund__keeps_the_other_hits(
+        self,
+        rate_limiter: RateLimiterPort,
+        redis_client: Redis,
+        redis_key_prefix: str,
+    ) -> None:
+        limit = RateLimit(hits=3, period=timedelta(minutes=1))
+        await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+        await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+        await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+        # One hit left in the queue: it empties one interval (20 s) from now
+        keys = [key async for key in redis_client.scan_iter(match=f"{redis_key_prefix}:*")]
+        assert 0 < await redis_client.pttl(keys[0]) <= 20_000
+
     async def test__hit__subjects_apart(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
 
@@ -103,3 +153,10 @@ class TestRedisRateLimiter:
         assert "The rate limiter cannot reach Redis for the scope login:email" in caplog.text
         assert caplog.records[-1].levelname == "WARNING"
         assert caplog.records[-1].exc_info is not None
+
+    async def test__refund__redis_unavailable(self, unavailable_redis_client: Redis, redis_key_prefix: str) -> None:
+        rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
+        limit = RateLimit(hits=1, period=timedelta(minutes=1))
+
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope login:email"):
+            await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)

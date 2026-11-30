@@ -91,6 +91,7 @@ def get_rate_limiter(wiring: Annotated[Wiring, Depends(get_wiring)]) -> RateLimi
 
 def get_auth_rate_limits() -> RateLimits:
     return {
+        RateLimitScope.LOGIN_EMAIL_IP: app_settings.RATE_LIMIT_LOGIN_EMAIL_IP,
         RateLimitScope.LOGIN_EMAIL: app_settings.RATE_LIMIT_LOGIN_EMAIL,
         RateLimitScope.LOGIN_IP: app_settings.RATE_LIMIT_LOGIN_IP,
         RateLimitScope.REGISTER_IP: app_settings.RATE_LIMIT_REGISTER_IP,

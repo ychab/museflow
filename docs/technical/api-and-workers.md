@@ -677,7 +677,8 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
   budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
   its boundary.
 - **The port answers, the caller decides**: `hit` and `peek` (which consumes nothing) return the date a refused hit
-  will be allowed. The authentication refuses with a `429`, Spotify would wait until that date.
+  will be allowed; `refund` gives back a hit taken before the outcome was known. The authentication refuses with a
+  `429`, Spotify would wait until that date.
 - **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
   time: two hits never read the same date.
 - **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email
@@ -690,15 +691,15 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
 
 ```mermaid
 flowchart TB
-    L["POST /users/login"] --> P{"peek login:ip<br/>peek login:email"}
-    P -- "either full" --> L429["429 + Retry-After<br/>no password hashed"]:::fail
-    P -- "both allowed" --> V{"Password right?<br/>(unknown email: no)"}
-    V -- no --> H["hit login:ip, hit login:email"] --> L401["401"]:::fail
-    V -- yes --> L200["200 + token<br/>nothing counted"]:::ok
+    L["POST /users/login"] --> H{"hit login:email_ip,<br/>login:email, login:ip"}
+    H -- "one full" --> L429["429 + Retry-After<br/>the other hits given back,<br/>no password hashed"]:::fail
+    H -- "all taken" --> V{"Password right?<br/>(unknown email: no)"}
+    V -- no --> L401["401<br/>the hits stay"]:::fail
+    V -- yes --> G["refund the 3 hits"] --> L200["200 + token<br/>nothing counted"]:::ok
 
     R["POST /users/register"] --> RH{"hit register:ip"}
     RH -- refused --> R429["429 + Retry-After"]:::fail
-    RH -- allowed --> C["create the user<br/>201, or 409 counted all the same"]
+    RH -- taken --> C["create the user<br/>201, or 409 counted all the same"]
 
     classDef fail stroke:#b42318,stroke-width:2px
     classDef ok stroke:#2f7d32,stroke-width:2px
@@ -706,14 +707,19 @@ flowchart TB
 
 | Key | Counts | Default (`MUSEFLOW_RATE_LIMIT_*`) | Stops |
 |---|---|---|---|
-| `museflow:rate_limit:login:email:<sha256>` | failed logins | 10 per 15 min | guessing one account's password, from many addresses |
+| `museflow:rate_limit:login:email_ip:<sha256>` (the email and the address) | failed logins | 10 per 15 min | guessing one account's password from one address |
+| `museflow:rate_limit:login:email:<sha256>` | failed logins | 100 per hour | a botnet guessing one account's password from many addresses |
 | `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
 | `museflow:rate_limit:register:ip:<sha256>` | every registration | 5 per hour | account spam, and probing which emails have an account (`409`) |
 
+- **Take first, give back on success.** Each login attempt takes a hit in its three limits before the password is
+  hashed; a right password gives them back (`refund`, one interval off the date). A hit is atomic, a check followed
+  by a hit is not: attempts sent at once would all pass the check before any of them counted. Only failures count in
+  the end, an unknown email as a wrong password, so the `429` reveals no account either.
 - **10 per 15 minutes is a capacity, not a pace**: ten failures in ten seconds are all answered; the 11th waits 90
   seconds, then one attempt comes back every 90 seconds. A user who mistypes twice never waits.
-- **Only failures count at login**, an unknown email as a wrong password, so the `429` reveals no account either. A
-  success resets nothing: the budget comes back with time alone.
+- **The strict limit is per email and address**: someone failing on purpose fills their own budget, not the owner's,
+  who logs in from another address. The limit per email alone is loose, against a botnet spread over many addresses.
 - **The email counts lowercased**: otherwise each spelling of it would get its own budget.
 - **An IPv6 address counts by its /64**: a provider hands a whole /64 to each subscriber, who could take a new address
   for each attempt.
@@ -723,9 +729,11 @@ flowchart TB
 - **The address comes from the proxy**: nginx sets `X-Forwarded-For` to the address it sees, replacing any the client
   sent, since uvicorn reads the leftmost one. Behind another load balancer, nginx needs its `real_ip` module to take
   the client's address from it, or every client shares the balancer's budget.
-- **Accepted risk: parallel failures go past the limit.** The login peeks, hashes the password (about 100 ms), then
-  hits: requests sent at once all pass the peek before any hit lands. The excess is bounded by how many requests run
-  together, and GCRA cannot give a hit back, which a hit-first design would need on success.
+- **Accepted risk: a lockout of one account.** Someone failing on purpose 100 times an hour, from many addresses, fills
+  the limit per email and keeps its owner out. A cookie per device that logged in before (OWASP's device cookies)
+  would let the owner through; not worth it while the API serves a family.
+- **A borrowed hit**: during the hash of a right password (about 100 ms), its hits are taken. An 11th attempt sent at
+  that very moment is refused although the 10th succeeds.
 
 ## API conventions
 

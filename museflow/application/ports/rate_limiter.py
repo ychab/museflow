@@ -34,3 +34,11 @@ class RateLimiterPort(ABC):
         Raises:
             RateLimiterUnavailableError: If the limiter cannot answer.
         """
+
+    @abstractmethod
+    async def refund(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> None:
+        """Gives back one hit consumed earlier: a hit taken before an outcome was known, which turned out not to count.
+
+        Raises:
+            RateLimiterUnavailableError: If the limiter cannot answer.
+        """
