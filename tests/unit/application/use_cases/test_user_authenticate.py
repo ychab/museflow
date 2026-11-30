@@ -29,7 +29,7 @@ class TestAuthenticateUserUseCase:
         limits: RateLimits,
         mock_uow: mock.AsyncMock,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
         mock_rate_limiter: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = None
@@ -45,7 +45,7 @@ class TestAuthenticateUserUseCase:
                 rate_limiter=mock_rate_limiter,
             )
 
-        mock_password_hasher.verify_simulate.assert_called_once_with("testtest")
+        mock_password_hasher.verify_simulate.assert_awaited_once_with("testtest")
         # Counted as a wrong password: the hits are kept
         assert mock_rate_limiter.hit.await_args_list == [
             mock.call(
@@ -62,7 +62,7 @@ class TestAuthenticateUserUseCase:
         mock_uow: mock.AsyncMock,
         user: User,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
         mock_rate_limiter: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = user
@@ -87,7 +87,7 @@ class TestAuthenticateUserUseCase:
         limits: RateLimits,
         mock_uow: mock.AsyncMock,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
         mock_rate_limiter: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = None
@@ -115,7 +115,7 @@ class TestAuthenticateUserUseCase:
         limits: RateLimits,
         mock_uow: mock.AsyncMock,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
         mock_rate_limiter: mock.AsyncMock,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -142,8 +142,8 @@ class TestAuthenticateUserUseCase:
             RateLimitScope.LOGIN_EMAIL, "jane.doe@example.com", limits[RateLimitScope.LOGIN_EMAIL]
         )
         mock_user_repository.get_by_email.assert_not_awaited()
-        mock_password_hasher.verify.assert_not_called()
-        mock_password_hasher.verify_simulate.assert_not_called()
+        mock_password_hasher.verify.assert_not_awaited()
+        mock_password_hasher.verify_simulate.assert_not_awaited()
         assert caplog.records[-1].levelname == "WARNING"
         assert caplog.records[-1].getMessage() == "Login refused by its rate limit until 2026-11-30T12:03:00+00:00"
 
@@ -153,7 +153,7 @@ class TestAuthenticateUserUseCase:
         mock_uow: mock.AsyncMock,
         user: User,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
         mock_rate_limiter: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = user
@@ -187,7 +187,7 @@ class TestAuthenticateUserUseCase:
         mock_uow: mock.AsyncMock,
         user: User,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
         mock_rate_limiter: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = user

@@ -79,10 +79,10 @@ async def authenticate_user(
 
     # An unknown email counts as a wrong password: the limit reveals no account either
     if not user:
-        password_hasher.verify_simulate(password)
+        await password_hasher.verify_simulate(password)
         raise UserInvalidCredentialsError()
 
-    if not password_hasher.verify(password, user.hashed_password):
+    if not await password_hasher.verify(password, user.hashed_password):
         raise UserInvalidCredentialsError()
 
     # The password is right: the attempt was no guess

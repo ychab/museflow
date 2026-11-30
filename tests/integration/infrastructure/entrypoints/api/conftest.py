@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from collections.abc import Iterator
+from concurrent.futures import Executor
 from unittest import mock
 
 from httpx import ASGITransport
@@ -50,6 +51,7 @@ async def async_client(
     mock_api_logger: None,
     uow_session_factory: async_sessionmaker[AsyncSession],
     redis_client: Redis,
+    password_hashing_executor: Executor,
     request: pytest.FixtureRequest,
 ) -> AsyncGenerator[AsyncClient]:
     """
@@ -86,7 +88,7 @@ async def async_client(
     else:
         redis = redis_client
 
-    wiring = Wiring(session_factory, redis)
+    wiring = Wiring(session_factory, redis, password_hashing_executor)
     app.dependency_overrides[get_wiring] = lambda: wiring
 
     # Override Spotify client if fixture is used

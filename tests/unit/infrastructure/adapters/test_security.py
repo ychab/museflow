@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 import pytest
@@ -13,8 +14,18 @@ class TestArgon2PasswordHasher:
         with mock.patch.object(Argon2Hasher, "verify", autospec=True, side_effect=Argon2Hasher.verify) as spy:
             yield spy
 
-    def test__verify_simulate__same_cost_as_verify(self, spy_argon2_verify: mock.Mock) -> None:
-        Argon2PasswordHasher().verify_simulate("testtest")
+    @pytest.fixture
+    def password_hasher(self) -> Iterator[Argon2PasswordHasher]:
+        executor = ThreadPoolExecutor(max_workers=1)
+        yield Argon2PasswordHasher(executor)
+        executor.shutdown()
+
+    async def test__verify_simulate__same_cost_as_verify(
+        self,
+        password_hasher: Argon2PasswordHasher,
+        spy_argon2_verify: mock.Mock,
+    ) -> None:
+        await password_hasher.verify_simulate("testtest")
 
         spy_argon2_verify.assert_called_once()
         _, dummy_hash, password = spy_argon2_verify.call_args.args

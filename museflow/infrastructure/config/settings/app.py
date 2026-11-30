@@ -101,6 +101,9 @@ class AppSettings(BaseSettings):
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     RATE_LIMIT_REGISTER_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
 
+    # The passwords hashed at once by one process, each taking tens of MiB: the others wait their turn
+    PASSWORD_HASHING_THREADS: int = Field(default=2, ge=1)
+
     TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS: float = 0.0
     # How long a build holds its profile without saving a checkpoint; longer than its slowest period.
     TASTE_PROFILE_BUILD_LEASE_MINUTES: int = Field(default=15, ge=1)

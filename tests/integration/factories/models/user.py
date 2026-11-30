@@ -1,3 +1,4 @@
+from argon2 import PasswordHasher as Argon2Hasher
 from polyfactory import Use
 from polyfactory.decorators import post_generated
 
@@ -16,6 +17,5 @@ class UserModelFactory(BaseModelFactory[UserModel]):
     @post_generated
     @classmethod
     def hashed_password(cls, password: str = "testtest") -> str:
-        from tests.integration.conftest import get_password_hasher
-
-        return get_password_hasher().hash(password)
+        # The library itself: a factory is synchronous, the port is not
+        return Argon2Hasher().hash(password)

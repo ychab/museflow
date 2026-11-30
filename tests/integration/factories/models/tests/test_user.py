@@ -11,5 +11,5 @@ class TestUserModelFactory:
     def test__field__email(self, user: User) -> None:
         assert email_adapter.validate_python(user.email)
 
-    def test__field__hashed_password(self, user: User, password_hasher: PasswordHasherPort) -> None:
-        assert password_hasher.verify("testtest", user.hashed_password)
+    async def test__field__hashed_password(self, user: User, password_hasher: PasswordHasherPort) -> None:
+        assert await password_hasher.verify("testtest", user.hashed_password)

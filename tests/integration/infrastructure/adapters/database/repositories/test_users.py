@@ -39,13 +39,13 @@ class TestUserSQLRepository:
         user_repository: UserRepository,
         password_hasher: PasswordHasherPort,
     ) -> None:
-        hashed_password = password_hasher.hash(user_create_in.password)
+        hashed_password = await password_hasher.hash(user_create_in.password)
 
         user = await user_repository.create(user_create_in, hashed_password=hashed_password)
 
         assert user.id
         assert user.email == user_create_in.email
-        assert password_hasher.verify(user_create_in.password, user.hashed_password)
+        assert await password_hasher.verify(user_create_in.password, user.hashed_password)
         assert user.is_active is True
         assert user.created_at.tzinfo == UTC
         assert user.updated_at.tzinfo == UTC
@@ -69,7 +69,7 @@ class TestUserSQLRepository:
         password_hasher: PasswordHasherPort,
     ) -> None:
         assert user_update_in.email is not None and user_update_in.password is not None
-        hashed_password = password_hasher.hash(user_update_in.password)
+        hashed_password = await password_hasher.hash(user_update_in.password)
 
         assert user_update_in.email != user.email
         assert hashed_password != user.hashed_password
@@ -77,7 +77,7 @@ class TestUserSQLRepository:
         user_updated = await user_repository.update(user.id, user_update_in, hashed_password)
 
         assert user_updated.email == user_update_in.email
-        assert password_hasher.verify(user_update_in.password, user_updated.hashed_password)
+        assert await password_hasher.verify(user_update_in.password, user_updated.hashed_password)
         assert user_updated.is_active is True
         assert user_updated.created_at == user.created_at
         assert user_updated.updated_at >= user.updated_at
@@ -97,7 +97,7 @@ class TestUserSQLRepository:
 
         user_updated = await user_repository.update(user.id, user_update_in)
         assert user_updated.email == user_update_in.email
-        assert password_hasher.verify("testtest", user_updated.hashed_password)
+        assert await password_hasher.verify("testtest", user_updated.hashed_password)
         assert user_updated.updated_at >= user.updated_at
 
     async def test__update__email_already_exists(self, user: User, user_repository: UserRepository) -> None:

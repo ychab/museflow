@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import Executor
 from unittest import mock
 
 from fastapi import HTTPException
@@ -49,7 +50,7 @@ class TestGetClientIp:
 class TestGetUnitOfWork:
     def test__new_instance_per_call(self) -> None:
         # FastAPI caches it per request only: two requests never share a unit of work.
-        wiring = Wiring(mock.Mock(spec=async_sessionmaker), mock.Mock(spec=Redis))
+        wiring = Wiring(mock.Mock(spec=async_sessionmaker), mock.Mock(spec=Redis), mock.Mock(spec=Executor))
         uow = get_unit_of_work(wiring)
         assert isinstance(uow, SQLUnitOfWork)
         assert get_unit_of_work(wiring) is not uow

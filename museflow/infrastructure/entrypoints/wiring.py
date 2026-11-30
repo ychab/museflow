@@ -1,4 +1,6 @@
 from collections.abc import AsyncGenerator
+from concurrent.futures import Executor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Self
 
@@ -62,9 +64,15 @@ class Wiring:
     adapter holds a client to close.
     """
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], redis_client: Redis) -> None:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        redis_client: Redis,
+        password_hashing_executor: Executor,
+    ) -> None:
         self._session_factory = session_factory
         self._redis_client = redis_client
+        self._password_hashing_executor = password_hashing_executor
 
     @classmethod
     @asynccontextmanager
@@ -76,9 +84,15 @@ class Wiring:
         """
         engine = create_engine_from_settings()
         redis_client = create_redis_client_from_settings()
+        # Threads of their own: a flood of logins never makes the rest of the process wait for a thread
+        password_hashing_executor = ThreadPoolExecutor(
+            max_workers=app_settings.PASSWORD_HASHING_THREADS,
+            thread_name_prefix="password-hashing",
+        )
         try:
-            yield cls(create_session_factory(engine), redis_client)
+            yield cls(create_session_factory(engine), redis_client, password_hashing_executor)
         finally:
+            password_hashing_executor.shutdown()
             await redis_client.aclose()
             await engine.dispose()
 
@@ -95,7 +109,7 @@ class Wiring:
     # --- Security ---
 
     def build_password_hasher(self) -> PasswordHasherPort:
-        return Argon2PasswordHasher()
+        return Argon2PasswordHasher(self._password_hashing_executor)
 
     def build_access_token_manager(self) -> AccessTokenManagerPort:
         return JwtAccessTokenManager()

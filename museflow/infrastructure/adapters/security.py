@@ -1,7 +1,9 @@
+import asyncio
 import random
 import secrets
 import string
 from collections.abc import Sequence
+from concurrent.futures import Executor
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -29,26 +31,37 @@ from museflow.infrastructure.config.settings.app import app_settings
 
 
 class Argon2PasswordHasher(PasswordHasherPort):
-    """An implementation of the `PasswordHasherPort` using the Argon2 algorithm.
+    """An implementation of the `PasswordHasherPort` using the Argon2 algorithm, from the `argon2-cffi` library.
 
-    This class provides a secure way to hash and verify passwords, using the
-    `argon2-cffi` library.
+    Each hash takes tens of milliseconds of CPU and tens of MiB of memory, on purpose: it runs in the executor the
+    process gives, never in the event loop, whose other requests would wait. A small executor caps the memory a flood
+    of logins takes: the extra hashes queue.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, executor: Executor) -> None:
         self._ph = Argon2Hasher()
+        self._executor = executor
 
-    def hash(self, password: str) -> str:
-        return self._ph.hash(password)
+    async def hash(self, password: str) -> str:
+        return await asyncio.get_running_loop().run_in_executor(self._executor, self._ph.hash, password)
 
-    def verify(self, plain_password: str, hashed_password: str) -> bool:
+    async def verify(self, plain_password: str, hashed_password: str) -> bool:
+        return await asyncio.get_running_loop().run_in_executor(
+            self._executor, self._verify, plain_password, hashed_password
+        )
+
+    async def verify_simulate(self, plain_password: str) -> None:
+        await asyncio.get_running_loop().run_in_executor(self._executor, self._verify_simulate, plain_password)
+
+    def _verify(self, plain_password: str, hashed_password: str) -> bool:
         try:
             return self._ph.verify(hashed_password, plain_password)
         except Argon2Error, InvalidHashError:
             return False
 
-    def verify_simulate(self, plain_password: str) -> None:
-        self.verify(plain_password, _get_dummy_hash())
+    def _verify_simulate(self, plain_password: str) -> None:
+        # In the executor too: the first call of the process hashes the dummy password
+        self._verify(plain_password, _get_dummy_hash())
 
 
 class JwtAccessTokenManager(AccessTokenManagerPort):
