@@ -143,7 +143,9 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   (`limit: Annotated[int, Query(ge=1)] = 20`), and the function can be called without the framework. A dependency or
   an option several entrypoints take is an alias (`CurrentUserDep` in `api/dependencies.py`, `EmailOption` in
   `cli/options.py`). A parameter without a default after one with a default makes the parameters keyword-only (`*`)
-  rather than reordering them; a mutable or computed default goes in `default_factory`.
+  rather than reordering them; a mutable or computed default goes in `default_factory`. A guard that returns nothing
+  (a rate limit) goes in the route decorator's `dependencies=[Depends(...)]`: a parameter would hold a `None` the route
+  never reads.
 - **API schemas** follow the route that answers with them, not how generic they look: under `vN/schemas/` when the
   route is versioned, part of that version's contract; in `api/schemas.py` when it is not (the error body
   `ProblemDetails` answered by every route, the paging parameters, the `/health` check). In `v1/schemas/`, one module
