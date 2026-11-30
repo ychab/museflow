@@ -97,6 +97,13 @@ class LLMBudgetPeriod(StrEnum):
     WEEK = "week"  # the ISO week, from Monday 00:00
 
 
+class RateLimitScope(StrEnum):
+    # What a shared rate limit counts, per subject; the value is part of the Redis key
+    LOGIN_EMAIL = "login:email"  # failed logins of one email, known or not
+    LOGIN_IP = "login:ip"  # failed logins from one client address, whatever the email
+    REGISTER_IP = "register:ip"  # registrations from one client address, refused ones included
+
+
 class ProgressStep(StrEnum):
     # A step of a long-running flow, announced to the progress display before it runs
     DISCOVERY_ARTISTS = "discovery_artists"  # the advisor suggests artists for the request

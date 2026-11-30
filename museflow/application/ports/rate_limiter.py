@@ -2,6 +2,7 @@ from abc import ABC
 from abc import abstractmethod
 from datetime import datetime
 
+from museflow.domain.enums import RateLimitScope
 from museflow.domain.value_objects.rate_limit import RateLimit
 
 
@@ -13,7 +14,7 @@ class RateLimiterPort(ABC):
     """
 
     @abstractmethod
-    async def peek(self, scope: str, subject: str, limit: RateLimit) -> datetime | None:
+    async def peek(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
         """Whether a hit would be allowed now, without consuming it.
 
         Returns:
@@ -24,7 +25,7 @@ class RateLimiterPort(ABC):
         """
 
     @abstractmethod
-    async def hit(self, scope: str, subject: str, limit: RateLimit) -> datetime | None:
+    async def hit(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
         """Consumes a hit if it is allowed now; a refused hit consumes nothing.
 
         Returns:
