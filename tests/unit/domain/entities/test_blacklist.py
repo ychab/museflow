@@ -23,9 +23,10 @@ class TestBlacklistedArtist:
         )
         assert artist.fingerprint == "custom"
 
-    def test__empty_artist_name_raises(self) -> None:
-        with pytest.raises(ValueError, match="artist_name must not be empty"):
-            BlacklistedArtist(id=uuid.uuid4(), user_id=uuid.uuid4(), artist_name="")
+    @pytest.mark.parametrize("artist_name", ["", "   "], ids=["empty", "blank"])
+    def test__artist_name__blank__raises(self, artist_name: str) -> None:
+        with pytest.raises(ValueError, match="artist_name must not be blank"):
+            BlacklistedArtist(id=uuid.uuid4(), user_id=uuid.uuid4(), artist_name=artist_name)
 
 
 class TestBlacklistedTrack:
@@ -45,13 +46,15 @@ class TestBlacklistedTrack:
         )
         assert track.fingerprint == "custom"
 
-    def test__empty_name_raises(self) -> None:
-        with pytest.raises(ValueError, match="name must not be empty"):
-            BlacklistedTrack(id=uuid.uuid4(), user_id=uuid.uuid4(), name="", artist_name="Taylor Swift")
+    @pytest.mark.parametrize("name", ["", "   "], ids=["empty", "blank"])
+    def test__name__blank__raises(self, name: str) -> None:
+        with pytest.raises(ValueError, match="name must not be blank"):
+            BlacklistedTrack(id=uuid.uuid4(), user_id=uuid.uuid4(), name=name, artist_name="Taylor Swift")
 
-    def test__empty_artist_name_raises(self) -> None:
-        with pytest.raises(ValueError, match="artist_name must not be empty"):
-            BlacklistedTrack(id=uuid.uuid4(), user_id=uuid.uuid4(), name="Shake It Off", artist_name="")
+    @pytest.mark.parametrize("artist_name", ["", "   "], ids=["empty", "blank"])
+    def test__artist_name__blank__raises(self, artist_name: str) -> None:
+        with pytest.raises(ValueError, match="artist_name must not be blank"):
+            BlacklistedTrack(id=uuid.uuid4(), user_id=uuid.uuid4(), name="Shake It Off", artist_name=artist_name)
 
 
 class TestUserBlacklist:

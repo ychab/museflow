@@ -2,6 +2,8 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import pytest
+
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.blacklist_add import AddToBlacklistUseCase
 from museflow.domain.entities.user import User
@@ -50,3 +52,17 @@ class TestAddToBlacklistUseCase:
             )
         ).scalar()
         assert count == 1
+
+    async def test__add_artist__blank__nothing_saved(
+        self,
+        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
+        user: User,
+    ) -> None:
+        use_case = AddToBlacklistUseCase(uow=uow)
+
+        with pytest.raises(ValueError, match="artist_name must not be blank"):
+            await use_case.add_artist(user_id=user.id, artist_name="   ")
+
+        # Refused as the saved row comes back: its block is rolled back
+        assert await async_session_db.scalar(select(BlacklistedArtistModel)) is None
