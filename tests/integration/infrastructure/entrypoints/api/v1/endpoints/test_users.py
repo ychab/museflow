@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Iterator
 from datetime import UTC
 from datetime import datetime
@@ -21,6 +22,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.user import UserModelFactory
@@ -33,7 +35,12 @@ def tight_rate_limits(request: pytest.FixtureRequest) -> Iterator[None]:
     hits: dict[str, int] = getattr(request, "param", {})
 
     with pytest.MonkeyPatch.context() as monkeypatch:
-        for name in ("RATE_LIMIT_LOGIN_EMAIL", "RATE_LIMIT_LOGIN_IP", "RATE_LIMIT_REGISTER_IP"):
+        for name in (
+            "RATE_LIMIT_LOGIN_EMAIL_IP",
+            "RATE_LIMIT_LOGIN_EMAIL",
+            "RATE_LIMIT_LOGIN_IP",
+            "RATE_LIMIT_REGISTER_IP",
+        ):
             monkeypatch.setattr(app_settings, name, RateLimit(hits=hits.get(name, 2), period=timedelta(minutes=1)))
         yield
 
@@ -206,8 +213,10 @@ class TestUserLogin:
         response_data = response.json()
         assert "User account is inactive" in response_data["detail"]
 
-    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_LOGIN_IP": 10}], indirect=True)
-    async def test__rate_limited__email(
+    @pytest.mark.parametrize(
+        "tight_rate_limits", [{"RATE_LIMIT_LOGIN_EMAIL": 10, "RATE_LIMIT_LOGIN_IP": 10}], indirect=True
+    )
+    async def test__rate_limited__email_ip(
         self,
         user: User,
         tight_rate_limits: None,
@@ -231,7 +240,38 @@ class TestUserLogin:
         assert datetime.now(UTC) < retry_at <= datetime.now(UTC) + timedelta(seconds=31)
         assert response.json()["detail"] == "Too many attempts: try again after the date in Retry-After"
 
-    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_LOGIN_EMAIL": 10}], indirect=True)
+        # The owner, from another address, is not locked out
+        app.dependency_overrides[get_client_ip] = lambda: "198.51.100.1"
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "testtest"})
+        assert response.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize(
+        "tight_rate_limits", [{"RATE_LIMIT_LOGIN_EMAIL_IP": 10, "RATE_LIMIT_LOGIN_IP": 10}], indirect=True
+    )
+    async def test__rate_limited__email(
+        self,
+        user: User,
+        tight_rate_limits: None,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+
+        app.dependency_overrides[get_client_ip] = lambda: "198.51.100.1"
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "wrong"})
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        app.dependency_overrides[get_client_ip] = lambda: "198.51.100.2"
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "wrong"})
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+        # A third address: the budget of the email, whatever the address, is spent
+        app.dependency_overrides[get_client_ip] = lambda: "198.51.100.3"
+        response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "wrong"})
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
+    @pytest.mark.parametrize(
+        "tight_rate_limits", [{"RATE_LIMIT_LOGIN_EMAIL_IP": 10, "RATE_LIMIT_LOGIN_EMAIL": 10}], indirect=True
+    )
     async def test__rate_limited__ip(
         self,
         user: User,
@@ -254,6 +294,24 @@ class TestUserLogin:
         # Another email, from the same address
         response = await async_client.post(url, headers=headers, data={"username": user.email, "password": "testtest"})
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
+    # One attempt allowed: the requests of a test share one database connection, which runs one query at a time
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_LOGIN_EMAIL_IP": 1}], indirect=True)
+    async def test__rate_limited__attempts_at_once(
+        self,
+        user: User,
+        tight_rate_limits: None,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_login")
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        payload: dict[str, Any] = {"username": user.email, "password": "wrong"}
+
+        responses = await asyncio.gather(*(async_client.post(url, headers=headers, data=payload) for _ in range(10)))
+
+        # Each attempt takes its hit before the password is checked: no more than the limit get to it
+        status_codes = sorted(response.status_code for response in responses)
+        assert status_codes == [status.HTTP_401_UNAUTHORIZED] + [status.HTTP_429_TOO_MANY_REQUESTS] * 9
 
     async def test__success__consumes_nothing(
         self,

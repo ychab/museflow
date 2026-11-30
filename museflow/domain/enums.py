@@ -99,8 +99,9 @@ class LLMBudgetPeriod(StrEnum):
 
 class RateLimitScope(StrEnum):
     # What a shared rate limit counts, per subject; the value is part of the Redis key
-    LOGIN_EMAIL = "login:email"  # failed logins of one email, known or not
-    LOGIN_IP = "login:ip"  # failed logins from one client address, whatever the email
+    LOGIN_EMAIL_IP = "login:email_ip"  # failed logins of one email from one address: the strict limit
+    LOGIN_EMAIL = "login:email"  # failed logins of one email from any address: a loose limit, against a botnet
+    LOGIN_IP = "login:ip"  # failed logins from one address, whatever the email
     REGISTER_IP = "register:ip"  # registrations from one client address, refused ones included
 
 

@@ -93,8 +93,11 @@ class AppSettings(BaseSettings):
 
     # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or
     # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the registration every attempt.
-    RATE_LIMIT_LOGIN_EMAIL: RateLimit = RateLimit(hits=10, period=timedelta(minutes=15))
-    # Looser than per email: the people of one home or office share an address
+    RATE_LIMIT_LOGIN_EMAIL_IP: RateLimit = RateLimit(hits=10, period=timedelta(minutes=15))
+    # Loose, against a botnet. Accepted risk: someone failing on purpose from many addresses, 100 times an hour, keeps
+    # the owner of the email locked out; a cookie per device that logged in before would spare them, not worth it yet.
+    RATE_LIMIT_LOGIN_EMAIL: RateLimit = RateLimit(hits=100, period=timedelta(hours=1))
+    # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     RATE_LIMIT_REGISTER_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
 
