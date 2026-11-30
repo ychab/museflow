@@ -686,6 +686,47 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
 - **One logical Redis**: several independent ones would each count apart. A deployment that cannot lose it makes it
   highly available (Sentinel, or a managed service); losing its keys in a failover only resets the limits.
 
+### The authentication routes (#264)
+
+```mermaid
+flowchart TB
+    L["POST /users/login"] --> P{"peek login:ip<br/>peek login:email"}
+    P -- "either full" --> L429["429 + Retry-After<br/>no password hashed"]:::fail
+    P -- "both allowed" --> V{"Password right?<br/>(unknown email: no)"}
+    V -- no --> H["hit login:ip, hit login:email"] --> L401["401"]:::fail
+    V -- yes --> L200["200 + token<br/>nothing counted"]:::ok
+
+    R["POST /users/register"] --> RH{"hit register:ip"}
+    RH -- refused --> R429["429 + Retry-After"]:::fail
+    RH -- allowed --> C["create the user<br/>201, or 409 counted all the same"]
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
+| Key | Counts | Default (`MUSEFLOW_RATE_LIMIT_*`) | Stops |
+|---|---|---|---|
+| `museflow:rate_limit:login:email:<sha256>` | failed logins | 10 per 15 min | guessing one account's password, from many addresses |
+| `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
+| `museflow:rate_limit:register:ip:<sha256>` | every registration | 5 per hour | account spam, and probing which emails have an account (`409`) |
+
+- **10 per 15 minutes is a capacity, not a pace**: ten failures in ten seconds are all answered; the 11th waits 90
+  seconds, then one attempt comes back every 90 seconds. A user who mistypes twice never waits.
+- **Only failures count at login**, an unknown email as a wrong password, so the `429` reveals no account either. A
+  success resets nothing: the budget comes back with time alone.
+- **The email counts lowercased**: otherwise each spelling of it would get its own budget.
+- **An IPv6 address counts by its /64**: a provider hands a whole /64 to each subscriber, who could take a new address
+  for each attempt.
+- **The registration is limited in a guard of the route**, not in `create_user`: the CLI creates users too, with no
+  address to count.
+- **Fail closed**: Redis down answers `503` on both routes, as unlimited attempts would open them to guessing.
+- **The address comes from the proxy**: nginx sets `X-Forwarded-For` to the address it sees, replacing any the client
+  sent, since uvicorn reads the leftmost one. Behind another load balancer, nginx needs its `real_ip` module to take
+  the client's address from it, or every client shares the balancer's budget.
+- **Accepted risk: parallel failures go past the limit.** The login peeks, hashes the password (about 100 ms), then
+  hits: requests sent at once all pass the peek before any hit lands. The excess is bounded by how many requests run
+  together, and GCRA cannot give a hit back, which a hit-first design would need on success.
+
 ## API conventions
 
 Set by #252, so that every route answers the same way.
@@ -712,7 +753,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 | `409` | A conflict with the current state: a job of this kind already running |
 | `429` | A rate limit (#264), or the user's LLM quota used up (#263), with `Retry-After` |
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |
-| `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed |
+| `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed. Also `503` when the rate limiter of the authentication cannot answer |
 
 ### Pagination: offset, then cursor where a collection grows
 

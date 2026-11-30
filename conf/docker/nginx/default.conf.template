@@ -23,7 +23,9 @@ server {
     error_page 413 @content_too_large;
 
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # The client's address replaces any it sent: uvicorn trusts the leftmost one, which a client appending to the header
+    # would choose, and with it the budget of the rate limits per address.
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
 
     # The streaming history archive: the API caps the file, the proxy the whole body (the file and a few form fields).
