@@ -582,7 +582,27 @@ DELETE /tracks/ratings?source=history                            clear the ratin
 - **Rating and skipping are idempotent** (`204`); another user's track is a `404`. Clearing the ratings of a source,
   as the CLI `--reset`, makes its tracks unrated again.
 - **A playlist** is rated from `GET /playlists/{playlist_id}`, whose tracks carry their score: no list repeats it.
-  The blacklist after a low score goes through the blacklist routes (#253).
+  The blacklist after a low score goes through the blacklist routes below: the client already holds the track's
+  name and primary artist.
+
+## The blacklist is two paged collections
+
+The artists and tracks a user never wants suggested (#253). The two kinds of entries have their own collection, each
+paged as any other: a blacklist stays short in practice, but nothing caps it, and a page bounds what one request reads.
+
+```
+GET    /blacklist/artists                                  paged, the newest first
+GET    /blacklist/tracks                                   paged, the newest first
+POST   /blacklist/artists  {"artist_name": "…"}            201, the entry
+POST   /blacklist/tracks   {"name": "…", "artist_name": "…"}
+DELETE /blacklist/{item_id}                                204: an artist or a track
+DELETE /blacklist                                          the purge: {"deleted_count": n}
+```
+
+- **Adding twice is no error**: an entry is matched by its fingerprint (case, accents and punctuation ignored), so
+  the second `POST` answers the entry already there, with no duplicate and no `409`.
+- **A blank name is refused** (`422`): it would be saved under an empty fingerprint, matching no track.
+- **Another user's entry is a `404`**, as an unknown one.
 
 ## A paid job is capped by the user's budget
 

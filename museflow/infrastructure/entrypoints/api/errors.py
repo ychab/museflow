@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
+from museflow.domain.exceptions import BlacklistItemNotFoundError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
 from museflow.domain.exceptions import LLMBudgetExceededError
@@ -171,6 +172,7 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     TasteProfileNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Taste profile not found"),
     PlaylistNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Playlist not found"),
     TrackNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Track not found"),
+    BlacklistItemNotFoundError: Problem(status=status.HTTP_404_NOT_FOUND, detail="Blacklist entry not found"),
     TasteProfileBuildInProgressError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="A build of this taste profile is running",
