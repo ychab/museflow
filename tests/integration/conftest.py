@@ -260,6 +260,84 @@ async def async_session_db(
         await transaction.rollback()
 
 
+# --- Redis ---
+
+
+@pytest.fixture(scope="session")
+def redis_key_prefix(worker_id: str) -> Iterator[str]:
+    """The key prefix of the test process, for the session.
+
+    Its own keys: no other process (the stack of `make up`, another xdist process) reads or counts its hits.
+    """
+    prefix = f"test_museflow_{worker_id}"
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(redis_settings, "KEY_PREFIX", prefix)
+        yield prefix
+
+
+@pytest.fixture
+async def redis_client(redis_key_prefix: str) -> AsyncGenerator[Redis]:
+    """A Redis client whose keys are deleted after the test: a test never counts the hits of the one before.
+
+    A key left by an interrupted session expires on its own.
+    """
+    client = create_redis_client_from_settings()
+
+    yield client
+
+    async for key in client.scan_iter(match=f"{redis_key_prefix}:*"):
+        await client.delete(key)
+    await client.aclose()
+
+
+# --- Broker ---
+
+
+@pytest.fixture(scope="session")
+def broker_url(worker_id: str) -> Iterator[str]:
+    """The URL of a RabbitMQ virtual host of the test process, created for the session.
+
+    Its own queues: no other worker (the one of `make up`, the one of another xdist process) takes its tasks.
+    """
+    url = urlsplit(broker_settings.URL.get_secret_value())  # type: ignore[union-attr]
+    vhost = f"test_museflow_{worker_id}"
+    test_url = url._replace(path=f"/{vhost}").geturl()
+
+    with httpx.Client(
+        base_url=os.environ["BROKER_MANAGEMENT_URL"],
+        auth=(url.username or "", url.password or ""),
+    ) as management:
+        # A virtual host left by an interrupted session would still hold its messages
+        management.delete(f"/api/vhosts/{vhost}")
+        management.put(f"/api/vhosts/{vhost}").raise_for_status()
+        management.put(
+            f"/api/permissions/{vhost}/{url.username}",
+            json={"configure": ".*", "write": ".*", "read": ".*"},
+        ).raise_for_status()
+
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(celery_app.conf, "broker_url", test_url)
+            yield test_url
+
+        management.delete(f"/api/vhosts/{vhost}").raise_for_status()
+
+
+@pytest.fixture
+def broker_connection(broker_url: str) -> Iterator[Connection]:
+    with celery_app.connection_for_write() as connection:
+        yield connection
+
+
+@pytest.fixture
+def batch_queue(broker_connection: Connection) -> Queue:
+    """The batch queue of the test virtual host, emptied: a test reads only the messages it published."""
+    queue = BATCH_QUEUE(broker_connection.default_channel)
+    queue.declare()
+    queue.purge()
+    return queue
+
+
 # --- Security impl ---
 
 
@@ -591,9 +669,6 @@ async def openrouter_profiler(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator
         yield profiler
 
 
-# --- Services ---
-
-
 # --- Wiremock ---
 
 
@@ -644,80 +719,3 @@ def get_state_token_generator() -> StateTokenGeneratorPort:
 
 def get_token_cipher() -> TokenCipherPort:
     return AesSivTokenCipher(key=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY)
-
-
-# --- Redis ---
-
-
-@pytest.fixture(scope="session")
-def redis_key_prefix(worker_id: str) -> Iterator[str]:
-    """The key prefix of the test process, for the session.
-
-    Its own keys: no other process (the stack of `make up`, another xdist process) reads or counts its hits.
-    """
-    prefix = f"test_museflow_{worker_id}"
-
-    with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setattr(redis_settings, "KEY_PREFIX", prefix)
-        yield prefix
-
-
-@pytest.fixture
-async def redis_client(redis_key_prefix: str) -> AsyncGenerator[Redis]:
-    """A Redis client whose keys are deleted after the test: a test never counts the hits of the one before.
-
-    A key left by an interrupted session expires on its own.
-    """
-    client = create_redis_client_from_settings()
-    yield client
-
-    async for key in client.scan_iter(match=f"{redis_key_prefix}:*"):
-        await client.delete(key)
-    await client.aclose()
-
-
-# --- Broker ---
-
-
-@pytest.fixture(scope="session")
-def broker_url(worker_id: str) -> Iterator[str]:
-    """The URL of a RabbitMQ virtual host of the test process, created for the session.
-
-    Its own queues: no other worker (the one of `make up`, the one of another xdist process) takes its tasks.
-    """
-    url = urlsplit(broker_settings.URL.get_secret_value())  # type: ignore[union-attr]
-    vhost = f"test_museflow_{worker_id}"
-    test_url = url._replace(path=f"/{vhost}").geturl()
-
-    with httpx.Client(
-        base_url=os.environ["BROKER_MANAGEMENT_URL"],
-        auth=(url.username or "", url.password or ""),
-    ) as management:
-        # A virtual host left by an interrupted session would still hold its messages
-        management.delete(f"/api/vhosts/{vhost}")
-        management.put(f"/api/vhosts/{vhost}").raise_for_status()
-        management.put(
-            f"/api/permissions/{vhost}/{url.username}",
-            json={"configure": ".*", "write": ".*", "read": ".*"},
-        ).raise_for_status()
-
-        with pytest.MonkeyPatch.context() as monkeypatch:
-            monkeypatch.setattr(celery_app.conf, "broker_url", test_url)
-            yield test_url
-
-        management.delete(f"/api/vhosts/{vhost}").raise_for_status()
-
-
-@pytest.fixture
-def broker_connection(broker_url: str) -> Iterator[Connection]:
-    with celery_app.connection_for_write() as connection:
-        yield connection
-
-
-@pytest.fixture
-def batch_queue(broker_connection: Connection) -> Queue:
-    """The batch queue of the test virtual host, emptied: a test reads only the messages it published."""
-    queue = BATCH_QUEUE(broker_connection.default_channel)
-    queue.declare()
-    queue.purge()
-    return queue
