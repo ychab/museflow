@@ -120,7 +120,7 @@ async def rate_history_logic(
 
         use_case = RateTrackUseCase(user_id=user.id, provider=provider, uow=uow, provider_library=provider_library)
 
-        tracks = await use_case.find_history(limit=limit, artist=artist)
+        tracks = await use_case.find_history_tracks(limit=limit, artist=artist)
         if not tracks:
             return RateHistoryResult(no_tracks=True)
 

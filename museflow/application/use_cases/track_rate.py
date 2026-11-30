@@ -35,7 +35,7 @@ class RateTrackUseCase:
         async with self._uow as uow:
             return await uow.tracks.reset_score(user_id=self._user_id, source=source)
 
-    async def find_history(self, limit: int, artist: str | None) -> list[Track]:
+    async def find_history_tracks(self, limit: int, artist: str | None) -> list[Track]:
         """Lists the unrated history tracks not skipped for good, most played first."""
         async with self._uow as uow:
             return await uow.tracks.get_list(
@@ -48,7 +48,7 @@ class RateTrackUseCase:
                 artist_name=artist,
             )
 
-    async def find_discovery(self, limit: int) -> list[Track]:
+    async def find_discovery_tracks(self, limit: int) -> list[Track]:
         """Lists the unrated discovery tracks, newest first."""
         async with self._uow as uow:
             return await uow.tracks.get_list(
@@ -59,7 +59,7 @@ class RateTrackUseCase:
                 limit=limit,
             )
 
-    async def find_playlist(self, playlist_id: uuid.UUID) -> list[Track]:
+    async def find_playlist_tracks(self, playlist_id: uuid.UUID) -> list[Track]:
         """Lists every track of the playlist, rated or not.
 
         Raises:
