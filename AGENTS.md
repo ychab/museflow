@@ -18,8 +18,8 @@ Claude Code skills (`/arch-review`, `/security-review`) and the `test` agent liv
 - `make test` — all tests with 100% branch coverage (`make test-unit` / `make test-integration` for targeted runs)
 - `make up` / `make down` — Docker (DB + WireMock)
 - `make run` — FastAPI dev server; `make docs-build` — strict docs build
-- `make openapi` — regenerate `openapi.json`, the web client's contract, after any change of a route or an API schema
-  (a test fails while it is stale)
+- `make openapi` — regenerate `openapi.json`, the web client's contract, after any change of a route or an API schema;
+  the `openapi` pre-commit hook runs it, and a test fails while the file is stale
 
 Before considering a task done, run `make lint` and the relevant tests.
 
