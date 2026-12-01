@@ -1,6 +1,7 @@
 from abc import ABC
 from abc import abstractmethod
 from datetime import datetime
+from datetime import timedelta
 
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.value_objects.rate_limit import RateLimit
@@ -38,6 +39,15 @@ class RateLimiterPort(ABC):
     @abstractmethod
     async def refund(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> None:
         """Gives back one hit consumed earlier: a hit taken before an outcome was known, which turned out not to count.
+
+        Raises:
+            RateLimiterUnavailableError: If the limiter cannot answer.
+        """
+
+    @abstractmethod
+    async def postpone(self, scope: RateLimitScope, subject: str, limit: RateLimit, delay: timedelta) -> None:
+        """Refuses every hit for `delay`, then allows them again one interval at a time, without a burst: the wait
+        a remote service asked for (a `Retry-After`), told to every process. A wait already longer is kept.
 
         Raises:
             RateLimiterUnavailableError: If the limiter cannot answer.

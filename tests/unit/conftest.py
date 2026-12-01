@@ -38,6 +38,7 @@ from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
@@ -303,10 +304,12 @@ def mock_enricher() -> mock.AsyncMock:
 
 
 @pytest.fixture
-async def spotify_oauth() -> AsyncGenerator[SpotifyOAuthAdapter]:
+async def spotify_oauth(mock_rate_limiter: mock.AsyncMock) -> AsyncGenerator[SpotifyOAuthAdapter]:
     async with SpotifyOAuthAdapter(
         client_id="dummy-client-id",
         client_secret="dummy-client-secret",
+        rate_limiter=mock_rate_limiter,
+        rate_limit=RateLimit(hits=20, period=timedelta(seconds=30)),
         redirect_uri=HttpUrl("https://app.example.com/spotify/callback"),
         max_retry_wait=5,
     ) as client:

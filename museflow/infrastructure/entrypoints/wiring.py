@@ -270,6 +270,8 @@ class Wiring:
         async with SpotifyOAuthAdapter(
             client_id=spotify_settings.CLIENT_ID,
             client_secret=spotify_settings.CLIENT_SECRET.get_secret_value(),
+            rate_limiter=self.build_rate_limiter(),
+            rate_limit=spotify_settings.RATE_LIMIT,
             redirect_uri=redirect_uri,
             base_url=spotify_settings.BASE_URL,
             auth_endpoint=spotify_settings.AUTH_ENDPOINT,

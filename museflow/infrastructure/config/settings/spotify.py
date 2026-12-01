@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from pydantic import AnyUrl
 from pydantic import Field
 from pydantic import HttpUrl
@@ -6,6 +8,7 @@ from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
 from museflow import BASE_DIR
+from museflow.domain.value_objects.rate_limit import RateLimit
 
 
 class SpotifySettings(BaseSettings):
@@ -41,6 +44,11 @@ class SpotifySettings(BaseSettings):
     SEARCH_CONCURRENCY: int = Field(default=4, ge=1)
 
     TOKEN_BUFFER_SECONDS: int = 60 * 5
+
+    # The calls of every process, shared in Redis: Spotify limits the application over a rolling 30 s window, at a
+    # rate it doesn't publish. An estimate: 16 searches at once met 429s (#208), 4 did not. A 429 still pauses every
+    # process for its Retry-After. JSON, the period in seconds or ISO 8601: {"hits": 20, "period": 30}
+    RATE_LIMIT: RateLimit = RateLimit(hits=20, period=timedelta(seconds=30))
 
 
 spotify_settings = SpotifySettings()

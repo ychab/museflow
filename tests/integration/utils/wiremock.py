@@ -37,6 +37,7 @@ class WireMockContext:
         status: int,
         query_params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         body_file_name: str | None = None,
         fixed_delay_milliseconds: int | None = None,
         priority: int = 1,
@@ -52,7 +53,7 @@ class WireMockContext:
             },
             "response": {
                 "status": status,
-                "headers": {"Content-Type": "application/json"},
+                "headers": {"Content-Type": "application/json"} | (headers or {}),
             },
         }
         if query_params:

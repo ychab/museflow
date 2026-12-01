@@ -106,6 +106,7 @@ class RateLimitScope(StrEnum):
     ACCOUNT_CHANGE_USER = (
         "account_change:user"  # wrong current passwords of one user, to change or delete their account
     )
+    PROVIDER_SPOTIFY = "provider:spotify"  # calls to the Spotify Web API, which limits the application (its client ID)
 
 
 class ProgressStep(StrEnum):
