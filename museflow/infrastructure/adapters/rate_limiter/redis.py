@@ -3,12 +3,14 @@ import logging
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from pathlib import Path
 from typing import Final
 
 from redis.asyncio import Redis
 from redis.commands.core import AsyncScript
 from redis.exceptions import RedisError
 
+from museflow import PROJECT_DIR
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import RateLimiterUnavailableError
@@ -16,68 +18,11 @@ from museflow.domain.value_objects.rate_limit import RateLimit
 
 logger = logging.getLogger(__name__)
 
-# GCRA (generic cell rate algorithm). The key holds one date, in microseconds: when its queue of hits will be empty
-# (the theoretical arrival time). A hit adds one interval to it, and is allowed while the new date stays within
-# now + period. Returns -1 when allowed, otherwise the date from which the hit will be.
-# The clock is Redis's own (TIME), shared by every process whatever their clocks say; Redis runs one script at a
-# time, so two hits never read the same date. The date is written with '%.0f': Lua turns a number into a string with
-# 14 significant digits, and a date in microseconds has 16.
-_GCRA_SCRIPT: Final[str] = """
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000000 + tonumber(time[2])
-local interval = tonumber(ARGV[1])
-local period = tonumber(ARGV[2])
-
-local tat = math.max(tonumber(redis.call('GET', KEYS[1]) or now), now)
-local new_tat = tat + interval
-local allowed_at = new_tat - period
-if allowed_at > now then
-    return allowed_at
-end
-
-if ARGV[3] == '1' then
-    redis.call('SET', KEYS[1], string.format('%.0f', new_tat), 'PX', math.ceil((new_tat - now) / 1000))
-end
-return -1
-"""
-
-# Gives one hit back: the date moves one interval earlier, never before now. An empty queue is deleted, as it would
-# have expired.
-_REFUND_SCRIPT: Final[str] = """
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000000 + tonumber(time[2])
-local interval = tonumber(ARGV[1])
-
-local tat = tonumber(redis.call('GET', KEYS[1]))
-if not tat then
-    return 0
-end
-
-local new_tat = tat - interval
-if new_tat <= now then
-    redis.call('DEL', KEYS[1])
-else
-    redis.call('SET', KEYS[1], string.format('%.0f', new_tat), 'PX', math.ceil((new_tat - now) / 1000))
-end
-return 0
-"""
-
-# Fills the queue up to the brim until the delay is over: the date is set so that the next hit is allowed at
-# now + delay, then one per interval. Never moves the date earlier: a longer wait asked before is kept.
-_POSTPONE_SCRIPT: Final[str] = """
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000000 + tonumber(time[2])
-local interval = tonumber(ARGV[1])
-local period = tonumber(ARGV[2])
-local delay = tonumber(ARGV[3])
-
-local tat = math.max(tonumber(redis.call('GET', KEYS[1]) or now), now)
-local new_tat = now + delay + period - interval
-if new_tat > tat then
-    redis.call('SET', KEYS[1], string.format('%.0f', new_tat), 'PX', math.ceil((new_tat - now) / 1000))
-end
-return 0
-"""
+# Read once per process: the instances, built for every request and job, share them
+_SCRIPTS_DIR: Final[Path] = PROJECT_DIR / "infrastructure" / "adapters" / "rate_limiter" / "scripts"
+_GCRA_SCRIPT: Final[str] = (_SCRIPTS_DIR / "gcra.lua").read_text()
+_REFUND_SCRIPT: Final[str] = (_SCRIPTS_DIR / "refund.lua").read_text()
+_POSTPONE_SCRIPT: Final[str] = (_SCRIPTS_DIR / "postpone.lua").read_text()
 
 
 class RedisRateLimiter(RateLimiterPort):
