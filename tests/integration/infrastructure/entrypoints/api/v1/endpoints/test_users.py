@@ -735,8 +735,10 @@ class TestUserCurrentUpdate:
 
 class TestUserCurrentDelete:
     async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        payload: dict[str, Any] = {"current_password": "testtest"}
         url = app.url_path_for("user_me")
-        response = await async_client.delete(url)
+
+        response = await async_client.request("DELETE", url, json=payload)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__delete(
@@ -746,11 +748,53 @@ class TestUserCurrentDelete:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
+        payload: dict[str, Any] = {"current_password": "testtest"}
         url = app.url_path_for("user_me")
-        response = await async_client.delete(url)
+
+        response = await async_client.request("DELETE", url, json=payload)
         assert response.status_code == status.HTTP_204_NO_CONTENT
 
         stmt = select(UserModel).where(UserModel.id == user.id)
         result = await async_session_db.execute(stmt)
         user_db = result.scalar_one_or_none()
         assert user_db is None
+
+    async def test__current_password__wrong(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        payload: dict[str, Any] = {"current_password": "blahblah"}
+        url = app.url_path_for("user_me")
+
+        response = await async_client.request("DELETE", url, json=payload)
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["detail"] == "Current password is wrong"
+
+        stmt = select(UserModel).where(UserModel.id == user.id)
+        assert (await async_session_db.execute(stmt)).scalar_one_or_none() is not None
+
+    async def test__current_password__missing(self, access_token: str, async_client: AsyncClient) -> None:
+        url = app.url_path_for("user_me")
+
+        response = await async_client.delete(url)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_ACCOUNT_CHANGE_USER": 1}], indirect=True)
+    async def test__current_password__too_many_attempts(
+        self,
+        tight_rate_limits: None,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_me")
+        payload: dict[str, Any] = {"current_password": "blahblah"}
+        response = await async_client.request("DELETE", url, json=payload)
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+        # The limit is shared with the account changes: the right password waits too
+        payload["current_password"] = "testtest"
+        response = await async_client.request("DELETE", url, json=payload)
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS

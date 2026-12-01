@@ -21,7 +21,7 @@ class UserInvalidCredentialsError(Exception): ...
 
 
 class UserPasswordInvalidError(Exception):
-    """The current password, asked again before a change of the account, is wrong."""
+    """The current password, asked again before a change or the deletion of the account, is wrong."""
 
 
 class UserSessionInvalidError(Exception): ...
