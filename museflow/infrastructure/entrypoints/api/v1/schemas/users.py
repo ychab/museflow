@@ -61,12 +61,6 @@ class TokenRefreshRequest(BaseModel):
 class UserUpdateRequest(UserUpdateInput):
     current_password: CurrentPassword
 
-    def to_input(self) -> UserUpdateInput:
-        """The update alone, without the current password, which the repository must never see."""
-        return UserUpdateInput.model_validate(
-            self.model_dump(include=set(UserUpdateInput.model_fields), exclude_unset=True)
-        )
-
 
 class UserDeleteRequest(BaseModel):
     current_password: CurrentPassword
