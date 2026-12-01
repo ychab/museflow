@@ -2,12 +2,12 @@ import logging
 from datetime import UTC
 from datetime import datetime
 
-from museflow.application.outputs.user import UserSessionTokens
+from museflow.application.outputs.security import UserSessionTokens
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.application.utils.user_session import format_refresh_token
-from museflow.application.utils.user_session import parse_refresh_token
+from museflow.application.utils.security import format_refresh_token
+from museflow.application.utils.security import parse_refresh_token
 from museflow.domain.entities.user import UserSession
 from museflow.domain.exceptions import UserSessionInvalidError
 

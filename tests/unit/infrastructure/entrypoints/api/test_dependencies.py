@@ -13,7 +13,7 @@ import pytest
 from jwt import InvalidTokenError
 from redis.asyncio import Redis
 
-from museflow.application.outputs.user import AccessTokenClaims
+from museflow.application.outputs.security import AccessTokenClaims
 from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.entrypoints.api.dependencies import get_access_token_claims

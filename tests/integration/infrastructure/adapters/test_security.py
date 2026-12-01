@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from museflow.application.outputs.user import AccessTokenClaims
+from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort

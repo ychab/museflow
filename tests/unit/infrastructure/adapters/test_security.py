@@ -12,7 +12,7 @@ import jwt
 import pytest
 from argon2 import PasswordHasher as Argon2Hasher
 
-from museflow.application.outputs.user import AccessTokenClaims
+from museflow.application.outputs.security import AccessTokenClaims
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
 from museflow.infrastructure.config.settings.app import app_settings

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import jwt
 
-from museflow.application.outputs.user import AccessTokenClaims
+from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort

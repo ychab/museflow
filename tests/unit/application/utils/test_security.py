@@ -2,8 +2,8 @@ import uuid
 
 import pytest
 
-from museflow.application.utils.user_session import format_refresh_token
-from museflow.application.utils.user_session import parse_refresh_token
+from museflow.application.utils.security import format_refresh_token
+from museflow.application.utils.security import parse_refresh_token
 
 
 class TestParseRefreshToken:

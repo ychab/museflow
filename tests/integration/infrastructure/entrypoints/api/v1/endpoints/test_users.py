@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 from redis.asyncio import Redis
 
-from museflow.application.outputs.user import AccessTokenClaims
+from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort

@@ -3,7 +3,7 @@ from abc import ABC
 from abc import abstractmethod
 from datetime import timedelta
 
-from museflow.application.outputs.user import AccessTokenClaims
+from museflow.application.outputs.security import AccessTokenClaims
 
 
 class PasswordHasherPort(ABC):
