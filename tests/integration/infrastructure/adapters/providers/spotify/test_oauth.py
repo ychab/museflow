@@ -60,14 +60,14 @@ class TestSpotifyOAuthAdapter:
         first, second = spotify_oauths
         spotify_wiremock.create_mapping(method="GET", url_path="/rate-limit/shared-budget", status=200, json_body={})
 
-        await first.make_api_call("GET", "/rate-limit/shared-budget")
-        await second.make_api_call("GET", "/rate-limit/shared-budget")
-
-        # The burst of 2 is spent by the two processes together: the third call waits one interval, 0.5 s
         started = time.monotonic()
         await first.make_api_call("GET", "/rate-limit/shared-budget")
+        await second.make_api_call("GET", "/rate-limit/shared-budget")
+        await first.make_api_call("GET", "/rate-limit/shared-budget")
 
-        assert time.monotonic() - started >= 0.45
+        # The burst of 2 is spent by the two processes together: the third call waits one interval, 0.5 s after the
+        # first hit, whatever the first two calls took
+        assert time.monotonic() - started >= 0.49
 
     @pytest.mark.parametrize(
         "spotify_oauths",
