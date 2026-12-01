@@ -26,6 +26,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import check_registration_rate_limit
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
+from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
@@ -153,7 +154,7 @@ async def update_current_user(
     )
     updated_user = await update_user(
         user=current_user,
-        user_in=user_in.to_input(),
+        user_in=to_user_update_input(user_in),
         keep_session_id=claims.session_id,
         uow=uow,
         password_hasher=password_hasher,
