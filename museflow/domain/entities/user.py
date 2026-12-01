@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from datetime import UTC
 from datetime import datetime
 
 
@@ -13,3 +14,23 @@ class User:
 
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserSession:
+    """A login on one device, which its refresh token renews: deleting it ends its tokens."""
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    # Of the current refresh token: a used one no longer matches
+    refresh_token_hash: str
+    # Of the token it replaced: sent again, it reveals a copy. Older ones are only refused: a forged token never ends
+    # a session
+    previous_refresh_token_hash: str | None = None
+    expires_at: datetime
+
+    created_at: datetime
+    updated_at: datetime
+
+    def is_expired(self) -> bool:
+        return datetime.now(UTC) >= self.expires_at

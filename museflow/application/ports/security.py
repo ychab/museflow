@@ -1,6 +1,9 @@
+import uuid
 from abc import ABC
 from abc import abstractmethod
-from typing import Any
+from datetime import timedelta
+
+from museflow.application.outputs.user import AccessTokenClaims
 
 
 class PasswordHasherPort(ABC):
@@ -50,18 +53,25 @@ class PasswordHasherPort(ABC):
 
 
 class AccessTokenManagerPort(ABC):
-    """Interface for creating, decoding, and managing access tokens (e.g., JWT).
+    """Interface for creating and decoding the access tokens of the API.
 
-    This port handles the lifecycle of access tokens used for user authentication
-    and authorization within the application.
+    An access token is short-lived and names the session that issued it: the session renews it, and ending the
+    session ends it.
     """
 
+    @property
     @abstractmethod
-    def create(self, data: dict[str, Any]) -> str:
-        """Creates a signed access token with an embedded payload and expiration.
+    def lifetime(self) -> timedelta:
+        """How long a token stays valid once created."""
+        pass
+
+    @abstractmethod
+    def create(self, user_id: uuid.UUID, session_id: uuid.UUID) -> str:
+        """Creates a signed access token, valid for `lifetime`.
 
         Args:
-            data: A dictionary containing the claims to be encoded in the token.
+            user_id: The user the token authenticates.
+            session_id: The session that issues it.
 
         Returns:
             The encoded and signed access token string.
@@ -69,18 +79,41 @@ class AccessTokenManagerPort(ABC):
         pass
 
     @abstractmethod
-    def decode(self, token: str) -> dict[str, Any]:
+    def decode(self, token: str) -> AccessTokenClaims:
         """Decodes and validates an access token.
 
         Args:
             token: The access token string to decode.
 
         Returns:
-            A dictionary containing the decoded claims if the token is valid.
+            What the token says, if it is valid.
 
         Raises:
-            Any exception related to token validation (e.g., expiration, invalid signature).
+            Any exception related to token validation (e.g., expiration, invalid signature, a claim missing).
         """
+        pass
+
+
+class RefreshTokenManagerPort(ABC):
+    """Interface for the secrets of the refresh tokens.
+
+    A secret is random and long: only its hash is stored, a fast one, as there is nothing to guess (unlike a password).
+    """
+
+    @property
+    @abstractmethod
+    def lifetime(self) -> timedelta:
+        """How long a session lasts without a refresh: each refresh starts it again."""
+        pass
+
+    @abstractmethod
+    def generate(self) -> str:
+        """Generates a new random secret, safe in a URL."""
+        pass
+
+    @abstractmethod
+    def hash(self, secret: str) -> str:
+        """Hashes a secret: the same secret always gives the same hash, which the database compares."""
         pass
 
 

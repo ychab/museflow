@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: d42556bd2786
+Revision ID: 5c7d233d1d3a
 Revises:
-Create Date: 2026-11-29 19:08:07.743161
+Create Date: 2026-12-01 08:00:39.764557
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = 'd42556bd2786'
+revision: str = '5c7d233d1d3a'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -151,6 +151,18 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_museflow_track_fingerprint'), 'museflow_track', ['fingerprint'], unique=False)
     op.create_index(op.f('ix_museflow_track_user_id'), 'museflow_track', ['user_id'], unique=False)
+    op.create_table('museflow_user_session',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('refresh_token_hash', sa.String(length=64), nullable=False),
+    sa.Column('previous_refresh_token_hash', sa.String(length=64), nullable=True),
+    sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_index(op.f('ix_museflow_user_session_user_id'), 'museflow_user_session', ['user_id'], unique=False)
     op.create_table('museflow_playlist',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -242,6 +254,8 @@ def downgrade() -> None:
     op.drop_table('museflow_taste_profile_build')
     op.drop_index(op.f('ix_museflow_playlist_user_id'), table_name='museflow_playlist')
     op.drop_table('museflow_playlist')
+    op.drop_index(op.f('ix_museflow_user_session_user_id'), table_name='museflow_user_session')
+    op.drop_table('museflow_user_session')
     op.drop_index(op.f('ix_museflow_track_user_id'), table_name='museflow_track')
     op.drop_index(op.f('ix_museflow_track_fingerprint'), table_name='museflow_track')
     op.drop_table('museflow_track')

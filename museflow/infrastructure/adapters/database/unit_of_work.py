@@ -17,6 +17,7 @@ from museflow.infrastructure.adapters.database.repositories.taste import TastePr
 from museflow.infrastructure.adapters.database.repositories.taste_build import TasteProfileBuildSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
 
 
@@ -38,6 +39,7 @@ class SQLUnitOfWork(UnitOfWorkPort):
         self.rolled_back = False
 
         self.users = UserSQLRepository(session)
+        self.user_sessions = UserSessionSQLRepository(session)
         self.auth_states = OAuthProviderStateSQLRepository(session)
         self.auth_tokens = OAuthProviderTokenSQLRepository(session, self.token_cipher)
         self.tracks = TrackSQLRepository(session)

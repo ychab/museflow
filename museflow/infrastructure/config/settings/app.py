@@ -44,7 +44,10 @@ class AppSettings(BaseSettings):
     # Former keys, which still verify the tokens they signed until these expire
     JWT_SIGNING_KEY_FALLBACKS: list[Annotated[SecretStr, Field(min_length=32)]] = Field(default_factory=list)
     JWT_ALGORITHM: str = "HS256"
-    JWT_EXPIRE_MINUTES: int = 30
+    # Short: a stolen access token works until it expires, as nothing checks it but its signature and its session
+    JWT_EXPIRE_MINUTES: int = Field(default=15, ge=1)
+    # A session nobody refreshes for this long ends; each refresh starts it again
+    SESSION_EXPIRE_DAYS: int = Field(default=30, ge=1)
 
     # Encrypts the provider OAuth tokens at rest. To rotate it, move it to the fallbacks, set a new one, run
     # `provider reencrypt-tokens`, then drop the fallback: see docs/technical/token-encryption.md

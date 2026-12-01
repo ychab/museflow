@@ -39,6 +39,7 @@ from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
+from museflow.domain.exceptions import UserSessionInvalidError
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 
 logger = logging.getLogger(__name__)
@@ -146,6 +147,12 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         headers={"WWW-Authenticate": "Bearer"},
     ),
     UserInactiveError: Problem(status=status.HTTP_403_FORBIDDEN, detail="User account is inactive"),
+    # One answer for every refused refresh: which token was a copy is no business of whoever sent it
+    UserSessionInvalidError: Problem(
+        status=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid refresh token: log in again",
+        headers={"WWW-Authenticate": "Bearer"},
+    ),
     # Neither the limit nor what it counts: the client only learns when to try again
     TooManyAttemptsError: Problem(
         status=status.HTTP_429_TOO_MANY_REQUESTS,

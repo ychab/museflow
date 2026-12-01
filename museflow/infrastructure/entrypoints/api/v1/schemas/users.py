@@ -1,8 +1,12 @@
 import uuid
+from typing import Self
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import EmailStr
+from pydantic import Field
+
+from museflow.application.outputs.user import UserSessionTokens
 
 
 class UserResponse(BaseModel):
@@ -13,9 +17,35 @@ class UserResponse(BaseModel):
     is_active: bool
 
 
-class UserWithToken(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    user: UserResponse
+class TokenResponse(BaseModel):
     access_token: str
+    # Sent once to /users/token/refresh, which answers a new one: keep only the latest
+    refresh_token: str
     token_type: str = "Bearer"
+    expires_in: int = Field(description="Seconds the access token stays valid")
+
+    @classmethod
+    def from_tokens(cls, tokens: UserSessionTokens) -> Self:
+        return cls(
+            access_token=tokens.access_token,
+            refresh_token=tokens.refresh_token,
+            expires_in=int(tokens.expires_in.total_seconds()),
+        )
+
+
+class UserWithToken(TokenResponse):
+    user: UserResponse
+
+    @classmethod
+    def from_user_tokens(cls, user: UserResponse, tokens: UserSessionTokens) -> Self:
+        return cls(
+            user=user,
+            access_token=tokens.access_token,
+            refresh_token=tokens.refresh_token,
+            expires_in=int(tokens.expires_in.total_seconds()),
+        )
+
+
+class TokenRefreshRequest(BaseModel):
+    # Longer than any token the API issues: a bigger one is refused before it is parsed
+    refresh_token: str = Field(min_length=1, max_length=128)

@@ -11,6 +11,7 @@ erDiagram
     USER ||--o{ BLACKLISTED_TRACK : owns
     USER ||--o{ AUTH_TOKEN : owns
     USER ||--o{ AUTH_STATE : owns
+    USER ||--o{ USER_SESSION : logs_in
     USER ||--o{ LLM_USAGE : spent
     PLAYLIST ||--o{ PLAYLIST_TRACK : contains
     TRACK ||--o{ PLAYLIST_TRACK : appears_in
@@ -24,6 +25,13 @@ erDiagram
         string email UK
         string hashed_password
         bool is_active
+    }
+    USER_SESSION {
+        uuid id PK
+        uuid user_id FK
+        string refresh_token_hash
+        string previous_refresh_token_hash
+        timestamp expires_at
     }
     TRACK {
         uuid id PK
@@ -240,7 +248,8 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 ## Blacklist and authentication
 
 - **Blacklist.** Two tables, `museflow_blacklisted_artist` and `museflow_blacklisted_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
-- **Users.** `email` (unique, stored lowercased: another case is the same account) and an Argon2 password hash. The API issues JWT access tokens (HS256, 30 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
+- **Users.** `email` (unique, stored lowercased: another case is the same account) and an Argon2 password hash. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
+- **Sessions.** `museflow_user_session` holds one row per login on a device: the SHA-256 of its current refresh token, of the one it replaced, and when it ends unless refreshed. Each access token names its session, checked at every request: deleting the row is a logout (see [API authentication](api-authentication.md)). An index on `user_id` serves the cleanup of a user's expired sessions at their next login.
 - **Provider tokens.** `museflow_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Token encryption](token-encryption.md)).
 
 ## Migrations

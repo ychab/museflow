@@ -1,4 +1,6 @@
 import uuid
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 
 from pydantic import EmailStr
@@ -12,10 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.repositories.users import UserRepository
+from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 
 class UserSQLRepository(UserRepository):
@@ -73,5 +78,84 @@ class UserSQLRepository(UserRepository):
 
     async def delete(self, user_id: uuid.UUID) -> None:
         stmt = delete(UserModel).where(UserModel.id == user_id)
+
+        await self.session.execute(stmt)
+
+
+class UserSessionSQLRepository(UserSessionRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create(self, user_id: uuid.UUID, refresh_token_hash: str, expires_at: datetime) -> UserSession:
+        user_session_db = UserSessionModel(
+            user_id=user_id,
+            refresh_token_hash=refresh_token_hash,
+            expires_at=expires_at,
+        )
+
+        self.session.add(user_session_db)
+        await self.session.flush()
+
+        return user_session_db.to_entity()
+
+    async def get(self, session_id: uuid.UUID) -> UserSession | None:
+        stmt = select(UserSessionModel).where(UserSessionModel.id == session_id)
+        result = await self.session.execute(stmt)
+        user_session_db = result.scalar_one_or_none()
+
+        return user_session_db.to_entity() if user_session_db else None
+
+    async def get_user(self, session_id: uuid.UUID, user_id: uuid.UUID) -> User | None:
+        stmt = (
+            select(UserModel)
+            .join(UserSessionModel, UserSessionModel.user_id == UserModel.id)
+            .where(
+                UserSessionModel.id == session_id,
+                UserSessionModel.user_id == user_id,
+                UserSessionModel.expires_at > datetime.now(UTC),
+            )
+        )
+        result = await self.session.execute(stmt)
+        user_db = result.scalar_one_or_none()
+
+        return user_db.to_entity() if user_db else None
+
+    async def rotate(
+        self,
+        session_id: uuid.UUID,
+        refresh_token_hash: str,
+        new_refresh_token_hash: str,
+        expires_at: datetime,
+    ) -> UserSession | None:
+        # The row lock of the UPDATE makes a concurrent one wait, then read the new hash: it updates no row
+        stmt = (
+            update(UserSessionModel)
+            .where(
+                UserSessionModel.id == session_id,
+                UserSessionModel.refresh_token_hash == refresh_token_hash,
+                UserSessionModel.expires_at > datetime.now(UTC),
+            )
+            .values(
+                refresh_token_hash=new_refresh_token_hash,
+                previous_refresh_token_hash=UserSessionModel.refresh_token_hash,
+                expires_at=expires_at,
+            )
+            .returning(UserSessionModel)
+        )
+        result = await self.session.execute(stmt)
+        user_session_db = result.scalar_one_or_none()
+
+        return user_session_db.to_entity() if user_session_db else None
+
+    async def delete(self, session_id: uuid.UUID) -> None:
+        stmt = delete(UserSessionModel).where(UserSessionModel.id == session_id)
+
+        await self.session.execute(stmt)
+
+    async def delete_expired(self, user_id: uuid.UUID) -> None:
+        stmt = delete(UserSessionModel).where(
+            UserSessionModel.user_id == user_id,
+            UserSessionModel.expires_at <= datetime.now(UTC),
+        )
 
         await self.session.execute(stmt)

@@ -1,5 +1,7 @@
 import uuid
 from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,13 +11,17 @@ import pytest
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.repositories.users import UserRepository
+from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserSessionModelFactory
 
 
 class TestUserSQLRepository:
@@ -117,3 +123,107 @@ class TestUserSQLRepository:
         stmt = select(UserModel).where(UserModel.id == user.id)
         result = await async_session_db.execute(stmt)
         assert result.scalar_one_or_none() is None
+
+
+class TestUserSessionSQLRepository:
+    async def test__get_user__nominal(
+        self,
+        user: User,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        session_user = await user_session_repository.get_user(user_session.id, user_id=user.id)
+        assert session_user == user
+
+    @pytest.mark.parametrize("user_session", [{"expires_at": datetime.now(UTC) - timedelta(seconds=1)}], indirect=True)
+    async def test__get_user__expired(
+        self,
+        user: User,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        assert await user_session_repository.get_user(user_session.id, user_id=user.id) is None
+
+    async def test__get_user__other_user(
+        self,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        other_user_db = await UserModelFactory.create_async()
+
+        assert await user_session_repository.get_user(user_session.id, user_id=other_user_db.id) is None
+
+    async def test__rotate__nominal(
+        self,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        expires_at = datetime.now(UTC) + timedelta(days=30)
+
+        rotated = await user_session_repository.rotate(
+            session_id=user_session.id,
+            refresh_token_hash=user_session.refresh_token_hash,
+            new_refresh_token_hash="b" * 64,
+            expires_at=expires_at,
+        )
+
+        assert rotated is not None
+        assert rotated.id == user_session.id
+        assert rotated.refresh_token_hash == "b" * 64
+        assert rotated.previous_refresh_token_hash == user_session.refresh_token_hash
+        assert rotated.expires_at == expires_at
+
+    async def test__rotate__other_hash(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        rotated = await user_session_repository.rotate(
+            session_id=user_session.id,
+            refresh_token_hash="a" * 64,
+            new_refresh_token_hash="b" * 64,
+            expires_at=datetime.now(UTC) + timedelta(days=30),
+        )
+
+        assert rotated is None
+        user_session_db = await async_session_db.get(UserSessionModel, user_session.id)
+        assert user_session_db is not None
+        assert user_session_db.refresh_token_hash == user_session.refresh_token_hash
+
+    @pytest.mark.parametrize("user_session", [{"expires_at": datetime.now(UTC) - timedelta(seconds=1)}], indirect=True)
+    async def test__rotate__expired(
+        self,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        rotated = await user_session_repository.rotate(
+            session_id=user_session.id,
+            refresh_token_hash=user_session.refresh_token_hash,
+            new_refresh_token_hash="b" * 64,
+            expires_at=datetime.now(UTC) + timedelta(days=30),
+        )
+
+        assert rotated is None
+
+    async def test__delete_expired(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        expired_db = await UserSessionModelFactory.create_async(
+            user_id=user.id,
+            expires_at=datetime.now(UTC) - timedelta(seconds=1),
+        )
+        other_user_expired_db = await UserSessionModelFactory.create_async(
+            expires_at=datetime.now(UTC) - timedelta(seconds=1),
+        )
+
+        await user_session_repository.delete_expired(user.id)
+
+        stmt = select(UserSessionModel.id)
+        session_ids = set((await async_session_db.execute(stmt)).scalars().all())
+        assert expired_db.id not in session_ids
+        assert session_ids == {user_session.id, other_user_expired_db.id}

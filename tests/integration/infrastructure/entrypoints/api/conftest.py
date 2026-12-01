@@ -15,7 +15,7 @@ import pytest
 from redis.asyncio import Redis
 
 from museflow.application.ports.security import AccessTokenManagerPort
-from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
 from museflow.infrastructure.config.settings.database import database_settings
 from museflow.infrastructure.entrypoints.api.dependencies import get_access_token_manager
 from museflow.infrastructure.entrypoints.api.dependencies import get_password_hasher
@@ -42,8 +42,8 @@ async def unavailable_session_factory(test_db_name: str) -> AsyncGenerator[async
 
 
 @pytest.fixture
-def access_token(access_token_manager: AccessTokenManagerPort, user: User) -> str:
-    return access_token_manager.create({"sub": str(user.id)})
+def access_token(access_token_manager: AccessTokenManagerPort, user_session: UserSession) -> str:
+    return access_token_manager.create(user_id=user_session.user_id, session_id=user_session.id)
 
 
 @pytest.fixture

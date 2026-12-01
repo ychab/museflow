@@ -3,8 +3,10 @@ import uuid
 
 import pytest
 
+from museflow.application.outputs.user import AccessTokenClaims
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.domain.exceptions import TokenDecryptionError
@@ -35,12 +37,20 @@ class TestArgon2PasswordHasher:
 
 
 class TestJwtAccessTokenManager:
-    @pytest.mark.parametrize("user_id", [uuid.uuid4()])
-    def test__decode__nominal(self, access_token_manager: AccessTokenManagerPort, user_id: uuid.UUID) -> None:
-        token = access_token_manager.create({"sub": str(user_id)})
+    def test__decode__nominal(self, access_token_manager: AccessTokenManagerPort) -> None:
+        user_id, session_id = uuid.uuid4(), uuid.uuid4()
+        token = access_token_manager.create(user_id=user_id, session_id=session_id)
 
-        payload = access_token_manager.decode(token)
-        assert payload["sub"] == str(user_id)
+        claims = access_token_manager.decode(token)
+        assert claims == AccessTokenClaims(user_id=user_id, session_id=session_id)
+
+
+class TestSha256RefreshTokenManager:
+    def test__hash__same_secret(self, refresh_token_manager: RefreshTokenManagerPort) -> None:
+        secret = refresh_token_manager.generate()
+
+        assert refresh_token_manager.hash(secret) == refresh_token_manager.hash(secret)
+        assert refresh_token_manager.hash(secret) != refresh_token_manager.hash(refresh_token_manager.generate())
 
 
 class TestAesSivTokenCipher:
