@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 from collections.abc import Callable
@@ -12,6 +13,7 @@ from celery import Task
 
 from museflow.application.use_cases.job_run import RunJobUseCase
 from museflow.domain.entities.job import Job
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
@@ -27,6 +29,10 @@ class JobReport(Protocol):
 
 # What a job task runs once its job started: the use case of its kind, returning its report
 type JobWork = Callable[[Job], Coroutine[Any, Any, JobReport | None]]
+
+
+class JobLost(Exception):
+    """The job no longer runs while its attempt works on it: the sweeper failed it, the attempt stops."""
 
 
 def run_job(task: Task, job_id: str, user_id: str, work: JobWork) -> None:  # type: ignore[type-arg]
@@ -52,15 +58,19 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         return
 
     try:
-        result = await work(job)
+        result = await _work_beating(job, work, use_case)
+    except JobLost:
+        logger.warning(
+            f"Job {job_id} stopped: no longer running, failed by the sweeper", extra={"job_id": str(job_id)}
+        )
+        return
     except Exception as e:
         if isinstance(e, TRANSIENT_ERRORS) and not last_try:
             raise
 
-        # The name of the error only: the client may show it, never its message, which may hold internals.
-        # Accepted risk: if this write fails too (the database unreachable), or if the process dies on every try (no
-        # code left to run it), the job stays running for good, its kind blocked, until the operator fails it by hand
-        # (a sweeper, #299).
+        # The name of the error only: the client may show it, never its message, which may hold internals. If this
+        # write fails too (the database unreachable), or the process dies on every try, the job stops beating: the
+        # sweeper fails it.
         await use_case.fail(type(e).__name__)
         # Celery logs the traceback of the error raised again
         logger.warning(f"Job {job_id} failed: {type(e).__name__}", extra={"job_id": str(job_id)})
@@ -68,3 +78,44 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
 
     # In JSON mode: a report may hold an ID, which JSON has no type for
     await use_case.finish(TypeAdapter(type(result)).dump_python(result, mode="json") if result is not None else None)
+
+
+async def _work_beating(job: Job, work: JobWork, use_case: RunJobUseCase) -> JobReport | None:
+    """Runs the work with the job's heartbeat beside it, both stopped once either ends.
+
+    Raises:
+        JobLost: If a heartbeat found the job no longer running; the work is cancelled.
+    """
+    work_task = asyncio.create_task(work(job))
+    beat_task = asyncio.create_task(_beat(use_case))
+
+    try:
+        await asyncio.wait({work_task, beat_task}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        # The heartbeat shares the use case's unit of work: it ends before `finish` or `fail` opens it again
+        for running_task in (work_task, beat_task):
+            running_task.cancel()
+        await asyncio.gather(work_task, beat_task, return_exceptions=True)
+
+    if work_task.cancelled():
+        beat_task.result()  # a bug in the heartbeat, raised as the job's error
+        raise JobLost()
+
+    return work_task.result()
+
+
+async def _beat(use_case: RunJobUseCase) -> None:
+    """Beats until the job no longer runs; a beat the database misses is skipped, the next one may pass."""
+    interval = app_settings.WORKER_JOB_HEARTBEAT_INTERVAL.total_seconds()
+
+    while True:
+        await asyncio.sleep(interval)
+
+        try:
+            running = await use_case.beat()
+        except TRANSIENT_ERRORS:
+            logger.warning("Job heartbeat missed, the database is unreachable", exc_info=True)
+            continue
+
+        if not running:
+            return

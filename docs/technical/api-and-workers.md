@@ -22,6 +22,7 @@ flowchart LR
         API["api<br/>FastAPI"]
         MQ["RabbitMQ<br/>broker"]
         RL["relay<br/>publishes the jobs"]
+        BT["beat<br/>sends the sweep"]
         WK["workers<br/>Celery, prefork<br/>batch, interactive"]
         PG[("PostgreSQL<br/>jobs table")]
         RD[("Redis<br/>rate limits, locks")]
@@ -35,6 +36,7 @@ flowchart LR
     PG -- "LISTEN, unpublished jobs" --> RL
     RL -- "task: job_id, user_id" --> MQ
     MQ -- "delivers" --> WK
+    BT -- "job.sweep, every 5 min" --> MQ
     WK -- "status, result" --> PG
     API -- "rate limits" --> RD
     WK -- "Spotify limiter" --> RD
@@ -327,16 +329,42 @@ flowchart LR
     F4["A worker dies<br/>(crash, redeploy)"]:::fail --> M4["Message never acknowledged:<br/>redelivered, the job resumed"]:::ok
     F5["The task's process dies<br/>(out of memory)"]:::fail --> M5["Retried by the worker:<br/>the job resumed"]:::ok
     F6["A transient error<br/>(database, network)"]:::fail --> M6["Retried with backoff;<br/>failed at the last try"]:::ok
-    F7["Dies on every try"]:::fail --> M7["Stays running:<br/>accepted risk, #299"]:::risk
+    F7["Dies on every try, or its last try<br/>can't reach the database"]:::fail --> M7["Stops beating:<br/>the sweep fails it"]:::ok
 
     classDef fail stroke:#b42318,stroke-width:2px
     classDef ok stroke:#2f7d32,stroke-width:2px
-    classDef risk stroke:#8a5a00,stroke-width:2px,stroke-dasharray:4 3
 ```
 
-**Accepted risk.** A job whose process dies on every try, or whose last try can't reach the database, stays `running`,
-its kind blocked. The sweeper of #299 will fail it, and purge the old jobs, which nothing removes yet. Until then, the
-operator fails such a job by hand.
+### The sweep: what no attempt is left to do (#299)
+
+```mermaid
+flowchart TB
+    subgraph W["Worker, the attempt running a job"]
+        S["start: running,<br/>heartbeat_at = now"] --> B["every 60 s, in its own transaction:<br/>heartbeat_at = now"]
+        B -- "the job no longer running" --> C["the work cancelled:<br/>nothing more paid"]:::fail
+    end
+    subgraph SW["Beat, every 5 min → job.sweep (interactive queue)"]
+        F["running, no heartbeat for 1 h<br/>→ failed, JobStalledError"]
+        P["done or failed, ended 30 days ago<br/>→ deleted"]
+        U["history/&lt;job_id&gt; untouched for 1 h,<br/>its job unknown or ended → deleted"]
+        F --> P --> U
+    end
+    B -. "silent: the process died,<br/>or the database was out" .-> F
+
+    classDef fail stroke:#b42318,stroke-width:2px
+```
+
+- **A heartbeat, not a duration**: a long enrichment and a dead one look alike from their start time; only an attempt
+  still writing tells them apart. A beat the database misses is skipped, the next one may pass.
+- **One hour of silence**: between two tries no one beats, through a retry's backoff and its wait in the queue.
+  **Accepted risk**: a retry waiting longer in a busy queue is failed too; its next try finds the job failed and drops
+  it, and the job the user queues again resumes from what the first one saved.
+- **The heartbeat fences the work**: an attempt whose job was failed meanwhile cancels its work at its next beat, so a
+  job the sweep gave up on is not paid for any longer; its end writes nothing, as for any job no longer running.
+- **Beat is a process of its own, a single one**: two would send each round twice. A round waiting when the next is
+  sent is dropped, and one that fails is the next one's to do.
+- **Every user's at once**: the sweep is the only reader across users, of the jobs and of the stored files
+  (`FileStoragePort.list_prefixes`).
 
 ## The worker is a third entrypoint
 
@@ -411,8 +439,10 @@ flowchart TB
 | A path climbing out (`../`, absolute) | Worker | Nothing: the file is kept under its name |
 | No streaming history file in it | Worker | The job `failed`, `StreamingHistoryFilesNotFoundError` |
 
-**Accepted risks.** The API dying between storing the archive and committing its job leaves the archive behind, and a
-job failed after its last try keeps its files: the sweeper of #299 deletes both.
+**Left behind, then swept.** The API dying between storing the archive and committing its job leaves the archive
+behind, and a job failed after its last try keeps its files: [the sweep](#the-sweep-what-no-attempt-is-left-to-do-299)
+deletes both, an hour after their last write. **Accepted risk**: a CLI import (no job) running longer than an hour
+loses its files.
 
 **The proxy** (`conf/docker/nginx/default.conf.template`) is the only service of the stack with a published port. A body
 over 1 MB is refused (`413`, a problem details body as the API's), over the archive cap on the upload route: from its

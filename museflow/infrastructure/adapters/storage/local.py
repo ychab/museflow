@@ -1,9 +1,12 @@
 import asyncio
 import shutil
 import uuid
+from datetime import UTC
+from datetime import datetime
 from pathlib import Path
 from pathlib import PurePosixPath
 
+from museflow.application.outputs.storage import StoredPrefix
 from museflow.application.ports.storage import FileStoragePort
 from museflow.domain.exceptions import FileStorageKeyNotFoundError
 
@@ -34,6 +37,45 @@ class LocalFileStorage(FileStoragePort):
     async def delete(self, user_id: uuid.UUID, prefix: str) -> int:
         directory = self._resolve(user_id, prefix, allow_empty=True)
         return await asyncio.to_thread(self._delete_tree, directory)
+
+    async def list_prefixes(self, prefix: str, modified_before: datetime) -> list[StoredPrefix]:
+        return await asyncio.to_thread(self._list_prefixes, prefix, modified_before)
+
+    def _list_prefixes(self, prefix: str, modified_before: datetime) -> list[StoredPrefix]:
+        if not self._root.is_dir():
+            return []
+
+        prefixes: list[StoredPrefix] = []
+
+        for user_root in sorted(self._root.iterdir()):
+            try:
+                user_id = uuid.UUID(user_root.name)
+            except ValueError:
+                continue  # not a user's folder
+
+            directory = user_root / prefix
+            # A symbolic link is none of ours (the keys are ours, written as files): followed, it could point outside
+            # and make every later `delete` refuse, stopping the cleanup of every user
+            if user_root.is_symlink() or directory.is_symlink() or not directory.is_dir():
+                continue
+
+            prefixes.extend(
+                StoredPrefix(user_id=user_id, prefix=f"{prefix}/{folder.name}")
+                for folder in sorted(directory.iterdir())
+                if not folder.is_symlink() and folder.is_dir() and self._modified_before(folder, modified_before)
+            )
+
+        return prefixes
+
+    @classmethod
+    def _modified_before(cls, folder: Path, date: datetime) -> bool:
+        # The newest of its files: a folder's own date only moves with its direct entries
+        try:
+            timestamps = [path.stat().st_mtime for path in cls._files(folder)] or [folder.stat().st_mtime]
+        except FileNotFoundError:
+            return False  # deleted while listed, by the job it belongs to: nothing left to clean
+
+        return datetime.fromtimestamp(max(timestamps), tz=UTC) < date
 
     def _user_root(self, user_id: uuid.UUID) -> Path:
         return (self._root / str(user_id)).resolve()

@@ -1,0 +1,39 @@
+import logging
+from datetime import timedelta
+from typing import Final
+
+from museflow.application.use_cases.job_purge import purge_jobs
+from museflow.application.use_cases.job_stalled_fail import fail_stalled_jobs
+from museflow.application.use_cases.track_history_upload_purge import purge_history_uploads
+from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
+from museflow.infrastructure.entrypoints.worker.dependencies import run_task
+from museflow.infrastructure.entrypoints.worker.main import celery_app
+
+logger = logging.getLogger(__name__)
+
+# An upload untouched this long is no request's any more: one stores it, then commits its job, in a second
+_UPLOAD_ORPHAN_AFTER: Final[timedelta] = timedelta(hours=1)
+
+
+@celery_app.task(name="job.sweep")
+def job_sweep_task() -> None:
+    run_task(job_sweep_work())
+
+
+async def job_sweep_work() -> None:
+    """Fails the stalled jobs, then deletes the old ended ones and the uploads no job will import.
+
+    Run by Celery beat, every `WORKER_SWEEP_INTERVAL`: a round that fails is the next one's to do.
+    """
+    wiring = get_wiring()
+    uow = wiring.build_unit_of_work()
+
+    failed = await fail_stalled_jobs(app_settings.WORKER_JOB_STALLED_AFTER, uow=uow)
+    deleted_count = await purge_jobs(app_settings.WORKER_JOB_RETENTION, uow=uow)
+    files_count = await purge_history_uploads(_UPLOAD_ORPHAN_AFTER, uow=uow, file_storage=wiring.build_file_storage())
+
+    logger.info(
+        f"Jobs swept: {len(failed)} stalled failed, {deleted_count} old deleted, {files_count} orphan file(s) deleted",
+        extra={"failed_count": len(failed), "deleted_count": deleted_count, "files_count": files_count},
+    )

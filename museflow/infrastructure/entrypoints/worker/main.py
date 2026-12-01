@@ -42,13 +42,14 @@ celery_app = Celery(
         "museflow.infrastructure.entrypoints.worker.tasks.track.enrich",
         "museflow.infrastructure.entrypoints.worker.tasks.taste.build",
         "museflow.infrastructure.entrypoints.worker.tasks.playlist.create",
+        "museflow.infrastructure.entrypoints.worker.tasks.job.sweep",
     ],
 )
 celery_app.conf.update(
     # A worker consumes both unless told one (`--queues`). A task goes to the batch queue, unless its name (`<theme>.`
-    # first) routes it to the interactive one.
+    # first) routes it to the interactive one: a playlist, or the sweep, short, which must not wait behind a batch.
     task_queues=(BATCH_QUEUE, INTERACTIVE_QUEUE),
-    task_routes={"playlist.*": {"queue": INTERACTIVE_QUEUE.name}},
+    task_routes={"playlist.*": {"queue": INTERACTIVE_QUEUE.name}, "job.*": {"queue": INTERACTIVE_QUEUE.name}},
     task_default_queue=BATCH_QUEUE.name,
     task_default_exchange=TASK_EXCHANGE.name,
     task_default_routing_key=BATCH_QUEUE.routing_key,
@@ -70,6 +71,15 @@ celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
     broker_connection_retry_on_startup=True,
+    # Sent by Celery beat (`celery beat`, one process only: two would send each round twice)
+    beat_schedule={
+        "job-sweep": {
+            "task": "job.sweep",
+            "schedule": app_settings.WORKER_SWEEP_INTERVAL,
+            # A round still waiting when the next one is sent is dropped: only the latest is worth running
+            "options": {"expires": app_settings.WORKER_SWEEP_INTERVAL.total_seconds()},
+        },
+    },
 )
 
 

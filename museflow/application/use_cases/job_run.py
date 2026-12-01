@@ -38,6 +38,17 @@ class RunJobUseCase:
             logger.info(f"Job {self._job_id} not started: unknown, finished or running elsewhere")
         return job
 
+    async def beat(self) -> bool:
+        """Records that this attempt still runs the job, for the sweeper.
+
+        Returns:
+            False if the job no longer runs (failed by the sweeper): the attempt must stop.
+        """
+        async with self._uow as uow:
+            running = await uow.jobs.heartbeat(self._user_id, self._job_id)
+
+        return running
+
     async def finish(self, result: dict[str, Any] | None) -> None:
         async with self._uow as uow:
             finished = await uow.jobs.finish(self._user_id, self._job_id, result)

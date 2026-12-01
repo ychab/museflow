@@ -1,6 +1,7 @@
 import uuid
 from abc import ABC
 from abc import abstractmethod
+from datetime import timedelta
 from typing import Any
 
 from museflow.domain.entities.job import Job
@@ -71,4 +72,36 @@ class JobRepository(ABC):
         Returns:
             False if the job was no longer running: ended elsewhere, nothing changed.
         """
+        ...
+
+    @abstractmethod
+    async def heartbeat(self, user_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+        """Records that an attempt still runs the job.
+
+        Returns:
+            False if the job was no longer running: ended elsewhere, or failed by the sweeper.
+        """
+        ...
+
+    @abstractmethod
+    async def fail_stalled(self, stalled_after: timedelta, error: str) -> list[Job]:
+        """Fails the running jobs, of every user, whose last heartbeat is older than `stalled_after`.
+
+        Returns:
+            The jobs failed.
+        """
+        ...
+
+    @abstractmethod
+    async def delete_ended(self, retention: timedelta) -> int:
+        """Deletes the ended jobs (done, failed), of every user, finished longer than `retention` ago.
+
+        Returns:
+            How many were deleted.
+        """
+        ...
+
+    @abstractmethod
+    async def get_active_ids(self, job_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+        """Return those of the jobs that are pending or running, of every user."""
         ...

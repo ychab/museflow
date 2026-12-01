@@ -30,3 +30,19 @@ class TestRunJobUseCase:
 
         await async_session_db.refresh(job_db)
         assert (job_db.status, job_db.error) == (JobStatus.FAILED, "ValueError")
+
+    async def test__beat__running(self, async_session_db: AsyncSession, uow: UnitOfWorkPort, user: User) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
+        use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow)
+
+        running = await use_case.beat()
+
+        assert running is True
+        await async_session_db.refresh(job_db)
+        assert job_db.heartbeat_at is not None
+
+    async def test__beat__failed_meanwhile(self, uow: UnitOfWorkPort, user: User) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.FAILED)
+        use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow)
+
+        assert await use_case.beat() is False

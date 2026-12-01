@@ -216,6 +216,26 @@ services:
       - museflow-network
     restart: unless-stopped
 
+  beat:
+    # Sends the periodic tasks (the job sweep): a single one, as two would send each round twice
+    build: *app-build
+    container_name: museflow-beat
+    # Its schedule state in the container: lost on a recreate, beat then sends each task once at start
+    command: ["celery", "--app", "museflow.infrastructure.entrypoints.worker.main", "beat", "--schedule", "/tmp/celerybeat-schedule"]
+    # Accepted risk: it gets every secret of the app, though it only talks to the broker, since loading the Celery app
+    # loads the settings, which require the keys; a settings class of its own would spare them
+    environment:
+      <<: *app-env
+    healthcheck:
+      # The image's check calls the API; beat answers nothing, its logs show the tasks sent
+      disable: true
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - museflow-network
+    restart: unless-stopped
+
   wiremock-spotify:
     # For the integration tests only: `make up` leaves it out, `make up-wiremock` names it
     profiles: [test]
