@@ -53,6 +53,13 @@ class LLMRequestError(Exception):
         self.moderated = moderated  # a moderation flag on the input: another input may pass
 
 
+class LLMCreditsExhaustedError(LLMRequestError):
+    """A budget of the OpenRouter account refused the request: the key's cap, the balance or a guardrail.
+
+    Shared by every user, so every paid call fails alike until the operator tops the key up or raises the cap.
+    """
+
+
 class LLMModelError(Exception):
     """A configured model is unknown to OpenRouter, or cannot serve the parameters the step sends."""
 

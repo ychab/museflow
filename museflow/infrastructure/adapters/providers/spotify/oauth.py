@@ -29,6 +29,7 @@ from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
+from museflow.infrastructure.adapters.http import WaitRetryAfter
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyApiError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
@@ -184,7 +185,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
     @retry(
         retry=retry_if_exception(_is_retryable_error),
-        wait=wait_exponential(multiplier=1, min=2, max=60),  # 2 + 4 + 8 + 16 + 32 = 62 seconds
+        wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),  # 2 + 4 + 8 + 16 + 32 = 62 s
         stop=stop_after_attempt(spotify_settings.HTTP_MAX_RETRIES),
         reraise=True,
     )
@@ -244,10 +245,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
                         ) from e
 
                     logger.debug(f"Spotify rate limit exceeded, retrying in {retry_after} seconds")
-                    await asyncio.sleep(wait_seconds)
-                    # Because we slept as Spotify asked us, we must raise a
-                    # RateLimitRetry to signal the retry without relying on Tenacity's wait.
-                    raise RateLimitRetry() from e
+                    raise RateLimitRetry(delay=wait_seconds) from e
 
             if ignored_status_codes and e.response.status_code in ignored_status_codes:
                 raise SpotifyApiError(status_code=e.response.status_code) from e

@@ -8,10 +8,12 @@ from httpx import codes
 
 from pydantic import HttpUrl
 
+from tenacity import RetryCallState
 from tenacity import retry
 from tenacity import retry_if_exception
 from tenacity import stop_after_attempt
 from tenacity import wait_exponential
+from tenacity.wait import wait_base
 
 from museflow.infrastructure.config.settings.app import app_settings
 
@@ -27,11 +29,32 @@ def _is_retryable_error(exception: BaseException) -> bool:
 
 
 class RateLimitRetry(Exception):
-    """Signal to retry after honouring a provider's rate-limit delay.
+    """Signal to retry after the delay a provider asked for, which `WaitRetryAfter` waits instead of its backoff.
 
     Deliberately not a `tenacity.TryAgain`: since tenacity 9.2, `reraise=True` unwraps an exhausted `TryAgain` into its
     cause (the raw HTTP 429), which would bypass the `*RateLimitExceededError` conversion done by the callers.
     """
+
+    def __init__(self, delay: float) -> None:
+        super().__init__(f"Retry in {delay} seconds")
+        self.delay = delay
+
+
+class WaitRetryAfter(wait_base):
+    """Waits the delay of a `RateLimitRetry`, the fallback strategy for any other retried error.
+
+    The provider's delay alone: a backoff added on top would only wait longer than asked.
+    """
+
+    def __init__(self, fallback: wait_base) -> None:
+        self._fallback = fallback
+
+    def __call__(self, retry_state: RetryCallState) -> float:
+        exception = retry_state.outcome.exception() if retry_state.outcome else None
+        if isinstance(exception, RateLimitRetry):
+            return exception.delay
+
+        return self._fallback(retry_state)
 
 
 class HttpClientMixin:
