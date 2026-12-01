@@ -210,6 +210,13 @@ case, so its own module.
 Never name a method after a builtin type (`list`, `dict`, `set`, `type`): in its class body it hides the builtin, and
 every annotation of the class that uses it (`list[Track]`) then names the method.
 
+Three words of the login stay apart, so that a search finds one thing:
+- `auth` is the OAuth of the providers only (`ProviderAuthToken`, `oauth-flows.md`);
+- `security` is the mechanics of our tokens and secrets: hashing, signing, their formats (`ports/security.py`,
+  `outputs/security.py`, `utils/security.py`, `adapters/security.py`);
+- `user_session` is the business object, one login on a device (`UserSession`, `uow.user_sessions`,
+  `user_session_refresh.py`). A bare `session` is always the SQLAlchemy one.
+
 ## Types & style
 - Strict type hints everywhere, tests included. `str | None`; IDs are `uuid.UUID`, except the technical
   records of the OAuth flow (state, provider token), which keep an `int`. No `Any` unless justified.

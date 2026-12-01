@@ -6,7 +6,7 @@ from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
 
-from museflow.application.outputs.user import UserSessionTokens
+from museflow.application.outputs.security import UserSessionTokens
 
 
 class UserResponse(BaseModel):
