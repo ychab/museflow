@@ -41,16 +41,6 @@ class Answer(BaseModel):
     value: int
 
 
-def _budget_error(code: int, limit_source: str) -> dict[str, Any]:
-    return {
-        "error": {
-            "code": code,
-            "message": "Budget limit exceeded. $30.00 of $30.00 used.",
-            "metadata": {"limit_source": limit_source, "remedy_hint": "Raise the limit or add credits."},
-        }
-    }
-
-
 @pytest.mark.wiremock("openrouter")
 class TestOpenRouterClient:
     @pytest.fixture
@@ -163,7 +153,13 @@ class TestOpenRouterClient:
             method="POST",
             url_path="/chat/completions",
             status=status,
-            json_body=_budget_error(status, limit_source),
+            json_body={
+                "error": {
+                    "code": status,
+                    "message": "Budget limit exceeded. $30.00 of $30.00 used.",
+                    "metadata": {"limit_source": limit_source, "remedy_hint": "Raise the limit or add credits."},
+                }
+            },
         )
 
         with (
