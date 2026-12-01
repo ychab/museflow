@@ -30,6 +30,7 @@ class JobModelFactory(BaseModelFactory[JobModel]):
     published_at = None
     started_at = None
     finished_at = None
+    heartbeat_at = None
 
     @classmethod
     async def create_async(cls, **kwargs: Any) -> JobModel:

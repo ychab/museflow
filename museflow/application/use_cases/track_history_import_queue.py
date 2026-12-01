@@ -5,6 +5,7 @@ from museflow.application.inputs.history import ImportStreamingHistoryJobInput
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.domain.const import HISTORY_UPLOAD_PREFIX
 from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
@@ -38,7 +39,7 @@ async def queue_history_import(
 
     job_id = uuid.uuid4()
     job_in = ImportStreamingHistoryJobInput(
-        prefix=f"history/{job_id}",
+        prefix=f"{HISTORY_UPLOAD_PREFIX}/{job_id}",
         provider=provider,
         min_ms_played=min_ms_played,
         purge=purge,
@@ -46,8 +47,7 @@ async def queue_history_import(
 
     await file_storage.put(user_id=user.id, key=job_in.archive_key, content=archive)
 
-    # Accepted risk: a process dying before the commit leaves the archive without a job, until the sweeper of #299
-    # deletes it.
+    # A process dying before the commit leaves the archive without a job: the sweep deletes it.
     try:
         async with uow:
             job = await uow.jobs.create(

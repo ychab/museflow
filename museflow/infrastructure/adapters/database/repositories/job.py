@@ -1,6 +1,8 @@
 import uuid
+from datetime import timedelta
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
@@ -85,6 +87,7 @@ class JobSQLRepository(JobRepository):
                 status=JobStatus.RUNNING,
                 # A resumed job keeps the time it first started
                 started_at=func.coalesce(JobModel.started_at, func.now()),
+                heartbeat_at=func.now(),
             )
             .returning(JobModel)
         )
@@ -97,6 +100,48 @@ class JobSQLRepository(JobRepository):
 
     async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: str) -> bool:
         return await self._mark_ended(user_id, job_id, status=JobStatus.FAILED, error=error)
+
+    async def heartbeat(self, user_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+        stmt = (
+            update(JobModel)
+            .where(JobModel.user_id == user_id, JobModel.id == job_id, JobModel.status == JobStatus.RUNNING)
+            .values(heartbeat_at=func.now())
+            .returning(JobModel.id)
+        )
+
+        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
+
+    async def fail_stalled(self, stalled_after: timedelta, error: str) -> list[Job]:
+        # In one statement against the database's clock, the one the heartbeats are written with: an attempt beating at
+        # the same time waits on the row lock, then finds the job failed
+        stmt = (
+            update(JobModel)
+            .where(JobModel.status == JobStatus.RUNNING, JobModel.heartbeat_at < func.now() - stalled_after)
+            .values(status=JobStatus.FAILED, error=error, finished_at=func.now())
+            .returning(JobModel)
+        )
+
+        result = await self.session.execute(stmt)
+        return [row.to_entity() for row in result.scalars()]
+
+    async def delete_ended(self, retention: timedelta) -> int:
+        stmt = (
+            delete(JobModel)
+            .where(
+                JobModel.status.in_([JobStatus.DONE, JobStatus.FAILED]),
+                JobModel.finished_at < func.now() - retention,
+            )
+            .returning(JobModel.id)
+        )
+
+        return len((await self.session.execute(stmt)).scalars().all())
+
+    async def get_active_ids(self, job_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+        stmt = select(JobModel.id).where(
+            JobModel.id.in_(job_ids), JobModel.status.in_([JobStatus.PENDING, JobStatus.RUNNING])
+        )
+
+        return set((await self.session.execute(stmt)).scalars())
 
     async def _mark_ended(
         self,

@@ -124,7 +124,7 @@ You can run the application and the database using Docker Compose or the provide
 
 **Using Makefile:**
 
-*   **Start the whole stack (DB, RabbitMQ, Redis, App, workers, relay):**
+*   **Start the whole stack (DB, RabbitMQ, Redis, App, workers, relay, beat):**
     ```bash
     make up
     ```
@@ -146,6 +146,11 @@ You can run the application and the database using Docker Compose or the provide
 *   **Run the relay locally**, which publishes the jobs the API records:
     ```bash
     make run-relay
+    ```
+
+*   **Run Celery beat locally**, which sends the periodic job sweep:
+    ```bash
+    make run-beat
     ```
 
 **Using Docker Compose directly:**

@@ -100,7 +100,7 @@ reset:  ## Remove volumes and images
 # App
 #####
 
-.PHONY: run run-worker run-relay app-shell openapi
+.PHONY: run run-worker run-relay run-beat app-shell openapi
 
 run: ## Run the application
 	uv run fastapi dev museflow/infrastructure/entrypoints/api/main.py
@@ -113,6 +113,9 @@ run-worker: up-db up-broker ## Run a Celery worker on the host, which consumes t
 
 run-relay: up-db up-broker ## Run the relay on the host, which publishes the jobs the API commits
 	uv run python -m museflow.infrastructure.entrypoints.worker.relay
+
+run-beat: up-broker ## Run Celery beat on the host, which sends the periodic tasks (the job sweep)
+	uv run celery --app museflow.infrastructure.entrypoints.worker.main beat
 
 app-shell: up ## Connect to the application shell
 	docker compose exec app /bin/bash

@@ -145,12 +145,20 @@ class TestJobSQLRepository:
         assert job_db.published_at is not None
         assert await job_repository.get_unpublished(limit=10) == []
 
-    async def test__start__pending(self, user: User, job_db: JobModel, job_repository: JobRepository) -> None:
+    async def test__start__pending(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job_db: JobModel,
+        job_repository: JobRepository,
+    ) -> None:
         job = await job_repository.start(user.id, job_db.id, resumed=False)
 
         assert job is not None
         assert job.status == JobStatus.RUNNING
         assert job.started_at is not None
+        job_db = await self._get_job(async_session_db, job_db.id)
+        assert job_db.heartbeat_at is not None
 
     @pytest.mark.parametrize(
         "job_db",
@@ -253,3 +261,81 @@ class TestJobSQLRepository:
         assert finished is False
         job_db = await self._get_job(async_session_db, job_db.id)
         assert job_db.status == JobStatus.PENDING
+
+    @pytest.mark.parametrize("job_db", [{"status": JobStatus.RUNNING, "heartbeat_at": NOW}], indirect=True)
+    async def test__heartbeat__running(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job_db: JobModel,
+        job_repository: JobRepository,
+    ) -> None:
+        running = await job_repository.heartbeat(user.id, job_db.id)
+
+        assert running is True
+        job_db = await self._get_job(async_session_db, job_db.id)
+        assert job_db.heartbeat_at is not None
+        assert job_db.heartbeat_at > NOW
+
+    @pytest.mark.parametrize("job_db", [{"status": JobStatus.FAILED, "heartbeat_at": NOW}], indirect=True)
+    async def test__heartbeat__no_longer_running(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        job_db: JobModel,
+        job_repository: JobRepository,
+    ) -> None:
+        running = await job_repository.heartbeat(user.id, job_db.id)
+
+        assert running is False
+        job_db = await self._get_job(async_session_db, job_db.id)
+        assert job_db.heartbeat_at == NOW
+
+    async def test__fail_stalled__nominal(
+        self,
+        async_session_db: AsyncSession,
+        job_repository: JobRepository,
+    ) -> None:
+        stalled_db = await JobModelFactory.create_async(status=JobStatus.RUNNING, heartbeat_at=NOW)
+        beating_db = await JobModelFactory.create_async(
+            status=JobStatus.RUNNING, heartbeat_at=datetime.now(UTC) - timedelta(minutes=5)
+        )
+        pending_db = await JobModelFactory.create_async(status=JobStatus.PENDING)
+
+        jobs = await job_repository.fail_stalled(timedelta(hours=1), error="JobStalledError")
+
+        assert [job.id for job in jobs] == [stalled_db.id]
+        assert jobs[0].status == JobStatus.FAILED
+        assert jobs[0].error == "JobStalledError"
+        assert jobs[0].finished_at is not None
+        beating_db = await self._get_job(async_session_db, beating_db.id)
+        assert beating_db.status == JobStatus.RUNNING
+        pending_db = await self._get_job(async_session_db, pending_db.id)
+        assert pending_db.status == JobStatus.PENDING
+
+    async def test__delete_ended__nominal(
+        self,
+        async_session_db: AsyncSession,
+        job_repository: JobRepository,
+    ) -> None:
+        old_done_db = await JobModelFactory.create_async(status=JobStatus.DONE, finished_at=NOW)
+        old_failed_db = await JobModelFactory.create_async(status=JobStatus.FAILED, finished_at=NOW)
+        recent_db = await JobModelFactory.create_async(status=JobStatus.DONE, finished_at=datetime.now(UTC))
+        running_db = await JobModelFactory.create_async(status=JobStatus.RUNNING, started_at=NOW)
+
+        deleted_count = await job_repository.delete_ended(timedelta(days=30))
+
+        assert deleted_count == 2
+        remaining_ids = set((await async_session_db.execute(select(JobModel.id))).scalars())
+        assert old_done_db.id not in remaining_ids
+        assert old_failed_db.id not in remaining_ids
+        assert {recent_db.id, running_db.id} <= remaining_ids
+
+    async def test__get_active_ids__nominal(self, job_repository: JobRepository) -> None:
+        pending_db = await JobModelFactory.create_async(status=JobStatus.PENDING)
+        running_db = await JobModelFactory.create_async(status=JobStatus.RUNNING)
+        ended_db = await JobModelFactory.create_async(status=JobStatus.FAILED)
+
+        active_ids = await job_repository.get_active_ids([pending_db.id, running_db.id, ended_db.id, uuid.uuid4()])
+
+        assert active_ids == {pending_db.id, running_db.id}

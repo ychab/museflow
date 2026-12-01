@@ -1,5 +1,9 @@
 import uuid
+from collections.abc import Iterator
+from datetime import UTC
+from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -38,3 +42,38 @@ class TestLocalFileStorage:
 
         with pytest.raises(ValueError, match="Invalid storage key"):
             await file_storage.get(user_id=user_id, key="escape/a.json")
+
+    async def test__list_prefixes__no_root(self, file_storage: LocalFileStorage) -> None:
+        assert await file_storage.list_prefixes("history", modified_before=datetime.now(UTC)) == []
+
+    @pytest.fixture
+    def mock_files(self, tmp_path: Path) -> Iterator[mock.Mock]:
+        # A file gone between its listing and its date: the job it belongs to deleted it meanwhile
+        with mock.patch.object(LocalFileStorage, "_files", return_value=[tmp_path / "gone.json"]) as patched:
+            yield patched
+
+    async def test__list_prefixes__file_deleted_meanwhile__skipped(
+        self,
+        file_storage: LocalFileStorage,
+        mock_files: mock.Mock,
+        tmp_path: Path,
+    ) -> None:
+        (tmp_path / "storage" / str(uuid.uuid4()) / "history" / "job").mkdir(parents=True)
+
+        assert await file_storage.list_prefixes("history", modified_before=datetime.now(UTC)) == []
+
+    async def test__list_prefixes__symbolic_links__skipped(
+        self, file_storage: LocalFileStorage, tmp_path: Path
+    ) -> None:
+        outside = tmp_path / "outside"
+        (outside / "job").mkdir(parents=True)
+        linked_user_root = tmp_path / "storage" / str(uuid.uuid4())
+        linked_user_root.mkdir(parents=True)
+        (linked_user_root / "history").symlink_to(outside)
+        folder_user_history = tmp_path / "storage" / str(uuid.uuid4()) / "history"
+        folder_user_history.mkdir(parents=True)
+        (folder_user_history / "job").symlink_to(outside / "job")
+        (outside / "history" / "job").mkdir(parents=True)
+        (tmp_path / "storage" / str(uuid.uuid4())).symlink_to(outside)
+
+        assert await file_storage.list_prefixes("history", modified_before=datetime.now(UTC)) == []

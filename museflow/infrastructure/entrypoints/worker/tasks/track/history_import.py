@@ -70,8 +70,7 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
 
         report = await use_case.import_history(user=user, config=config)
     except TRANSIENT_ERRORS:
-        # Kept for the next try. Accepted risk: after the last one, the job fails with its files left, until the
-        # sweeper of #299 deletes them.
+        # Kept for the next try; after the last one, the job fails with its files left: the sweep deletes them.
         raise
     except Exception:
         await file_storage.delete(user_id=job.user_id, prefix=job_in.prefix)

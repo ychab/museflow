@@ -57,6 +57,9 @@ class JobModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    # Moved forward by the attempt running the job: a running job silent too long has no attempt left, the sweeper
+    # fails it
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
 
     @classmethod
     def from_entity(cls, entity: JobEntity) -> JobModel:

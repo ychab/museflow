@@ -4,6 +4,11 @@ from museflow.domain.enums import GenreTag
 
 OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 
+# The error of a job whose attempts stopped beating, failed by the sweeper: no exception carries it, no code is left
+JOB_STALLED_ERROR: Final[str] = "JobStalledError"
+# Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
+HISTORY_UPLOAD_PREFIX: Final[str] = "history"
+
 DISCOVERY_TRACK_SCORE_MIN: Final[int] = 0
 DISCOVERY_TRACK_SCORE_MAX: Final[int] = 10
 # The tracks an advisor playlist aims at: each one more is a pick to pay

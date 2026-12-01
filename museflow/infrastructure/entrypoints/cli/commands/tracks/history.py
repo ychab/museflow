@@ -15,6 +15,7 @@ from museflow.application.use_cases.track_history_archive_extract import extract
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
 from museflow.application.use_cases.user_get import get_user
+from museflow.domain.const import HISTORY_UPLOAD_PREFIX
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveError
 from museflow.domain.exceptions import StreamingHistoryError
@@ -66,7 +67,7 @@ def tracks_history_command(
     start_time = time.perf_counter()
 
     config = ImportStreamingHistoryConfigInput(
-        prefix=f"history/{uuid.uuid4()}",
+        prefix=f"{HISTORY_UPLOAD_PREFIX}/{uuid.uuid4()}",
         min_ms_played=min_duration_played * 1_000,
         batch_size=batch_size,
         purge=purge,
