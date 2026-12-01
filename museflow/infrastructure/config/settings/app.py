@@ -26,6 +26,9 @@ class AppSettings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
+        # A refused value stays out of the error, printed at startup: it may be a key or a password, and a model
+        # validator's error would hold every value of the class
+        hide_input_in_errors=True,
     )
 
     DEBUG: bool = False
@@ -43,7 +46,8 @@ class AppSettings(BaseSettings):
     JWT_SIGNING_KEY: SecretStr = Field(..., min_length=32)
     # Former keys, which still verify the tokens they signed until these expire
     JWT_SIGNING_KEY_FALLBACKS: list[Annotated[SecretStr, Field(min_length=32)]] = Field(default_factory=list)
-    JWT_ALGORITHM: str = "HS256"
+    # HMAC only: the key is a shared secret, which an asymmetric algorithm would take for a public key
+    JWT_ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     # Short: a stolen access token works until it expires, as nothing checks it but its signature and its session
     JWT_EXPIRE_MINUTES: int = Field(default=15, ge=1)
     # A session nobody refreshes for this long ends; each refresh starts it again
