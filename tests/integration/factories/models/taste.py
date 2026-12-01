@@ -21,6 +21,8 @@ class TasteProfileModelFactory(BaseModelFactory[TasteProfileModel]):
 
     # Never empty: String(n) gives polyfactory no min length, and LLMUsageService.record reads an empty name as no profile.
     name = Use(BaseModelFactory.__faker__.sha256)
+    # Never empty either: the entity shows the name for an empty title, which the row would not hold
+    title = Use(BaseModelFactory.__faker__.sentence, nb_words=3)
     profile = Use(TasteProfileDataFactory.build)
     rated_only = False
     status = TasteProfileStatus.FINISHED
