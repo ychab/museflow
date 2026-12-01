@@ -4,13 +4,13 @@ import hmac
 import random
 import secrets
 import string
+import uuid
 from collections.abc import Sequence
 from concurrent.futures import Executor
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from functools import cache
-from typing import Any
 from typing import Final
 
 from pydantic import SecretStr
@@ -24,8 +24,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESSIV
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from museflow.application.outputs.user import AccessTokenClaims
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.domain.exceptions import TokenDecryptionError
@@ -81,25 +83,38 @@ class JwtAccessTokenManager(AccessTokenManagerPort):
         self._signing_key_id = self._key_id(key)
         self._keys = {self._key_id(secret): secret.get_secret_value() for secret in (key, *fallback_keys)}
 
-    def create(self, data: dict[str, Any]) -> str:
-        to_encode = data.copy()
-        expire = datetime.now(UTC) + timedelta(minutes=app_settings.JWT_EXPIRE_MINUTES)
+    @property
+    def lifetime(self) -> timedelta:
+        return timedelta(minutes=app_settings.JWT_EXPIRE_MINUTES)
 
-        to_encode.update({"exp": expire, "iat": datetime.now(UTC)})
+    def create(self, user_id: uuid.UUID, session_id: uuid.UUID) -> str:
+        now = datetime.now(UTC)
+        claims = {"sub": str(user_id), "sid": str(session_id), "iat": now, "exp": now + self.lifetime}
 
         return jwt.encode(
-            to_encode,
+            claims,
             self._keys[self._signing_key_id],
             algorithm=app_settings.JWT_ALGORITHM,
             headers={"kid": self._signing_key_id},
         )
 
-    def decode(self, token: str) -> dict[str, Any]:
+    def decode(self, token: str) -> AccessTokenClaims:
         key = self._keys.get(jwt.get_unverified_header(token).get("kid", ""))
         if key is None:
             raise jwt.InvalidTokenError("The token names no known signing key")
 
-        return jwt.decode(token, key, algorithms=[app_settings.JWT_ALGORITHM])
+        claims = jwt.decode(
+            token,
+            key,
+            algorithms=[app_settings.JWT_ALGORITHM],
+            options={"require": ["exp", "sub", "sid"]},
+        )
+
+        # Signed by us, so well formed unless the key leaked: checked all the same, as a 401 rather than a 500
+        try:
+            return AccessTokenClaims(user_id=uuid.UUID(str(claims["sub"])), session_id=uuid.UUID(str(claims["sid"])))
+        except ValueError as e:
+            raise jwt.InvalidTokenError("The token names no valid user or session") from e
 
     @classmethod
     def _key_id(cls, secret: SecretStr) -> str:
@@ -108,6 +123,25 @@ class JwtAccessTokenManager(AccessTokenManagerPort):
         return hmac.new(secret.get_secret_value().encode(), cls._KEY_ID_INFO, hashlib.sha256).hexdigest()[
             : cls._KEY_ID_LENGTH
         ]
+
+
+class Sha256RefreshTokenManager(RefreshTokenManagerPort):
+    """An implementation of `RefreshTokenManagerPort`: 32 random bytes from `secrets`, hashed with SHA-256.
+
+    No salt nor slow hash, unlike a password: a secret of 256 random bits can't be guessed, from its hash or otherwise.
+    """
+
+    _SECRET_BYTES: Final[int] = 32
+
+    @property
+    def lifetime(self) -> timedelta:
+        return timedelta(days=app_settings.SESSION_EXPIRE_DAYS)
+
+    def generate(self) -> str:
+        return secrets.token_urlsafe(self._SECRET_BYTES)
+
+    def hash(self, secret: str) -> str:
+        return hashlib.sha256(secret.encode()).hexdigest()
 
 
 class AesSivTokenCipher(TokenCipherPort):

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import Iterator
 from datetime import UTC
 from datetime import datetime
@@ -15,17 +16,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 from redis.asyncio import Redis
 
+from museflow.application.outputs.user import AccessTokenClaims
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserSessionModel
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserSessionModelFactory
 
 
 @pytest.fixture
@@ -48,6 +54,7 @@ def tight_rate_limits(request: pytest.FixtureRequest) -> Iterator[None]:
 class TestUserRegister:
     async def test__nominal(
         self,
+        async_session_db: AsyncSession,
         password_hasher: PasswordHasherPort,
         access_token_manager: AccessTokenManagerPort,
         user_repository: UserRepository,
@@ -67,14 +74,21 @@ class TestUserRegister:
         assert response_data["user"]["email"] == payload["email"]
         assert response_data["user"]["is_active"] is True
         assert response_data["token_type"] == "Bearer"
-        assert response_data["access_token"] is not None
+        assert response_data["expires_in"] == app_settings.JWT_EXPIRE_MINUTES * 60
+        assert response.headers["Cache-Control"] == "no-store"
 
         user = await user_repository.get_by_email(payload["email"])
         assert user is not None
         assert await password_hasher.verify(payload["password"], user.hashed_password) is True
 
-        decoded_token = access_token_manager.decode(response_data["access_token"])
-        assert decoded_token["sub"] == str(user.id)
+        # Registered and logged in: the tokens name a session of the new user
+        claims = access_token_manager.decode(response_data["access_token"])
+        assert claims.user_id == user.id
+        assert response_data["refresh_token"].startswith(f"{claims.session_id}.")
+
+        user_session_db = await async_session_db.get(UserSessionModel, claims.session_id)
+        assert user_session_db is not None
+        assert user_session_db.user_id == user.id
 
     async def test__password_min_length(self, async_client: AsyncClient) -> None:
         payload: dict[str, Any] = {
@@ -168,7 +182,9 @@ class TestUserRegister:
 class TestUserLogin:
     async def test__nominal(
         self,
+        async_session_db: AsyncSession,
         access_token_manager: AccessTokenManagerPort,
+        refresh_token_manager: RefreshTokenManagerPort,
         async_client: AsyncClient,
         user: User,
     ) -> None:
@@ -188,10 +204,20 @@ class TestUserLogin:
         assert response_data["user"]["is_active"] is True
 
         assert response_data["token_type"] == "Bearer"
-        assert response_data["access_token"] is not None
+        assert response_data["expires_in"] == app_settings.JWT_EXPIRE_MINUTES * 60
+        assert response.headers["Cache-Control"] == "no-store"
 
-        decoded_token = access_token_manager.decode(response_data["access_token"])
-        assert decoded_token["sub"] == str(user.id)
+        claims = access_token_manager.decode(response_data["access_token"])
+        assert claims.user_id == user.id
+
+        # Only the hash of the refresh token is stored
+        session_id, _, secret = response_data["refresh_token"].partition(".")
+        assert session_id == str(claims.session_id)
+        user_session_db = await async_session_db.get(UserSessionModel, claims.session_id)
+        assert user_session_db is not None
+        assert user_session_db.user_id == user.id
+        assert user_session_db.refresh_token_hash == refresh_token_manager.hash(secret)
+        assert user_session_db.expires_at > datetime.now(UTC) + timedelta(days=app_settings.SESSION_EXPIRE_DAYS - 1)
 
     async def test__email_other_case(self, async_client: AsyncClient, user: User) -> None:
         url = app.url_path_for("user_login")
@@ -380,6 +406,128 @@ class TestUserLogin:
         response = await async_client.post(url, headers=headers, data=payload)
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert response.json()["detail"] == "Authentication is unavailable: try again later"
+
+
+class TestUserTokenRefresh:
+    @pytest.fixture
+    def secret(self, refresh_token_manager: RefreshTokenManagerPort) -> str:
+        return refresh_token_manager.generate()
+
+    @pytest.fixture
+    async def user_session(
+        self, user: User, secret: str, refresh_token_manager: RefreshTokenManagerPort
+    ) -> UserSession:
+        """A session whose current refresh token holds `secret`."""
+        user_session_db = await UserSessionModelFactory.create_async(
+            user_id=user.id,
+            refresh_token_hash=refresh_token_manager.hash(secret),
+        )
+        return user_session_db.to_entity()
+
+    async def test__nominal(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        secret: str,
+        access_token_manager: AccessTokenManagerPort,
+        refresh_token_manager: RefreshTokenManagerPort,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_token_refresh")
+
+        response = await async_client.post(url, json={"refresh_token": f"{user_session.id}.{secret}"})
+        assert response.status_code == status.HTTP_200_OK
+
+        response_data = response.json()
+        assert response_data["token_type"] == "Bearer"
+        assert response_data["expires_in"] == app_settings.JWT_EXPIRE_MINUTES * 60
+        assert response.headers["Cache-Control"] == "no-store"
+        assert access_token_manager.decode(response_data["access_token"]) == AccessTokenClaims(
+            user_id=user_session.user_id,
+            session_id=user_session.id,
+        )
+
+        # The same session, now holding the new token only
+        session_id, _, new_secret = response_data["refresh_token"].partition(".")
+        assert session_id == str(user_session.id)
+        assert new_secret != secret
+        user_session_db = await async_session_db.get(UserSessionModel, user_session.id)
+        assert user_session_db is not None
+        assert user_session_db.refresh_token_hash == refresh_token_manager.hash(new_secret)
+
+    async def test__reused(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        secret: str,
+        async_client: AsyncClient,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        url = app.url_path_for("user_token_refresh")
+        payload = {"refresh_token": f"{user_session.id}.{secret}"}
+        response = await async_client.post(url, json=payload)
+        assert response.status_code == status.HTTP_200_OK
+        access_token = response.json()["access_token"]
+
+        with caplog.at_level(logging.WARNING):
+            response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["detail"] == "Invalid refresh token: log in again"
+        assert f"Refresh token of session {user_session.id}" in caplog.text
+        assert await async_session_db.get(UserSessionModel, user_session.id) is None
+
+        # The tokens the first refresh gave are ended too: the API can't tell the thief from the user
+        response = await async_client.get(
+            app.url_path_for("user_me"),
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["detail"] == "Session has ended"
+
+    async def test__malformed(self, async_client: AsyncClient) -> None:
+        url = app.url_path_for("user_token_refresh")
+
+        response = await async_client.post(url, json={"refresh_token": "not-a-refresh-token"})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["detail"] == "Invalid refresh token: log in again"
+
+
+class TestUserLogout:
+    async def test__nominal(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(app.url_path_for("user_logout"))
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert await async_session_db.get(UserSessionModel, user_session.id) is None
+
+        # Before its exp: the session is checked at each request
+        response = await async_client.get(app.url_path_for("user_me"))
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["detail"] == "Session has ended"
+
+    async def test__other_sessions_kept(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        other_session_db = await UserSessionModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.post(app.url_path_for("user_logout"))
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+        assert await async_session_db.get(UserSessionModel, other_session_db.id) is not None
+
+    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        response = await async_client.post(app.url_path_for("user_logout"))
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 class TestUserCurrentInfo:

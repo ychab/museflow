@@ -20,6 +20,9 @@ class UserInactiveError(Exception): ...
 class UserInvalidCredentialsError(Exception): ...
 
 
+class UserSessionInvalidError(Exception): ...
+
+
 # --- Rate limit exceptions ---
 
 

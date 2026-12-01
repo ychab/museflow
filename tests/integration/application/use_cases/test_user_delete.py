@@ -25,6 +25,7 @@ from tests.integration.factories.models.taste import TasteProfileBuildModelFacto
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserSessionModelFactory
 
 
 class TestDeleteUserUseCase:
@@ -53,6 +54,7 @@ class TestDeleteUserUseCase:
             )
             await LLMBudgetModelFactory.create_async(user_id=user_id)
             await JobModelFactory.create_async(user_id=user_id)
+            await UserSessionModelFactory.create_async(user_id=user_id)
 
         return other_user_db
 

@@ -1,6 +1,5 @@
 import ipaddress
 import logging
-import uuid
 from collections.abc import AsyncGenerator
 from typing import Annotated
 from typing import Final
@@ -9,6 +8,7 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
+from fastapi import Response
 from fastapi import status
 from fastapi.security import OAuth2PasswordBearer
 
@@ -19,11 +19,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import jwt
 
+from museflow.application.outputs.user import AccessTokenClaims
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -67,6 +69,10 @@ def get_password_hasher(wiring: Annotated[Wiring, Depends(get_wiring)]) -> Passw
 
 def get_access_token_manager(wiring: Annotated[Wiring, Depends(get_wiring)]) -> AccessTokenManagerPort:
     return wiring.build_access_token_manager()
+
+
+def get_refresh_token_manager(wiring: Annotated[Wiring, Depends(get_wiring)]) -> RefreshTokenManagerPort:
+    return wiring.build_refresh_token_manager()
 
 
 def get_state_token_generator(wiring: Annotated[Wiring, Depends(get_wiring)]) -> StateTokenGeneratorPort:
@@ -142,6 +148,11 @@ async def check_registration_rate_limit(
         raise TooManyAttemptsError("Too many registrations", retry_at=retry_at)
 
 
+def forbid_caching(response: Response) -> None:
+    """For an answer that holds tokens: no cache (a browser, a proxy) may keep it (RFC 6749, section 5.1)."""
+    response.headers["Cache-Control"] = "no-store"
+
+
 def get_page_params(
     limit: Annotated[
         int, Query(ge=1, le=PAGE_LIMIT_MAX, description="How many items the page holds")
@@ -179,19 +190,12 @@ async def get_provider_oauth(
         yield provider_oauth
 
 
-async def get_current_user(
+def get_access_token_claims(
     token: Annotated[str, Depends(oauth2_scheme)],
-    uow: Annotated[UnitOfWorkPort, Depends(get_unit_of_work)],
     access_token_manager: Annotated[AccessTokenManagerPort, Depends(get_access_token_manager)],
-) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
+) -> AccessTokenClaims:
     try:
-        payload = access_token_manager.decode(token)
+        return access_token_manager.decode(token)
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -200,21 +204,32 @@ async def get_current_user(
         ) from exc
     except jwt.InvalidTokenError as exc:
         logger.debug("Invalid token")
-        raise credentials_exception from exc
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
 
-    user_id: str = payload.get("sub", "")
-    if not user_id:
-        logger.debug("No user ID found in token")
-        raise credentials_exception
 
+async def get_current_user(
+    claims: Annotated[AccessTokenClaims, Depends(get_access_token_claims)],
+    uow: Annotated[UnitOfWorkPort, Depends(get_unit_of_work)],
+) -> User:
+    """The user of the access token, if its session is still live: a logout ends it at the next request, not at its
+    `exp`."""
     async with uow:
-        user = await uow.users.get_by_id(uuid.UUID(user_id))
+        user = await uow.user_sessions.get_user(claims.session_id, user_id=claims.user_id)
 
+    # A deleted user's sessions went with it
     if user is None:
-        logger.debug("No user associated to the token", extra={"user_id": str(user_id)})
-        raise credentials_exception
+        logger.debug("Session has ended", extra={"session_id": str(claims.session_id)})
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has ended",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if not user.is_active:
-        logger.debug("Inactive user", extra={"user_id": str(user_id)})
+        logger.debug("Inactive user", extra={"user_id": str(user.id)})
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive")
 
     return user
@@ -224,6 +239,7 @@ async def get_current_user(
 UnitOfWorkDep = Annotated[UnitOfWorkPort, Depends(get_unit_of_work)]
 PasswordHasherDep = Annotated[PasswordHasherPort, Depends(get_password_hasher)]
 AccessTokenManagerDep = Annotated[AccessTokenManagerPort, Depends(get_access_token_manager)]
+RefreshTokenManagerDep = Annotated[RefreshTokenManagerPort, Depends(get_refresh_token_manager)]
 ProviderOAuthDep = Annotated[ProviderOAuthPort, Depends(get_provider_oauth)]
 FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
@@ -232,4 +248,5 @@ DefaultLLMBudgetsDep = Annotated[LLMBudgetAmounts, Depends(get_default_llm_budge
 RateLimiterDep = Annotated[RateLimiterPort, Depends(get_rate_limiter)]
 AuthRateLimitsDep = Annotated[RateLimits, Depends(get_auth_rate_limits)]
 ClientIpDep = Annotated[str, Depends(get_client_ip)]
+AccessTokenClaimsDep = Annotated[AccessTokenClaims, Depends(get_access_token_claims)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]

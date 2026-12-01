@@ -21,6 +21,7 @@ from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.application.ports.storage import FileStoragePort
@@ -44,6 +45,7 @@ from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
+from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
@@ -116,6 +118,9 @@ class Wiring:
             key=app_settings.JWT_SIGNING_KEY,
             fallback_keys=app_settings.JWT_SIGNING_KEY_FALLBACKS,
         )
+
+    def build_refresh_token_manager(self) -> RefreshTokenManagerPort:
+        return Sha256RefreshTokenManager()
 
     def build_state_token_generator(self) -> StateTokenGeneratorPort:
         return SystemStateTokenGenerator()

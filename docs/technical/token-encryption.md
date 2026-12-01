@@ -21,7 +21,7 @@ Three different operations, each with its own key in MuseFlow:
 
 | | What it does | Reversible? | Used for |
 |---|---|---|---|
-| **Hash** | A fixed-size fingerprint | No: it can only be computed again and compared | Passwords (Argon2) |
+| **Hash** | A fixed-size fingerprint | No: it can only be computed again and compared | Passwords (Argon2), the API refresh tokens (SHA-256) |
 | **Sign** | Proves who issued a content and that nobody changed it; the content stays readable | Nothing to reverse | The API's JWT (`MUSEFLOW_JWT_SIGNING_KEY`, see [API authentication](api-authentication.md)) |
 | **Encrypt** | Makes a content unreadable without the key | Yes, with the key | The provider tokens (`MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`) |
 

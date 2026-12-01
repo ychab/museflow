@@ -1,5 +1,9 @@
+import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from unittest import mock
 
 from pydantic import SecretStr
@@ -8,6 +12,7 @@ import jwt
 import pytest
 from argon2 import PasswordHasher as Argon2Hasher
 
+from museflow.application.outputs.user import AccessTokenClaims
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
 from museflow.infrastructure.config.settings.app import app_settings
@@ -47,22 +52,35 @@ class TestJwtAccessTokenManager:
     def new_key(self) -> SecretStr:
         return SecretStr("new-signing-key-0123456789abcdef0123")
 
-    def test__decode__fallback_key(self, former_key: SecretStr, new_key: SecretStr) -> None:
-        token = JwtAccessTokenManager(key=former_key).create({"sub": "user-id"})
+    @pytest.fixture
+    def claims(self) -> AccessTokenClaims:
+        return AccessTokenClaims(user_id=uuid.uuid4(), session_id=uuid.uuid4())
 
-        payload = JwtAccessTokenManager(key=new_key, fallback_keys=[former_key]).decode(token)
+    @pytest.fixture
+    def new_key_id(self, new_key: SecretStr, claims: AccessTokenClaims) -> str:
+        """The `kid` the new key names its tokens with, for a token signed by hand."""
+        token = JwtAccessTokenManager(key=new_key).create(user_id=claims.user_id, session_id=claims.session_id)
+        return str(jwt.get_unverified_header(token)["kid"])
 
-        assert payload["sub"] == "user-id"
+    def test__decode__fallback_key(self, former_key: SecretStr, new_key: SecretStr, claims: AccessTokenClaims) -> None:
+        token = JwtAccessTokenManager(key=former_key).create(user_id=claims.user_id, session_id=claims.session_id)
 
-    def test__create__current_key(self, former_key: SecretStr, new_key: SecretStr) -> None:
-        token = JwtAccessTokenManager(key=new_key, fallback_keys=[former_key]).create({"sub": "user-id"})
+        decoded = JwtAccessTokenManager(key=new_key, fallback_keys=[former_key]).decode(token)
 
-        payload = JwtAccessTokenManager(key=new_key).decode(token)
+        assert decoded == claims
 
-        assert payload["sub"] == "user-id"
+    def test__create__current_key(self, former_key: SecretStr, new_key: SecretStr, claims: AccessTokenClaims) -> None:
+        token = JwtAccessTokenManager(key=new_key, fallback_keys=[former_key]).create(
+            user_id=claims.user_id,
+            session_id=claims.session_id,
+        )
 
-    def test__decode__unknown_key(self, former_key: SecretStr, new_key: SecretStr) -> None:
-        token = JwtAccessTokenManager(key=former_key).create({"sub": "user-id"})
+        decoded = JwtAccessTokenManager(key=new_key).decode(token)
+
+        assert decoded == claims
+
+    def test__decode__unknown_key(self, former_key: SecretStr, new_key: SecretStr, claims: AccessTokenClaims) -> None:
+        token = JwtAccessTokenManager(key=former_key).create(user_id=claims.user_id, session_id=claims.session_id)
 
         with pytest.raises(jwt.InvalidTokenError, match="The token names no known signing key"):
             JwtAccessTokenManager(key=new_key).decode(token)
@@ -72,4 +90,27 @@ class TestJwtAccessTokenManager:
         token = jwt.encode({"sub": "user-id"}, new_key.get_secret_value(), algorithm=app_settings.JWT_ALGORITHM)
 
         with pytest.raises(jwt.InvalidTokenError, match="The token names no known signing key"):
+            JwtAccessTokenManager(key=new_key).decode(token)
+
+    def test__decode__no_sid(self, new_key: SecretStr, new_key_id: str) -> None:
+        # A token issued before the sessions: refused, its client logs in again
+        token = jwt.encode(
+            {"sub": str(uuid.uuid4()), "exp": datetime.now(UTC) + timedelta(minutes=1)},
+            new_key.get_secret_value(),
+            algorithm=app_settings.JWT_ALGORITHM,
+            headers={"kid": new_key_id},
+        )
+
+        with pytest.raises(jwt.MissingRequiredClaimError, match="sid"):
+            JwtAccessTokenManager(key=new_key).decode(token)
+
+    def test__decode__sid_not_uuid(self, new_key: SecretStr, new_key_id: str) -> None:
+        token = jwt.encode(
+            {"sub": str(uuid.uuid4()), "sid": "not-a-uuid", "exp": datetime.now(UTC) + timedelta(minutes=1)},
+            new_key.get_secret_value(),
+            algorithm=app_settings.JWT_ALGORITHM,
+            headers={"kid": new_key_id},
+        )
+
+        with pytest.raises(jwt.InvalidTokenError, match="The token names no valid user or session"):
             JwtAccessTokenManager(key=new_key).decode(token)

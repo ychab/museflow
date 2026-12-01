@@ -48,8 +48,10 @@ from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.application.ports.repositories.users import UserRepository
+from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -57,6 +59,7 @@ from museflow.domain.entities.auth import OAuthProviderState
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.types import RateLimits
@@ -74,6 +77,7 @@ from museflow.infrastructure.adapters.database.repositories.playlist import Play
 from museflow.infrastructure.adapters.database.repositories.taste import TasteProfileSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
@@ -86,6 +90,7 @@ from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOA
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
+from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
@@ -105,6 +110,7 @@ from museflow.infrastructure.resources.redis import create_redis_client_from_set
 from tests.integration.factories.models.auth import AuthProviderStateModelFactory
 from tests.integration.factories.models.base import BaseModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserSessionModelFactory
 from tests.integration.utils.wiremock import WireMockContext
 from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.factories.inputs.auth import OAuthProviderUserTokenCreateInputFactory
@@ -384,6 +390,11 @@ def access_token_manager() -> AccessTokenManagerPort:
 
 
 @pytest.fixture
+def refresh_token_manager() -> RefreshTokenManagerPort:
+    return Sha256RefreshTokenManager()
+
+
+@pytest.fixture
 def state_token_generator() -> StateTokenGeneratorPort:
     return get_state_token_generator()
 
@@ -399,6 +410,11 @@ def token_cipher() -> TokenCipherPort:
 @pytest.fixture
 def user_repository(async_session_db: AsyncSession) -> UserRepository:
     return UserSQLRepository(async_session_db)
+
+
+@pytest.fixture
+def user_session_repository(async_session_db: AsyncSession) -> UserSessionRepository:
+    return UserSessionSQLRepository(async_session_db)
 
 
 @pytest.fixture
@@ -557,6 +573,15 @@ def discovery_artist_strategy(request: pytest.FixtureRequest) -> DiscoveryArtist
 async def user(request: pytest.FixtureRequest) -> User:
     user_db = await UserModelFactory.create_async(**getattr(request, "param", {}))
     return user_db.to_entity()
+
+
+@pytest.fixture
+async def user_session(request: pytest.FixtureRequest, user: User) -> UserSession:
+    params = getattr(request, "param", {})
+    params.setdefault("user_id", user.id)
+
+    user_session_db = await UserSessionModelFactory.create_async(**params)
+    return user_session_db.to_entity()
 
 
 @pytest.fixture
