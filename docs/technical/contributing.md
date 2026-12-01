@@ -23,7 +23,7 @@ make db-upgrade     # apply the schema
 | `make test` | The full suite with the 100% branch gate (starts PostgreSQL, RabbitMQ and both WireMock containers, stops them afterwards) |
 | `make test-unit` | Unit tests only; needs no containers |
 | `make test-integration` | Integration tests (real PostgreSQL, RabbitMQ, WireMock) |
-| `make up`, `make up-db`, `make up-broker`, `make up-wiremock`, `make down` | Docker Compose services: `make up` starts the app behind its nginx proxy (8000, the only port open to the network: the others listen on the loopback, for the host's tools and tests), two Celery workers (one per task queue), the database, RabbitMQ and Redis; WireMock (profile `test`) starts only for the integration tests |
+| `make up`, `make up-db`, `make up-broker`, `make up-wiremock`, `make down` | Docker Compose services: `make up` starts the app behind its nginx proxy (8000, the only port open to the network: the others listen on the loopback, for the host's tools and tests), two Celery workers (one per task queue), the database, RabbitMQ and Redis; WireMock (profile `test`) starts only for the integration tests. The app takes `MUSEFLOW_JWT_SIGNING_KEY` and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` from `.env` (`openssl rand -hex 32` each, see `.env.example`), with no default: without them it refuses to start |
 | `make db-revision` | Create an Alembic migration |
 | `make db-upgrade` / `make db-downgrade` | Apply or roll back migrations |
 | `make docs-serve` | Serve this documentation locally with live reload |

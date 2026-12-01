@@ -25,6 +25,9 @@ class DatabaseSettings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
+        # A refused value stays out of the error, printed at startup: it may be a key or a password, and a model
+        # validator's error would hold every value of the class
+        hide_input_in_errors=True,
     )
 
     # Option 1: Provide complete URI only (production/CI)

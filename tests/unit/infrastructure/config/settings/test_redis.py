@@ -52,3 +52,13 @@ class TestRedisSettings:
 
         with pytest.raises(ValidationError, match="REDIS_URL not provided.*PORT"):
             RedisSettings(_env_file=None)
+
+    def test__missing_components__password_not_in_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        for component in ("URL", "HOST", "PORT"):
+            monkeypatch.delenv(f"REDIS_{component}", raising=False)
+        monkeypatch.setenv("REDIS_PASSWORD", "leaky-password")
+
+        with pytest.raises(ValidationError, match="REDIS_URL not provided") as exc_info:
+            RedisSettings(_env_file=None)
+
+        assert "leaky-password" not in str(exc_info.value)

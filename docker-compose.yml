@@ -11,8 +11,10 @@ x-app-env: &app-env
   SPOTIFY_REDIRECT_URIS: ${SPOTIFY_REDIRECT_URIS:-[]}
   # Required at startup: the wiring, shared by the entrypoints, builds the LLM adapters too
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-dummy-api-key}
-  MUSEFLOW_JWT_SIGNING_KEY: ${MUSEFLOW_JWT_SIGNING_KEY:-dummy-jwt-signing-key-wUthyXrnRohATQkaVqIL8RRfdSoSuKQf}
-  MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: ${MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY:-dummy-token-encryption-key-Hq3vZt8LmRw2KpXc}
+  # No default: a key published here would sign tokens and decrypt provider tokens for anyone. Unset, the app refuses
+  # to start; not `:?`, which would fail every compose command, the database alone for the tests included.
+  MUSEFLOW_JWT_SIGNING_KEY: ${MUSEFLOW_JWT_SIGNING_KEY:-}
+  MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: ${MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY:-}
   # From the shell or .env, as for `make run`: production defaults otherwise
   MUSEFLOW_LOG_LEVEL_API: ${MUSEFLOW_LOG_LEVEL_API:-WARNING}
   MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
