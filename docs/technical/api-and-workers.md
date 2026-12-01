@@ -763,10 +763,11 @@ flowchart TB
 
 - **Spotify limits the application**, its client ID, not each user: the key is
   `museflow:rate_limit:provider:spotify:<sha256 of the client ID>`, one budget for the API, the CLI and every worker.
-- **Paced before, told after**: a hit before each call spreads them out (`SPOTIFY_RATE_LIMIT`, 20 per 30 seconds); a
+- **Paced before, told after**: a hit before each call spreads them out (`SPOTIFY_RATE_LIMIT`, 100 per 30 seconds); a
   `429` remains the truth, its `Retry-After` handed to every process by `postpone`, even when the one that got it
   gives up.
-- **The rate is an estimate**: Spotify doesn't publish it; 16 searches at once met `429`s (#208), 4 did not.
+- **The rate is measured**: Spotify doesn't publish it; 100 searches in 2 seconds met no `429`, 250 in a row met a
+  few, all retried after their `Retry-After`.
 - **After a pause, no burst**: `postpone` fills the queue to the brim, so the calls start again one interval apart.
 - **Fail open**: Redis down, the calls go on as each process did before #268, their `429`s retried by the process
   that got them; Spotify's own limit still holds. The adapter then leaves the limiter alone for 30 seconds: an outage
