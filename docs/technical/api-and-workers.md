@@ -460,7 +460,8 @@ flowchart LR
 |---|---|---|
 | OpenRouter answers `5xx`, or times out | The adapter retries the call | Nothing: a failed call is not billed |
 | An invalid reply | Asked again (`@self_heal`), then the batch fails; 3 in a row stop the job | The replies asked again |
-| OpenRouter down, credits out, a rate limit longer than the client waits | The job fails (`TrackEnrichmentAbortedError`): queue another one, it resumes | Nothing |
+| OpenRouter down, a rate limit longer than the client waits | The job fails (`TrackEnrichmentAbortedError`): queue another one, it resumes | Nothing |
+| The OpenRouter key's credits spent (its cap, the balance, a guardrail budget) | The job fails alike, and an `ERROR` log tells the operator to top the key up: every user's paid jobs fail until then | Nothing |
 | The database, while a batch is saved | A transient error: the task is retried, and resumes | That one batch: accepted risk |
 | The worker or its process, killed | Redelivered or retried: the job resumes | The batch in flight |
 | The configured model, gone from OpenRouter or missing a parameter | The job fails (`LLMModelError`) before any batch. Queuing another one fails alike: the operator fixes the setting | Nothing |
@@ -773,6 +774,21 @@ flowchart TB
   that got them; Spotify's own limit still holds. The adapter then leaves the limiter alone for 30 seconds: an outage
   costs neither a timeout nor a warning per call.
 - **Out of scope**: the token endpoint (`accounts.spotify.com`), few calls on another host.
+
+### The OpenRouter calls: nothing to share (#374)
+
+All the workers share one OpenRouter key, yet no limiter guards it: measured, there is no rate to share.
+
+- **Measured, not assumed**: 232 completions on 2026-12-01 (about $0.035) met no `429`, at 4, 16 and 32 calls in flight
+  on a flash model (about 2,100 calls a minute) as at 4 on a preview model. Production sends a few: the LLM calls of a
+  job run one after the other, so the calls in flight are at most the worker slots running a paid job.
+- **OpenRouter has no request rate for paid models**: it spreads the load over the providers of a model, and falls
+  back to another when one is full. A shared limiter would need a rate to enforce, and none is published.
+- **What the key does share is money**: its credit cap, never reset, stops every user's paid jobs at once. The
+  [budget](#a-paid-job-is-capped-by-the-users-budget) caps each user per period, not their sum over time; the client
+  logs the spent key as an `ERROR` for the operator.
+- **A `402` can be transient**: when the requests in flight would spend more than the credits left, OpenRouter refuses
+  the next one with a `Retry-After`, waited as a `429`'s. Without it, the `402` is final, as OpenRouter documents.
 
 ## API conventions
 

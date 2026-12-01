@@ -186,7 +186,7 @@ class TestSpotifyOAuthSessionClient:
         session_client: SpotifyOAuthSessionClient,
         mock_provider_oauth: mock.AsyncMock,
     ) -> None:
-        mock_provider_oauth.make_api_call.side_effect = RateLimitRetry()
+        mock_provider_oauth.make_api_call.side_effect = RateLimitRetry(delay=1)
 
         with pytest.raises(ProviderRateLimitExceededError):
             await session_client.execute("GET", "/test")
@@ -199,7 +199,7 @@ class TestSpotifyOAuthSessionClient:
         mock_provider_oauth: mock.AsyncMock,
         token_payload: OAuthProviderTokenPayload,
     ) -> None:
-        mock_provider_oauth.make_api_call.side_effect = [SpotifyTokenExpiredError(), RateLimitRetry()]
+        mock_provider_oauth.make_api_call.side_effect = [SpotifyTokenExpiredError(), RateLimitRetry(delay=1)]
         mock_provider_oauth.refresh_access_token.return_value = token_payload
 
         with pytest.raises(ProviderRateLimitExceededError):
