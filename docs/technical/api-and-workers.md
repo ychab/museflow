@@ -677,8 +677,8 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
   budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
   its boundary.
 - **The port answers, the caller decides**: `hit` and `peek` (which consumes nothing) return the date a refused hit
-  will be allowed; `refund` gives back a hit taken before the outcome was known. The authentication refuses with a
-  `429`, Spotify would wait until that date.
+  will be allowed; `refund` gives back a hit taken before the outcome was known; `postpone` refuses every hit for a
+  delay a remote service asked for. The authentication refuses with a `429`, the Spotify calls wait until that date.
 - **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
   time: two hits never read the same date.
 - **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email
@@ -742,6 +742,36 @@ flowchart TB
   would let the owner through; not worth it while the API serves a family.
 - **A borrowed hit**: during the hash of a right password (about 100 ms), its hits are taken. An 11th attempt sent at
   that very moment is refused although the 10th succeeds.
+
+### The Spotify calls (#268)
+
+```mermaid
+flowchart TB
+    S["make_api_call<br/>(any process)"] --> H{"hit provider:spotify"}
+    H -- refused --> W{"Wait within<br/>HTTP_MAX_RETRY_WAIT?"}
+    W -- yes --> Z["sleep until the date"] --> H
+    W -- no --> X["ProviderRateLimitExceededError<br/>Spotify not called"]:::fail
+    H -- "taken, or Redis down" --> C["Call Spotify"]
+    C -- 2xx --> OK["Answer"]:::ok
+    C -- "429 + Retry-After" --> P["postpone: every process<br/>waits the Retry-After"] --> W2{"Within the max wait?"}
+    W2 -- yes --> R["sleep, then retry"] --> H
+    W2 -- no --> X
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
+- **Spotify limits the application**, its client ID, not each user: the key is
+  `museflow:rate_limit:provider:spotify:<sha256 of the client ID>`, one budget for the API, the CLI and every worker.
+- **Paced before, told after**: a hit before each call spreads them out (`SPOTIFY_RATE_LIMIT`, 20 per 30 seconds); a
+  `429` remains the truth, its `Retry-After` handed to every process by `postpone`, even when the one that got it
+  gives up.
+- **The rate is an estimate**: Spotify doesn't publish it; 16 searches at once met `429`s (#208), 4 did not.
+- **After a pause, no burst**: `postpone` fills the queue to the brim, so the calls start again one interval apart.
+- **Fail open**: Redis down, the calls go on as each process did before #268, their `429`s retried by the process
+  that got them; Spotify's own limit still holds. The adapter then leaves the limiter alone for 30 seconds: an outage
+  costs neither a timeout nor a warning per call.
+- **Out of scope**: the token endpoint (`accounts.spotify.com`), few calls on another host.
 
 ## API conventions
 

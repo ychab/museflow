@@ -138,6 +138,33 @@ class TestRedisRateLimiter:
         # Expires once its queue is empty: one interval after a single hit
         assert 0 < await redis_client.pttl(keys[0]) <= 90_000
 
+    async def test__postpone__nominal(self, rate_limiter: RateLimiterPort) -> None:
+        limit = RateLimit(hits=3, period=timedelta(minutes=1))
+
+        before = datetime.now(UTC)
+        await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(milliseconds=50))
+        allowed_at = await rate_limiter.hit(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit)
+        after = datetime.now(UTC)
+
+        assert allowed_at is not None
+        assert before + timedelta(milliseconds=49) <= allowed_at <= after + timedelta(milliseconds=50)
+
+        # Once the delay is over, one hit at a time again, without the burst of 3
+        await asyncio.sleep((allowed_at - datetime.now(UTC)).total_seconds() + 0.001)
+        assert await rate_limiter.hit(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit) is None
+        assert await rate_limiter.hit(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit) is not None
+
+    async def test__postpone__keeps_longer_wait(self, rate_limiter: RateLimiterPort) -> None:
+        limit = RateLimit(hits=3, period=timedelta(minutes=1))
+
+        before = datetime.now(UTC)
+        await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(minutes=10))
+        await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))
+        allowed_at = await rate_limiter.peek(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit)
+
+        assert allowed_at is not None
+        assert allowed_at >= before + timedelta(minutes=10) - timedelta(seconds=1)
+
     async def test__hit__redis_unavailable(
         self,
         unavailable_redis_client: Redis,
@@ -160,3 +187,10 @@ class TestRedisRateLimiter:
 
         with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope login:email"):
             await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
+
+    async def test__postpone__redis_unavailable(self, unavailable_redis_client: Redis, redis_key_prefix: str) -> None:
+        rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
+        limit = RateLimit(hits=1, period=timedelta(minutes=1))
+
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope provider:spotify"):
+            await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))

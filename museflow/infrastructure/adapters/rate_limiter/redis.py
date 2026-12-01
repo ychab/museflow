@@ -62,6 +62,23 @@ end
 return 0
 """
 
+# Fills the queue up to the brim until the delay is over: the date is set so that the next hit is allowed at
+# now + delay, then one per interval. Never moves the date earlier: a longer wait asked before is kept.
+_POSTPONE_SCRIPT: Final[str] = """
+local time = redis.call('TIME')
+local now = tonumber(time[1]) * 1000000 + tonumber(time[2])
+local interval = tonumber(ARGV[1])
+local period = tonumber(ARGV[2])
+local delay = tonumber(ARGV[3])
+
+local tat = math.max(tonumber(redis.call('GET', KEYS[1]) or now), now)
+local new_tat = now + delay + period - interval
+if new_tat > tat then
+    redis.call('SET', KEYS[1], string.format('%.0f', new_tat), 'PX', math.ceil((new_tat - now) / 1000))
+end
+return 0
+"""
+
 
 class RedisRateLimiter(RateLimiterPort):
     """The rate limits in Redis, shared by every process connected to it.
@@ -73,6 +90,7 @@ class RedisRateLimiter(RateLimiterPort):
     def __init__(self, client: Redis, key_prefix: str) -> None:
         self._script = client.register_script(_GCRA_SCRIPT)
         self._refund_script = client.register_script(_REFUND_SCRIPT)
+        self._postpone_script = client.register_script(_POSTPONE_SCRIPT)
         self._key_prefix = key_prefix
 
     async def peek(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
@@ -83,6 +101,14 @@ class RedisRateLimiter(RateLimiterPort):
 
     async def refund(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> None:
         await self._run(self._refund_script, scope, subject, args=[self._to_microseconds(limit.interval)])
+
+    async def postpone(self, scope: RateLimitScope, subject: str, limit: RateLimit, delay: timedelta) -> None:
+        args = [
+            self._to_microseconds(limit.interval),
+            self._to_microseconds(limit.period),
+            self._to_microseconds(delay),
+        ]
+        await self._run(self._postpone_script, scope, subject, args)
 
     async def _take(self, scope: RateLimitScope, subject: str, limit: RateLimit, consume: bool) -> datetime | None:
         args = [self._to_microseconds(limit.interval), self._to_microseconds(limit.period), int(consume)]

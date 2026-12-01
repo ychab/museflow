@@ -65,6 +65,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
@@ -626,7 +627,10 @@ async def auth_token(request: pytest.FixtureRequest, user: User, uow: UnitOfWork
 
 
 @pytest.fixture
-async def spotify_oauth(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[SpotifyOAuthAdapter]:
+async def spotify_oauth(
+    monkeypatch: pytest.MonkeyPatch,
+    rate_limiter: RateLimiterPort,
+) -> AsyncGenerator[SpotifyOAuthAdapter]:
     base_url: str | None = os.getenv("WIREMOCK_SPOTIFY_BASE_URL")
 
     retry_method = SpotifyOAuthAdapter.make_api_call
@@ -635,6 +639,9 @@ async def spotify_oauth(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Spoti
     async with SpotifyOAuthAdapter(
         client_id="dummy-client-id",
         client_secret="dummy-client-secret",
+        rate_limiter=rate_limiter,
+        # Never reached by a test's calls, unless the test sets its own
+        rate_limit=RateLimit(hits=1000, period=timedelta(seconds=30)),
         redirect_uri=HttpUrl("https://app.example.com/spotify/callback"),
         base_url=HttpUrl(base_url) if base_url else None,
         # For simplicity, we are using the same WireMock server for these two dedicated endpoints

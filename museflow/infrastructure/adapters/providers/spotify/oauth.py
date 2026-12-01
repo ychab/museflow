@@ -1,7 +1,11 @@
 import asyncio
 import base64
 import logging
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from typing import Any
+from typing import Final
 from typing import cast
 from urllib.parse import urlencode
 
@@ -17,8 +21,12 @@ from tenacity import stop_after_attempt
 from tenacity import wait_exponential
 
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
+from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyApiError
@@ -53,13 +61,24 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
     """An asynchronous Spotify API client with OAuth and automatic token refresh.
 
     This adapter includes robust retry logic for handling transient network errors and
-    rate limiting (429 Too Many Requests).
+    rate limiting (429 Too Many Requests). Its API calls share one budget with every process (`rate_limiter`), and
+    a 429 pauses them all for its Retry-After.
     """
+
+    # Accepted risk: when the rate limiter cannot answer (Redis down), the calls go on without it, as each process did
+    # before it was shared: Spotify's own limit still holds, its 429s retried after their Retry-After by the process
+    # that got them. Left alone for a while, so that an outage costs neither a timeout nor a warning per call.
+    _RATE_LIMITER_RETRY_DELAY: Final[timedelta] = timedelta(seconds=30)
+    # The longest pause a Retry-After imposes on every process: a header of any size would lock them all out, and
+    # overflow a timedelta past about 10^14 seconds. A longer ban still stops each call that meets it.
+    _MAX_SHARED_WAIT_SECONDS: Final[int] = 3600
 
     def __init__(
         self,
         client_id: str,
         client_secret: str,
+        rate_limiter: RateLimiterPort,
+        rate_limit: RateLimit,
         redirect_uri: AnyUrl | None = None,
         base_url: HttpUrl | None = None,
         auth_endpoint: HttpUrl | None = None,
@@ -80,6 +99,10 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         self.redirect_uri = redirect_uri
         self.token_buffer_seconds = token_buffer_seconds
         self.max_retry_wait = max_retry_wait
+
+        self._rate_limiter = rate_limiter
+        self._rate_limit = rate_limit
+        self._rate_limiter_skipped_until = datetime.min.replace(tzinfo=UTC)
 
         self._auth_endpoint = auth_endpoint or HttpUrl("https://accounts.spotify.com/authorize")
         self._token_endpoint = token_endpoint or HttpUrl("https://accounts.spotify.com/api/token")
@@ -185,6 +208,8 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         if token_payload:
             headers["Authorization"] = f"{token_payload.token_type} {token_payload.access_token}"
 
+        await self._wait_for_rate_limit()
+
         try:
             response = await self._client.request(
                 method=method.upper(),
@@ -204,6 +229,11 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             if e.response.status_code == codes.TOO_MANY_REQUESTS:
                 if retry_after := e.response.headers.get("Retry-After"):
                     wait_seconds = int(retry_after) + 1
+                    # Told to every process, even when this one gives up: the others would only meet the same 429
+                    await self._postpone_rate_limit(
+                        timedelta(seconds=min(wait_seconds, self._MAX_SHARED_WAIT_SECONDS))
+                    )
+
                     if wait_seconds > self.max_retry_wait:
                         logger.warning(
                             f"Spotify rate limit wait {retry_after}s exceeds max {self.max_retry_wait}s, aborting",
@@ -237,6 +267,45 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             return {}
 
         return cast(dict[str, Any], response.json())
+
+    async def _wait_for_rate_limit(self) -> None:
+        """Waits until the shared budget allows a call.
+
+        Raises:
+            ProviderRateLimitExceededError: If the wait exceeds `max_retry_wait`.
+        """
+        while (allowed_at := await self._hit_rate_limit()) is not None:
+            wait_seconds = (allowed_at - datetime.now(UTC)).total_seconds()
+            if wait_seconds > self.max_retry_wait:
+                logger.warning(
+                    f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max {self.max_retry_wait}s, aborting",
+                    extra={"wait_seconds": wait_seconds, "max_retry_wait": self.max_retry_wait},
+                )
+                raise ProviderRateLimitExceededError(
+                    f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max wait {self.max_retry_wait}"
+                )
+
+            logger.debug(f"Spotify shared rate limit reached, calling again in {wait_seconds:.1f} seconds")
+            await asyncio.sleep(wait_seconds)
+
+    async def _hit_rate_limit(self) -> datetime | None:
+        if datetime.now(UTC) < self._rate_limiter_skipped_until:
+            return None
+
+        try:
+            return await self._rate_limiter.hit(RateLimitScope.PROVIDER_SPOTIFY, self.client_id, self._rate_limit)
+        except RateLimiterUnavailableError:
+            self._rate_limiter_skipped_until = datetime.now(UTC) + self._RATE_LIMITER_RETRY_DELAY
+            return None
+
+    async def _postpone_rate_limit(self, delay: timedelta) -> None:
+        if datetime.now(UTC) < self._rate_limiter_skipped_until:
+            return
+
+        try:
+            await self._rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, self.client_id, self._rate_limit, delay)
+        except RateLimiterUnavailableError:
+            self._rate_limiter_skipped_until = datetime.now(UTC) + self._RATE_LIMITER_RETRY_DELAY
 
     def _get_redirect_uri(self) -> AnyUrl:
         # Only the authorisation flow needs one: a library, which only refreshes tokens, is built without.
