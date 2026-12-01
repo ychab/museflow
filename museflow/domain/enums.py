@@ -158,13 +158,6 @@ class SourceFilter(StrEnum):
     HISTORY = "history"  # tracks from the imported listening history
     DISCOVERY = "discovery"  # tracks suggested by a discovery playlist
 
-    def to_track_source(self) -> TrackSource | None:
-        if self == SourceFilter.HISTORY:
-            return TrackSource.HISTORY
-        if self == SourceFilter.DISCOVERY:
-            return TrackSource.DISCOVERY
-        return None
-
 
 class RankingSortBy(StrEnum):
     # A ranking groups tracks: by artist or by tag
