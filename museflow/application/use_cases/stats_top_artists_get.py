@@ -5,6 +5,7 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.utils.stats import rank_stats
 from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
+from museflow.domain.mappers.track import to_track_source
 
 
 async def get_top_artists(
@@ -20,7 +21,7 @@ async def get_top_artists(
     async with uow:
         all_stats = await uow.tracks.get_artist_stats(
             user_id=user_id,
-            source=source.to_track_source(),
+            source=to_track_source(source),
             score_min=score_min,
             score_max=score_max,
         )

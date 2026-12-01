@@ -11,6 +11,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SourceFilter
 from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import UserNotFoundError
+from museflow.domain.mappers.track import to_track_source
 from museflow.infrastructure.entrypoints.cli.commands.tracks import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
@@ -51,7 +52,7 @@ def tracks_delete_command(
                 email=email,
                 artist=artist,
                 name=name,
-                source=source.to_track_source(),
+                source=to_track_source(source),
                 provider=provider,
                 purge=purge,
                 yes=yes,
