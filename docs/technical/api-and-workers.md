@@ -866,8 +866,9 @@ The web client, in its own repository, generates its API types from the schema c
   builds without the stack running.
 - **Pinned at a commit**: the client records the SHA of the commit it fetched the file from. Work in progress here never
   reaches it; moving to a newer schema is a "sync API" issue on the client, done on purpose, when its types change.
-- **Stale is a failure**: a test compares the file to the schema the app serves, so a route changed without
-  `make openapi` fails the suite.
+- **Regenerated at the commit, checked by the tests**: a pre-commit hook runs `make openapi` when the code changes and
+  fails the commit when the file did, to be added; a test compares the file to the schema the app serves, so a route
+  changed without it still fails the suite.
 
 ## What stays out
 

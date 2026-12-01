@@ -54,3 +54,16 @@ repos:
         types: [python]
         pass_filenames: false
         require_serial: true
+
+  - repo: local
+    hooks:
+      # Any model of the code may shape the schema (inputs, domain enums): a changed file there regenerates it, and a
+      # changed openapi.json fails the commit, to be added. Loads the settings: needs the environment of .envrc.
+      - id: openapi
+        name: openapi.json
+        entry: make openapi
+        language: system
+        files: ^museflow/
+        types: [python]
+        pass_filenames: false
+        require_serial: true
