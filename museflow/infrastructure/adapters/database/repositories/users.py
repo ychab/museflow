@@ -152,6 +152,13 @@ class UserSessionSQLRepository(UserSessionRepository):
 
         await self.session.execute(stmt)
 
+    async def purge(self, user_id: uuid.UUID, keep_session_id: uuid.UUID | None = None) -> None:
+        stmt = delete(UserSessionModel).where(UserSessionModel.user_id == user_id)
+        if keep_session_id is not None:
+            stmt = stmt.where(UserSessionModel.id != keep_session_id)
+
+        await self.session.execute(stmt)
+
     async def delete_expired(self, user_id: uuid.UUID) -> None:
         stmt = delete(UserSessionModel).where(
             UserSessionModel.user_id == user_id,

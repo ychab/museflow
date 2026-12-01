@@ -6,6 +6,7 @@ from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
 
+from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.outputs.security import UserSessionTokens
 
 
@@ -49,3 +50,15 @@ class UserWithToken(TokenResponse):
 class TokenRefreshRequest(BaseModel):
     # Longer than any token the API issues: a bigger one is refused before it is parsed
     refresh_token: str = Field(min_length=1, max_length=128)
+
+
+class UserUpdateRequest(UserUpdateInput):
+    # Typed again: an access token alone must not change what logs in to the account. As long as a password at most,
+    # so that a huge one costs no more to hash.
+    current_password: str = Field(min_length=1, max_length=100)
+
+    def to_input(self) -> UserUpdateInput:
+        """The update alone, without the current password, which the repository must never see."""
+        return UserUpdateInput.model_validate(
+            self.model_dump(include=set(UserUpdateInput.model_fields), exclude_unset=True)
+        )

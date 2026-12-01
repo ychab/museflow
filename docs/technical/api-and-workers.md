@@ -701,6 +701,12 @@ flowchart TB
     RH -- refused --> R429["429 + Retry-After"]:::fail
     RH -- taken --> C["create the user<br/>201, or 409 counted all the same"]
 
+    P["PATCH /users/me<br/>current_password"] --> PH{"hit account_change:user"}
+    PH -- refused --> P429["429 + Retry-After<br/>no password hashed"]:::fail
+    PH -- taken --> PV{"Current password right?"}
+    PV -- no --> P403["403<br/>the hit stays"]:::fail
+    PV -- yes --> PG["refund the hit"] --> P200["200, the change made"]:::ok
+
     classDef fail stroke:#b42318,stroke-width:2px
     classDef ok stroke:#2f7d32,stroke-width:2px
 ```
@@ -711,6 +717,7 @@ flowchart TB
 | `museflow:rate_limit:login:email:<sha256>` | failed logins | 100 per hour | a botnet guessing one account's password from many addresses |
 | `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
 | `museflow:rate_limit:register:ip:<sha256>` | every registration | 5 per hour | account spam, and probing which emails have an account (`409`) |
+| `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over |
 
 - **Take first, give back on success.** Each login attempt takes a hit in its three limits before the password is
   hashed; a right password gives them back (`refund`, one interval off the date). A hit is atomic, a check followed
@@ -724,8 +731,9 @@ flowchart TB
 - **An IPv6 address counts by its /64**: a provider hands a whole /64 to each subscriber, who could take a new address
   for each attempt.
 - **The registration is limited in a guard of the route**, not in `create_user`: the CLI creates users too, with no
-  address to count.
-- **Fail closed**: Redis down answers `503` on both routes, as unlimited attempts would open them to guessing.
+  address to count. The account change likewise checks the current password in `verify_user_password`, which only
+  the route calls: an admin changing a user from the CLI knows no password.
+- **Fail closed**: Redis down answers `503` on these routes, as unlimited attempts would open them to guessing.
 - **The address comes from the proxy**: nginx sets `X-Forwarded-For` to the address it sees, replacing any the client
   sent, since uvicorn reads the leftmost one. Behind another load balancer, nginx needs its `real_ip` module to take
   the client's address from it, or every client shares the balancer's budget.
@@ -755,8 +763,9 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 
 | Status | When |
 |---|---|
-| `400` / `422` | A malformed request |
+| `400` / `422` | A malformed request: `errors` lists where and why, never the value sent, which may be a password |
 | `401` | No valid access token |
+| `403` | An inactive account, or a wrong current password on an account change: the access token is fine |
 | `404` | Not found, **or another user's**: a client never learns that an ID exists |
 | `409` | A conflict with the current state: a job of this kind already running |
 | `429` | A rate limit (#264), or the user's LLM quota used up (#263), with `Retry-After` |

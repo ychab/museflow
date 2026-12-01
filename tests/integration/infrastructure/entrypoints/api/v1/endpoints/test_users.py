@@ -46,6 +46,7 @@ def tight_rate_limits(request: pytest.FixtureRequest) -> Iterator[None]:
             "RATE_LIMIT_LOGIN_EMAIL",
             "RATE_LIMIT_LOGIN_IP",
             "RATE_LIMIT_REGISTER_IP",
+            "RATE_LIMIT_ACCOUNT_CHANGE_USER",
         ):
             monkeypatch.setattr(app_settings, name, RateLimit(hits=hits.get(name, 2), period=timedelta(minutes=1)))
         yield
@@ -561,6 +562,7 @@ class TestUserCurrentUpdate:
         payload: dict[str, Any] = {
             "email": "bar@example.com",
             "password": "blahblah",
+            "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
 
@@ -579,6 +581,7 @@ class TestUserCurrentUpdate:
         payload: dict[str, Any] = {
             "email": "bar@example.com",
             "password": "blahblah",
+            "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
 
@@ -604,6 +607,7 @@ class TestUserCurrentUpdate:
         user_other = await UserModelFactory.create_async()
         payload: dict[str, Any] = {
             "email": str(user_other.email),
+            "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
 
@@ -622,12 +626,111 @@ class TestUserCurrentUpdate:
         user_other = await UserModelFactory.create_async()
         payload: dict[str, Any] = {
             "email": str(user_other.email).upper(),
+            "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
 
         response = await async_client.patch(url, json=payload)
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["detail"] == "Email already registered"
+
+    async def test__update_password__other_sessions_ended(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        user_session: UserSession,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await UserSessionModelFactory.create_async(user_id=user.id)
+        payload: dict[str, Any] = {
+            "password": "blahblah",
+            "current_password": "testtest",
+        }
+        url = app.url_path_for("user_me")
+
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_200_OK
+
+        stmt = select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
+        assert set((await async_session_db.execute(stmt)).scalars().all()) == {user_session.id}
+        # The session asking stays logged in
+        response = await async_client.get(url)
+        assert response.status_code == status.HTTP_200_OK
+
+    async def test__current_password__wrong(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        payload: dict[str, Any] = {
+            "email": "bar@example.com",
+            "current_password": "blahblah",
+        }
+        url = app.url_path_for("user_me")
+
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert "www-authenticate" not in response.headers
+        assert response.json()["detail"] == "Current password is wrong"
+
+        user_db = await async_session_db.get(UserModel, user.id)
+        assert user_db is not None
+        assert user_db.email == user.email
+
+    async def test__current_password__missing(self, access_token: str, async_client: AsyncClient) -> None:
+        payload: dict[str, Any] = {
+            "email": "bar@example.com",
+        }
+        url = app.url_path_for("user_me")
+
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    async def test__invalid__passwords_not_echoed(self, access_token: str, async_client: AsyncClient) -> None:
+        payload: dict[str, Any] = {
+            "password": "Zq7!x",
+            "current_password": "Kw3#current",
+        }
+        url = app.url_path_for("user_me")
+
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["body", "password"]
+        assert "Zq7!x" not in response.text
+        assert "Kw3#current" not in response.text
+
+    async def test__current_password__only(self, access_token: str, async_client: AsyncClient) -> None:
+        payload: dict[str, Any] = {
+            "current_password": "testtest",
+        }
+        url = app.url_path_for("user_me")
+
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_ACCOUNT_CHANGE_USER": 1}], indirect=True)
+    async def test__current_password__too_many_attempts(
+        self,
+        tight_rate_limits: None,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_me")
+        payload: dict[str, Any] = {
+            "email": "bar@example.com",
+            "current_password": "blahblah",
+        }
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+        # The right password waits too: the limit is full
+        payload["current_password"] = "testtest"
+        response = await async_client.patch(url, json=payload)
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert "Retry-After" in response.headers
 
 
 class TestUserCurrentDelete:

@@ -32,7 +32,8 @@ exits with an error.
 
 ## `users update`
 
-Changes the email and/or the password of an existing user.
+Changes the email and/or the password of an existing user. A new password logs the user out of the API on every
+device: each logs in again with it.
 
 ```bash
 museflow users update <user_id> [--email <new_email>] [--password <new_password>]

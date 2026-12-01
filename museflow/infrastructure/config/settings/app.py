@@ -107,6 +107,8 @@ class AppSettings(BaseSettings):
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     RATE_LIMIT_REGISTER_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
+    # Failures only: whoever holds a stolen access token gets a few guesses of the password, not a brute force
+    RATE_LIMIT_ACCOUNT_CHANGE_USER: RateLimit = RateLimit(hits=5, period=timedelta(minutes=15))
 
     # The passwords hashed at once by one process, each taking tens of MiB: the others wait their turn
     PASSWORD_HASHING_THREADS: int = Field(default=2, ge=1)

@@ -101,6 +101,7 @@ def get_auth_rate_limits() -> RateLimits:
         RateLimitScope.LOGIN_EMAIL: app_settings.RATE_LIMIT_LOGIN_EMAIL,
         RateLimitScope.LOGIN_IP: app_settings.RATE_LIMIT_LOGIN_IP,
         RateLimitScope.REGISTER_IP: app_settings.RATE_LIMIT_REGISTER_IP,
+        RateLimitScope.ACCOUNT_CHANGE_USER: app_settings.RATE_LIMIT_ACCOUNT_CHANGE_USER,
     }
 
 

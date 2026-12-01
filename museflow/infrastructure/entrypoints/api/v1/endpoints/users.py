@@ -6,10 +6,10 @@ from fastapi import status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from museflow.application.inputs.user import UserCreateInput
-from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.use_cases.user_authenticate import authenticate_user
 from museflow.application.use_cases.user_create import create_user
 from museflow.application.use_cases.user_delete import delete_user
+from museflow.application.use_cases.user_password_verify import verify_user_password
 from museflow.application.use_cases.user_session_create import create_user_session
 from museflow.application.use_cases.user_session_delete import delete_user_session
 from museflow.application.use_cases.user_session_refresh import refresh_user_session
@@ -29,6 +29,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import get_current_use
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
 
 router = APIRouter()
@@ -132,14 +133,27 @@ async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
 
 @router.patch("/me", name="user_me")
 async def update_current_user(
-    user_in: UserUpdateInput,
+    user_in: UserUpdateRequest,
     current_user: CurrentUserDep,
+    claims: AccessTokenClaimsDep,
+    limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
     password_hasher: PasswordHasherDep,
+    rate_limiter: RateLimiterDep,
 ) -> UserResponse:
+    """Changes the email or the password, given the current password. A new password ends the other sessions: the
+    one asking stays logged in."""
+    await verify_user_password(
+        user=current_user,
+        password=user_in.current_password,
+        limits=limits,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
     updated_user = await update_user(
         user=current_user,
-        user_in=user_in,
+        user_in=user_in.to_input(),
+        keep_session_id=claims.session_id,
         uow=uow,
         password_hasher=password_hasher,
     )
