@@ -20,6 +20,10 @@ class UserInactiveError(Exception): ...
 class UserInvalidCredentialsError(Exception): ...
 
 
+class UserPasswordInvalidError(Exception):
+    """The current password, asked again before a change of the account, is wrong."""
+
+
 class UserSessionInvalidError(Exception): ...
 
 

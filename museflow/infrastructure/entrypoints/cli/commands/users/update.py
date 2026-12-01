@@ -58,6 +58,8 @@ async def users_update_logic(
     await update_user(
         user=user,
         user_in=user_in,
+        # An admin's change: a new password ends every session of the user
+        keep_session_id=None,
         uow=uow,
         password_hasher=password_hasher,
     )

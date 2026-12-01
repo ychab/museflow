@@ -206,6 +206,38 @@ class TestUserSessionSQLRepository:
 
         assert rotated is None
 
+    async def test__purge__keep_session(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        other_session_db = await UserSessionModelFactory.create_async(user_id=user.id)
+        other_user_session_db = await UserSessionModelFactory.create_async()
+
+        await user_session_repository.purge(user.id, keep_session_id=user_session.id)
+
+        stmt = select(UserSessionModel.id)
+        session_ids = set((await async_session_db.execute(stmt)).scalars().all())
+        assert other_session_db.id not in session_ids
+        assert session_ids == {user_session.id, other_user_session_db.id}
+
+    async def test__purge__all(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        user_session: UserSession,
+        user_session_repository: UserSessionRepository,
+    ) -> None:
+        other_user_session_db = await UserSessionModelFactory.create_async()
+
+        await user_session_repository.purge(user.id)
+
+        stmt = select(UserSessionModel.id)
+        session_ids = set((await async_session_db.execute(stmt)).scalars().all())
+        assert session_ids == {other_user_session_db.id}
+
     async def test__delete_expired(
         self,
         async_session_db: AsyncSession,

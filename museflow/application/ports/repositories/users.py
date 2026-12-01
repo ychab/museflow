@@ -161,6 +161,16 @@ class UserSessionRepository(ABC):
         ...
 
     @abstractmethod
+    async def purge(self, user_id: uuid.UUID, keep_session_id: uuid.UUID | None = None) -> None:
+        """Ends the sessions of a user: their tokens are refused from then on.
+
+        Args:
+            user_id: The user whose sessions to end.
+            keep_session_id: A session to keep, the one asking: the others end. None ends them all.
+        """
+        ...
+
+    @abstractmethod
     async def delete_expired(self, user_id: uuid.UUID) -> None:
         """Deletes the expired sessions of a user.
 

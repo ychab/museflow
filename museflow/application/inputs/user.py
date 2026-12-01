@@ -39,7 +39,8 @@ class UserUpdateInput(BaseInput):
         """Validates that at least one field is provided for update and that
         required fields are not set to None.
         """
-        if not self.model_fields_set:
+        # The fields of this schema: one that extends it may add others, which update nothing
+        if not self.model_fields_set & UserUpdateInput.model_fields.keys():
             raise ValueError("At least one field must be provided for update")
 
         # If those fields are set, then they cannot be None.

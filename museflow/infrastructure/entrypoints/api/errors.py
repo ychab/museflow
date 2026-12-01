@@ -39,6 +39,7 @@ from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
+from museflow.domain.exceptions import UserPasswordInvalidError
 from museflow.domain.exceptions import UserSessionInvalidError
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 
@@ -96,11 +97,14 @@ class ProblemDetailsHandler:
 
     async def handle_validation_error(self, request: Request, exc: Exception) -> JSONResponse:
         validation_exc: RequestValidationError = exc  # type: ignore[assignment]
+        # Without the input: what was rejected may be a password, or a whole body holding one, and an answer ends up in
+        # logs and browser tools. The location and the message say what to fix.
+        errors = [{key: value for key, value in error.items() if key != "input"} for error in validation_exc.errors()]
         return self._respond(
             request,
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The request is invalid",
-            errors=jsonable_encoder(validation_exc.errors()),
+            errors=jsonable_encoder(errors),
         )
 
     async def handle_unexpected_error(self, request: Request, exc: Exception) -> JSONResponse:
@@ -147,6 +151,8 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         headers={"WWW-Authenticate": "Bearer"},
     ),
     UserInactiveError: Problem(status=status.HTTP_403_FORBIDDEN, detail="User account is inactive"),
+    # Not a 401: the access token is valid, and a client would take a 401 for an ended session and log out
+    UserPasswordInvalidError: Problem(status=status.HTTP_403_FORBIDDEN, detail="Current password is wrong"),
     # One answer for every refused refresh: which token was a copy is no business of whoever sent it
     UserSessionInvalidError: Problem(
         status=status.HTTP_401_UNAUTHORIZED,

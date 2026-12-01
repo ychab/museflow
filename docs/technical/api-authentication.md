@@ -21,6 +21,7 @@ flowchart TB
     REFRESH -->|"swaps the hash (compare-and-set)<br/>30 more days"| SESSION
     REFRESH -->|"the previous token: a copy exists"| DELETE["the session is deleted"]
     LOGOUT["POST /users/logout"] --> DELETE
+    PASSWORD["PATCH /users/me<br/>a new password"] -->|"the other sessions"| DELETE
     DELETE -.->|ends| SESSION
 ```
 
@@ -134,6 +135,44 @@ refused from the next request, its refresh token at once; the user's other sessi
 </script>
 </div>
 
+## Changing the password or the email
+
+`PATCH /api/v1/users/me` asks for the current password with any change: an access token alone, stolen from a device,
+must not change what logs in to the account. A new password ends the user's other sessions in the same transaction;
+the one asking stays logged in.
+
+<div class="seq">
+<script type="application/json">
+{
+  "lanes": [
+    {"id": "phone", "name": "Phone", "sub": "session S1", "color": "amber"},
+    {"id": "laptop", "name": "Laptop", "sub": "session S2", "color": "green"},
+    {"id": "api", "name": "MuseFlow API", "sub": "FastAPI", "color": "teal"},
+    {"id": "redis", "name": "Redis", "sub": "rate limits", "color": "grey"},
+    {"id": "db", "name": "PostgreSQL", "sub": "users, sessions", "color": "indigo"}
+  ],
+  "steps": [
+    {"from": "phone", "to": "api", "text": "PATCH /api/v1/users/me, Bearer of S1", "style": "human", "detail": "<code>{\"password\": \"new…\", \"current_password\": \"old…\"}</code>, typed by the user"},
+    {"from": "api", "to": "redis", "text": "Takes a hit of <code>account_change:user</code>", "detail": "Full: 429 with Retry-After, no password hashed"},
+    {"note": "api", "style": "check", "text": "Checks the current password against its Argon2 hash", "detail": "Wrong: 403 “Current password is wrong”, the hit stays. Not a 401: the access token is valid, and a client would take a 401 for an ended session."},
+    {"from": "api", "to": "redis", "text": "Gives the hit back: only failures count"},
+    {"from": "api", "to": "db", "text": "Stores the new hash, deletes every session of the user but S1", "detail": "One transaction: no moment with the new password and the old sessions"},
+    {"from": "api", "to": "phone", "text": "200, the user", "detail": "S1 goes on: its tokens stay valid"},
+    {"from": "laptop", "to": "api", "text": "A request, or a refresh, of S2"},
+    {"from": "api", "to": "laptop", "text": "401: the laptop logs in again, with the new password", "style": "fail"}
+  ]
+}
+</script>
+</div>
+
+- **The email changes nothing to the sessions**: it needs the current password all the same, as it is what a reset
+  of the password would go through.
+- **Wrong current passwords are limited per user**: 5 per 15 minutes, as the login's failures (see
+  [the authentication routes](api-and-workers.md#the-authentication-routes-264)). Whoever holds a stolen access
+  token gets a few guesses, not a brute force.
+- **The CLI asks for no password**: `museflow users update` is an admin's, run on the server. A new password set
+  there ends every session of the user, none kept.
+
 ## What the tokens hold
 
 A JWT is three base64 parts joined by dots: a header, the claims, a signature. Anyone can read the claims; only the
@@ -156,9 +195,8 @@ The refresh token is `<session id>.<secret>`: the id finds the row, the secret p
   configured, and telling nothing about it: the API verifies a token with the key it names, and refuses one that names
   none of its keys.
 - **A token without `sid`** (issued before the sessions) is refused: its client logs in once.
-- **Current limits** (#282). A password change does not end the other sessions yet, and changing the password or the
-  email does not ask for the current one. A stolen access token works until its `exp` (15 minutes) unless its session
-  ends first; a stolen refresh token is caught only when one of the two holders refreshes after the other.
+- **Current limits.** A stolen access token works until its `exp` (15 minutes) unless its session ends first; a stolen
+  refresh token is caught only when one of the two holders refreshes after the other. A new password ends both.
 
 ## Rotating the signing key
 
