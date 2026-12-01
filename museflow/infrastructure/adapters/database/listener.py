@@ -19,8 +19,9 @@ class PostgresListener:
     """
 
     def __init__(self, database_uri: str, channel: str, on_notify: Callable[[], None]) -> None:
-        # asyncpg takes the plain scheme, without SQLAlchemy's driver suffix
-        self._dsn = make_url(database_uri).set(drivername="postgresql").render_as_string(hide_password=False)
+        # asyncpg takes the plain scheme, without SQLAlchemy's driver suffix. Kept as a URL, whose repr masks the
+        # password, and rendered only for the connection
+        self._url = make_url(database_uri).set(drivername="postgresql")
         self._channel = channel
         self._on_notify = on_notify
         self._connection: asyncpg.Connection | None = None
@@ -45,7 +46,7 @@ class PostgresListener:
             return
 
         try:
-            self._connection = await asyncpg.connect(self._dsn)
+            self._connection = await asyncpg.connect(self._url.render_as_string(hide_password=False))
             await self._connection.add_listener(self._channel, self._notify)
         except OSError, asyncpg.PostgresError:
             logger.warning(f"Not listening to {self._channel}, tried again on the next poll", exc_info=True)

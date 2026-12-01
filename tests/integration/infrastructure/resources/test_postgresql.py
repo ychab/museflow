@@ -2,7 +2,7 @@ import asyncio
 import uuid
 from collections.abc import AsyncGenerator
 
-from sqlalchemy import make_url
+from sqlalchemy import URL
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -18,8 +18,13 @@ from museflow.infrastructure.resources.postgresql import create_engine
 
 class TestCreateEngine:
     @pytest.fixture
-    async def engine(self, request: pytest.FixtureRequest, test_db_name: str) -> AsyncGenerator[AsyncEngine]:
-        url = make_url(str(database_settings.URI)).set(database=test_db_name)
+    async def engine(
+        self,
+        request: pytest.FixtureRequest,
+        admin_database_url: URL,
+        test_db_name: str,
+    ) -> AsyncGenerator[AsyncEngine]:
+        url = admin_database_url.set(database=test_db_name)
         engine = create_engine(
             url.render_as_string(hide_password=False),
             idle_in_transaction_timeout=request.param,

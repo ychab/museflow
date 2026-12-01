@@ -102,7 +102,7 @@ async def _run_relay() -> None:
         relay = JobRelay(
             wiring=wiring,
             job_publisher=CeleryJobPublisher(celery_app, task_names=JOB_TASK_NAMES),
-            database_uri=str(database_settings.URI),
+            database_uri=str(database_settings.URI.get_secret_value()),  # type: ignore[union-attr]
         )
         logger.info("Relay started")
         await relay.run(stop)

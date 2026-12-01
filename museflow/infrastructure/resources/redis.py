@@ -13,7 +13,7 @@ def create_redis_client_from_settings() -> Redis:
         raise RuntimeError("Did you forget to export REDIS_ env vars?")
 
     return Redis.from_url(
-        redis_settings.URL.get_secret_value(),
+        str(redis_settings.URL.get_secret_value()),
         socket_timeout=redis_settings.SOCKET_TIMEOUT_SECONDS,
         socket_connect_timeout=redis_settings.SOCKET_TIMEOUT_SECONDS,
     )
