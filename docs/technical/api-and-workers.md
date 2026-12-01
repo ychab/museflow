@@ -777,6 +777,19 @@ flowchart TB
 
 ### The OpenRouter calls: nothing to share (#374)
 
+```mermaid
+flowchart TB
+    C["complete<br/>(any process)"] --> O["Call OpenRouter"]
+    O -- 2xx --> OK["Answer"]:::ok
+    O -- "429, or 402 in flight,<br/>+ Retry-After" --> W{"Within the max wait?"}
+    W -- yes --> R["wait the Retry-After once,<br/>then retry"] --> O
+    W -- no --> X["LLMRateLimitError<br/>the job stops"]:::fail
+    O -- "402 / 403 budget spent<br/>(key cap, balance)" --> K["LLMCreditsExhaustedError<br/>ERROR log for the operator"]:::fail
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
 All the workers share one OpenRouter key, yet no limiter guards it: measured, there is no rate to share.
 
 - **Measured, not assumed**: 232 completions on 2026-12-01 (about $0.035) met no `429`, at 4, 16 and 32 calls in flight
@@ -831,6 +844,30 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 {"items": [], "total": 134, "limit": 20, "offset": 40}
 {"items": [], "next_cursor": "eyJrIjoi4oCmIiwiaWQiOiLigKYifQ"}
 ```
+
+### The contract: `openapi.json` (#376)
+
+```mermaid
+flowchart TB
+    A["A route or an API schema changes"] --> M["make openapi<br/>writes openapi.json"]
+    M --> T{"Test: the file<br/>matches the app?"}
+    T -- no --> F["The CI fails"]:::fail
+    T -- yes --> G["openapi.json committed,<br/>on GitHub"]:::ok
+    G -. "a sync API issue,<br/>on purpose" .-> W["The web client fetches it<br/>at the commit it pins"]
+    W --> TY["Its types are generated"]
+
+    classDef fail stroke:#b42318,stroke-width:2px
+    classDef ok stroke:#2f7d32,stroke-width:2px
+```
+
+The web client, in its own repository, generates its API types from the schema committed here.
+
+- **Committed, not served**: the client builds against a file in the repository, never against a running API, so it
+  builds without the stack running.
+- **Pinned at a commit**: the client records the SHA of the commit it fetched the file from. Work in progress here never
+  reaches it; moving to a newer schema is a "sync API" issue on the client, done on purpose, when its types change.
+- **Stale is a failure**: a test compares the file to the schema the app serves, so a route changed without
+  `make openapi` fails the suite.
 
 ## What stays out
 
