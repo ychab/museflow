@@ -100,10 +100,13 @@ reset:  ## Remove volumes and images
 # App
 #####
 
-.PHONY: run run-worker run-relay app-shell
+.PHONY: run run-worker run-relay app-shell openapi
 
 run: ## Run the application
 	uv run fastapi dev museflow/infrastructure/entrypoints/api/main.py
+
+openapi: ## Write the API contract the web client is built against (openapi.json); a test fails when it is stale
+	uv run python -m museflow.infrastructure.entrypoints.api.openapi
 
 run-worker: up-db up-broker ## Run a Celery worker on the host, which consumes the tasks waiting in both queues
 	uv run celery --app museflow.infrastructure.entrypoints.worker.main worker
