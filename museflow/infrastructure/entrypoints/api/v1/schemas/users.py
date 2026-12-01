@@ -1,4 +1,5 @@
 import uuid
+from typing import Annotated
 from typing import Self
 
 from pydantic import BaseModel
@@ -16,6 +17,11 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     email: EmailStr
     is_active: bool
+
+
+# Typed again: an access token alone must not change what logs in to the account, nor delete it. As long as a password
+# at most, so that a huge one costs no more to hash.
+CurrentPassword = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class TokenResponse(BaseModel):
@@ -53,12 +59,14 @@ class TokenRefreshRequest(BaseModel):
 
 
 class UserUpdateRequest(UserUpdateInput):
-    # Typed again: an access token alone must not change what logs in to the account. As long as a password at most,
-    # so that a huge one costs no more to hash.
-    current_password: str = Field(min_length=1, max_length=100)
+    current_password: CurrentPassword
 
     def to_input(self) -> UserUpdateInput:
         """The update alone, without the current password, which the repository must never see."""
         return UserUpdateInput.model_validate(
             self.model_dump(include=set(UserUpdateInput.model_fields), exclude_unset=True)
         )
+
+
+class UserDeleteRequest(BaseModel):
+    current_password: CurrentPassword

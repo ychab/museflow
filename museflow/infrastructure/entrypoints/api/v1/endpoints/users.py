@@ -28,6 +28,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
@@ -161,10 +162,24 @@ async def update_current_user(
     return UserResponse.model_validate(updated_user)
 
 
+# The password goes in a body: RFC 9110 gives a DELETE body no meaning, but nginx and the clients pass it, and a query
+# string would land in the access logs
 @router.delete("/me", name="user", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_current_user(
+    user_in: UserDeleteRequest,
     current_user: CurrentUserDep,
+    limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    rate_limiter: RateLimiterDep,
 ) -> None:
+    """Deletes the account and all of its data, given the current password, in a JSON body."""
+    await verify_user_password(
+        user=current_user,
+        password=user_in.current_password,
+        limits=limits,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
     await delete_user(user_id=current_user.id, uow=uow)
     return None

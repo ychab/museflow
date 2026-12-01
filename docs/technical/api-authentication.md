@@ -135,7 +135,7 @@ refused from the next request, its refresh token at once; the user's other sessi
 </script>
 </div>
 
-## Changing the password or the email
+## Changing the password or the email, deleting the account
 
 `PATCH /api/v1/users/me` asks for the current password with any change: an access token alone, stolen from a device,
 must not change what logs in to the account. A new password ends the user's other sessions in the same transaction;
@@ -170,6 +170,8 @@ the one asking stays logged in.
 - **Wrong current passwords are limited per user**: 5 per 15 minutes, as the login's failures (see
   [the authentication routes](api-and-workers.md#the-authentication-routes-264)). Whoever holds a stolen access
   token gets a few guesses, not a brute force.
+- **Deleting the account asks for it too**: `DELETE /api/v1/users/me` with `{"current_password": "…"}` in a JSON body
+  (a query string would land in the access logs), under the same limit. The sessions go with the user.
 - **The CLI asks for no password**: `museflow users update` is an admin's, run on the server. A new password set
   there ends every session of the user, none kept.
 

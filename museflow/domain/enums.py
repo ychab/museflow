@@ -103,7 +103,9 @@ class RateLimitScope(StrEnum):
     LOGIN_EMAIL = "login:email"  # failed logins of one email from any address: a loose limit, against a botnet
     LOGIN_IP = "login:ip"  # failed logins from one address, whatever the email
     REGISTER_IP = "register:ip"  # registrations from one client address, refused ones included
-    ACCOUNT_CHANGE_USER = "account_change:user"  # wrong current passwords of one user, given to change their account
+    ACCOUNT_CHANGE_USER = (
+        "account_change:user"  # wrong current passwords of one user, to change or delete their account
+    )
 
 
 class ProgressStep(StrEnum):

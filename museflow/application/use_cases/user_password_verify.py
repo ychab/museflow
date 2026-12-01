@@ -18,9 +18,10 @@ async def verify_user_password(
     password_hasher: PasswordHasherPort,
     rate_limiter: RateLimiterPort,
 ) -> None:
-    """Checks the current password of a logged-in user, before a change of their account.
+    """Checks the current password of a logged-in user, before a change or the deletion of their account.
 
-    An access token alone must not change the password or the email: whoever stole one would take the account over.
+    An access token alone must not change the password or the email, nor delete the account: whoever stole one would
+    take the account over, or wipe it out.
     The failures are rate limited per user, as the login's: the attempt takes its hit before the password is hashed,
     and a right password gives it back.
 
