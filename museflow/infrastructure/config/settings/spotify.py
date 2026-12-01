@@ -46,9 +46,9 @@ class SpotifySettings(BaseSettings):
     TOKEN_BUFFER_SECONDS: int = 60 * 5
 
     # The calls of every process, shared in Redis: Spotify limits the application over a rolling 30 s window, at a
-    # rate it doesn't publish. An estimate: 16 searches at once met 429s (#208), 4 did not. A 429 still pauses every
-    # process for its Retry-After. JSON, the period in seconds or ISO 8601: {"hits": 20, "period": 30}
-    RATE_LIMIT: RateLimit = RateLimit(hits=20, period=timedelta(seconds=30))
+    # rate it doesn't publish. Measured on 2026-12-01: 100 searches in 2 s met no 429, 250 in a row met 6. A 429 still
+    # pauses every process for its Retry-After. JSON, the period in seconds or ISO 8601: {"hits": 100, "period": 30}
+    RATE_LIMIT: RateLimit = RateLimit(hits=100, period=timedelta(seconds=30))
 
 
 spotify_settings = SpotifySettings()
