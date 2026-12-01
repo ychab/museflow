@@ -34,7 +34,7 @@ class MuseflowTask(Task):  # type: ignore[type-arg]
 
 celery_app = Celery(
     "museflow",
-    broker=broker_settings.URL.get_secret_value(),  # type: ignore[union-attr]
+    broker=str(broker_settings.URL.get_secret_value()),  # type: ignore[union-attr]
     task_cls=MuseflowTask,
     # The modules of the tasks, a package per theme, loaded by the worker: they import this app
     include=[

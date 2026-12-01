@@ -1,6 +1,7 @@
 from typing import Self
 
 from pydantic import AmqpDsn
+from pydantic import Secret
 from pydantic import SecretStr
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
@@ -28,13 +29,13 @@ class BrokerSettings(BaseSettings):
     )
 
     # Option 1: the complete URL, its password included: amqp://user:password@host:5672/vhost
-    URL: SecretStr | None = None
+    URL: Secret[AmqpDsn] | None = None
 
     # Option 2: its components (development)
     HOST: str | None = None
     PORT: int | None = None
     USER: str | None = None
-    PASSWORD: str | None = None
+    PASSWORD: SecretStr | None = None
 
     @model_validator(mode="after")
     def build_or_validate_url(self) -> Self:
@@ -53,11 +54,11 @@ class BrokerSettings(BaseSettings):
             host=self.HOST,
             port=self.PORT,
             username=self.USER,
-            password=self.PASSWORD,
+            password=self.PASSWORD.get_secret_value(),
             # The default virtual host, "/"
             path="/",
         )
-        self.URL = SecretStr(str(url))
+        self.URL = Secret(url)
 
         return self
 

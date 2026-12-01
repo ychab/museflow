@@ -16,6 +16,7 @@ import httpx
 
 from pydantic import HttpUrl
 
+from sqlalchemy import URL
 from sqlalchemy import event
 from sqlalchemy import make_url
 from sqlalchemy import text
@@ -127,16 +128,26 @@ def _populate_existing(orm_execute_state: ORMExecuteState) -> None:
 
 
 @pytest.fixture(scope="session")
-def test_db_name(worker_id: str) -> str:
-    if database_settings.URI is None or not database_settings.URI.path:
+def admin_database_url() -> URL:
+    """The URL of the database the settings name, where the test databases are created; its repr masks the password."""
+    if database_settings.URI is None or not database_settings.URI.get_secret_value().path:
         pytest.exit("Missing DATABASE_URI env var (or composites)", 1)
 
-    basename = re.sub(r"[^a-z0-9_]", "_", database_settings.URI.path[1:])
+    return make_url(str(database_settings.URI.get_secret_value()))
+
+
+@pytest.fixture(scope="session")
+def test_db_name(worker_id: str, admin_database_url: URL) -> str:
+    basename = re.sub(r"[^a-z0-9_]", "_", admin_database_url.database or "")
     return f"test_{basename}" if worker_id == "master" else f"test_{basename}_{worker_id}"
 
 
 @pytest.fixture(scope="session")
-async def create_test_database(anyio_backend: str, test_db_name: str) -> AsyncGenerator[None]:
+async def create_test_database(
+    anyio_backend: str,
+    admin_database_url: URL,
+    test_db_name: str,
+) -> AsyncGenerator[None]:
     """
     Creates a dedicated test database at the start of the session and drops it at the end.
 
@@ -145,10 +156,7 @@ async def create_test_database(anyio_backend: str, test_db_name: str) -> AsyncGe
     """
 
     # Establish a connection to the current DB with admin role.
-    async_engine_admin: AsyncEngine = create_async_engine(
-        url=str(database_settings.URI),
-        isolation_level="AUTOCOMMIT",
-    )
+    async_engine_admin: AsyncEngine = create_async_engine(url=admin_database_url, isolation_level="AUTOCOMMIT")
 
     # Then drop/create test database
     async with async_engine_admin.connect() as async_conn:
@@ -165,9 +173,12 @@ async def create_test_database(anyio_backend: str, test_db_name: str) -> AsyncGe
 
 
 @pytest.fixture(scope="session")
-async def async_engine(create_test_database: None, test_db_name: str) -> AsyncGenerator[AsyncEngine]:
-    url = make_url(str(database_settings.URI)).set(database=test_db_name)
-    async_engine = create_async_engine(url=url)
+async def async_engine(
+    create_test_database: None,
+    admin_database_url: URL,
+    test_db_name: str,
+) -> AsyncGenerator[AsyncEngine]:
+    async_engine = create_async_engine(url=admin_database_url.set(database=test_db_name))
 
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -331,7 +342,7 @@ def broker_url(worker_id: str) -> Iterator[str]:
 
     Its own queues: no other worker (the one of `make up`, the one of another xdist process) takes its tasks.
     """
-    url = urlsplit(broker_settings.URL.get_secret_value())  # type: ignore[union-attr]
+    url = urlsplit(str(broker_settings.URL.get_secret_value()))  # type: ignore[union-attr]
     vhost = f"test_museflow_{worker_id}"
     test_url = url._replace(path=f"/{vhost}").geturl()
 

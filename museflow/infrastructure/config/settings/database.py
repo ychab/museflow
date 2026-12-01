@@ -2,6 +2,8 @@ from typing import Self
 
 from pydantic import Field
 from pydantic import PostgresDsn
+from pydantic import Secret
+from pydantic import SecretStr
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
@@ -30,14 +32,14 @@ class DatabaseSettings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    # Option 1: Provide complete URI only (production/CI)
-    URI: PostgresDsn | None = None
+    # Option 1: Provide complete URI only (production/CI), its password included
+    URI: Secret[PostgresDsn] | None = None
 
     # Option 2: Provide individual components (development)
     HOST: str | None = None
     PORT: int | None = None
     USER: str | None = None
-    PASSWORD: str | None = None
+    PASSWORD: SecretStr | None = None
     PATH: str | None = None
 
     # Seconds a session may stay idle inside a transaction before PostgreSQL terminates it; 0 disables it.
@@ -66,14 +68,15 @@ class DatabaseSettings(BaseSettings):
                 f"DATABASE_URI not provided. The following component fields are required: {', '.join(missing)}"
             )
 
-        self.URI = PostgresDsn.build(
+        uri = PostgresDsn.build(
             scheme="postgresql+asyncpg",
             host=self.HOST,
             port=self.PORT,
             username=self.USER,
-            password=self.PASSWORD,
+            password=self.PASSWORD.get_secret_value(),
             path=self.PATH,
         )
+        self.URI = Secret(uri)
 
         return self
 

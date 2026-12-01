@@ -35,7 +35,7 @@ def create_engine_from_settings() -> AsyncEngine:
         raise RuntimeError("Did you forget to export DATABASE_ env vars?")
 
     return create_engine(
-        str(database_settings.URI),
+        str(database_settings.URI.get_secret_value()),
         idle_in_transaction_timeout=database_settings.IDLE_IN_TRANSACTION_TIMEOUT,
         pool_size=database_settings.POOL_SIZE,
         max_overflow=database_settings.MAX_OVERFLOW,

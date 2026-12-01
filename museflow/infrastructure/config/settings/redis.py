@@ -2,6 +2,7 @@ from typing import Self
 
 from pydantic import Field
 from pydantic import RedisDsn
+from pydantic import Secret
 from pydantic import SecretStr
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
@@ -29,12 +30,12 @@ class RedisSettings(BaseSettings):
     )
 
     # Option 1: the complete URL, its password included: redis://:password@host:6379/0
-    URL: SecretStr | None = None
+    URL: Secret[RedisDsn] | None = None
 
     # Option 2: its components (development); the docker image asks for no password
     HOST: str | None = None
     PORT: int | None = None
-    PASSWORD: str | None = None
+    PASSWORD: SecretStr | None = None
     DB: int = Field(default=0, ge=0)
 
     # Starts every key: the processes of one deployment share it, another deployment (the tests) uses its own
@@ -59,10 +60,10 @@ class RedisSettings(BaseSettings):
             scheme="redis",
             host=self.HOST,
             port=self.PORT,
-            password=self.PASSWORD,
+            password=self.PASSWORD.get_secret_value() if self.PASSWORD is not None else None,
             path=str(self.DB),
         )
-        self.URL = SecretStr(str(url))
+        self.URL = Secret(url)
 
         return self
 
