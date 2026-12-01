@@ -1,6 +1,7 @@
 import uuid
 from typing import Any
 
+from polyfactory import Use
 from polyfactory.decorators import post_generated
 
 from museflow.domain.enums import PlaylistType
@@ -18,6 +19,9 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
 
     # A playlist made by hand, as the CLI does: a random job would break the foreign key
     job_id = None
+    # A Spotify ID (base62, 22 characters): String(512) gives polyfactory no min length nor alphabet, and a random value
+    # (empty, or with symbols) misses the WireMock stubs, which match `spotify:playlist:[A-Za-z0-9]+`
+    provider_id = Use(BaseModelFactory.__faker__.pystr, min_chars=22, max_chars=22)
 
     @post_generated
     @classmethod
