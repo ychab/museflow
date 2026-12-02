@@ -12,7 +12,9 @@ from museflow.infrastructure.entrypoints.worker.main import celery_app
 
 logger = logging.getLogger(__name__)
 
-# An upload untouched this long is no request's any more: one stores it, then commits its job, in a second
+# A request stores its upload, then commits its job a second later: in between, the upload has no job yet. One hour
+# covers that window many times over. A constant, not a setting: the value follows from this code, not from how the
+# app is run, and no other setting changes it (an active job's upload is kept, however old)
 _UPLOAD_ORPHAN_AFTER: Final[timedelta] = timedelta(hours=1)
 
 

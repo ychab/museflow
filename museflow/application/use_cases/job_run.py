@@ -38,7 +38,7 @@ class RunJobUseCase:
             logger.info(f"Job {self._job_id} not started: unknown, finished or running elsewhere")
         return job
 
-    async def beat(self) -> bool:
+    async def heartbeat(self) -> bool:
         """Records that this attempt still runs the job, for the sweeper.
 
         Returns:

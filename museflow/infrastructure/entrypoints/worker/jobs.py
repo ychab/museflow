@@ -58,7 +58,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         return
 
     try:
-        result = await _work_beating(job, work, use_case)
+        result = await _work_with_heartbeat(job, work, use_case)
     except JobLost:
         logger.warning(
             f"Job {job_id} stopped: no longer running, failed by the sweeper", extra={"job_id": str(job_id)}
@@ -69,7 +69,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
             raise
 
         # The name of the error only: the client may show it, never its message, which may hold internals. If this
-        # write fails too (the database unreachable), or the process dies on every try, the job stops beating: the
+        # write fails too (the database unreachable), or the process dies on every try, its heartbeat stops: the
         # sweeper fails it.
         await use_case.fail(type(e).__name__)
         # Celery logs the traceback of the error raised again
@@ -80,39 +80,39 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
     await use_case.finish(TypeAdapter(type(result)).dump_python(result, mode="json") if result is not None else None)
 
 
-async def _work_beating(job: Job, work: JobWork, use_case: RunJobUseCase) -> JobReport | None:
+async def _work_with_heartbeat(job: Job, work: JobWork, use_case: RunJobUseCase) -> JobReport | None:
     """Runs the work with the job's heartbeat beside it, both stopped once either ends.
 
     Raises:
         JobLost: If a heartbeat found the job no longer running; the work is cancelled.
     """
     work_task = asyncio.create_task(work(job))
-    beat_task = asyncio.create_task(_beat(use_case))
+    heartbeat_task = asyncio.create_task(_heartbeat(use_case))
 
     try:
-        await asyncio.wait({work_task, beat_task}, return_when=asyncio.FIRST_COMPLETED)
+        await asyncio.wait({work_task, heartbeat_task}, return_when=asyncio.FIRST_COMPLETED)
     finally:
         # The heartbeat shares the use case's unit of work: it ends before `finish` or `fail` opens it again
-        for running_task in (work_task, beat_task):
+        for running_task in (work_task, heartbeat_task):
             running_task.cancel()
-        await asyncio.gather(work_task, beat_task, return_exceptions=True)
+        await asyncio.gather(work_task, heartbeat_task, return_exceptions=True)
 
     if work_task.cancelled():
-        beat_task.result()  # a bug in the heartbeat, raised as the job's error
+        heartbeat_task.result()  # a bug in the heartbeat, raised as the job's error
         raise JobLost()
 
     return work_task.result()
 
 
-async def _beat(use_case: RunJobUseCase) -> None:
-    """Beats until the job no longer runs; a beat the database misses is skipped, the next one may pass."""
+async def _heartbeat(use_case: RunJobUseCase) -> None:
+    """Sends heartbeats until the job no longer runs; one the database misses is skipped, the next one may pass."""
     interval = app_settings.WORKER_JOB_HEARTBEAT_INTERVAL.total_seconds()
 
     while True:
         await asyncio.sleep(interval)
 
         try:
-            running = await use_case.beat()
+            running = await use_case.heartbeat()
         except TRANSIENT_ERRORS:
             logger.warning("Job heartbeat missed, the database is unreachable", exc_info=True)
             continue
