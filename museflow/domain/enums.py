@@ -51,12 +51,18 @@ class TrackOrderBy(StrEnum):
     PLAYED_AT_FIRST = "played_at_first"
     PLAYED_COUNT = "played_count"
     SCORE = "score"
+    ARTIST = "artist"  # the primary artist, first of the track's artists
     RANDOM = "random"
 
     @property
     def nullable(self) -> bool:
         """True for nullable columns — NULLs are sorted last in both ASC and DESC."""
-        return self in (TrackOrderBy.PLAYED_AT_LAST, TrackOrderBy.PLAYED_AT_FIRST, TrackOrderBy.SCORE)
+        return self in (
+            TrackOrderBy.PLAYED_AT_LAST,
+            TrackOrderBy.PLAYED_AT_FIRST,
+            TrackOrderBy.SCORE,
+            TrackOrderBy.ARTIST,  # a track may have no artist
+        )
 
 
 class TasteProfileStatus(StrEnum):

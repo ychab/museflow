@@ -149,8 +149,14 @@ class TrackSQLRepository(TrackRepository):
                     stmt = stmt.order_by(func.random())
                     break  # RANDOM cannot be combined with further columns
 
-                # The play data comes from the plays, the other fields from the track
-                column = plays.c[order_by.value] if order_by.value in plays.c else getattr(TrackModel, order_by.value)
+                # The play data comes from the plays, the primary artist from the JSON array, the others from the track
+                column: ColumnElement[Any]
+                if order_by.value in plays.c:
+                    column = plays.c[order_by.value]
+                elif order_by == TrackOrderBy.ARTIST:
+                    column = TrackModel.artists[0].as_string()
+                else:
+                    column = getattr(TrackModel, order_by.value)
                 if order_by.nullable:
                     stmt = stmt.order_by(
                         column.asc().nulls_last() if sort_order == SortOrder.ASC else column.desc().nulls_last()

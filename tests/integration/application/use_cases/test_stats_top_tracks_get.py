@@ -49,3 +49,35 @@ class TestGetTopTracksUseCase:
         )
 
         assert [track.id for track in result] == [track_in_range.id]
+
+    async def test__same_score__by_artist(self, uow: UnitOfWorkPort, user: User) -> None:
+        otto_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Otto Brune"], score=8)
+        nina_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=8)
+
+        result = await get_top_tracks(
+            user_id=user.id, limit=20, score_min=None, score_max=None, sort=TrackSortBy.SCORE, uow=uow
+        )
+
+        assert [track.id for track in result] == [nina_db.id, otto_db.id]
+
+    async def test__limit(self, uow: UnitOfWorkPort, user: User) -> None:
+        await TrackModelFactory.create_async(user_id=user.id, score=6)
+        best_db = await TrackModelFactory.create_async(user_id=user.id, score=9)
+
+        result = await get_top_tracks(
+            user_id=user.id, limit=1, score_min=None, score_max=None, sort=TrackSortBy.SCORE, uow=uow
+        )
+
+        assert [track.id for track in result] == [best_db.id]
+
+    async def test__same_played_count__by_artist(self, uow: UnitOfWorkPort, user: User) -> None:
+        otto_db = await TrackModelFactory.create_async(
+            user_id=user.id, artists=["Otto Brune"], score=9, played_count=4
+        )
+        nina_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=2, played_count=4)
+
+        result = await get_top_tracks(
+            user_id=user.id, limit=20, score_min=None, score_max=None, sort=TrackSortBy.PLAYED_COUNT, uow=uow
+        )
+
+        assert [track.id for track in result] == [nina_db.id, otto_db.id]

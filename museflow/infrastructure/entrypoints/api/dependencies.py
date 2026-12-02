@@ -40,6 +40,7 @@ from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
+from museflow.infrastructure.entrypoints.api.const import STATS_CONFIDENCE_MAX
 from museflow.infrastructure.entrypoints.api.schemas import PageParams
 from museflow.infrastructure.entrypoints.wiring import Wiring
 
@@ -89,6 +90,23 @@ def get_archive_reader(wiring: Annotated[Wiring, Depends(get_wiring)]) -> Archiv
 
 def get_default_llm_budgets() -> LLMBudgetAmounts:
     return app_settings.LLM_BUDGETS
+
+
+def get_stats_confidence(
+    confidence: Annotated[
+        int | None,
+        Query(
+            ge=0,
+            le=STATS_CONFIDENCE_MAX,
+            description=(
+                "How many rated tracks a group needs before its own average counts more than the library's: the "
+                "smaller groups are pulled toward the library's average. Null takes the server's setting"
+            ),
+        ),
+    ] = None,
+) -> int:
+    # The default is a setting, tuned per deployment: the contract publishes no number that would then lie
+    return confidence if confidence is not None else app_settings.STATS_BAYESIAN_CONFIDENCE
 
 
 def get_rate_limiter(wiring: Annotated[Wiring, Depends(get_wiring)]) -> RateLimiterPort:
@@ -246,6 +264,7 @@ FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
 PageParamsDep = Annotated[PageParams, Depends(get_page_params)]
 DefaultLLMBudgetsDep = Annotated[LLMBudgetAmounts, Depends(get_default_llm_budgets)]
+StatsConfidenceDep = Annotated[int, Depends(get_stats_confidence)]
 RateLimiterDep = Annotated[RateLimiterPort, Depends(get_rate_limiter)]
 AuthRateLimitsDep = Annotated[RateLimits, Depends(get_auth_rate_limits)]
 ClientIpDep = Annotated[str, Depends(get_client_ip)]

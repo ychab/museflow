@@ -26,6 +26,7 @@ class TrackResponse(BaseModel):
     artists: list[str]
     album_name: str | None
     played_count: int = Field(description="How many times the user played it, from the imported history")
+    score: int | None = Field(description="The user's rating; null while unrated")
     provider_links: list[TrackProviderLinkResponse]
 
 
