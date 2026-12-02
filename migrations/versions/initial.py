@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 6b27fb15b94d
+Revision ID: 6b92ee91c272
 Revises:
-Create Date: 2026-12-02 12:13:27.509458
+Create Date: 2026-12-02 16:34:14.681398
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '6b27fb15b94d'
+revision: str = '6b92ee91c272'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -151,7 +151,6 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_track_user_fingerprint')
     )
     op.create_index(op.f('ix_museflow_track_fingerprint'), 'museflow_track', ['fingerprint'], unique=False)
-    op.create_index(op.f('ix_museflow_track_user_id'), 'museflow_track', ['user_id'], unique=False)
     op.create_index('ix_museflow_track_user_id_name_id', 'museflow_track', ['user_id', 'name', 'id'], unique=False)
     op.create_table('museflow_user_session',
     sa.Column('id', sa.UUID(), nullable=False),
@@ -259,7 +258,6 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_museflow_user_session_user_id'), table_name='museflow_user_session')
     op.drop_table('museflow_user_session')
     op.drop_index('ix_museflow_track_user_id_name_id', table_name='museflow_track')
-    op.drop_index(op.f('ix_museflow_track_user_id'), table_name='museflow_track')
     op.drop_index(op.f('ix_museflow_track_fingerprint'), table_name='museflow_track')
     op.drop_table('museflow_track')
     op.drop_index(op.f('ix_museflow_taste_profile_user_id'), table_name='museflow_taste_profile')

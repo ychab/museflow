@@ -61,12 +61,12 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __table_args__ = (
         UniqueConstraint("user_id", "fingerprint", name="uq_museflow_track_user_fingerprint"),
         # The search's sort: a page starts at its key in the index, instead of sorting all of the user's tracks
+        # It starts with user_id: it also serves every read by user and the cascade of a user delete, no index of its own
         Index("ix_museflow_track_user_id_name_id", "user_id", "name", "id"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
-        index=True,
         nullable=False,
         sort_order=-50,
     )
