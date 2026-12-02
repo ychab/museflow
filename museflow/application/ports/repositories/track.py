@@ -3,6 +3,7 @@ from abc import ABC
 from abc import abstractmethod
 from datetime import date
 
+from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
@@ -84,6 +85,29 @@ class TrackRepository(ABC):
 
         Returns:
             A list of `Track` entities.
+        """
+        ...
+
+    @abstractmethod
+    async def search(
+        self,
+        user_id: uuid.UUID,
+        provider: MusicProvider | None = None,
+        artist: str | None = None,
+        name: str | None = None,
+        source: TrackSource | None = None,
+        after: TrackPageKey | None = None,
+        limit: int | None = None,
+    ) -> list[Track]:
+        """Searches a user's tracks, sorted by name then ID.
+
+        Args:
+            provider: When set, only the tracks linked to this provider.
+            artist: When set, only the tracks whose primary artist contains it, ignoring case.
+            name: When set, only the tracks whose name contains it, ignoring case.
+            source: When set, only the tracks whose source includes this flag.
+            after: When set, only the tracks sorted after this key: the page that follows it.
+            limit: The most tracks to return; all of them when None.
         """
         ...
 

@@ -14,5 +14,12 @@ class PageResponse[T](BaseModel):
     offset: int
 
 
+class CursorPageResponse[T](BaseModel):
+    """One page of a collection, paged by cursor: send `next_cursor` back for the next page."""
+
+    items: list[T]
+    next_cursor: str | None = Field(description="The cursor of the next page; null on the last one")
+
+
 class SuccessResponse(BaseModel):
     message: str

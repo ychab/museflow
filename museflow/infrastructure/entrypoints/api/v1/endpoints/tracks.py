@@ -3,6 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter
 from fastapi import File
 from fastapi import Form
+from fastapi import HTTPException
+from fastapi import Query
 from fastapi import Request
 from fastapi import Response
 from fastapi import UploadFile
@@ -10,9 +12,15 @@ from fastapi import status
 
 from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
+from museflow.application.use_cases.track_delete import DeleteTracksUseCase
 from museflow.application.use_cases.track_enrich_queue import queue_track_enrichment
 from museflow.application.use_cases.track_history_import_queue import queue_history_import
+from museflow.application.use_cases.track_list import get_tracks
 from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import SourceFilter
+from museflow.domain.mappers.track import to_track_source
+from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
+from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.dependencies import ArchiveReaderDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
@@ -20,10 +28,99 @@ from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
+from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
 router = APIRouter()
+
+
+@router.get(
+    "",
+    name="track_list",
+    responses={
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or its cursor is not one this API gave",
+        },
+    },
+)
+async def list_tracks(
+    *,
+    provider: Annotated[MusicProvider, Query(description="The tracks linked to this provider")],
+    artist: Annotated[
+        str | None,
+        Query(min_length=1, max_length=255, description="The tracks whose primary artist contains it, ignoring case"),
+    ] = None,
+    name: Annotated[
+        str | None,
+        Query(min_length=1, max_length=255, description="The tracks whose name contains it, ignoring case"),
+    ] = None,
+    source: Annotated[SourceFilter, Query(description="The tracks of this source")] = SourceFilter.ALL,
+    # Bounds the decoding: a key holds a name of up to 255 characters, 4 bytes each at most, then base64 adds a third
+    cursor: Annotated[
+        str | None,
+        Query(max_length=2_048, description="The `next_cursor` of the previous page; none for the first one"),
+    ] = None,
+    limit: Annotated[
+        int, Query(ge=1, le=PAGE_LIMIT_MAX, description="How many tracks the page holds")
+    ] = PAGE_LIMIT_DEFAULT,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> CursorPageResponse[TrackResponse]:
+    """The user's tracks matching the filters, sorted by name, one page at a time: to find the ones to delete.
+
+    Keep the filters from one page to the next: the cursor only says where the previous page ended. A track added or
+    deleted meanwhile shifts no page.
+    """
+    # Accepted risk: no rate limit. A search reads all of the user's tracks, a few thousand rows (a `%…%` pattern uses
+    # no index): a user flooding it loads the shared database. A per-user limit, as on the login, would close it.
+    try:
+        after = to_track_page_key(cursor) if cursor is not None else None
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The cursor is invalid: start again from the first page",
+        ) from e
+
+    page = await get_tracks(
+        user_id=current_user.id,
+        provider=provider,
+        artist=artist,
+        name=name,
+        source=to_track_source(source),
+        after=after,
+        limit=limit,
+        uow=uow,
+    )
+
+    return CursorPageResponse[TrackResponse](
+        items=[TrackResponse.model_validate(track) for track in page.items],
+        next_cursor=to_cursor(page.next_key) if page.next_key is not None else None,
+    )
+
+
+# A POST, not a DELETE with a body, which HTTP gives no meaning to and some proxies drop; nor the IDs in the query,
+# where a few hundred of them outgrow the URL length servers accept (8 KB for nginx)
+@router.post("/batch-delete", name="track_batch_delete")
+async def batch_delete_tracks(
+    *,
+    tracks_in: TrackBatchDeleteRequest,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> TrackBatchDeleteResponse:
+    """Deletes the tracks picked from the search: unlinks the provider from them, then deletes those left with no
+    provider.
+    """
+    use_case = DeleteTracksUseCase(user_id=current_user.id, provider=tracks_in.provider, uow=uow)
+    deleted_count = await use_case.delete(track_ids=tracks_in.track_ids)
+
+    return TrackBatchDeleteResponse(deleted_count=deleted_count)
 
 
 @router.post(

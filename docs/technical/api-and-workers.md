@@ -616,6 +616,26 @@ DELETE /tracks/ratings?source=history                            clear the ratin
   The blacklist after a low score goes through the blacklist routes below: the client already holds the track's
   name and primary artist.
 
+## Cleaning the library: search, then delete (#259)
+
+The CLI `tracks delete` finds tracks by filters, lists them, then deletes them once confirmed: a podcast or a lullaby
+in the imported history. Over HTTP the client runs the same two steps, and the user picks the tracks in between.
+
+```
+GET  /tracks?provider=spotify&artist=&name=&source=&cursor=&limit=   a page of the tracks found, sorted by name
+POST /tracks/batch-delete   {"provider": "spotify", "track_ids": […]}  delete the tracks picked
+```
+
+- **A part, ignoring case**: `artist` searches the primary artist, `name` the track's name, both with `ILIKE`; a `%`
+  or a `_` typed is a character, not a wildcard. The CLI matches the same way, and always lists what it found before
+  asking.
+- **The provider is required**, though Spotify is the only one: a delete unlinks it, and deletes the tracks left with
+  no provider. The client sends it from a select of one option, and a second provider changes no route.
+- **A `POST`, not a `DELETE`**: HTTP gives no meaning to a body on a `DELETE`, which some proxies drop, and the IDs
+  in the query outgrow the URL length servers accept (8 KB for nginx: about 170 UUIDs). Google's API guidelines name
+  the same answer `:batchDelete` (AIP-235). One request takes up to 500 IDs; another user's are ignored, and
+  `deleted_count` leaves them out.
+
 ## The blacklist is two paged collections
 
 The artists and tracks a user never wants suggested (#253). The two kinds of entries have their own collection, each
@@ -868,12 +888,35 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 - **No offset for the unrated tracks (#257)**: a rated track leaves the list, so an offset would skip tracks. It
   takes a `limit` only and answers a plain list: the client rates it, then asks again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
-  a `next_cursor` instead of a `total`.
+  a `next_cursor` instead of a `total`. Detailed below.
 
 ```json
 {"items": [], "total": 134, "limit": 20, "offset": 40}
 {"items": [], "next_cursor": "eyJrIjoi4oCmIiwiaWQiOiLigKYifQ"}
 ```
+
+#### The cursor of the tracks (keyset)
+
+```mermaid
+flowchart TB
+    P1["Page 1<br/>ORDER BY name, id<br/>LIMIT 21"] --> K["Its last track:<br/>(Creep, 7f3…)"]
+    K --> C["next_cursor:<br/>that key, as base64 JSON"]
+    C --> P2["Page 2<br/>WHERE (name, id) > (Creep, 7f3…)"]
+    I["A track added meanwhile"] -. "sorted before the key:<br/>no page shifts" .-> P2
+```
+
+- **A key, not a count**: a page starts after the last track read. An offset counts rows: a track added before the
+  page shifts it, and the database reads every row it skips.
+- **One more than asked**: 21 rows read for 20 tells whether a next page exists, without a `COUNT` of the rest.
+- **The index `(user_id, name, id)`** gives the sort: a page starts at its key, instead of sorting all of the user's
+  tracks each time.
+- **Opaque, unsigned**: the client only sends it back. It holds the user's own values, and every query keeps its
+  `user_id`: a forged one only moves where their own search starts; an unreadable one is a `422`. The filters are not
+  in it: the client sends the same ones from page to page.
+- **No relevance order**: a sort by relevance depends on the search typed, so no index holds it; it would page by
+  offset instead.
+- **A showcase choice, made knowingly**: a library of a few thousand tracks pages fine by offset. The cursor is
+  built here to learn it, where it would matter first if the volume grew.
 
 ### The contract: `openapi.json` (#376)
 

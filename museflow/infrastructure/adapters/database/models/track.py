@@ -5,6 +5,7 @@ from typing import TypedDict
 from sqlalchemy import Boolean
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import UniqueConstraint
@@ -57,7 +58,11 @@ class TrackPlayModel(NumericIdMixin, Base, kw_only=True):
 class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_track"
 
-    __table_args__ = (UniqueConstraint("user_id", "fingerprint", name="uq_museflow_track_user_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "fingerprint", name="uq_museflow_track_user_fingerprint"),
+        # The search's sort: a page starts at its key in the index, instead of sorting all of the user's tracks
+        Index("ix_museflow_track_user_id_name_id", "user_id", "name", "id"),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),

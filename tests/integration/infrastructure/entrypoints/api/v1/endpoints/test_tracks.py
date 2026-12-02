@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC
 from datetime import datetime
 from decimal import Decimal
@@ -6,6 +7,7 @@ from email.utils import format_datetime
 from fastapi import status
 from httpx import AsyncClient
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
@@ -16,7 +18,9 @@ from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
+from museflow.domain.enums import TrackSource
 from museflow.domain.utils.llm import get_period_bounds
+from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
@@ -24,6 +28,156 @@ from museflow.infrastructure.entrypoints.api.main import app
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.user import UserModelFactory
+
+
+class TestTrackList:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("track_list")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url, params={"provider": "spotify"})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__pages__track_added_between(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        airbag_db = await TrackModelFactory.create_async(user_id=user.id, name="Airbag", played_count=2)
+        creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+        lucky_db = await TrackModelFactory.create_async(user_id=user.id, name="Lucky")
+
+        first_response = await async_client.get(url, params={"provider": "spotify", "limit": 2})
+        # Sorted before the first page: an offset would answer Creep again
+        await TrackModelFactory.create_async(user_id=user.id, name="Abc")
+        next_response = await async_client.get(
+            url, params={"provider": "spotify", "limit": 2, "cursor": first_response.json()["next_cursor"]}
+        )
+
+        assert first_response.status_code == status.HTTP_200_OK
+        first_data = first_response.json()
+        assert [item["id"] for item in first_data["items"]] == [str(airbag_db.id), str(creep_db.id)]
+        assert first_data["items"][0] == {
+            "id": str(airbag_db.id),
+            "name": "Airbag",
+            "artists": airbag_db.artists,
+            "album_name": airbag_db.album_name,
+            "played_count": 2,
+            "provider_links": airbag_db.provider_links,
+        }
+        assert next_response.status_code == status.HTTP_200_OK
+        next_data = next_response.json()
+        assert [item["id"] for item in next_data["items"]] == [str(lucky_db.id)]
+        assert next_data["next_cursor"] is None
+
+    async def test__filters(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
+        rain_db = await TrackModelFactory.create_async(
+            user_id=user.id, name="Purple Rain", artists=["Nina Vale"], source=TrackSource.HISTORY
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, name="Purple Rain", artists=["Nina Vale"], source=TrackSource.DISCOVERY
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, name="Purple Rain", artists=["Otto Brune"], source=TrackSource.HISTORY
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, name="Sunny Day", artists=["Nina Vale"], source=TrackSource.HISTORY
+        )
+
+        response = await async_client.get(
+            url, params={"provider": "spotify", "artist": "nina", "name": "rain", "source": "history"}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert [item["id"] for item in response.json()["items"]] == [str(rain_db.id)]
+
+    async def test__provider__missing(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url)
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    # The second one is base64 JSON, but a key without its ID
+    @pytest.mark.parametrize("cursor", ["not-a-cursor", "eyJuYW1lIjogIkNyZWVwIn0"], ids=["not_base64", "no_id"])
+    async def test__cursor__invalid(
+        self,
+        url: str,
+        cursor: str,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.get(url, params={"provider": "spotify", "cursor": cursor})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["detail"] == "The cursor is invalid: start again from the first page"
+
+    async def test__other_user(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        other_user_db = await UserModelFactory.create_async()
+        await TrackModelFactory.create_async(user_id=other_user_db.id)
+
+        response = await async_client.get(url, params={"provider": "spotify"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"items": [], "next_cursor": None}
+
+
+class TestTrackBatchDelete:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("track_batch_delete")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.post(url, json={"provider": "spotify", "track_ids": [str(uuid.uuid4())]})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal__other_user_ignored(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        async_session_db: AsyncSession,
+    ) -> None:
+        tracks_db = await TrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        kept_db = await TrackModelFactory.create_async(user_id=user.id)
+        other_user_db = await UserModelFactory.create_async()
+        other_db = await TrackModelFactory.create_async(user_id=other_user_db.id)
+
+        response = await async_client.post(
+            url,
+            json={"provider": "spotify", "track_ids": [str(track_db.id) for track_db in [*tracks_db, other_db]]},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"deleted_count": 2}
+        remaining_ids = set((await async_session_db.execute(select(TrackModel.id))).scalars())
+        assert {kept_db.id, other_db.id} <= remaining_ids
+        assert not {track_db.id for track_db in tracks_db} & remaining_ids
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"track_ids": ["00000000-0000-0000-0000-000000000001"]},
+            {"provider": "spotify", "track_ids": []},
+            {"provider": "spotify", "track_ids": [str(uuid.UUID(int=i)) for i in range(501)]},
+        ],
+        ids=["provider_missing", "no_id", "too_many_ids"],
+    )
+    async def test__body__invalid(
+        self,
+        url: str,
+        body: dict[str, object],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json=body)
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestTrackStreamingHistoryImport:

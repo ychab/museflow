@@ -946,6 +946,186 @@
         }
       }
     },
+    "/api/v1/tracks": {
+      "get": {
+        "tags": [
+          "tracks"
+        ],
+        "summary": "Track List",
+        "description": "The user's tracks matching the filters, sorted by name, one page at a time: to find the ones to delete.\n\nKeep the filters from one page to the next: the cursor only says where the previous page ended. A track added or\ndeleted meanwhile shifts no page.",
+        "operationId": "track_list_api_v1_tracks_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MusicProvider",
+              "description": "The tracks linked to this provider"
+            },
+            "description": "The tracks linked to this provider"
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The tracks whose primary artist contains it, ignoring case",
+              "title": "Artist"
+            },
+            "description": "The tracks whose primary artist contains it, ignoring case"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The tracks whose name contains it, ignoring case",
+              "title": "Name"
+            },
+            "description": "The tracks whose name contains it, ignoring case"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceFilter",
+              "description": "The tracks of this source",
+              "default": "all"
+            },
+            "description": "The tracks of this source"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next_cursor` of the previous page; none for the first one",
+              "title": "Cursor"
+            },
+            "description": "The `next_cursor` of the previous page; none for the first one"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "How many tracks the page holds",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many tracks the page holds"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageResponse_TrackResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid, or its cursor is not one this API gave",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/batch-delete": {
+      "post": {
+        "tags": [
+          "tracks"
+        ],
+        "summary": "Track Batch Delete",
+        "description": "Deletes the tracks picked from the search: unlinks the provider from them, then deletes those left with no\nprovider.",
+        "operationId": "track_batch_delete_api_v1_tracks_batch_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackBatchDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackBatchDeleteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/tracks/streaming-history": {
       "post": {
         "tags": [
@@ -2661,6 +2841,35 @@
         "title": "CreateHistoryPlaylistJobInput",
         "description": "What a history playlist job runs on, kept as its input: the filters and the order of the history tracks.\n\nA Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with\n`model_validate`. No dry run: its outcome is a list of tracks, not a playlist a job can return."
       },
+      "CursorPageResponse_TrackResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrackResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "The cursor of the next page; null on the last one"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "CursorPageResponse[TrackResponse]"
+      },
       "DiscoveryFocus": {
         "type": "string",
         "enum": [
@@ -3981,6 +4190,15 @@
         ],
         "title": "ProviderConnectResponse"
       },
+      "SourceFilter": {
+        "type": "string",
+        "enum": [
+          "all",
+          "history",
+          "discovery"
+        ],
+        "title": "SourceFilter"
+      },
       "SuccessResponse": {
         "properties": {
           "message": {
@@ -4437,6 +4655,45 @@
           "expires_in"
         ],
         "title": "TokenResponse"
+      },
+      "TrackBatchDeleteRequest": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/MusicProvider",
+            "description": "The provider to unlink from the tracks: a track still linked to another one is kept"
+          },
+          "track_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Track Ids",
+            "description": "The tracks to delete; the IDs of tracks the user doesn't have are ignored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "track_ids"
+        ],
+        "title": "TrackBatchDeleteRequest"
+      },
+      "TrackBatchDeleteResponse": {
+        "properties": {
+          "deleted_count": {
+            "type": "integer",
+            "title": "Deleted Count",
+            "description": "The tracks deleted, which the IDs of unknown tracks don't count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted_count"
+        ],
+        "title": "TrackBatchDeleteResponse"
       },
       "TrackEnrichJobInputResponse": {
         "properties": {
