@@ -78,7 +78,8 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     artists: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default_factory=list)
     album_name: Mapped[str | None] = mapped_column(String(512), nullable=True, default=None)
 
-    fingerprint: Mapped[str] = mapped_column(String(512), nullable=False, index=True)
+    # No index of its own: every lookup is by user, served by the unique constraint (user_id, fingerprint)
+    fingerprint: Mapped[str] = mapped_column(String(512), nullable=False)
 
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)

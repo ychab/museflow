@@ -44,14 +44,17 @@ class LLMUsageModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     operation: Mapped[LLMOperation] = mapped_column(Enum(LLMOperation), nullable=False, sort_order=-48)
 
     # The history outlives the profile or the playlist it paid for.
+    # Indexed: Postgres indexes no foreign key, and a delete of the profile or the playlist looks up its rows here
     profile_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("museflow_taste_profile.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
         default=None,
     )
     playlist_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("museflow_playlist.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
         default=None,
     )
 

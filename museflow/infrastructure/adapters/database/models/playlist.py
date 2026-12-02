@@ -38,10 +38,11 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     name: Mapped[str] = mapped_column(String(512), nullable=False)
 
     # Advisor playlists only (discovery, explore) — nullable
-    # (profile_id is set to NULL when the taste profile is deleted)
+    # (profile_id is set to NULL when the taste profile is deleted: indexed, as Postgres indexes no foreign key)
     profile_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("museflow_taste_profile.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
         default=None,
     )
     reasoning: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
@@ -102,9 +103,11 @@ class PlaylistTrackModel(UUIDIdMixin, Base, kw_only=True):
         index=True,
         sort_order=-50,
     )
+    # Indexed: Postgres indexes no foreign key, and each track deleted (a batch takes hundreds) looks up its rows here
     track_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_track.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
         sort_order=-49,
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False, sort_order=-48)
