@@ -15,11 +15,6 @@ from tests.integration.factories.models.job import JobModelFactory
 
 
 class TestPurgeHistoryUploads:
-    def _age(self, folder: Path, hours: int) -> None:
-        timestamp = (datetime.now(UTC) - timedelta(hours=hours)).timestamp()
-        for path in [folder, *folder.rglob("*")]:
-            os.utime(path, (timestamp, timestamp))
-
     async def test__nominal(
         self,
         user: User,
@@ -30,9 +25,10 @@ class TestPurgeHistoryUploads:
         active_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
         failed_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.FAILED)
         unknown_id = uuid.uuid4()
+        two_hours_ago = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
         for name in (active_db.id, failed_db.id, unknown_id, "cli-batch"):
             await file_storage.put(user_id=user.id, key=f"history/{name}/archive.zip", content=b"zip")
-            self._age(file_storage_dir / str(user.id) / "history" / str(name), hours=2)
+            os.utime(file_storage_dir / str(user.id) / "history" / str(name) / "archive.zip", (two_hours_ago,) * 2)
         await file_storage.put(user_id=user.id, key=f"history/{uuid.uuid4()}/archive.zip", content=b"zip")
 
         deleted_count = await purge_history_uploads(timedelta(hours=1), uow=uow, file_storage=file_storage)
@@ -55,7 +51,8 @@ class TestPurgeHistoryUploads:
         file_storage_dir: Path,
     ) -> None:
         await file_storage.put(user_id=user.id, key="history/cli-batch/a.json", content=b"[]")
-        self._age(file_storage_dir / str(user.id) / "history" / "cli-batch", hours=2)
+        two_hours_ago = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+        os.utime(file_storage_dir / str(user.id) / "history" / "cli-batch" / "a.json", (two_hours_ago,) * 2)
 
         deleted_count = await purge_history_uploads(timedelta(hours=1), uow=uow, file_storage=file_storage)
 
