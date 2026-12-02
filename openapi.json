@@ -951,9 +951,9 @@
         "tags": [
           "tracks"
         ],
-        "summary": "Track List",
+        "summary": "Track Search",
         "description": "The user's tracks matching the filters, sorted by name, one page at a time: to find the ones to delete.\n\nKeep the filters from one page to the next: the cursor only says where the previous page ended. A track added or\ndeleted meanwhile shifts no page.",
-        "operationId": "track_list_api_v1_tracks_get",
+        "operationId": "track_search_api_v1_tracks_get",
         "security": [
           {
             "OAuth2PasswordBearer": []

@@ -1,6 +1,6 @@
 from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.application.use_cases.track_list import get_tracks
+from museflow.application.use_cases.track_search import search_tracks
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 
@@ -13,7 +13,7 @@ class TestGetTracks:
             await TrackModelFactory.create_async(user_id=user.id, name=name) for name in ("Airbag", "Creep", "Lucky")
         ]
 
-        first_page = await get_tracks(
+        first_page = await search_tracks(
             user_id=user.id,
             provider=MusicProvider.SPOTIFY,
             artist=None,
@@ -23,7 +23,7 @@ class TestGetTracks:
             limit=2,
             uow=uow,
         )
-        last_page = await get_tracks(
+        last_page = await search_tracks(
             user_id=user.id,
             provider=MusicProvider.SPOTIFY,
             artist=None,
@@ -43,7 +43,7 @@ class TestGetTracks:
         tracks_db = [
             await TrackModelFactory.create_async(user_id=user.id, name=name) for name in ("Airbag", "Creep", "Lucky")
         ]
-        first_page = await get_tracks(
+        first_page = await search_tracks(
             user_id=user.id,
             provider=MusicProvider.SPOTIFY,
             artist=None,
@@ -57,7 +57,7 @@ class TestGetTracks:
         await TrackModelFactory.create_async(user_id=user.id, name="Abc")
         karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
 
-        next_page = await get_tracks(
+        next_page = await search_tracks(
             user_id=user.id,
             provider=MusicProvider.SPOTIFY,
             artist=None,

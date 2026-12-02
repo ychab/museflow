@@ -31,10 +31,10 @@ from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
-class TestTrackList:
+class TestTrackSearch:
     @pytest.fixture
     def url(self) -> str:
-        return app.url_path_for("track_list")
+        return app.url_path_for("track_search")
 
     async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
         response = await async_client.get(url, params={"provider": "spotify"})
