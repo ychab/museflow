@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
+from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
@@ -378,6 +379,61 @@ class TestTrackSQLRepository:
             [t.provider_links[0].provider_id for t in tracks_expected]
         )
         assert set([t.user_id for t in track_list]) == {user.id}
+
+    async def test__search__sorted_by_name_then_id(self, user: User, track_repository: TrackRepository) -> None:
+        karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+        creep_dbs = [await TrackModelFactory.create_async(user_id=user.id, name="Creep") for _ in range(2)]
+        await TrackModelFactory.create_async(name="Airbag")
+
+        tracks = await track_repository.search(user.id)
+
+        assert [track.id for track in tracks] == [*sorted(t.id for t in creep_dbs), karma_db.id]
+
+    async def test__search__artist__part_of_primary_ignoring_case(
+        self,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        radiohead_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Radiohead", "Other Artist"])
+        await TrackModelFactory.create_async(user_id=user.id, artists=["Other Artist", "Radiohead"])
+
+        tracks = await track_repository.search(user.id, artist="DIOHE")
+
+        assert [track.id for track in tracks] == [radiohead_db.id]
+
+    async def test__search__name__part_ignoring_case(self, user: User, track_repository: TrackRepository) -> None:
+        karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+        await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+
+        tracks = await track_repository.search(user.id, name="police")
+
+        assert [track.id for track in tracks] == [karma_db.id]
+
+    async def test__search__name__wildcard_escaped(self, user: User, track_repository: TrackRepository) -> None:
+        percent_db = await TrackModelFactory.create_async(user_id=user.id, name="100% Pure Love")
+        await TrackModelFactory.create_async(user_id=user.id, name="100 Pure Love")
+
+        tracks = await track_repository.search(user.id, name="100%")
+
+        assert [track.id for track in tracks] == [percent_db.id]
+
+    async def test__search__provider_and_source(self, user: User, track_repository: TrackRepository) -> None:
+        linked_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
+        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, provider_links=[])
+        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY)
+
+        tracks = await track_repository.search(user.id, provider=MusicProvider.SPOTIFY, source=TrackSource.HISTORY)
+
+        assert [track.id for track in tracks] == [linked_db.id]
+
+    async def test__search__after_and_limit(self, user: User, track_repository: TrackRepository) -> None:
+        airbag_db = await TrackModelFactory.create_async(user_id=user.id, name="Airbag")
+        creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+        await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+
+        tracks = await track_repository.search(user.id, after=TrackPageKey(name="Airbag", id=airbag_db.id), limit=1)
+
+        assert [track.id for track in tracks] == [creep_db.id]
 
     async def test__get_known_identifiers__none(self, user: User, track_repository: TrackRepository) -> None:
         known_identifiers = await track_repository.get_known_identifiers(

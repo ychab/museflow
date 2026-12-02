@@ -17,7 +17,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackRatingRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackRatingsResetResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
 # Under the tracks' paths, as a rating belongs to its track, but a section of its own in the OpenAPI docs: every rating
 # action reads at a glance.

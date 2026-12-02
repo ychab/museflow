@@ -59,8 +59,8 @@ museflow tracks delete [--email <email>] (--artist <name> | --name <name> | --pu
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--artist` | none | Filter by primary artist name (case-insensitive). |
-| `--name` | none | Filter by track name (case-insensitive). |
+| `--artist` | none | Filter by a part of the primary artist name (case-insensitive). |
+| `--name` | none | Filter by a part of the track name (case-insensitive). |
 | `--source` | `all` | Filter by track source: `all`, `history` or `discovery`. |
 | `--provider` | none | Filter by music provider (`spotify`): removes only its link from the matching tracks, and deletes the ones left with no provider link. |
 | `--purge` | off | Delete all tracks, or only those matching `--source` and `--provider` (with `--provider`, as described above). Can't be combined with `--artist` or `--name`. |
@@ -74,7 +74,7 @@ Give `--artist` and/or `--name`, or `--purge`.
 museflow tracks delete --artist "Some Artist" --source history
 ```
 
-**Output.** When filtering by artist only, the matching track names are listed. Unless `--yes` is given, a
+**Output.** The matching tracks are listed, as `name - artist`, sorted by name (not with `--purge`). Unless `--yes` is given, a
 prompt `About to delete N track(s) of <email>. Continue?` must be confirmed. Then `Deleted N track(s) of <email>.`, or
 `No tracks found matching the filters.`.
 

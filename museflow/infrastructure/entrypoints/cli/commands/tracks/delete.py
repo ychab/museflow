@@ -28,9 +28,11 @@ class TracksDeleteResult:
 def tracks_delete_command(
     email: EmailOption,
     artist: Annotated[
-        str | None, typer.Option("--artist", help="Filter by primary artist name (case-insensitive)")
+        str | None, typer.Option("--artist", help="Filter by a part of the primary artist name (case-insensitive)")
     ] = None,
-    name: Annotated[str | None, typer.Option("--name", help="Filter by track name (case-insensitive)")] = None,
+    name: Annotated[
+        str | None, typer.Option("--name", help="Filter by a part of the track name (case-insensitive)")
+    ] = None,
     source: Annotated[SourceFilter, typer.Option("--source", help="Filter by track source")] = SourceFilter.ALL,
     provider: Annotated[
         MusicProvider | None,
@@ -91,9 +93,10 @@ async def tracks_delete_logic(
     if count == 0:
         return TracksDeleteResult(no_tracks=True)
 
-    if artist and not name:
-        for track in sorted(tracks, key=lambda t: t.name):
-            typer.echo(f"  {track.name}")
+    # The filters match a part of the name and of the artist: the user sees what they caught before confirming
+    if not purge:
+        for track in tracks:
+            typer.echo(f"  {track.name} - {track.primary_artist}")
 
     # The confirmation waits for the user: keep it out of any block.
     if not yes:

@@ -19,6 +19,7 @@ from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy import true
+from sqlalchemy import tuple_
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -26,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import Label
 from sqlalchemy.sql.selectable import LateralFromClause
 
+from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
@@ -161,6 +163,45 @@ class TrackSQLRepository(TrackRepository):
         # Pagination
         if offset is not None:
             stmt = stmt.offset(offset)
+        if limit is not None:
+            stmt = stmt.limit(limit)
+
+        rows = (await self.session.execute(stmt)).all()
+        return [
+            track_db.to_entity(played_count=played_count, played_at_first=first, played_at_last=last)
+            for track_db, played_count, first, last in rows
+        ]
+
+    async def search(
+        self,
+        user_id: uuid.UUID,
+        provider: MusicProvider | None = None,
+        artist: str | None = None,
+        name: str | None = None,
+        source: TrackSource | None = None,
+        after: TrackPageKey | None = None,
+        limit: int | None = None,
+    ) -> list[Track]:
+        plays = TrackPlaySQLRepository.plays_summary(TrackModel)
+        stmt = (
+            select(TrackModel, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
+            .join(plays, true())
+            .where(TrackModel.user_id == user_id)
+            # The order of the index on (user_id, name, id): a page reads from its key on, with no sort
+            .order_by(TrackModel.name, TrackModel.id)
+        )
+
+        if provider is not None:
+            stmt = stmt.where(self._filter_by_provider(provider))
+        # Escaped: a `%` or a `_` the user types is a character to find, not a wildcard
+        if artist is not None:
+            stmt = stmt.where(TrackModel.artists[0].as_string().icontains(artist, autoescape=True))
+        if name is not None:
+            stmt = stmt.where(TrackModel.name.icontains(name, autoescape=True))
+        if source is not None:
+            stmt = stmt.where(self._filter_by_source(source))
+        if after is not None:
+            stmt = stmt.where(tuple_(TrackModel.name, TrackModel.id) > tuple_(after.name, after.id))
         if limit is not None:
             stmt = stmt.limit(limit)
 
