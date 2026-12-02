@@ -91,8 +91,10 @@ with no branch of its own gets no unit `TestXLogic`: the integration one covers 
 ## Factories
 - `DataclassFactory` → domain entities, `TypedDictFactory` → TypedDicts, `ModelFactory` → Pydantic,
   `SQLAlchemyFactory` → DB models.
-- Never module-level helpers (`_make_*`, `_build_*`): call the factory directly or use a fixture. A missing factory
-  is added to `tests/unit/factories/`.
+- Never a helper, at module level or as a method of the test class (`_make_*`, `_get_*`, `_run`): the arrange comes
+  from a factory or a fixture (`request.param` when it varies), the act and the read back of the asserts are written
+  in each test. The one exception waits for what another process does, a polling loop under a timeout
+  (`_wait_for_user`): it hides a loop, never a value. A missing factory is added to `tests/unit/factories/`.
 - `__set_relationships__ = False` on SQLAlchemy factories; `__use_defaults__ = True` on `DataclassFactory` subclasses
   (entity defaults such as `fingerprint = ""` are kept); `__set_as_default_factory_for_type__ = True` on
   `TypedDictFactory` subclasses, chained with `Use(ChildFactory.build)`; `__allow_none_optionals__ = False` on *Update*

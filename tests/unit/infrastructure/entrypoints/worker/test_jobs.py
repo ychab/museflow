@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import uuid
-from collections.abc import Coroutine
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
@@ -53,11 +52,6 @@ class TestRunJob:
         task.request.delivery_info = None
         return task
 
-    async def _run(self, mock_run_task: mock.Mock, task: mock.Mock, work: Any) -> None:
-        run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), work)
-        coroutine: Coroutine[Any, Any, None] = mock_run_task.call_args.args[0]
-        await coroutine
-
     @pytest.mark.parametrize("task", [1], indirect=True)
     async def test__retried__resumed(
         self,
@@ -66,7 +60,8 @@ class TestRunJob:
         mock_get_wiring: mock.Mock,
         mock_run_task: mock.Mock,
     ) -> None:
-        await self._run(mock_run_task, task, mock.AsyncMock(return_value=None))
+        run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), mock.AsyncMock(return_value=None))
+        await mock_run_task.call_args.args[0]
 
         mock_use_case.start.assert_awaited_once_with(resumed=True)
 
@@ -78,7 +73,8 @@ class TestRunJob:
         mock_run_task: mock.Mock,
     ) -> None:
         with pytest.raises(ConnectionError):
-            await self._run(mock_run_task, task, mock.AsyncMock(side_effect=ConnectionError))
+            run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), mock.AsyncMock(side_effect=ConnectionError))
+            await mock_run_task.call_args.args[0]
 
         # Celery retries it: the job stays running
         mock_use_case.fail.assert_not_awaited()
@@ -92,7 +88,8 @@ class TestRunJob:
         mock_run_task: mock.Mock,
     ) -> None:
         with pytest.raises(ConnectionError):
-            await self._run(mock_run_task, task, mock.AsyncMock(side_effect=ConnectionError))
+            run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), mock.AsyncMock(side_effect=ConnectionError))
+            await mock_run_task.call_args.args[0]
 
         mock_use_case.fail.assert_awaited_once_with("ConnectionError")
 
@@ -116,7 +113,8 @@ class TestRunJob:
                 raise
 
         with caplog.at_level(logging.WARNING):
-            await self._run(mock_run_task, task, work)
+            run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), work)
+            await mock_run_task.call_args.args[0]
 
         assert work_cancelled.is_set()
         mock_use_case.finish.assert_not_awaited()
@@ -139,7 +137,8 @@ class TestRunJob:
                 await asyncio.sleep(0)
 
         with caplog.at_level(logging.WARNING):
-            await self._run(mock_run_task, task, work)
+            run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), work)
+            await mock_run_task.call_args.args[0]
 
         assert mock_use_case.heartbeat.await_count > 1
         mock_use_case.finish.assert_awaited_once_with(None)
@@ -159,6 +158,7 @@ class TestRunJob:
             await asyncio.sleep(60)
 
         with pytest.raises(ValueError, match="A bug in the heartbeat"):
-            await self._run(mock_run_task, task, work)
+            run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), work)
+            await mock_run_task.call_args.args[0]
 
         mock_use_case.fail.assert_awaited_once_with("ValueError")
