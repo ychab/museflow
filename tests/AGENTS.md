@@ -50,8 +50,8 @@ museflow/application/use_cases/user_create.py
 - Place a fixture as close to its use as possible: class, then module, then `conftest.py`.
 - What several tests set up (a row, a stored file) is a fixture, its variants through `request.param`: the
   attributes it builds with, even many, read well indented in the `parametrize` (`[{"status": JobStatus.RUNNING}]`).
-  A read or a wait made after the act sits in the test when used once or twice; used more, it is a private method of
-  the class, never a module function: the reader stays in the test.
+  A read made after the act sits in each test; a wait for another process may be a private method of the class
+  (see [Factories](#factories)), never a module function: the reader stays in the test.
 - A fixture is named after what it returns, as in the [naming table](../AGENTS.md#naming): `job` the entity, whether
   its row is stored (`create_async(...).to_entity()`) or only built (`build()`); `job_db` the SQLAlchemy model, when
   the test reads it as a row (a column the entity lacks, a `refresh`); `job_in` an input.
