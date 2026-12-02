@@ -8,7 +8,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 
 
-async def get_tracks(
+async def search_tracks(
     user_id: uuid.UUID,
     provider: MusicProvider,
     artist: str | None,

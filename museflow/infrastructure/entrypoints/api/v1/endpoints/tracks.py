@@ -15,7 +15,7 @@ from museflow.application.inputs.history import ImportStreamingHistoryConfigInpu
 from museflow.application.use_cases.track_delete import DeleteTracksUseCase
 from museflow.application.use_cases.track_enrich_queue import queue_track_enrichment
 from museflow.application.use_cases.track_history_import_queue import queue_history_import
-from museflow.application.use_cases.track_list import get_tracks
+from museflow.application.use_cases.track_search import search_tracks
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SourceFilter
 from museflow.domain.mappers.track import to_track_source
@@ -42,7 +42,7 @@ router = APIRouter()
 
 @router.get(
     "",
-    name="track_list",
+    name="track_search",
     responses={
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ProblemDetails,
@@ -50,7 +50,7 @@ router = APIRouter()
         },
     },
 )
-async def list_tracks(
+async def find_tracks(
     *,
     provider: Annotated[MusicProvider, Query(description="The tracks linked to this provider")],
     artist: Annotated[
@@ -88,7 +88,7 @@ async def list_tracks(
             detail="The cursor is invalid: start again from the first page",
         ) from e
 
-    page = await get_tracks(
+    page = await search_tracks(
         user_id=current_user.id,
         provider=provider,
         artist=artist,
