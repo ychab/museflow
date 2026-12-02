@@ -50,6 +50,7 @@ class TestTrackUnratedList:
             "artists": most_played_db.artists,
             "album_name": most_played_db.album_name,
             "played_count": 3,
+            "score": None,
             "provider_links": most_played_db.provider_links,
         }
 

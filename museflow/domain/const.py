@@ -11,6 +11,10 @@ HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 
 DISCOVERY_TRACK_SCORE_MIN: Final[int] = 0
 DISCOVERY_TRACK_SCORE_MAX: Final[int] = 10
+
+# An artist to explore: few tracks in the library, but well rated
+ARTIST_CANDIDATE_MAX_TRACKS: Final[int] = 5
+ARTIST_CANDIDATE_MIN_AVG: Final[float] = 7.0
 # The tracks an advisor playlist aims at: each one more is a pick to pay
 DISCOVERY_PLAYLIST_LIMIT_MAX: Final[int] = 30
 # A request sent to the advisor in every prompt of the run, paid by the token

@@ -51,10 +51,10 @@ museflow stats candidates [--email <email>] [OPTIONS]
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--limit` | `20` | Max rows in the table. |
 | `--source` | `all` | Track source to include: `all`, `history` or `discovery`. |
 | `--max-tracks` | `5` | Maximum total tracks for an artist to be a candidate. |
 | `--min-avg` | `7.0` | Minimum average score for an artist to be a candidate. |
+| `--limit` | `20` | Max rows in the table. |
 
 **Example**
 

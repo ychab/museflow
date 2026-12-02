@@ -636,6 +636,29 @@ POST /tracks/batch-delete   {"provider": "spotify", "track_ids": […]}  delete 
   the same answer `:batchDelete` (AIP-235). One request takes up to 500 IDs; another user's are ignored, and
   `deleted_count` leaves them out.
 
+## The stats are rankings, not pages (#256)
+
+The CLI `stats` commands, over HTTP: the user's library ranked, read from the database alone.
+
+```
+GET /stats/artists            ?source=&score_min=&score_max=&confidence=&sort=&limit=   the artists, ranked
+GET /stats/tags               ?field=genre|mood|locale&tier=&…                          the tags, ranked
+GET /stats/tracks             ?score_min=&score_max=&sort=score|played_count&limit=     the rated tracks
+GET /stats/artist-candidates  ?source=&max_tracks=&min_avg=&limit=                      artists to explore
+```
+
+- **A `limit`, no page**: a ranking is computed whole, then cut; a second page would compute it all again to drop
+  half of it. Up to 200 rows: a client wanting more than a screen asks for them once, and pages itself.
+- **An object, never a bare list**: `{"items": […]}`, with `unenriched_count` beside the tags. A field added later
+  breaks no client.
+- **The top tracks are sorted in SQL**: by rating or plays, then by primary artist, cut by the `LIMIT`. The CLI read
+  every rated track to sort them in Python.
+- **The `confidence` defaults to the server's setting**: the contract publishes no number a deployment would change.
+- **Contradicting parameters are refused** (`422`): a lowest rating above the highest, a genre `tier` on another field.
+  An empty ranking would read as a library without such tracks.
+- **Accepted risk, no rate limit**: a ranking aggregates all of the user's tracks, so a user flooding these routes
+  loads the shared database. A per-user limit, as on the login, would close it.
+
 ## The blacklist is two paged collections
 
 The artists and tracks a user never wants suggested (#253). The two kinds of entries have their own collection, each
@@ -889,6 +912,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
   takes a `limit` only and answers a plain list: the client rates it, then asks again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
   a `next_cursor` instead of a `total`. Detailed below.
+- **No page for the stats (#256)**: a ranking takes a `limit` only, up to 200 rows.
 
 ```json
 {"items": [], "total": 134, "limit": 20, "offset": 40}

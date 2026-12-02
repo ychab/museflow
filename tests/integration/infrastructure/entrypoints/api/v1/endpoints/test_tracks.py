@@ -68,6 +68,7 @@ class TestTrackSearch:
             "artists": airbag_db.artists,
             "album_name": airbag_db.album_name,
             "played_count": 2,
+            "score": None,
             "provider_links": airbag_db.provider_links,
         }
         assert next_response.status_code == status.HTTP_200_OK

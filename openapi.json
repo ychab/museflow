@@ -2173,6 +2173,500 @@
         }
       }
     },
+    "/api/v1/stats/artists": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Stats Top Artists Get",
+        "description": "The user's artists, ranked: each one by its primary artist's tracks.",
+        "operationId": "stats_top_artists_get_api_v1_stats_artists_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceFilter",
+              "description": "The tracks counted: by where they come from",
+              "default": "all"
+            },
+            "description": "The tracks counted: by where they come from"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RankingSortBy",
+              "description": "What ranks the artists",
+              "default": "overall"
+            },
+            "description": "What ranks the artists"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "How many rows to answer, the first ones",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many rows to answer, the first ones"
+          },
+          {
+            "name": "score_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lowest rating counted",
+              "title": "Score Min"
+            },
+            "description": "The lowest rating counted"
+          },
+          {
+            "name": "score_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The highest rating counted",
+              "title": "Score Max"
+            },
+            "description": "The highest rating counted"
+          },
+          {
+            "name": "confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many rated tracks a group needs before its own average counts more than the library's: the smaller groups are pulled toward the library's average. Null takes the server's setting",
+              "title": "Confidence"
+            },
+            "description": "How many rated tracks a group needs before its own average counts more than the library's: the smaller groups are pulled toward the library's average. Null takes the server's setting"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopArtistsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid, or its lowest rating is above its highest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/tags": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Stats Top Tags Get",
+        "description": "The user's genres, moods or locales, ranked: a track counts in each of its tags.",
+        "operationId": "stats_top_tags_get_api_v1_stats_tags_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EnrichField",
+              "description": "The tags ranked",
+              "default": "genre"
+            },
+            "description": "The tags ranked"
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/GenreTier"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Genres only: the tier ranked; null ranks them all",
+              "title": "Tier"
+            },
+            "description": "Genres only: the tier ranked; null ranks them all"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceFilter",
+              "description": "The tracks counted: by where they come from",
+              "default": "all"
+            },
+            "description": "The tracks counted: by where they come from"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RankingSortBy",
+              "description": "What ranks the tags",
+              "default": "overall"
+            },
+            "description": "What ranks the tags"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "How many rows to answer, the first ones",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many rows to answer, the first ones"
+          },
+          {
+            "name": "score_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lowest rating counted",
+              "title": "Score Min"
+            },
+            "description": "The lowest rating counted"
+          },
+          {
+            "name": "score_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The highest rating counted",
+              "title": "Score Max"
+            },
+            "description": "The highest rating counted"
+          },
+          {
+            "name": "confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many rated tracks a group needs before its own average counts more than the library's: the smaller groups are pulled toward the library's average. Null takes the server's setting",
+              "title": "Confidence"
+            },
+            "description": "How many rated tracks a group needs before its own average counts more than the library's: the smaller groups are pulled toward the library's average. Null takes the server's setting"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopTagsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid, its lowest rating is above its highest, or it gives a genre tier to another field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/tracks": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Stats Top Tracks Get",
+        "description": "The user's rated tracks, ranked; at equal rank, by primary artist.",
+        "operationId": "stats_top_tracks_get_api_v1_stats_tracks_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TrackSortBy",
+              "description": "What ranks the tracks",
+              "default": "score"
+            },
+            "description": "What ranks the tracks"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "How many rows to answer, the first ones",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many rows to answer, the first ones"
+          },
+          {
+            "name": "score_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lowest rating counted",
+              "title": "Score Min"
+            },
+            "description": "The lowest rating counted"
+          },
+          {
+            "name": "score_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The highest rating counted",
+              "title": "Score Max"
+            },
+            "description": "The highest rating counted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopTracksResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid, or its lowest rating is above its highest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/artist-candidates": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Stats Artist Candidates Get",
+        "description": "Artists to explore: few tracks in the library, but well rated. The best average first.",
+        "operationId": "stats_artist_candidates_get_api_v1_stats_artist_candidates_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceFilter",
+              "description": "The tracks counted: by where they come from",
+              "default": "all"
+            },
+            "description": "The tracks counted: by where they come from"
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most tracks an artist may have to be a candidate",
+              "default": 5,
+              "title": "Max Tracks"
+            },
+            "description": "The most tracks an artist may have to be a candidate"
+          },
+          {
+            "name": "min_avg",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 10,
+              "minimum": 0,
+              "description": "The lowest average rating an artist may have to be a candidate",
+              "default": 7.0,
+              "title": "Min Avg"
+            },
+            "description": "The lowest average rating an artist may have to be a candidate"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "How many rows to answer, the first ones",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many rows to answer, the first ones"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistCandidatesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/{provider}/connect": {
       "post": {
         "tags": [
@@ -2328,6 +2822,115 @@
   },
   "components": {
     "schemas": {
+      "ArtistCandidateResponse": {
+        "properties": {
+          "artist": {
+            "type": "string",
+            "title": "Artist"
+          },
+          "avg_score": {
+            "type": "number",
+            "title": "Avg Score",
+            "description": "The average of the artist's rated tracks"
+          },
+          "rated_count": {
+            "type": "integer",
+            "title": "Rated Count"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count",
+            "description": "The artist's tracks, rated or not"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artist",
+          "avg_score",
+          "rated_count",
+          "total_count"
+        ],
+        "title": "ArtistCandidateResponse"
+      },
+      "ArtistCandidatesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArtistCandidateResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ArtistCandidatesResponse"
+      },
+      "ArtistRankingResponse": {
+        "properties": {
+          "track_count": {
+            "type": "integer",
+            "title": "Track Count",
+            "description": "The group's distinct tracks"
+          },
+          "plays_count": {
+            "type": "integer",
+            "title": "Plays Count",
+            "description": "The plays of the group's tracks, from the imported history"
+          },
+          "rated_count": {
+            "type": "integer",
+            "title": "Rated Count",
+            "description": "The group's tracks whose rating is in the requested range"
+          },
+          "rate_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Avg",
+            "description": "The plain average of those ratings; null when none is rated"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score",
+            "description": "The average pulled toward the library's, the more the fewer ratings; null when none is rated"
+          },
+          "overall_score": {
+            "type": "number",
+            "title": "Overall Score",
+            "description": "Breadth, depth and quality blended: the default ranking"
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist"
+          }
+        },
+        "type": "object",
+        "required": [
+          "track_count",
+          "plays_count",
+          "rated_count",
+          "rate_avg",
+          "quality_score",
+          "overall_score",
+          "artist"
+        ],
+        "title": "ArtistRankingResponse"
+      },
       "BlacklistArtistCreateRequest": {
         "properties": {
           "artist_name": {
@@ -3087,6 +3690,15 @@
           "levant pop"
         ],
         "title": "GenreTag"
+      },
+      "GenreTier": {
+        "type": "string",
+        "enum": [
+          "macro",
+          "meso",
+          "micro"
+        ],
+        "title": "GenreTier"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4190,6 +4802,17 @@
         ],
         "title": "ProviderConnectResponse"
       },
+      "RankingSortBy": {
+        "type": "string",
+        "enum": [
+          "track_count",
+          "plays_count",
+          "rate_avg",
+          "quality",
+          "overall"
+        ],
+        "title": "RankingSortBy"
+      },
       "SourceFilter": {
         "type": "string",
         "enum": [
@@ -4211,6 +4834,70 @@
           "message"
         ],
         "title": "SuccessResponse"
+      },
+      "TagRankingResponse": {
+        "properties": {
+          "track_count": {
+            "type": "integer",
+            "title": "Track Count",
+            "description": "The group's distinct tracks"
+          },
+          "plays_count": {
+            "type": "integer",
+            "title": "Plays Count",
+            "description": "The plays of the group's tracks, from the imported history"
+          },
+          "rated_count": {
+            "type": "integer",
+            "title": "Rated Count",
+            "description": "The group's tracks whose rating is in the requested range"
+          },
+          "rate_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Avg",
+            "description": "The plain average of those ratings; null when none is rated"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score",
+            "description": "The average pulled toward the library's, the more the fewer ratings; null when none is rated"
+          },
+          "overall_score": {
+            "type": "number",
+            "title": "Overall Score",
+            "description": "Breadth, depth and quality blended: the default ranking"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "A genre, a mood or a locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "track_count",
+          "plays_count",
+          "rated_count",
+          "rate_avg",
+          "quality_score",
+          "overall_score",
+          "tag"
+        ],
+        "title": "TagRankingResponse"
       },
       "TasteBuildJobInputResponse": {
         "properties": {
@@ -4656,6 +5343,60 @@
         ],
         "title": "TokenResponse"
       },
+      "TopArtistsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArtistRankingResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TopArtistsResponse"
+      },
+      "TopTagsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TagRankingResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "unenriched_count": {
+            "type": "integer",
+            "title": "Unenriched Count",
+            "description": "The tracks without any tag of the field, left out of the ranking"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "unenriched_count"
+        ],
+        "title": "TopTagsResponse"
+      },
+      "TopTracksResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrackResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TopTracksResponse"
+      },
       "TrackBatchDeleteRequest": {
         "properties": {
           "provider": {
@@ -5070,6 +5811,18 @@
             "title": "Played Count",
             "description": "How many times the user played it, from the imported history"
           },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score",
+            "description": "The user's rating; null while unrated"
+          },
           "provider_links": {
             "items": {
               "$ref": "#/components/schemas/TrackProviderLinkResponse"
@@ -5085,9 +5838,18 @@
           "artists",
           "album_name",
           "played_count",
+          "score",
           "provider_links"
         ],
         "title": "TrackResponse"
+      },
+      "TrackSortBy": {
+        "type": "string",
+        "enum": [
+          "score",
+          "played_count"
+        ],
+        "title": "TrackSortBy"
       },
       "UserCreateInput": {
         "properties": {

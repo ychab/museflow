@@ -6,3 +6,9 @@ API_V1_PREFIX: Final[str] = "/api/v1"
 
 PAGE_LIMIT_DEFAULT: Final[int] = 20
 PAGE_LIMIT_MAX: Final[int] = 100
+
+# A ranking is computed whole, then cut: a client wanting more than a screen asks for this many once, and pages itself
+STATS_LIMIT_DEFAULT: Final[int] = 20
+STATS_LIMIT_MAX: Final[int] = 200
+# A bound, not a tuning: long before it, every group's smoothed quality is the library's average
+STATS_CONFIDENCE_MAX: Final[int] = 100

@@ -25,6 +25,7 @@ from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import router as 
 from museflow.infrastructure.entrypoints.api.v1.endpoints.playlists import router as playlist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.provider import router as provider_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.ratings import router as rating_router
+from museflow.infrastructure.entrypoints.api.v1.endpoints.stats import router as stats_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.taste_profiles import router as taste_profile_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.tracks import router as track_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.users import router as user_router
@@ -76,6 +77,7 @@ api_v1_router.include_router(track_router, prefix="/tracks", tags=["tracks"])
 api_v1_router.include_router(rating_router, prefix="/tracks", tags=["track ratings"])
 api_v1_router.include_router(blacklist_router, prefix="/blacklist", tags=["blacklist"])
 api_v1_router.include_router(taste_profile_router, prefix="/taste-profiles", tags=["taste profiles"])
+api_v1_router.include_router(stats_router, prefix="/stats", tags=["stats"])
 api_v1_router.include_router(provider_router, prefix="/{provider}", tags=["provider"])
 
 app.include_router(api_v1_router, prefix=API_V1_PREFIX)
