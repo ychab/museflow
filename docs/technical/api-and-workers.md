@@ -22,7 +22,7 @@ flowchart LR
         API["api<br/>FastAPI"]
         MQ["RabbitMQ<br/>broker"]
         RL["relay<br/>publishes the jobs"]
-        BT["beat<br/>sends the sweep"]
+        BT["Celery beat<br/>sends the sweep"]
         WK["workers<br/>Celery, prefork<br/>batch, interactive"]
         PG[("PostgreSQL<br/>jobs table")]
         RD[("Redis<br/>rate limits, locks")]
@@ -329,7 +329,7 @@ flowchart LR
     F4["A worker dies<br/>(crash, redeploy)"]:::fail --> M4["Message never acknowledged:<br/>redelivered, the job resumed"]:::ok
     F5["The task's process dies<br/>(out of memory)"]:::fail --> M5["Retried by the worker:<br/>the job resumed"]:::ok
     F6["A transient error<br/>(database, network)"]:::fail --> M6["Retried with backoff;<br/>failed at the last try"]:::ok
-    F7["Dies on every try, or its last try<br/>can't reach the database"]:::fail --> M7["Stops beating:<br/>the sweep fails it"]:::ok
+    F7["Dies on every try, or its last try<br/>can't reach the database"]:::fail --> M7["Its heartbeat stops:<br/>the sweep fails it"]:::ok
 
     classDef fail stroke:#b42318,stroke-width:2px
     classDef ok stroke:#2f7d32,stroke-width:2px
@@ -355,13 +355,13 @@ flowchart TB
 ```
 
 - **A heartbeat, not a duration**: a long enrichment and a dead one look alike from their start time; only an attempt
-  still writing tells them apart. A beat the database misses is skipped, the next one may pass.
-- **One hour of silence**: between two tries no one beats, through a retry's backoff and its wait in the queue.
+  still writing tells them apart. A heartbeat the database misses is skipped, the next one may pass.
+- **One hour of silence**: between two tries no one sends a heartbeat, through a retry's backoff and its wait in the queue.
   **Accepted risk**: a retry waiting longer in a busy queue is failed too; its next try finds the job failed and drops
   it, and the job the user queues again resumes from what the first one saved.
-- **The heartbeat fences the work**: an attempt whose job was failed meanwhile cancels its work at its next beat, so a
+- **The heartbeat fences the work**: an attempt whose job was failed meanwhile cancels its work at its next heartbeat, so a
   job the sweep gave up on is not paid for any longer; its end writes nothing, as for any job no longer running.
-- **Beat is a process of its own, a single one**: two would send each round twice. A round waiting when the next is
+- **Celery beat is a process of its own, a single one**: two would send each round twice. A round waiting when the next is
   sent is dropped, and one that fails is the next one's to do.
 - **Every user's at once**: the sweep is the only reader across users, of the jobs and of the stored files
   (`FileStoragePort.list_prefixes`).

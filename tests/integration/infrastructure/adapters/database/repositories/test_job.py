@@ -297,7 +297,7 @@ class TestJobSQLRepository:
         job_repository: JobRepository,
     ) -> None:
         stalled_db = await JobModelFactory.create_async(status=JobStatus.RUNNING, heartbeat_at=NOW)
-        beating_db = await JobModelFactory.create_async(
+        alive_db = await JobModelFactory.create_async(
             status=JobStatus.RUNNING, heartbeat_at=datetime.now(UTC) - timedelta(minutes=5)
         )
         pending_db = await JobModelFactory.create_async(status=JobStatus.PENDING)
@@ -308,8 +308,8 @@ class TestJobSQLRepository:
         assert jobs[0].status == JobStatus.FAILED
         assert jobs[0].error == "JobStalledError"
         assert jobs[0].finished_at is not None
-        beating_db = await self._get_job(async_session_db, beating_db.id)
-        assert beating_db.status == JobStatus.RUNNING
+        alive_db = await self._get_job(async_session_db, alive_db.id)
+        assert alive_db.status == JobStatus.RUNNING
         pending_db = await self._get_job(async_session_db, pending_db.id)
         assert pending_db.status == JobStatus.PENDING
 

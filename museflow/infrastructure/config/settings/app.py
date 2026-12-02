@@ -95,9 +95,9 @@ class AppSettings(BaseSettings):
     # backoff, capped at WORKER_TASK_RETRY_BACKOFF_MAX_SECONDS; a worker process lost mid-task counts as a retry too.
     WORKER_TASK_MAX_RETRIES: int = Field(default=5, ge=0)
     WORKER_TASK_RETRY_BACKOFF_MAX_SECONDS: int = Field(default=600, ge=1)
-    # A running job beats at this pace; the sweeper, every WORKER_SWEEP_INTERVAL, fails one silent for
+    # A running job sends its heartbeat at this pace; the sweeper, every WORKER_SWEEP_INTERVAL, fails one silent for
     # WORKER_JOB_STALLED_AFTER, and deletes the ended jobs older than WORKER_JOB_RETENTION. Between two tries no one
-    # beats: the silence must outlast a retry's backoff and its wait in the queue.
+    # sends it: the silence must outlast a retry's backoff and its wait in the queue.
     WORKER_JOB_HEARTBEAT_INTERVAL: timedelta = timedelta(seconds=60)
     WORKER_JOB_STALLED_AFTER: timedelta = timedelta(hours=1)
     WORKER_JOB_RETENTION: timedelta = timedelta(days=30)
