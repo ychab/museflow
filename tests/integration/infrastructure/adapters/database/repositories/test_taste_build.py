@@ -32,18 +32,6 @@ class TestTasteProfileBuildSQLRepository:
         lease_until = datetime.now(UTC) + timedelta(minutes=request.param)
         return await TasteProfileBuildModelFactory.create_async(user_id=user.id, lease_until=lease_until)
 
-    async def _get_lease(self, async_session_db: AsyncSession, user: User, name: str) -> TasteProfileBuildModel | None:
-        stmt = select(TasteProfileBuildModel).where(
-            TasteProfileBuildModel.user_id == user.id,
-            TasteProfileBuildModel.name == name,
-        )
-        lease_db: TasteProfileBuildModel | None = (await async_session_db.execute(stmt)).scalar_one_or_none()
-
-        if lease_db is not None:
-            await async_session_db.refresh(lease_db)
-
-        return lease_db
-
     async def test__claim__free(
         self,
         async_session_db: AsyncSession,
@@ -55,8 +43,11 @@ class TestTasteProfileBuildSQLRepository:
         claimed = await taste_build_repository.claim(user.id, "main", build_id, None, LEASE_DURATION)
 
         assert claimed is True
-        lease_db = await self._get_lease(async_session_db, user, "main")
-        assert lease_db is not None
+        stmt = select(TasteProfileBuildModel).where(
+            TasteProfileBuildModel.user_id == user.id,
+            TasteProfileBuildModel.name == "main",
+        )
+        lease_db = (await async_session_db.execute(stmt)).scalar_one()
         assert lease_db.build_id == build_id
 
     @pytest.mark.parametrize("lease_db", [10], indirect=True)
@@ -72,9 +63,8 @@ class TestTasteProfileBuildSQLRepository:
         claimed = await taste_build_repository.claim(user.id, lease_db.name, uuid.uuid4(), None, LEASE_DURATION)
 
         assert claimed is False
-        lease_db_after = await self._get_lease(async_session_db, user, lease_db.name)
-        assert lease_db_after is not None
-        assert (lease_db_after.build_id, lease_db_after.lease_until) == (holder_id, lease_until)
+        await async_session_db.refresh(lease_db)
+        assert (lease_db.build_id, lease_db.lease_until) == (holder_id, lease_until)
 
     @pytest.mark.parametrize("lease_db", [-10], indirect=True)
     async def test__claim__expired(
@@ -89,10 +79,9 @@ class TestTasteProfileBuildSQLRepository:
         claimed = await taste_build_repository.claim(user.id, lease_db.name, build_id, None, LEASE_DURATION)
 
         assert claimed is True
-        lease_db_after = await self._get_lease(async_session_db, user, lease_db.name)
-        assert lease_db_after is not None
-        assert lease_db_after.build_id == build_id
-        assert lease_db_after.lease_until > datetime.now(UTC)
+        await async_session_db.refresh(lease_db)
+        assert lease_db.build_id == build_id
+        assert lease_db.lease_until > datetime.now(UTC)
 
     async def test__claim__held_by_the_same_job__taken_over(
         self,
@@ -112,9 +101,8 @@ class TestTasteProfileBuildSQLRepository:
         claimed = await taste_build_repository.claim(user.id, lease_db.name, build_id, job_db.id, LEASE_DURATION)
 
         assert claimed is True
-        lease_db_after = await self._get_lease(async_session_db, user, lease_db.name)
-        assert lease_db_after is not None
-        assert (lease_db_after.build_id, lease_db_after.job_id) == (build_id, job_db.id)
+        await async_session_db.refresh(lease_db)
+        assert (lease_db.build_id, lease_db.job_id) == (build_id, job_db.id)
 
     async def test__claim__held_by_another_job(
         self,
@@ -134,9 +122,8 @@ class TestTasteProfileBuildSQLRepository:
         claimed = await taste_build_repository.claim(user.id, lease_db.name, uuid.uuid4(), job_db.id, LEASE_DURATION)
 
         assert claimed is False
-        lease_db_after = await self._get_lease(async_session_db, user, lease_db.name)
-        assert lease_db_after is not None
-        assert (lease_db_after.build_id, lease_db_after.job_id) == (holder_id, other_db.id)
+        await async_session_db.refresh(lease_db)
+        assert (lease_db.build_id, lease_db.job_id) == (holder_id, other_db.id)
 
     @pytest.mark.parametrize("lease_db", [10], indirect=True)
     async def test__claim__held_by_the_cli__refused_to_a_job(
@@ -162,9 +149,8 @@ class TestTasteProfileBuildSQLRepository:
         renewed = await taste_build_repository.renew(user.id, lease_db.name, lease_db.build_id, LEASE_DURATION)
 
         assert renewed is True
-        lease_db_after = await self._get_lease(async_session_db, user, lease_db.name)
-        assert lease_db_after is not None
-        assert lease_db_after.lease_until > datetime.now(UTC)
+        await async_session_db.refresh(lease_db)
+        assert lease_db.lease_until > datetime.now(UTC)
 
     @pytest.mark.parametrize("lease_db", [10], indirect=True)
     async def test__renew__taken_over(
@@ -179,9 +165,8 @@ class TestTasteProfileBuildSQLRepository:
         renewed = await taste_build_repository.renew(user.id, lease_db.name, uuid.uuid4(), LEASE_DURATION)
 
         assert renewed is False
-        lease_db_after = await self._get_lease(async_session_db, user, lease_db.name)
-        assert lease_db_after is not None
-        assert lease_db_after.lease_until == lease_until
+        await async_session_db.refresh(lease_db)
+        assert lease_db.lease_until == lease_until
 
     @pytest.mark.parametrize("lease_db", [10], indirect=True)
     async def test__release__holder(
@@ -193,7 +178,8 @@ class TestTasteProfileBuildSQLRepository:
     ) -> None:
         await taste_build_repository.release(user.id, lease_db.name, lease_db.build_id)
 
-        assert await self._get_lease(async_session_db, user, lease_db.name) is None
+        stmt = select(TasteProfileBuildModel).where(TasteProfileBuildModel.id == lease_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one_or_none() is None
 
     @pytest.mark.parametrize("lease_db", [10], indirect=True)
     async def test__release__taken_over(
@@ -205,7 +191,8 @@ class TestTasteProfileBuildSQLRepository:
     ) -> None:
         await taste_build_repository.release(user.id, lease_db.name, uuid.uuid4())
 
-        assert await self._get_lease(async_session_db, user, lease_db.name) is not None
+        stmt = select(TasteProfileBuildModel).where(TasteProfileBuildModel.id == lease_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one_or_none() is not None
 
     @pytest.mark.parametrize(("lease_db", "expected"), [(10, True), (-10, False)], indirect=["lease_db"])
     async def test__is_held(
