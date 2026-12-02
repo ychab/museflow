@@ -1,14 +1,11 @@
 import uuid
-from typing import Final
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
 from museflow.domain.enums import MusicProvider
-
-# Bounds the body: a client deleting more sends several requests
-TRACK_BATCH_DELETE_MAX: Final[int] = 500
+from museflow.infrastructure.entrypoints.api.const import TRACK_BATCH_DELETE_MAX
 
 
 class TrackProviderLinkResponse(BaseModel):
