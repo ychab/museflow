@@ -39,6 +39,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.domain.value_objects.rate_limit import RateLimitSlot
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
@@ -66,10 +67,11 @@ def mock_password_hasher() -> mock.AsyncMock:
 
 @pytest.fixture
 def mock_rate_limiter() -> mock.AsyncMock:
-    """A rate limiter that allows every hit, unless the test says otherwise."""
+    """A rate limiter that allows every hit and reserves a slot starting now, unless the test says otherwise."""
     rate_limiter = mock.AsyncMock(spec=RateLimiterPort)
     rate_limiter.peek.return_value = None
     rate_limiter.hit.return_value = None
+    rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(0), reserved=True)
     return rate_limiter
 
 

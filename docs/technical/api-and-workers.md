@@ -751,8 +751,9 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
   budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
   its boundary.
 - **The port answers, the caller decides**: `hit` and `peek` (which consumes nothing) return the date a refused hit
-  will be allowed; `refund` gives back a hit taken before the outcome was known; `postpone` refuses every hit for a
-  delay a remote service asked for. The authentication refuses with a `429`, the Spotify calls wait until that date.
+  will be allowed; `reserve` takes the next slot even a later one, for a caller that waits; `refund` gives back a hit
+  taken before the outcome was known; `postpone` refuses every hit for a delay a remote service asked for. The
+  authentication refuses with a `429`, the Spotify calls wait for their slot.
 - **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
   time: two hits never read the same date.
 - **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email
@@ -821,11 +822,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    S["make_api_call<br/>(any process)"] --> H{"hit provider:spotify"}
-    H -- refused --> W{"Wait within<br/>HTTP_MAX_RETRY_WAIT?"}
-    W -- yes --> Z["sleep until the date"] --> H
-    W -- no --> X["ProviderRateLimitExceededError<br/>Spotify not called"]:::fail
-    H -- "taken, or Redis down" --> C["Call Spotify"]
+    S["make_api_call<br/>(any process)"] --> H{"reserve provider:spotify<br/>within HTTP_MAX_RETRY_WAIT"}
+    H -- "reserved" --> Z["sleep until the slot starts"] --> C["Call Spotify"]
+    H -- "Redis down" --> C
+    H -- "slot too late,<br/>nothing taken" --> X["ProviderRateLimitExceededError<br/>Spotify not called"]:::fail
     C -- 2xx --> OK["Answer"]:::ok
     C -- "429 + Retry-After" --> P["postpone: every process<br/>waits the Retry-After"] --> W2{"Within the max wait?"}
     W2 -- yes --> R["sleep, then retry"] --> H
@@ -837,9 +837,16 @@ flowchart TB
 
 - **Spotify limits the application**, its client ID, not each user: the key is
   `museflow:rate_limit:provider:spotify:<sha256 of the client ID>`, one budget for the API, the CLI and every worker.
-- **Paced before, told after**: a hit before each call spreads them out (`SPOTIFY_RATE_LIMIT`, 100 per 30 seconds); a
-  `429` remains the truth, its `Retry-After` handed to every process by `postpone`, even when the one that got it
-  gives up.
+- **Paced before, told after**: a reservation before each call spreads them out (`SPOTIFY_RATE_LIMIT`, 100 per 30
+  seconds); a `429` remains the truth, its `Retry-After` handed to every process by `postpone`, even when the one that
+  got it gives up.
+- **A slot reserved, not polled for** (#373): each call takes the next free slot in one Redis call and sleeps until it
+  starts, so the waiters are served in the order they asked and the longest wait is known before sleeping. Polling
+  with `hit` woke every waiter at the same date, one got the slot and the others asked again: about 4 Redis calls per
+  Spotify call at a concurrency of 16, and a wait no cap bounded, each sleep being short.
+- **Accepted risks of a reservation**: a slot whose call never comes (a task cancelled while it waits) is lost, never
+  given back: fewer calls than the budget allows, never more. A `429` moves no slot already handed out: those calls
+  meet it too, and their retry reserves after the pause.
 - **The rate is measured**: Spotify doesn't publish it; 100 searches in 2 seconds met no `429`, 250 in a row met a
   few, all retried after their `Retry-After`.
 - **After a pause, no burst**: `postpone` fills the queue to the brim, so the calls start again one interval apart.

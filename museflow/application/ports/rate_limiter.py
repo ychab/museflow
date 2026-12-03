@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.domain.value_objects.rate_limit import RateLimitSlot
 
 
 class RateLimiterPort(ABC):
@@ -31,6 +32,24 @@ class RateLimiterPort(ABC):
 
         Returns:
             None if it was allowed, otherwise the date from which it will be.
+
+        Raises:
+            RateLimiterUnavailableError: If the limiter cannot answer.
+        """
+
+    @abstractmethod
+    async def reserve(
+        self,
+        scope: RateLimitScope,
+        subject: str,
+        limit: RateLimit,
+        max_wait: timedelta,
+    ) -> RateLimitSlot:
+        """Takes the next free slot, now or later, for a caller that waits for it: the slots are served in the order
+        asked, one call each, instead of every waiter polling for the same one.
+
+        Returns:
+            The slot, taken unless it starts more than `max_wait` from now: then nothing is consumed.
 
         Raises:
             RateLimiterUnavailableError: If the limiter cannot answer.

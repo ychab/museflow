@@ -27,6 +27,7 @@ from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.domain.value_objects.rate_limit import RateLimitSlot
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.http import WaitRetryAfter
@@ -230,7 +231,9 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             if e.response.status_code == codes.TOO_MANY_REQUESTS:
                 if retry_after := e.response.headers.get("Retry-After"):
                     wait_seconds = int(retry_after) + 1
-                    # Told to every process, even when this one gives up: the others would only meet the same 429
+                    # Told to every process, even when this one gives up: the others would only meet the same 429.
+                    # Accepted risk: the slots already handed out still start before the new date; their calls meet
+                    # the 429 too, and their retry takes a slot after it.
                     await self._postpone_rate_limit(
                         timedelta(seconds=min(wait_seconds, self._MAX_SHARED_WAIT_SECONDS))
                     )
@@ -267,31 +270,42 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         return cast(dict[str, Any], response.json())
 
     async def _wait_for_rate_limit(self) -> None:
-        """Waits until the shared budget allows a call.
+        """Takes the next slot of the shared budget, then waits until it starts.
 
         Raises:
-            ProviderRateLimitExceededError: If the wait exceeds `max_retry_wait`.
+            ProviderRateLimitExceededError: If the slot starts after `max_retry_wait`.
         """
-        while (allowed_at := await self._hit_rate_limit()) is not None:
-            wait_seconds = (allowed_at - datetime.now(UTC)).total_seconds()
-            if wait_seconds > self.max_retry_wait:
-                logger.warning(
-                    f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max {self.max_retry_wait}s, aborting",
-                    extra={"wait_seconds": wait_seconds, "max_retry_wait": self.max_retry_wait},
-                )
-                raise ProviderRateLimitExceededError(
-                    f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max wait {self.max_retry_wait}"
-                )
+        slot = await self._reserve_rate_limit()
+        if slot is None:
+            return
 
-            logger.debug(f"Spotify shared rate limit reached, calling again in {wait_seconds:.1f} seconds")
+        wait_seconds = slot.wait.total_seconds()
+        if not slot.reserved:
+            logger.warning(
+                f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max {self.max_retry_wait}s, aborting",
+                extra={"wait_seconds": wait_seconds, "max_retry_wait": self.max_retry_wait},
+            )
+            raise ProviderRateLimitExceededError(
+                f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max wait {self.max_retry_wait}"
+            )
+
+        # Accepted risk: a slot whose call never comes (the task cancelled while it waits) is lost, not given back.
+        # The budget then serves fewer calls than it could, never more than Spotify allows.
+        if wait_seconds > 0:
+            logger.debug(f"Spotify shared rate limit reached, calling in {wait_seconds:.1f} seconds")
             await asyncio.sleep(wait_seconds)
 
-    async def _hit_rate_limit(self) -> datetime | None:
+    async def _reserve_rate_limit(self) -> RateLimitSlot | None:
         if datetime.now(UTC) < self._rate_limiter_skipped_until:
             return None
 
         try:
-            return await self._rate_limiter.hit(RateLimitScope.PROVIDER_SPOTIFY, self.client_id, self._rate_limit)
+            return await self._rate_limiter.reserve(
+                RateLimitScope.PROVIDER_SPOTIFY,
+                self.client_id,
+                self._rate_limit,
+                timedelta(seconds=self.max_retry_wait),
+            )
         except RateLimiterUnavailableError:
             self._rate_limiter_skipped_until = datetime.now(UTC) + self._RATE_LIMITER_RETRY_DELAY
             return None

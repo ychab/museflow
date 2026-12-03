@@ -18,3 +18,12 @@ class RateLimit:
     @property
     def interval(self) -> timedelta:
         return self.period / self.hits
+
+
+@dataclass(frozen=True, kw_only=True)
+class RateLimitSlot:
+    """A slot asked of a rate limit: how long until it starts, and whether it was taken."""
+
+    wait: timedelta
+    # False: the slot starts after the longest wait the caller accepts, so nothing was taken
+    reserved: bool
