@@ -7,6 +7,7 @@ from argon2 import PasswordHasher as Argon2Hasher
 from polyfactory import Use
 from polyfactory.decorators import post_generated
 
+from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 
@@ -39,3 +40,11 @@ class UserSessionModelFactory(BaseModelFactory[UserSessionModel]):
             kwargs["user_id"] = user.id
 
         return await super().create_async(**kwargs)
+
+
+class EmailTokenModelFactory(BaseModelFactory[EmailTokenModel]):
+    __model__ = EmailTokenModel
+
+    email = Use(BaseModelFactory.__faker__.email)
+
+    expires_at = Use(lambda: datetime.now(UTC) + timedelta(days=1))

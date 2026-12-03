@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 
+from museflow.domain.enums import EmailTokenPurpose
+
 
 @dataclass(frozen=True, kw_only=True)
 class User:
@@ -27,6 +29,24 @@ class UserSession:
     # Of the token it replaced: sent again, it reveals a copy. Older ones are only refused: a forged token never ends
     # a session
     previous_refresh_token_hash: str | None = None
+    expires_at: datetime
+
+    created_at: datetime
+    updated_at: datetime
+
+    def is_expired(self) -> bool:
+        return datetime.now(UTC) >= self.expires_at
+
+
+@dataclass(frozen=True, kw_only=True)
+class EmailToken:
+    """The link of an email, which proves that the owner of the address opened it: used once, then deleted."""
+
+    id: uuid.UUID
+    purpose: EmailTokenPurpose
+    email: str
+    # The hash, never the secret: a copy of the table opens no link
+    token_hash: str
     expires_at: datetime
 
     created_at: datetime

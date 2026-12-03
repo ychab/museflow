@@ -53,6 +53,13 @@ class AppSettings(BaseSettings):
     # A session nobody refreshes for this long ends; each refresh starts it again
     SESSION_EXPIRE_DAYS: int = Field(default=30, ge=1)
 
+    # The web client, whose pages the links of the emails open: no default, a wrong one would send dead links. HTTPS
+    # but on the machine itself: a link carries a secret that creates an account. Its page, which reads the secret
+    # from the fragment, should send `Referrer-Policy: no-referrer`.
+    WEB_BASE_URL: HttpUrl
+    # A link must outlive the wait for an email and a day away from the mailbox, not much more: it opens the account
+    EMAIL_TOKEN_EXPIRE_HOURS: int = Field(default=24, ge=1)
+
     # Encrypts the provider OAuth tokens at rest. To rotate it, move it to the fallbacks, set a new one, run
     # `provider reencrypt-tokens`, then drop the fallback: see docs/technical/token-encryption.md
     PROVIDER_TOKEN_ENCRYPTION_KEY: SecretStr = Field(..., min_length=32)
@@ -118,6 +125,8 @@ class AppSettings(BaseSettings):
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     RATE_LIMIT_REGISTER_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
+    # Each registration sends the address an email: whoever asks, from wherever, its owner gets a few an hour at most
+    RATE_LIMIT_REGISTER_EMAIL: RateLimit = RateLimit(hits=3, period=timedelta(hours=1))
     # Failures only: whoever holds a stolen access token gets a few guesses of the password, not a brute force
     RATE_LIMIT_ACCOUNT_CHANGE_USER: RateLimit = RateLimit(hits=5, period=timedelta(minutes=15))
 
@@ -176,6 +185,13 @@ class AppSettings(BaseSettings):
         "X-Response-Time",
     ]
     BACKEND_CORS_MAX_AGE: int = 600
+
+    @field_validator("WEB_BASE_URL")
+    @classmethod
+    def web_base_url_https(cls, value: HttpUrl) -> HttpUrl:
+        if value.scheme != "https" and value.host not in {"localhost", "127.0.0.1"}:
+            raise ValueError("MUSEFLOW_WEB_BASE_URL must use https, except on localhost")
+        return value
 
     @field_validator("CLI_DEFAULT_EMAIL", mode="before")
     @classmethod

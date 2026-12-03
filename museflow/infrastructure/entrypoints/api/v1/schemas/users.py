@@ -7,6 +7,8 @@ from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
 
+from museflow.application.inputs.user import Email
+from museflow.application.inputs.user import Password
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.outputs.security import UserSessionTokens
 
@@ -51,6 +53,16 @@ class UserWithToken(TokenResponse):
             refresh_token=tokens.refresh_token,
             expires_in=int(tokens.expires_in.total_seconds()),
         )
+
+
+class UserRegisterRequest(BaseModel):
+    email: Email
+
+
+class UserRegisterConfirmRequest(BaseModel):
+    # Longer than any secret the API sends: a bigger one is refused before it is hashed
+    token: str = Field(min_length=1, max_length=128, description="The secret of the link the email holds")
+    password: Password
 
 
 class TokenRefreshRequest(BaseModel):

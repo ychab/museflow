@@ -2,13 +2,17 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime
+from sqlalchemy import Enum
 from sqlalchemy import ForeignKey
 from sqlalchemy import String
+from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User as UserEntity
 from museflow.domain.entities.user import UserSession
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
@@ -55,6 +59,33 @@ class UserSessionModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             user_id=self.user_id,
             refresh_token_hash=self.refresh_token_hash,
             previous_refresh_token_hash=self.previous_refresh_token_hash,
+            expires_at=self.expires_at,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
+        )
+
+
+class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
+    __tablename__ = "museflow_email_token"
+
+    purpose: Mapped[EmailTokenPurpose] = mapped_column(Enum(EmailTokenPurpose), nullable=False)
+    # No user: a registration's address has no account yet
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    # The hash, never the secret: a copy of the table opens no link
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    # Indexed for the sweep, which deletes the expired ones of every address
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+    # One live link per address and purpose: a new one replaces it
+    __table_args__ = (UniqueConstraint("purpose", "email", name="uq_museflow_email_token_purpose_email"),)
+
+    def to_entity(self) -> EmailToken:
+        return EmailToken(
+            id=self.id,
+            purpose=self.purpose,
+            email=self.email,
+            token_hash=self.token_hash,
             expires_at=self.expires_at,
             created_at=self.created_at,
             updated_at=self.updated_at,

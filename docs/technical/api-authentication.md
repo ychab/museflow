@@ -12,7 +12,7 @@ whatever their `exp`. The Bearer token is also what ties an [OAuth flow](oauth-f
 
 ```mermaid
 flowchart TB
-    LOGIN["POST /users/login or /register<br/>email and password"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
+    LOGIN["POST /users/login<br/>or /register/confirm"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
     SESSION -->|issues| PAIR["access token: JWT {sub, sid}, 15 min<br/>refresh token: sid.secret"]
     PAIR -->|"Bearer, every request"| CHECK{"signature, exp,<br/>session still there?"}
     CHECK -->|yes| OK["200"]
@@ -32,9 +32,54 @@ flowchart TB
   <span><i class="fail"></i>Refused</span>
 </div>
 
+## Registration: the link proves the email (#391)
+
+```mermaid
+flowchart TB
+    R["POST /users/register<br/>{email}"] --> L{"hit register:ip<br/>and register:email"}
+    L --> A{"Has the email<br/>an account?"}
+    A -- no --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
+    A -- yes --> M2["email: a notice<br/>to its owner"]
+    M1 --> OK["202, the same answer"]
+    M2 --> OK
+    OK -. "the owner opens the link" .-> C["POST /users/register/confirm<br/>{token, password}"]
+    C --> D["delete the link (DELETE … RETURNING)"] --> U["create the account,<br/>open a session: 201"]
+```
+
+- **No account before the link is opened**, and the owner of the mailbox chooses the password then: nobody can create
+  an account on someone else's address with a password of theirs (a pre-account takeover).
+- **One email whatever the address**: a link if it is free, a notice to its owner if it is taken. The same work, the
+  same `202`, the same `503` when the send fails: a registration reveals no account. Accepted risk: the free branch
+  also writes the link, about a millisecond the time of an email send hides.
+- **A link is a random secret** of 256 bits, stored as its SHA-256 like a refresh token. It opens once (`DELETE …
+  RETURNING`, so of two clicks only one creates the account), for `MUSEFLOW_EMAIL_TOKEN_EXPIRE_HOURS`; a new
+  registration replaces it, and the sweep deletes it once expired, with the address of a registration never
+  confirmed.
+- **The secret travels in the link's fragment** (`/register/confirm#token=…`), which the browser sends to no server: in
+  the query, it would reach the web client's access logs and the `Referer` of what its page loads, while the link
+  stays valid until the password is chosen. The web client's page should send `Referrer-Policy: no-referrer` all the
+  same.
+- **The link is deleted before the password is hashed**: a wrong one costs one indexed query, never the slow hash, so
+  the confirmation needs no rate limit.
+- **The email is sent in the request**, after the commit, with no task nor retry: when it fails, the user asks again
+  and the new link replaces the one never sent.
+- **The emails are plain text**: there is no web client of our own nor a brand to dress an HTML email with, and the
+  audience is a few people, as Spotify caps a development app at a handful of accounts. A product open to the public
+  would send an HTML version along with the text.
+- **A deployment needs an SMTP relay** (a mailbox's, or a sending service's): with an address of its own domain, its
+  SPF, DKIM and DMARC records keep the emails out of spam. Development sends them to Mailpit (`make up-mailpit`).
+- **The CLI creates accounts straight away** (`users create`): the admin vouches for the address.
+
+| Failure | Answer |
+|---|---|
+| The address or the client sent too many registrations | `429` + `Retry-After` |
+| The email could not be sent | `503`: ask again |
+| The link is unknown, already used or expired | `400 “Invalid or expired link”`, one answer for all |
+| The address got an account since the link was sent (the CLI) | `409`, which only its owner sees |
+
 ## Login, then every request
 
-`POST /api/v1/users/register` ends like the login (steps 3 to 6): it opens a session straight away.
+`POST /api/v1/users/register/confirm` ends like the login (steps 3 to 6): it opens a session straight away.
 
 <div class="seq">
 <script type="application/json">

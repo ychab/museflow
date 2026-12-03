@@ -1,5 +1,4 @@
 import logging
-import os
 import uuid
 
 import httpx
@@ -25,13 +24,17 @@ class TestSmtpEmailSender:
         """An address of the test's own: the test processes share one Mailpit, and each finds its email by it."""
         return f"{uuid.uuid4()}@example.com"
 
-    async def test__nominal(self, email_sender: EmailSenderPort, recipient: str) -> None:
+    async def test__nominal(
+        self,
+        email_sender: EmailSenderPort,
+        recipient: str,
+        mailpit_client: httpx.AsyncClient,
+    ) -> None:
         await email_sender.send(recipient, "Confirm your email", "Open this link: https://app.example.com/confirm")
 
-        async with httpx.AsyncClient(base_url=os.environ["MAILPIT_API_URL"]) as client:
-            search_response = await client.get("/api/v1/search", params={"query": f'to:"{recipient}"'})
-            messages = search_response.json()["messages"]
-            message_response = await client.get(f"/api/v1/message/{messages[0]['ID']}")
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{recipient}"'})
+        messages = search_response.json()["messages"]
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
         message = message_response.json()
 
         assert len(messages) == 1

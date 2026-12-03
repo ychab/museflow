@@ -117,6 +117,29 @@ class RefreshTokenManagerPort(ABC):
         pass
 
 
+class EmailTokenManagerPort(ABC):
+    """Interface for the secrets of the links sent by email.
+
+    As for a refresh token, a secret is random and long: only its fast hash is stored.
+    """
+
+    @property
+    @abstractmethod
+    def lifetime(self) -> timedelta:
+        """How long a link stays valid once sent."""
+        pass
+
+    @abstractmethod
+    def generate(self) -> str:
+        """Generates a new random secret, safe in a URL."""
+        pass
+
+    @abstractmethod
+    def hash(self, secret: str) -> str:
+        """Hashes a secret: the same secret always gives the same hash, which the database compares."""
+        pass
+
+
 class TokenCipherPort(ABC):
     """Interface for encrypting secrets stored at rest (the provider OAuth tokens), and decrypting them back.
 

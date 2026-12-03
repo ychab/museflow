@@ -27,6 +27,24 @@ class TestAppSettings:
             AppSettings(_env_file=None)
 
     @pytest.mark.parametrize(
+        "value",
+        ["https://app.example.com", "http://localhost:3000", "http://127.0.0.1:3000"],
+        ids=["https", "http_localhost", "http_loopback"],
+    )
+    def test__web_base_url(self, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+        monkeypatch.setenv("MUSEFLOW_WEB_BASE_URL", value)
+
+        settings = AppSettings(_env_file=None)
+
+        assert str(settings.WEB_BASE_URL).rstrip("/") == value
+
+    def test__web_base_url__http(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MUSEFLOW_WEB_BASE_URL", "http://app.example.com")
+
+        with pytest.raises(ValidationError, match="must use https, except on localhost"):
+            AppSettings(_env_file=None)
+
+    @pytest.mark.parametrize(
         "name",
         [
             pytest.param("MUSEFLOW_JWT_SIGNING_KEY", id="jwt"),
