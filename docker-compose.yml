@@ -20,6 +20,15 @@ x-app-env: &app-env
   MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
   # INFO shows uvicorn's access logs (one line per request)
   MUSEFLOW_LOG_LEVEL_THIRD_PARTY: ${MUSEFLOW_LOG_LEVEL_THIRD_PARTY:-WARNING}
+  # The relay of .env in production, the stack's Mailpit otherwise (`make up-mailpit`). The host's processes keep the
+  # setting's default instead, Mailpit's published port: .envrc leaves SMTP_HOST unset for that.
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  # From .env or the shell, left unset otherwise (the setting's default)
+  SMTP_PORT:
+  SMTP_SECURITY:
+  SMTP_USERNAME:
+  SMTP_PASSWORD:
+  SMTP_FROM:
 
 x-app-build: &app-build
   context: .
@@ -259,6 +268,18 @@ services:
     volumes:
       - ./tests/assets/wiremock/openrouter:/home/wiremock
     command: ["--verbose", "--https-port", "8443", "--global-response-templating"]
+
+  mailpit:
+    # Catches the emails, for development and the integration tests: `make up` leaves it out, `make up-mailpit` names
+    # it. Its page lists them: http://127.0.0.1:8025
+    profiles: [test]
+    image: axllent/mailpit:v1.34.1
+    container_name: museflow-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks:
+      - museflow-network
 
 volumes:
   db_data:

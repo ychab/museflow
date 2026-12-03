@@ -13,6 +13,7 @@ from redis.asyncio import Redis
 
 from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
 from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
@@ -36,6 +37,7 @@ from museflow.infrastructure.adapters.archive.zip import ZipArchiveAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
+from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
@@ -51,6 +53,7 @@ from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
 from museflow.infrastructure.config.settings.redis import redis_settings
+from museflow.infrastructure.config.settings.smtp import smtp_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.resources.postgresql import create_engine_from_settings
 from museflow.infrastructure.resources.postgresql import create_session_factory
@@ -133,6 +136,19 @@ class Wiring:
 
     def build_rate_limiter(self) -> RateLimiterPort:
         return RedisRateLimiter(self._redis_client, key_prefix=f"{redis_settings.KEY_PREFIX}:rate_limit")
+
+    # --- Email ---
+
+    def build_email_sender(self) -> EmailSenderPort:
+        return SmtpEmailSender(
+            host=smtp_settings.HOST,
+            port=smtp_settings.PORT,
+            security=smtp_settings.SECURITY,
+            username=smtp_settings.USERNAME,
+            password=smtp_settings.PASSWORD,
+            sender=smtp_settings.FROM,
+            timeout=smtp_settings.TIMEOUT_SECONDS,
+        )
 
     # --- Files ---
 

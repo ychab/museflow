@@ -59,7 +59,7 @@ $(BUMP_TARGETS): bump-%:
 # Docker
 ########
 
-.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-test down restart reload reset
+.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-test down restart reload reset
 
 ps:  ## List containers
 	docker compose ps --all
@@ -82,7 +82,10 @@ up-redis:  ## Start the Redis container only
 up-wiremock:  ## Start wiremock containers only
 	docker compose up --detach --wait wiremock-spotify wiremock-openrouter
 
-up-test: up-db up-broker up-redis up-wiremock  ## Start the DB, RabbitMQ, Redis and Wiremock containers
+up-mailpit:  ## Start the Mailpit container only, which catches the emails: http://127.0.0.1:8025
+	docker compose up --detach --wait mailpit
+
+up-test: up-db up-broker up-redis up-wiremock up-mailpit  ## Start the DB, RabbitMQ, Redis, Wiremock and Mailpit containers
 
 down: ## Stop containers
 	docker compose --profile "*" down --remove-orphans

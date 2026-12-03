@@ -55,6 +55,13 @@ class RateLimiterUnavailableError(Exception):
 class TokenDecryptionError(Exception): ...
 
 
+# --- Email exceptions ---
+
+
+class EmailSendError(Exception):
+    """The email server did not take the email: the user asks for it again."""
+
+
 # --- Provider exceptions ---
 
 
