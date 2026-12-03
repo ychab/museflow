@@ -3,8 +3,8 @@ from dataclasses import dataclass
 import typer
 
 from museflow.application.use_cases.track_rate import RateTrackUseCase
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
@@ -41,7 +41,7 @@ async def rate_track(use_case: RateTrackUseCase, track: Track, allow_permanent_s
     choices = "s=skip, u=permanently skip" if allow_permanent_skip else "s=skip"
 
     while True:
-        raw = typer.prompt(f"  Rate ({DISCOVERY_TRACK_SCORE_MIN}-{DISCOVERY_TRACK_SCORE_MAX}, {choices})", default="s")
+        raw = typer.prompt(f"  Rate ({TRACK_SCORE_MIN}-{TRACK_SCORE_MAX}, {choices})", default="s")
         answer = raw.strip().lower()
         if answer == "s":
             return RateAnswer()
@@ -55,11 +55,11 @@ async def rate_track(use_case: RateTrackUseCase, track: Track, allow_permanent_s
             typer.secho("  Invalid input, try again.", fg=typer.colors.YELLOW)
             continue
 
-        if DISCOVERY_TRACK_SCORE_MIN <= score <= DISCOVERY_TRACK_SCORE_MAX:
+        if TRACK_SCORE_MIN <= score <= TRACK_SCORE_MAX:
             break
 
         typer.secho(
-            f"  Score must be between {DISCOVERY_TRACK_SCORE_MIN} and {DISCOVERY_TRACK_SCORE_MAX}, try again.",
+            f"  Score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}, try again.",
             fg=typer.colors.YELLOW,
         )
 

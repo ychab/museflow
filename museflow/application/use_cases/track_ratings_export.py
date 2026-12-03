@@ -2,7 +2,7 @@ import uuid
 from dataclasses import dataclass
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
 
 
@@ -17,7 +17,7 @@ async def export_ratings(
     uow: UnitOfWorkPort,
 ) -> ExportRatingsResult:
     async with uow:
-        rated = await uow.tracks.get_list(user_id=user_id, min_score=DISCOVERY_TRACK_SCORE_MIN)
+        rated = await uow.tracks.get_list(user_id=user_id, min_score=TRACK_SCORE_MIN)
         skipped = await uow.tracks.get_list(user_id=user_id, score_skipped_only=True)
 
     return ExportRatingsResult(rated=rated, skipped=skipped)

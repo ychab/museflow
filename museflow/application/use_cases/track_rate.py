@@ -2,8 +2,8 @@ import uuid
 
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
@@ -87,10 +87,8 @@ class RateTrackUseCase:
             await self._provider_library.play_track(track_provider_id)
 
     async def rate(self, track_id: uuid.UUID, score: int) -> None:
-        if not DISCOVERY_TRACK_SCORE_MIN <= score <= DISCOVERY_TRACK_SCORE_MAX:
-            raise RateScoreInvalidError(
-                f"Score must be between {DISCOVERY_TRACK_SCORE_MIN} and {DISCOVERY_TRACK_SCORE_MAX}, got {score}"
-            )
+        if not TRACK_SCORE_MIN <= score <= TRACK_SCORE_MAX:
+            raise RateScoreInvalidError(f"Score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}, got {score}")
         async with self._uow as uow:
             await uow.tracks.rate(user_id=self._user_id, track_id=track_id, score=score)
 

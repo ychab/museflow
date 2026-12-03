@@ -7,8 +7,8 @@ import typer
 from museflow.application.use_cases.stats_top_tags_get import TopTagsResult
 from museflow.application.use_cases.stats_top_tags_get import get_top_tags
 from museflow.application.use_cases.user_get import get_user
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTier
 from museflow.domain.enums import RankingSortBy
@@ -35,8 +35,8 @@ def stats_tags_command(
         typer.Option(
             "--score-min",
             help="Minimum score filter (0-10)",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = None,
     score_max: Annotated[
@@ -44,8 +44,8 @@ def stats_tags_command(
         typer.Option(
             "--score-max",
             help="Maximum score filter (0-10)",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = None,
     confidence: Annotated[
