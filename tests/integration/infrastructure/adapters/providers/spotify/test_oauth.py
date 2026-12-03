@@ -1,9 +1,11 @@
+import asyncio
 import logging
 import os
 import time
 from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack
 from datetime import timedelta
+from unittest import mock
 
 from pydantic import HttpUrl
 
@@ -103,3 +105,28 @@ class TestSpotifyOAuthAdapter:
             await second.make_api_call("GET", "/rate-limit/other")
 
         assert "Spotify shared rate limit wait 6s exceeds max 5s, aborting" in caplog.text
+
+    @pytest.mark.parametrize(
+        "spotify_oauths",
+        [{"rate_limit": RateLimit(hits=4, period=timedelta(milliseconds=400)), "max_retry_wait": 5}],
+        indirect=True,
+    )
+    async def test__make_api_call__rate_limit__one_reservation_per_call(
+        self,
+        spotify_oauths: tuple[SpotifyOAuthAdapter, SpotifyOAuthAdapter],
+        rate_limiter: RateLimiterPort,
+        spotify_wiremock: WireMockContext,
+    ) -> None:
+        first, second = spotify_oauths
+        spotify_wiremock.create_mapping(method="GET", url_path="/rate-limit/concurrent", status=200, json_body={})
+
+        started = time.monotonic()
+        with mock.patch.object(rate_limiter, "reserve", wraps=rate_limiter.reserve) as reserve:
+            await asyncio.gather(
+                *(oauth.make_api_call("GET", "/rate-limit/concurrent") for oauth in (first, second) for _ in range(8))
+            )
+
+        # 16 waiters across two processes: one limiter call each, none polling again for a slot taken by another
+        assert reserve.await_count == 16
+        # The burst of 4, then one slot every 100 ms: the last one starts 1.2 s after the first
+        assert time.monotonic() - started >= 1.19

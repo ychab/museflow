@@ -57,6 +57,43 @@ class TestRedisRateLimiter:
         assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
         assert await rate_limiter.peek(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is not None
 
+    async def test__reserve__slots_in_order(self, rate_limiter: RateLimiterPort) -> None:
+        limit = RateLimit(hits=2, period=timedelta(minutes=1))
+        max_wait = timedelta(minutes=1)
+
+        slots = [
+            await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, max_wait) for _ in range(4)
+        ]
+
+        assert all(slot.reserved for slot in slots)
+        # The burst of 2 starts at once, then one slot every interval (30 s), give or take the time the calls took
+        assert slots[0].wait == slots[1].wait == timedelta(0)
+        assert timedelta(seconds=29) <= slots[2].wait <= timedelta(seconds=30)
+        assert timedelta(seconds=59) <= slots[3].wait <= timedelta(seconds=60)
+
+    async def test__reserve__beyond_max_wait__takes_nothing(self, rate_limiter: RateLimiterPort) -> None:
+        limit = RateLimit(hits=1, period=timedelta(minutes=1))
+        await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(minutes=1))
+
+        refused = await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))
+        reserved = await rate_limiter.reserve(
+            RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(minutes=2)
+        )
+
+        assert not refused.reserved
+        # The refused slot was not taken: the next one gets the same, one interval after the first
+        assert reserved.reserved
+        assert timedelta(seconds=59) <= reserved.wait <= refused.wait <= timedelta(seconds=60)
+
+    async def test__reserve__after_postpone(self, rate_limiter: RateLimiterPort) -> None:
+        limit = RateLimit(hits=3, period=timedelta(minutes=1))
+
+        await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(minutes=10))
+        slot = await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(hours=1))
+
+        assert slot.reserved
+        assert timedelta(minutes=10) - timedelta(seconds=1) <= slot.wait <= timedelta(minutes=10)
+
     async def test__refund__gives_a_hit_back(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
         assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
@@ -194,3 +231,10 @@ class TestRedisRateLimiter:
 
         with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope provider:spotify"):
             await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))
+
+    async def test__reserve__redis_unavailable(self, unavailable_redis_client: Redis, redis_key_prefix: str) -> None:
+        rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
+        limit = RateLimit(hits=1, period=timedelta(minutes=1))
+
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope provider:spotify"):
+            await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))
