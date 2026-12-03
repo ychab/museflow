@@ -9,8 +9,8 @@ JOB_STALLED_ERROR: Final[str] = "JobStalledError"
 # Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
 HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 
-DISCOVERY_TRACK_SCORE_MIN: Final[int] = 0
-DISCOVERY_TRACK_SCORE_MAX: Final[int] = 10
+TRACK_SCORE_MIN: Final[int] = 0
+TRACK_SCORE_MAX: Final[int] = 10
 
 # An artist to explore: few tracks in the library, but well rated
 ARTIST_CANDIDATE_MAX_TRACKS: Final[int] = 5

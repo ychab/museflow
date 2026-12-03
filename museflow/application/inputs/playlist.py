@@ -10,9 +10,9 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_validator
 
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
@@ -57,8 +57,8 @@ class CreateHistoryPlaylistJobInput(BaseModel):
     name_suffix: str | None = Field(
         default=None, min_length=1, max_length=255, description="Ends the playlist name. Default: a timestamp"
     )
-    score_min: int | None = Field(default=None, ge=DISCOVERY_TRACK_SCORE_MIN, le=DISCOVERY_TRACK_SCORE_MAX)
-    score_max: int | None = Field(default=None, ge=DISCOVERY_TRACK_SCORE_MIN, le=DISCOVERY_TRACK_SCORE_MAX)
+    score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
+    score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     artist_name: str | None = Field(default=None, min_length=1, description="The primary artist of the tracks")
     genres: list[GenreTag] = Field(default_factory=list, description="Tracks of any of these genres")
     moods: list[MoodTag] = Field(default_factory=list, description="Tracks of any of these moods")

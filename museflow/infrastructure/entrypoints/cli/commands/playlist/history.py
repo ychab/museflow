@@ -13,8 +13,8 @@ from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.use_cases.playlist_history_create import CreateHistoryPlaylistResult
 from museflow.application.use_cases.playlist_history_create import create_history_playlist
 from museflow.application.use_cases.user_get import get_user
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
@@ -47,8 +47,8 @@ def playlist_history_command(
         typer.Option(
             "--score-min",
             help="Minimum track score (0-10)",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = None,
     score_max: Annotated[
@@ -56,8 +56,8 @@ def playlist_history_command(
         typer.Option(
             "--score-max",
             help="Maximum track score (0-10)",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = None,
     artist: Annotated[str | None, typer.Option("--artist", help="Filter by primary artist name")] = None,

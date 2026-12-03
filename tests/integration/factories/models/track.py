@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from polyfactory import Use
 
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track as TrackEntity
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.adapters.database.models import TrackModel
@@ -37,7 +37,7 @@ class TrackModelFactory(BaseModelFactory[TrackModel]):
     # The column knows no range, the entity does: a draw outside it fails on read
     score = Use(
         lambda: (
-            BaseModelFactory.__faker__.random_int(DISCOVERY_TRACK_SCORE_MIN, DISCOVERY_TRACK_SCORE_MAX)
+            BaseModelFactory.__faker__.random_int(TRACK_SCORE_MIN, TRACK_SCORE_MAX)
             if BaseModelFactory.__faker__.boolean()
             else None
         )

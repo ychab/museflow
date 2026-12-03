@@ -2,8 +2,8 @@ import uuid
 
 import pytest
 
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
@@ -66,9 +66,7 @@ class TestTrack:
                 artists=[],
             )
 
-    @pytest.mark.parametrize(
-        "score", [DISCOVERY_TRACK_SCORE_MIN - 1, DISCOVERY_TRACK_SCORE_MAX + 1], ids=["below", "above"]
-    )
+    @pytest.mark.parametrize("score", [TRACK_SCORE_MIN - 1, TRACK_SCORE_MAX + 1], ids=["below", "above"])
     def test__score__out_of_range(self, score: int) -> None:
         with pytest.raises(ValueError, match="Track.score must be between"):
             Track(

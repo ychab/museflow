@@ -7,8 +7,8 @@ from rich.table import Table
 
 from museflow.application.use_cases.stats_top_tracks_get import get_top_tracks
 from museflow.application.use_cases.user_get import get_user
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import TrackSortBy
 from museflow.domain.exceptions import UserNotFoundError
@@ -28,8 +28,8 @@ def stats_tracks_command(
         typer.Option(
             "--score-min",
             help="Minimum score filter (0-10)",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = None,
     score_max: Annotated[
@@ -37,8 +37,8 @@ def stats_tracks_command(
         typer.Option(
             "--score-max",
             help="Maximum score filter (0-10)",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = None,
     sort: Annotated[TrackSortBy, typer.Option("--sort", help="Ranking strategy")] = TrackSortBy.SCORE,

@@ -10,8 +10,8 @@ from museflow.application.use_cases.stats_artist_candidates_get import get_artis
 from museflow.application.use_cases.user_get import get_user
 from museflow.domain.const import ARTIST_CANDIDATE_MAX_TRACKS
 from museflow.domain.const import ARTIST_CANDIDATE_MIN_AVG
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import SourceFilter
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.stats import app
@@ -33,8 +33,8 @@ def stats_candidates_command(
         typer.Option(
             "--min-avg",
             help="Minimum average score for an artist to be a candidate",
-            min=DISCOVERY_TRACK_SCORE_MIN,
-            max=DISCOVERY_TRACK_SCORE_MAX,
+            min=TRACK_SCORE_MIN,
+            max=TRACK_SCORE_MAX,
         ),
     ] = ARTIST_CANDIDATE_MIN_AVG,
     limit: Annotated[int, typer.Option(help="Max rows in the table", min=1)] = 20,

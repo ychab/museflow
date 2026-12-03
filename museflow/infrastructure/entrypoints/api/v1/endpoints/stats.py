@@ -14,8 +14,8 @@ from museflow.application.use_cases.stats_top_tags_get import get_top_tags
 from museflow.application.use_cases.stats_top_tracks_get import get_top_tracks
 from museflow.domain.const import ARTIST_CANDIDATE_MAX_TRACKS
 from museflow.domain.const import ARTIST_CANDIDATE_MIN_AVG
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTier
 from museflow.domain.enums import RankingSortBy
@@ -45,11 +45,11 @@ router = APIRouter()
 def get_score_range(
     score_min: Annotated[
         int | None,
-        Query(ge=DISCOVERY_TRACK_SCORE_MIN, le=DISCOVERY_TRACK_SCORE_MAX, description="The lowest rating counted"),
+        Query(ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX, description="The lowest rating counted"),
     ] = None,
     score_max: Annotated[
         int | None,
-        Query(ge=DISCOVERY_TRACK_SCORE_MIN, le=DISCOVERY_TRACK_SCORE_MAX, description="The highest rating counted"),
+        Query(ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX, description="The highest rating counted"),
     ] = None,
 ) -> ScoreRange:
     # Not an empty ranking: a client swapping the bounds would take it for a library without such ratings
@@ -181,8 +181,8 @@ async def view_artist_candidates(
     min_avg: Annotated[
         float,
         Query(
-            ge=DISCOVERY_TRACK_SCORE_MIN,
-            le=DISCOVERY_TRACK_SCORE_MAX,
+            ge=TRACK_SCORE_MIN,
+            le=TRACK_SCORE_MAX,
             description="The lowest average rating an artist may have to be a candidate",
         ),
     ] = ARTIST_CANDIDATE_MIN_AVG,
