@@ -26,7 +26,9 @@ class TasteProfileModelFactory(BaseModelFactory[TasteProfileModel]):
     profile = Use(TasteProfileDataFactory.build)
     rated_only = False
     status = TasteProfileStatus.FINISHED
-    # Random dicts are no periods a resume could read back
+    # No checkpoint: random values are no state a resume could read back, and its fields go together
+    checkpoint_profile = None
+    checkpoint_batch_index = None
     checkpoint_periods = None
 
     @classmethod

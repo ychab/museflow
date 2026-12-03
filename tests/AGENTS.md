@@ -101,6 +101,13 @@ with no branch of its own gets no unit `TestXLogic`: the integration one covers 
   input factories.
 - Don't override what polyfactory generates (UUIDs, fields with defaults); set only realistic values (names, emails)
   or values the test depends on.
+- Polyfactory applies only the constraints of the class it builds: a Pydantic `Field` (`ge`, `max_length`), a column's
+  type, length and nullability. It reads no `__post_init__`, no `CHECK`, nothing of another layer: a nullable column
+  without a default gets `None` or any value of its type.
+- A rule lives in its layer first (the entity's `__post_init__`, the input or DTO `Field`), never in a factory to make
+  up for its absence. A factory sets a field its class can't constrain: a rule of another layer (a model's `score`,
+  ranged by the entity), fields that go together (a checkpoint), or `None` when that is the realistic value; a comment
+  says which rule. A test sets every value it asserts, never trusting a draw (#111).
 - Never bound a field to fit its column: `SQLAlchemyFactory` already reads the column limits (`String` length,
   `Numeric` precision). A `DataclassFactory` knows no column: bound only a field whose generated value breaks a save
   (an unbounded `Decimal`), with a comment saying why.
