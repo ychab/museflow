@@ -17,6 +17,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import BlacklistItemNotFoundError
+from museflow.domain.exceptions import EmailSendError
+from museflow.domain.exceptions import EmailTokenInvalidError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
 from museflow.domain.exceptions import LLMBudgetExceededError
@@ -141,10 +143,12 @@ class ProblemDetailsHandler:
 
 # The exceptions the routes let through: the domain's, and those of the infrastructure a route calls
 PROBLEMS: Final[dict[type[Exception], Problem]] = {
-    # Accepted risk (#102): this answer reveals that the email has an account. A neutral one needs a full user workflow
-    # with email verification, planned in #289 before the app is open to strangers.
+    # Raised by the confirmation of a registration only, to the owner of the address: it reveals nothing
     UserAlreadyExistsError: Problem(status=status.HTTP_409_CONFLICT, detail="Email already registered"),
+    # Accepted risk (#102): this answer reveals that the email has an account, until the change of an email is
+    # confirmed by a link too (#393)
     UserEmailAlreadyExistsError: Problem(status=status.HTTP_409_CONFLICT, detail="Email already registered"),
+    EmailTokenInvalidError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired link"),
     UserInvalidCredentialsError: Problem(
         status=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid credentials",
@@ -163,6 +167,11 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     TooManyAttemptsError: Problem(
         status=status.HTTP_429_TOO_MANY_REQUESTS,
         detail="Too many attempts: try again after the date in Retry-After",
+    ),
+    # Nothing to retry on its own: the user asks again, a new link replacing the one not sent
+    EmailSendError: Problem(
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="The email could not be sent: try again later",
     ),
     # The authentication fails closed: unlimited attempts while Redis is down would open it to guessing
     RateLimiterUnavailableError: Problem(

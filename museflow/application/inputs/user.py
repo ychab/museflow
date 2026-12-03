@@ -11,6 +11,7 @@ from museflow.domain.utils.text import normalize_email
 
 # Stored as normalized: the unique index and the lookups then ignore the case
 Email = Annotated[EmailStr, AfterValidator(normalize_email)]
+Password = Annotated[str, Field(min_length=8, max_length=100)]
 
 
 class UserCreateInput(BaseInput):
@@ -20,7 +21,7 @@ class UserCreateInput(BaseInput):
     """
 
     email: Email
-    password: Annotated[str, Field(min_length=8, max_length=100)]
+    password: Password
 
 
 class UserUpdateInput(BaseInput):

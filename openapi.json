@@ -11,12 +11,55 @@
           "users"
         ],
         "summary": "User Register",
+        "description": "Sends the address a link that creates its account. The same answer whether the address has an account or not:\nits owner gets a notice instead.",
         "operationId": "user_register_api_v1_users_register_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserCreateInput"
+                "$ref": "#/components/schemas/UserRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/register/confirm": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Register Confirm",
+        "description": "Creates the account of the link's address, with the password its owner chooses, and logs them in.",
+        "operationId": "user_register_confirm_api_v1_users_register_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRegisterConfirmRequest"
               }
             }
           },
@@ -5851,28 +5894,6 @@
         ],
         "title": "TrackSortBy"
       },
-      "UserCreateInput": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 8,
-            "title": "Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "password"
-        ],
-        "title": "UserCreateInput",
-        "description": "Schema for creating a new user.\n\nRequires an email address and a password, with password length constraints."
-      },
       "UserDeleteRequest": {
         "properties": {
           "current_password": {
@@ -5887,6 +5908,43 @@
           "current_password"
         ],
         "title": "UserDeleteRequest"
+      },
+      "UserRegisterConfirmRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "description": "The secret of the link the email holds"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "UserRegisterConfirmRequest"
+      },
+      "UserRegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "UserRegisterRequest"
       },
       "UserResponse": {
         "properties": {

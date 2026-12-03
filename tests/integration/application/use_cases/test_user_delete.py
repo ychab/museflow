@@ -24,6 +24,7 @@ from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
 
@@ -55,6 +56,9 @@ class TestDeleteUserUseCase:
             await LLMBudgetModelFactory.create_async(user_id=user_id)
             await JobModelFactory.create_async(user_id=user_id)
             await UserSessionModelFactory.create_async(user_id=user_id)
+
+        # No owner: a registration's link belongs to an address with no account yet, which a deletion leaves alone
+        await EmailTokenModelFactory.create_async()
 
         return other_user_db
 

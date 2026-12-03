@@ -27,6 +27,10 @@ class UserPasswordInvalidError(Exception):
 class UserSessionInvalidError(Exception): ...
 
 
+class EmailTokenInvalidError(Exception):
+    """The link of an email is unknown, already used or expired: one answer for all, which tells nothing."""
+
+
 # --- Rate limit exceptions ---
 
 

@@ -14,6 +14,7 @@ from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.taste_build import TasteProfileBuildRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
+from museflow.application.ports.repositories.users import EmailTokenRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 
@@ -28,6 +29,7 @@ class UnitOfWorkPort(ABC):
 
     users: UserRepository
     user_sessions: UserSessionRepository
+    email_tokens: EmailTokenRepository
     auth_states: OAuthProviderStateRepository
     auth_tokens: OAuthProviderTokenRepository
     tracks: TrackRepository

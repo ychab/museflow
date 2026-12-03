@@ -21,9 +21,11 @@ import jwt
 
 from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -76,6 +78,14 @@ def get_refresh_token_manager(wiring: Annotated[Wiring, Depends(get_wiring)]) ->
     return wiring.build_refresh_token_manager()
 
 
+def get_email_token_manager(wiring: Annotated[Wiring, Depends(get_wiring)]) -> EmailTokenManagerPort:
+    return wiring.build_email_token_manager()
+
+
+def get_user_notifier(wiring: Annotated[Wiring, Depends(get_wiring)]) -> UserNotifierPort:
+    return wiring.build_user_notifier()
+
+
 def get_state_token_generator(wiring: Annotated[Wiring, Depends(get_wiring)]) -> StateTokenGeneratorPort:
     return wiring.build_state_token_generator()
 
@@ -119,6 +129,7 @@ def get_auth_rate_limits() -> RateLimits:
         RateLimitScope.LOGIN_EMAIL: app_settings.RATE_LIMIT_LOGIN_EMAIL,
         RateLimitScope.LOGIN_IP: app_settings.RATE_LIMIT_LOGIN_IP,
         RateLimitScope.REGISTER_IP: app_settings.RATE_LIMIT_REGISTER_IP,
+        RateLimitScope.REGISTER_EMAIL: app_settings.RATE_LIMIT_REGISTER_EMAIL,
         RateLimitScope.ACCOUNT_CHANGE_USER: app_settings.RATE_LIMIT_ACCOUNT_CHANGE_USER,
     }
 
@@ -149,9 +160,10 @@ async def check_registration_rate_limit(
     limits: Annotated[RateLimits, Depends(get_auth_rate_limits)],
     rate_limiter: Annotated[RateLimiterPort, Depends(get_rate_limiter)],
 ) -> None:
-    """Counts every registration of the address, refused ones included: a `409` tells whether an email has an account.
+    """Counts every registration from the address, refused ones included: each one sends an email.
 
-    A guard of the route rather than a step of `create_user`: the CLI creates users too, with no address to count.
+    A guard of the route rather than a step of `register_user`: the client's address is the request's, which the
+    application never sees. The limit per email, which the application sees, is its own.
 
     Raises:
         TooManyAttemptsError: If the address registered too often lately.
@@ -259,6 +271,8 @@ UnitOfWorkDep = Annotated[UnitOfWorkPort, Depends(get_unit_of_work)]
 PasswordHasherDep = Annotated[PasswordHasherPort, Depends(get_password_hasher)]
 AccessTokenManagerDep = Annotated[AccessTokenManagerPort, Depends(get_access_token_manager)]
 RefreshTokenManagerDep = Annotated[RefreshTokenManagerPort, Depends(get_refresh_token_manager)]
+EmailTokenManagerDep = Annotated[EmailTokenManagerPort, Depends(get_email_token_manager)]
+UserNotifierDep = Annotated[UserNotifierPort, Depends(get_user_notifier)]
 ProviderOAuthDep = Annotated[ProviderOAuthPort, Depends(get_provider_oauth)]
 FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]

@@ -9,6 +9,7 @@ import pytest
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
@@ -24,9 +25,11 @@ from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.taste_build import TasteProfileBuildRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
+from museflow.application.ports.repositories.users import EmailTokenRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -85,6 +88,16 @@ def mock_refresh_token_manager() -> mock.Mock:
 
 
 @pytest.fixture
+def mock_email_token_manager() -> mock.Mock:
+    return mock.Mock(spec=EmailTokenManagerPort, lifetime=timedelta(hours=24))
+
+
+@pytest.fixture
+def mock_user_notifier() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=UserNotifierPort)
+
+
+@pytest.fixture
 def mock_state_token_generator() -> mock.Mock:
     return mock.Mock(spec=StateTokenGeneratorPort)
 
@@ -100,6 +113,11 @@ def mock_user_repository() -> mock.AsyncMock:
 @pytest.fixture
 def mock_user_session_repository() -> mock.AsyncMock:
     return mock.AsyncMock(spec=UserSessionRepository)
+
+
+@pytest.fixture
+def mock_email_token_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=EmailTokenRepository)
 
 
 @pytest.fixture
@@ -161,6 +179,7 @@ def mock_job_repository() -> mock.AsyncMock:
 def mock_uow(
     mock_user_repository: mock.AsyncMock,
     mock_user_session_repository: mock.AsyncMock,
+    mock_email_token_repository: mock.AsyncMock,
     mock_auth_state_repository: mock.AsyncMock,
     mock_auth_token_repository: mock.AsyncMock,
     mock_track_repository: mock.AsyncMock,
@@ -195,6 +214,7 @@ def mock_uow(
 
     uow.users = mock_user_repository
     uow.user_sessions = mock_user_session_repository
+    uow.email_tokens = mock_email_token_repository
     uow.auth_states = mock_auth_state_repository
     uow.auth_tokens = mock_auth_token_repository
     uow.tracks = mock_track_repository

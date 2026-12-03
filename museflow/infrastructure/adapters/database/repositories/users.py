@@ -8,17 +8,22 @@ from pydantic import EmailStr
 from sqlalchemy import delete
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.application.ports.repositories.users import EmailTokenRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
+from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
+from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 
@@ -166,3 +171,37 @@ class UserSessionSQLRepository(UserSessionRepository):
         )
 
         await self.session.execute(stmt)
+
+
+class EmailTokenSQLRepository(EmailTokenRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def upsert(self, purpose: EmailTokenPurpose, email: str, token_hash: str, expires_at: datetime) -> None:
+        stmt = (
+            pg_insert(EmailTokenModel)
+            .values(id=uuid.uuid4(), purpose=purpose, email=email, token_hash=token_hash, expires_at=expires_at)
+            .on_conflict_do_update(
+                index_elements=["purpose", "email"],
+                set_={"token_hash": token_hash, "expires_at": expires_at, "updated_at": datetime.now(UTC)},
+            )
+        )
+
+        await self.session.execute(stmt)
+
+    async def consume(self, purpose: EmailTokenPurpose, token_hash: str) -> EmailToken | None:
+        stmt = (
+            delete(EmailTokenModel)
+            .where(EmailTokenModel.purpose == purpose, EmailTokenModel.token_hash == token_hash)
+            .returning(EmailTokenModel)
+        )
+        result = await self.session.execute(stmt)
+        email_token_db = result.scalar_one_or_none()
+
+        return email_token_db.to_entity() if email_token_db else None
+
+    async def purge_expired(self) -> int:
+        stmt = delete(EmailTokenModel).where(EmailTokenModel.expires_at <= datetime.now(UTC))
+        result = await self.session.execute(stmt)
+
+        return int(result.rowcount)  # type: ignore[attr-defined]

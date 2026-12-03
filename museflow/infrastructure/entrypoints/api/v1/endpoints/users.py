@@ -5,11 +5,11 @@ from fastapi import Depends
 from fastapi import status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from museflow.application.inputs.user import UserCreateInput
 from museflow.application.use_cases.user_authenticate import authenticate_user
-from museflow.application.use_cases.user_create import create_user
 from museflow.application.use_cases.user_delete import delete_user
 from museflow.application.use_cases.user_password_verify import verify_user_password
+from museflow.application.use_cases.user_register import register_user
+from museflow.application.use_cases.user_registration_confirm import confirm_user_registration
 from museflow.application.use_cases.user_session_create import create_user_session
 from museflow.application.use_cases.user_session_delete import delete_user_session
 from museflow.application.use_cases.user_session_refresh import refresh_user_session
@@ -19,17 +19,22 @@ from museflow.infrastructure.entrypoints.api.dependencies import AccessTokenMana
 from museflow.infrastructure.entrypoints.api.dependencies import AuthRateLimitsDep
 from museflow.infrastructure.entrypoints.api.dependencies import ClientIpDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import EmailTokenManagerDep
 from museflow.infrastructure.entrypoints.api.dependencies import PasswordHasherDep
 from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
 from museflow.infrastructure.entrypoints.api.dependencies import RefreshTokenManagerDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
 from museflow.infrastructure.entrypoints.api.dependencies import check_registration_rate_limit
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
+from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterConfirmRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
@@ -40,20 +45,54 @@ router = APIRouter()
 @router.post(
     "/register",
     name="user_register",
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(check_registration_rate_limit), Depends(forbid_caching)],
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(check_registration_rate_limit)],
 )
 async def register(
-    user_in: UserCreateInput,
+    register_in: UserRegisterRequest,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+    email_token_manager: EmailTokenManagerDep,
+) -> SuccessResponse:
+    """Sends the address a link that creates its account. The same answer whether the address has an account or not:
+    its owner gets a notice instead."""
+    await register_user(
+        email=register_in.email,
+        limits=limits,
+        uow=uow,
+        rate_limiter=rate_limiter,
+        notifier=notifier,
+        email_token_manager=email_token_manager,
+    )
+
+    return SuccessResponse(message="Check your mailbox to go on")
+
+
+# Accepted risk: no rate limit. A secret of 256 random bits can't be guessed, and a wrong one costs an indexed query:
+# the password is hashed only for a valid link
+@router.post(
+    "/register/confirm",
+    name="user_register_confirm",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(forbid_caching)],
+)
+async def register_confirm(
+    confirm_in: UserRegisterConfirmRequest,
     uow: UnitOfWorkDep,
     password_hasher: PasswordHasherDep,
+    email_token_manager: EmailTokenManagerDep,
     access_token_manager: AccessTokenManagerDep,
     refresh_token_manager: RefreshTokenManagerDep,
 ) -> UserWithToken:
-    user = await create_user(
-        user_in=user_in,
+    """Creates the account of the link's address, with the password its owner chooses, and logs them in."""
+    user = await confirm_user_registration(
+        token=confirm_in.token,
+        password=confirm_in.password,
         uow=uow,
         password_hasher=password_hasher,
+        email_token_manager=email_token_manager,
     )
     tokens = await create_user_session(
         user=user,

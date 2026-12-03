@@ -15,12 +15,14 @@ from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -37,6 +39,7 @@ from museflow.infrastructure.adapters.archive.zip import ZipArchiveAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
+from museflow.infrastructure.adapters.email.notifier import EmailUserNotifier
 from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
@@ -47,6 +50,7 @@ from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
+from museflow.infrastructure.adapters.security import Sha256EmailTokenManager
 from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
@@ -125,6 +129,9 @@ class Wiring:
     def build_refresh_token_manager(self) -> RefreshTokenManagerPort:
         return Sha256RefreshTokenManager()
 
+    def build_email_token_manager(self) -> EmailTokenManagerPort:
+        return Sha256EmailTokenManager()
+
     def build_state_token_generator(self) -> StateTokenGeneratorPort:
         return SystemStateTokenGenerator()
 
@@ -149,6 +156,9 @@ class Wiring:
             sender=smtp_settings.FROM,
             timeout=smtp_settings.TIMEOUT_SECONDS,
         )
+
+    def build_user_notifier(self) -> UserNotifierPort:
+        return EmailUserNotifier(self.build_email_sender(), web_base_url=app_settings.WEB_BASE_URL)
 
     # --- Files ---
 

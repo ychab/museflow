@@ -5,6 +5,7 @@ from typing import Final
 from museflow.application.use_cases.job_purge import purge_jobs
 from museflow.application.use_cases.job_stalled_fail import fail_stalled_jobs
 from museflow.application.use_cases.track_history_upload_purge import purge_history_uploads
+from museflow.application.use_cases.user_email_token_purge import purge_email_tokens
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
@@ -24,7 +25,8 @@ def job_sweep_task() -> None:
 
 
 async def job_sweep_work() -> None:
-    """Fails the stalled jobs, then deletes the old ended ones and the uploads no job will import.
+    """Fails the stalled jobs, then deletes the old ended ones and the uploads no job will import, and the expired
+    links of the emails: the one place that cleans up on a schedule.
 
     Run by Celery beat, every `WORKER_SWEEP_INTERVAL`: a round that fails is the next one's to do.
     """
@@ -34,8 +36,15 @@ async def job_sweep_work() -> None:
     failed = await fail_stalled_jobs(app_settings.WORKER_JOB_STALLED_AFTER, uow=uow)
     deleted_count = await purge_jobs(app_settings.WORKER_JOB_RETENTION, uow=uow)
     files_count = await purge_history_uploads(_UPLOAD_ORPHAN_AFTER, uow=uow, file_storage=wiring.build_file_storage())
+    email_tokens_count = await purge_email_tokens(uow=uow)
 
     logger.info(
-        f"Jobs swept: {len(failed)} stalled failed, {deleted_count} old deleted, {files_count} orphan file(s) deleted",
-        extra={"failed_count": len(failed), "deleted_count": deleted_count, "files_count": files_count},
+        f"Swept: {len(failed)} stalled job(s) failed, {deleted_count} old deleted, {files_count} orphan file(s) "
+        f"deleted, {email_tokens_count} expired email link(s) deleted",
+        extra={
+            "failed_count": len(failed),
+            "deleted_count": deleted_count,
+            "files_count": files_count,
+            "email_tokens_count": email_tokens_count,
+        },
     )

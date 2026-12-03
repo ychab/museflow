@@ -103,12 +103,18 @@ class LLMBudgetPeriod(StrEnum):
     WEEK = "week"  # the ISO week, from Monday 00:00
 
 
+class EmailTokenPurpose(StrEnum):
+    # What the link of an email proves, once its owner opens it
+    REGISTRATION = "registration"  # the address of an account to create is the registrant's
+
+
 class RateLimitScope(StrEnum):
     # What a shared rate limit counts, per subject; the value is part of the Redis key
     LOGIN_EMAIL_IP = "login:email_ip"  # failed logins of one email from one address: the strict limit
     LOGIN_EMAIL = "login:email"  # failed logins of one email from any address: a loose limit, against a botnet
     LOGIN_IP = "login:ip"  # failed logins from one address, whatever the email
     REGISTER_IP = "register:ip"  # registrations from one client address, refused ones included
+    REGISTER_EMAIL = "register:email"  # registrations of one email, from any address: each one sends it an email
     ACCOUNT_CHANGE_USER = (
         "account_change:user"  # wrong current passwords of one user, to change or delete their account
     )

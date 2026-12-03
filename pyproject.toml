@@ -315,6 +315,8 @@ env = [
     'TTY_COMPATIBLE=0',
     # The CLI's redirect URI the tests expect, whatever a local .env says
     'MUSEFLOW_CLI_OAUTH_REDIRECT_PORT=65535',
+    # The web client the links of the emails open, whatever a local .env says
+    'MUSEFLOW_WEB_BASE_URL=https://app.example.com',
     # Database required settings (could be overriden)
     'D:DATABASE_HOST=127.0.0.1',
     'D:DATABASE_PORT=5432',

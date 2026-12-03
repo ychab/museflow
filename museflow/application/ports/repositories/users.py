@@ -7,8 +7,10 @@ from pydantic import EmailStr
 
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
+from museflow.domain.enums import EmailTokenPurpose
 
 
 class UserRepository(ABC):
@@ -176,5 +178,43 @@ class UserSessionRepository(ABC):
 
         Args:
             user_id: The user whose expired sessions to delete.
+        """
+        ...
+
+
+class EmailTokenRepository(ABC):
+    """A repository for the links sent by email: one live link per address and purpose."""
+
+    @abstractmethod
+    async def upsert(self, purpose: EmailTokenPurpose, email: str, token_hash: str, expires_at: datetime) -> None:
+        """Saves the link of an address, replacing its previous one for this purpose: the older link no longer opens.
+
+        Args:
+            purpose: What the link proves.
+            email: The address it was sent to.
+            token_hash: The hash of its secret.
+            expires_at: When it stops opening.
+        """
+        ...
+
+    @abstractmethod
+    async def consume(self, purpose: EmailTokenPurpose, token_hash: str) -> EmailToken | None:
+        """Deletes a link and returns it, expired or not: of two calls with the same link, only one gets it.
+
+        Args:
+            purpose: What the link must prove.
+            token_hash: The hash of the secret the client sent.
+
+        Returns:
+            The `EmailToken` if one matches, otherwise None.
+        """
+        ...
+
+    @abstractmethod
+    async def purge_expired(self) -> int:
+        """Deletes the expired links of every address.
+
+        Returns:
+            How many were deleted.
         """
         ...

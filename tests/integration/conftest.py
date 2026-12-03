@@ -51,6 +51,7 @@ from museflow.application.ports.repositories.track_play import TrackPlayReposito
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -381,6 +382,17 @@ def batch_queue(broker_connection: Connection) -> Queue:
     return queue
 
 
+# --- Mailpit ---
+
+
+@pytest.fixture
+async def mailpit_client() -> AsyncGenerator[httpx.AsyncClient]:
+    """A client of the API of Mailpit, where the tests' emails land: each test sends to addresses of its own, as the
+    test processes share it."""
+    async with httpx.AsyncClient(base_url=os.environ["MAILPIT_API_URL"]) as client:
+        yield client
+
+
 # --- Security impl ---
 
 
@@ -404,6 +416,11 @@ def access_token_manager() -> AccessTokenManagerPort:
 @pytest.fixture
 def refresh_token_manager() -> RefreshTokenManagerPort:
     return Sha256RefreshTokenManager()
+
+
+@pytest.fixture
+def email_token_manager(wiring: Wiring) -> EmailTokenManagerPort:
+    return wiring.build_email_token_manager()
 
 
 @pytest.fixture

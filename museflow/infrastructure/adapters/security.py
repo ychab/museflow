@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
@@ -125,23 +126,31 @@ class JwtAccessTokenManager(AccessTokenManagerPort):
         ]
 
 
-class Sha256RefreshTokenManager(RefreshTokenManagerPort):
-    """An implementation of `RefreshTokenManagerPort`: 32 random bytes from `secrets`, hashed with SHA-256.
+class Sha256SecretTokens:
+    """The secrets of the refresh tokens and of the email links: 32 random bytes from `secrets`, hashed with SHA-256.
 
     No salt nor slow hash, unlike a password: a secret of 256 random bits can't be guessed, from its hash or otherwise.
     """
 
     _SECRET_BYTES: Final[int] = 32
 
-    @property
-    def lifetime(self) -> timedelta:
-        return timedelta(days=app_settings.SESSION_EXPIRE_DAYS)
-
     def generate(self) -> str:
         return secrets.token_urlsafe(self._SECRET_BYTES)
 
     def hash(self, secret: str) -> str:
         return hashlib.sha256(secret.encode()).hexdigest()
+
+
+class Sha256RefreshTokenManager(Sha256SecretTokens, RefreshTokenManagerPort):
+    @property
+    def lifetime(self) -> timedelta:
+        return timedelta(days=app_settings.SESSION_EXPIRE_DAYS)
+
+
+class Sha256EmailTokenManager(Sha256SecretTokens, EmailTokenManagerPort):
+    @property
+    def lifetime(self) -> timedelta:
+        return timedelta(hours=app_settings.EMAIL_TOKEN_EXPIRE_HOURS)
 
 
 class AesSivTokenCipher(TokenCipherPort):

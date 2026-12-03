@@ -20,6 +20,8 @@ x-app-env: &app-env
   MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
   # INFO shows uvicorn's access logs (one line per request)
   MUSEFLOW_LOG_LEVEL_THIRD_PARTY: ${MUSEFLOW_LOG_LEVEL_THIRD_PARTY:-WARNING}
+  # No default: a wrong one would send dead links in the emails. Unset, the app refuses to start.
+  MUSEFLOW_WEB_BASE_URL:
   # The relay of .env in production, the stack's Mailpit otherwise (`make up-mailpit`). The host's processes keep the
   # setting's default instead, Mailpit's published port: .envrc leaves SMTP_HOST unset for that.
   SMTP_HOST: ${SMTP_HOST:-mailpit}
