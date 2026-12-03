@@ -69,7 +69,6 @@ def mock_password_hasher() -> mock.AsyncMock:
 def mock_rate_limiter() -> mock.AsyncMock:
     """A rate limiter that allows every hit and reserves a slot starting now, unless the test says otherwise."""
     rate_limiter = mock.AsyncMock(spec=RateLimiterPort)
-    rate_limiter.peek.return_value = None
     rate_limiter.hit.return_value = None
     rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(0), reserved=True)
     return rate_limiter

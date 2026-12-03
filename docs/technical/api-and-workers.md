@@ -750,10 +750,10 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
 - **GCRA, not a counter per window**: the whole state is one date, the wait before the next hit is exact, and the
   budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
   its boundary.
-- **The port answers, the caller decides**: `hit` and `peek` (which consumes nothing) return the date a refused hit
-  will be allowed; `reserve` takes the next slot even a later one, for a caller that waits; `refund` gives back a hit
-  taken before the outcome was known; `postpone` refuses every hit for a delay a remote service asked for. The
-  authentication refuses with a `429`, the Spotify calls wait for their slot.
+- **The port answers, the caller decides**: `hit` returns the date a refused hit will be allowed; `reserve` takes the
+  next slot even a later one, for a caller that waits; `refund` gives back a hit taken before the outcome was known;
+  `postpone` refuses every hit for a delay a remote service asked for. The authentication refuses with a `429`, the
+  Spotify calls wait for their slot.
 - **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
   time: two hits never read the same date.
 - **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email

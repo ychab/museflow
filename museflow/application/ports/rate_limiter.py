@@ -16,17 +16,6 @@ class RateLimiterPort(ABC):
     """
 
     @abstractmethod
-    async def peek(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
-        """Whether a hit would be allowed now, without consuming it.
-
-        Returns:
-            None if it would be, otherwise the date from which it will be.
-
-        Raises:
-            RateLimiterUnavailableError: If the limiter cannot answer.
-        """
-
-    @abstractmethod
     async def hit(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
         """Consumes a hit if it is allowed now; a refused hit consumes nothing.
 

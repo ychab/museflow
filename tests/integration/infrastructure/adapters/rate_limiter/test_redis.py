@@ -49,14 +49,6 @@ class TestRedisRateLimiter:
         await asyncio.sleep((allowed_at - datetime.now(UTC)).total_seconds() + 0.001)
         assert await rate_limiter.hit(RateLimitScope.REGISTER_IP, "203.0.113.7", limit) is None
 
-    async def test__peek__consumes_nothing(self, rate_limiter: RateLimiterPort) -> None:
-        limit = RateLimit(hits=1, period=timedelta(minutes=1))
-
-        assert await rate_limiter.peek(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
-        assert await rate_limiter.peek(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
-        assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is None
-        assert await rate_limiter.peek(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit) is not None
-
     async def test__reserve__slots_in_order(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=2, period=timedelta(minutes=1))
         max_wait = timedelta(minutes=1)
@@ -197,7 +189,7 @@ class TestRedisRateLimiter:
         before = datetime.now(UTC)
         await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(minutes=10))
         await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))
-        allowed_at = await rate_limiter.peek(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit)
+        allowed_at = await rate_limiter.hit(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit)
 
         assert allowed_at is not None
         assert allowed_at >= before + timedelta(minutes=10) - timedelta(seconds=1)

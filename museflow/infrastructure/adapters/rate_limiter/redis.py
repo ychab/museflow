@@ -42,11 +42,13 @@ class RedisRateLimiter(RateLimiterPort):
         self._postpone_script = client.register_script(_POSTPONE_SCRIPT)
         self._key_prefix = key_prefix
 
-    async def peek(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
-        return await self._take(scope, subject, limit, consume=False)
-
     async def hit(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
-        return await self._take(scope, subject, limit, consume=True)
+        args = [self._to_microseconds(limit.interval), self._to_microseconds(limit.period)]
+        allowed_at = await self._run(self._script, scope, subject, args)
+
+        if allowed_at < 0:
+            return None
+        return datetime.fromtimestamp(allowed_at / 1_000_000, tz=UTC)
 
     async def reserve(
         self,
@@ -74,14 +76,6 @@ class RedisRateLimiter(RateLimiterPort):
             self._to_microseconds(delay),
         ]
         await self._run(self._postpone_script, scope, subject, args)
-
-    async def _take(self, scope: RateLimitScope, subject: str, limit: RateLimit, consume: bool) -> datetime | None:
-        args = [self._to_microseconds(limit.interval), self._to_microseconds(limit.period), int(consume)]
-        allowed_at = await self._run(self._script, scope, subject, args)
-
-        if allowed_at < 0:
-            return None
-        return datetime.fromtimestamp(allowed_at / 1_000_000, tz=UTC)
 
     async def _run(self, script: AsyncScript, scope: RateLimitScope, subject: str, args: list[int]) -> Any:
         key = f"{self._key_prefix}:{scope}:{hashlib.sha256(subject.encode()).hexdigest()}"
