@@ -1,7 +1,7 @@
--- GCRA (generic cell rate algorithm): takes a hit, or only checks it (peek).
+-- GCRA (generic cell rate algorithm): takes a hit if it is allowed now.
 -- KEYS[1]: the key of the limit; it holds one date, in microseconds: when its queue of hits will be empty (the
 --          theoretical arrival time, TAT).
--- ARGV: interval, period (microseconds), consume ('1' takes the hit, '0' only checks it).
+-- ARGV: interval, period (microseconds).
 -- Returns -1 when the hit is allowed, otherwise the date from which it will be.
 
 -- Redis's own clock, shared by every process whatever their clocks say; Redis runs one script at a time, so two hits
@@ -21,9 +21,7 @@ if allowed_at > now then
     return allowed_at
 end
 
-if ARGV[3] == '1' then
-    -- '%.0f': Lua turns a number into a string with 14 significant digits, and a date in microseconds has 16.
-    -- The key expires once its queue is empty.
-    redis.call('SET', KEYS[1], string.format('%.0f', new_tat), 'PX', math.ceil((new_tat - now) / 1000))
-end
+-- '%.0f': Lua turns a number into a string with 14 significant digits, and a date in microseconds has 16.
+-- The key expires once its queue is empty.
+redis.call('SET', KEYS[1], string.format('%.0f', new_tat), 'PX', math.ceil((new_tat - now) / 1000))
 return -1
