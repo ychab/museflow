@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from polyfactory import Use
 
+from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
+from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track as TrackEntity
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.adapters.database.models import TrackModel
@@ -32,6 +34,14 @@ class TrackModelFactory(BaseModelFactory[TrackModel]):
     # Never empty: the Track entity recomputes an empty fingerprint in __post_init__, breaking lookups by fingerprint.
     fingerprint = Use(BaseModelFactory.__faker__.sha256)
 
+    # The column knows no range, the entity does: a draw outside it fails on read
+    score = Use(
+        lambda: (
+            BaseModelFactory.__faker__.random_int(DISCOVERY_TRACK_SCORE_MIN, DISCOVERY_TRACK_SCORE_MAX)
+            if BaseModelFactory.__faker__.boolean()
+            else None
+        )
+    )
     score_skipped = False
     genres = Use(lambda: cast(list[str], []))
     moods = Use(lambda: cast(list[str], []))
