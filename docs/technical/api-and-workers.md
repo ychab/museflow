@@ -772,11 +772,11 @@ flowchart TB
     V -- no --> L401["401<br/>the hits stay"]:::fail
     V -- yes --> G["refund the 3 hits"] --> L200["200 + token<br/>nothing counted"]:::ok
 
-    R["POST /users/register"] --> RH{"hit register:ip,<br/>then register:email"}
+    R["POST /users/register<br/>or /users/password/reset"] --> RH{"hit email:ip,<br/>then email:recipient"}
     RH -- refused --> R429["429 + Retry-After"]:::fail
     RH -- taken --> C["send the link or the notice<br/>202 either way"]
 
-    P["PATCH or DELETE /users/me<br/>current_password"] --> PH{"hit account_change:user"}
+    P["PUT /users/me/password,<br/>PATCH or DELETE /users/me<br/>current_password"] --> PH{"hit account_change:user"}
     PH -- refused --> P429["429 + Retry-After<br/>no password hashed"]:::fail
     PH -- taken --> PV{"Current password right?"}
     PV -- no --> P403["403<br/>the hit stays"]:::fail
@@ -791,8 +791,8 @@ flowchart TB
 | `museflow:rate_limit:login:email_ip:<sha256>` (the email and the address) | failed logins | 10 per 15 min | guessing one account's password from one address |
 | `museflow:rate_limit:login:email:<sha256>` | failed logins | 100 per hour | a botnet guessing one account's password from many addresses |
 | `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
-| `museflow:rate_limit:register:ip:<sha256>` | every registration | 5 per hour | one address sending emails to many others |
-| `museflow:rate_limit:register:email:<sha256>` | every registration | 3 per hour | flooding one mailbox from many addresses |
+| `museflow:rate_limit:email:ip:<sha256>` | every registration or reset | 5 per hour | one address sending emails to many others, bogus ones bouncing |
+| `museflow:rate_limit:email:recipient:<sha256>` | every registration or reset | 3 per hour | flooding one mailbox from many addresses, through any route |
 | `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over, or delete it |
 
 - **Take first, give back on success.** Each login attempt takes a hit in its three limits before the password is
@@ -806,9 +806,13 @@ flowchart TB
 - **The email counts lowercased**: otherwise each spelling of it would get its own budget.
 - **An IPv6 address counts by its /64**: a provider hands a whole /64 to each subscriber, who could take a new address
   for each attempt.
-- **The registration's limit per address is a guard of the route**, as the client's address is the request's; the
-  limit per email is counted in `register_user`. The account change checks the current password in `verify_user_password`, which only
-  the route calls: an admin changing a user from the CLI knows no password.
+- **The emails' limits are shared** by the routes that email a typed address: a mailbox gets a few emails an hour,
+  whichever route sends them. The limit per client address is a guard of the routes, as the address is the
+  request's; the limit per recipient is counted in the use case. The account change checks the current password in
+  `verify_user_password`, which only the route calls: an admin changing a user from the CLI knows no password.
+  Accepted risk: someone asking emails on purpose fills an address's budget, keeping its owner from registering or
+  resetting their password for an hour; a stricter limit per recipient and client address, as the login's, would
+  spare them.
 - **Fail closed**: Redis down answers `503` on these routes, as unlimited attempts would open them to guessing.
 - **The address comes from the proxy**: nginx sets `X-Forwarded-For` to the address it sees, replacing any the client
   sent, since uvicorn reads the leftmost one. Behind another load balancer, nginx needs its `real_ip` module to take

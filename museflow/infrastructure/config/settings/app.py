@@ -57,8 +57,11 @@ class AppSettings(BaseSettings):
     # but on the machine itself: a link carries a secret that creates an account. Its page, which reads the secret
     # from the fragment, should send `Referrer-Policy: no-referrer`.
     WEB_BASE_URL: HttpUrl
-    # A link must outlive the wait for an email and a day away from the mailbox, not much more: it opens the account
-    EMAIL_TOKEN_EXPIRE_HOURS: int = Field(default=24, ge=1)
+    # A registration link must outlive the wait for an email and a day away from the mailbox, not much more: it opens
+    # the account
+    REGISTRATION_LINK_EXPIRE_HOURS: int = Field(default=24, ge=1)
+    # Short: whoever asks a reset waits for its email, and the link hands the account over to whoever reads it
+    PASSWORD_RESET_LINK_EXPIRE_MINUTES: int = Field(default=60, ge=1)
 
     # Encrypts the provider OAuth tokens at rest. To rotate it, move it to the fallbacks, set a new one, run
     # `provider reencrypt-tokens`, then drop the fallback: see docs/technical/token-encryption.md
@@ -117,16 +120,20 @@ class AppSettings(BaseSettings):
     )
 
     # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or
-    # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the registration every attempt.
+    # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the routes sending an email every attempt.
     RATE_LIMIT_LOGIN_EMAIL_IP: RateLimit = RateLimit(hits=10, period=timedelta(minutes=15))
     # Loose, against a botnet. Accepted risk: someone failing on purpose from many addresses, 100 times an hour, keeps
     # the owner of the email locked out; a cookie per device that logged in before would spare them, not worth it yet.
     RATE_LIMIT_LOGIN_EMAIL: RateLimit = RateLimit(hits=100, period=timedelta(hours=1))
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
-    RATE_LIMIT_REGISTER_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
-    # Each registration sends the address an email: whoever asks, from wherever, its owner gets a few an hour at most
-    RATE_LIMIT_REGISTER_EMAIL: RateLimit = RateLimit(hits=3, period=timedelta(hours=1))
+    # Shared by the routes that email an address a stranger types (registration, password reset): each request sends
+    # one, to a real address or a bogus one, whose bounces weigh on the reputation of the sender
+    RATE_LIMIT_EMAIL_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
+    # Whoever asks, from wherever, through any of those routes, the owner of an address gets a few emails an hour at
+    # most. Accepted risk: someone asking on purpose keeps the owner from registering or resetting their password; a
+    # limit per recipient and client address, stricter, next to a looser one, as the login's, would spare them.
+    RATE_LIMIT_EMAIL_RECIPIENT: RateLimit = RateLimit(hits=3, period=timedelta(hours=1))
     # Failures only: whoever holds a stolen access token gets a few guesses of the password, not a brute force
     RATE_LIMIT_ACCOUNT_CHANGE_USER: RateLimit = RateLimit(hits=5, period=timedelta(minutes=15))
 

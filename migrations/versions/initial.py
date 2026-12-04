@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: ae50836e6389
+Revision ID: 21cd2958b2bf
 Revises:
-Create Date: 2026-12-04 10:03:57.909305
+Create Date: 2026-12-04 19:24:05.230331
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = 'ae50836e6389'
+revision: str = '21cd2958b2bf'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -33,7 +33,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_museflow_user_email'), 'museflow_user', ['email'], unique=True)
     op.create_table('museflow_user_email_token',
     sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('purpose', sa.Enum('REGISTRATION', name='emailtokenpurpose'), nullable=False),
+    sa.Column('purpose', sa.Enum('REGISTRATION', 'PASSWORD_RESET', name='emailtokenpurpose'), nullable=False),
     sa.Column('email', sa.String(length=255), nullable=False),
     sa.Column('token_hash', sa.String(length=64), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),

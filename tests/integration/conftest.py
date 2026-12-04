@@ -38,6 +38,7 @@ from museflow.application.inputs.auth import OAuthProviderUserTokenUpdateInput
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
@@ -391,6 +392,11 @@ async def mailpit_client() -> AsyncGenerator[httpx.AsyncClient]:
     test processes share it."""
     async with httpx.AsyncClient(base_url=os.environ["MAILPIT_API_URL"]) as client:
         yield client
+
+
+@pytest.fixture
+def user_notifier(wiring: Wiring) -> UserNotifierPort:
+    return wiring.build_user_notifier()
 
 
 # --- Security impl ---

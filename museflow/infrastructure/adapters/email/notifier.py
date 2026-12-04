@@ -38,3 +38,36 @@ class EmailUserNotifier(UserNotifierPort):
             "in with your password instead.\n\n"
             "If it was not you, ignore this email: your account has not changed.\n",
         )
+
+    async def send_password_reset_link(self, recipient: str, token: str) -> None:
+        # In the fragment, as the registration link: it hands the account over until it is used or expires
+        link = f"{self._web_base_url}/password/reset/confirm#token={token}"
+        await self._email_sender.send(
+            recipient,
+            "Reset your MuseFlow password",
+            "Hello,\n\n"
+            "Open this link to choose a new password for your MuseFlow account:\n\n"
+            f"{link}\n\n"
+            "The link works only once, and expires within the hour. If you did not ask for it, ignore this email: your\n"
+            "password has not changed.\n",
+        )
+
+    async def send_password_reset_notice(self, recipient: str) -> None:
+        await self._email_sender.send(
+            recipient,
+            "Someone asked to reset a MuseFlow password with your email",
+            "Hello,\n\n"
+            "Someone asked to reset the password of a MuseFlow account with your email, but no account has it. If it\n"
+            "was you, you may have registered with another address.\n\n"
+            "If it was not you, ignore this email.\n",
+        )
+
+    async def send_password_change_notice(self, recipient: str) -> None:
+        await self._email_sender.send(
+            recipient,
+            "Your MuseFlow password changed",
+            "Hello,\n\n"
+            "The password of your MuseFlow account just changed, and every other device was logged out.\n\n"
+            "If it was not you, reset your password at once from the login page, then check the email of your\n"
+            "account.\n",
+        )

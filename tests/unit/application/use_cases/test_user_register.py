@@ -13,7 +13,7 @@ from museflow.domain.value_objects.rate_limit import RateLimit
 class TestRegisterUserUseCase:
     @pytest.fixture
     def limits(self) -> RateLimits:
-        return {RateLimitScope.REGISTER_EMAIL: RateLimit(hits=3, period=timedelta(hours=1))}
+        return {RateLimitScope.EMAIL_RECIPIENT: RateLimit(hits=3, period=timedelta(hours=1))}
 
     @pytest.mark.parametrize("email_taken", [False, True], ids=["free", "taken"])
     async def test__email_sent_outside_block(

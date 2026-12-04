@@ -12,7 +12,7 @@ whatever their `exp`. The Bearer token is also what ties an [OAuth flow](oauth-f
 
 ```mermaid
 flowchart TB
-    LOGIN["POST /users/login<br/>or /register/confirm"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
+    LOGIN["POST /users/login, or a link:<br/>/register/confirm, /password/reset/confirm"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
     SESSION -->|issues| PAIR["access token: JWT {sub, sid}, 15 min<br/>refresh token: sid.secret"]
     PAIR -->|"Bearer, every request"| CHECK{"signature, exp,<br/>session still there?"}
     CHECK -->|yes| OK["200"]
@@ -21,7 +21,8 @@ flowchart TB
     REFRESH -->|"swaps the hash (compare-and-set)<br/>30 more days"| SESSION
     REFRESH -->|"the previous token: a copy exists"| DELETE["the session is deleted"]
     LOGOUT["POST /users/logout"] --> DELETE
-    PASSWORD["PATCH /users/me<br/>a new password"] -->|"the other sessions"| DELETE
+    PASSWORD["PUT /users/me/password<br/>a new password"] -->|"the other sessions"| DELETE
+    RESET["POST /users/password/reset/confirm<br/>a forgotten password"] -->|"every session"| DELETE
     DELETE -.->|ends| SESSION
 ```
 
@@ -36,7 +37,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    R["POST /users/register<br/>{email}"] --> L{"hit register:ip<br/>and register:email"}
+    R["POST /users/register<br/>{email}"] --> L{"hit email:ip<br/>and email:recipient"}
     L --> A{"Has the email<br/>an account?"}
     A -- no --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
     A -- yes --> M2["email: a notice<br/>to its owner"]
@@ -52,7 +53,7 @@ flowchart TB
   same `202`, the same `503` when the send fails: a registration reveals no account. Accepted risk: the free branch
   also writes the link, about a millisecond the time of an email send hides.
 - **A link is a random secret** of 256 bits, stored as its SHA-256 like a refresh token. It opens once (`DELETE …
-  RETURNING`, so of two clicks only one creates the account), for `MUSEFLOW_EMAIL_TOKEN_EXPIRE_HOURS`; a new
+  RETURNING`, so of two clicks only one creates the account), for `MUSEFLOW_REGISTRATION_LINK_EXPIRE_HOURS`; a new
   registration replaces it, and the sweep deletes it once expired, with the address of a registration never
   confirmed.
 - **The secret travels in the link's fragment** (`/register/confirm#token=…`), which the browser sends to no server: in
@@ -72,10 +73,48 @@ flowchart TB
 
 | Failure | Answer |
 |---|---|
-| The address or the client sent too many registrations | `429` + `Retry-After` |
+| The address was sent, or the client asked, too many emails (registrations and resets together) | `429` + `Retry-After` |
 | The email could not be sent | `503`: ask again |
 | The link is unknown, already used or expired | `400 “Invalid or expired link”`, one answer for all |
 | The address got an account since the link was sent (the CLI) | `409`, which only its owner sees |
+
+## Password reset: the link proves the mailbox (#392)
+
+```mermaid
+flowchart TB
+    R["POST /users/password/reset<br/>{email}"] --> L{"hit email:ip<br/>and email:recipient"}
+    L --> A{"Has the email<br/>an account?"}
+    A -- yes --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
+    A -- no --> M2["email: a notice,<br/>no account here"]
+    M1 --> OK["202, the same answer"]
+    M2 --> OK
+    OK -. "the owner opens the link" .-> C["POST /users/password/reset/confirm<br/>{token, new_password}"]
+    C --> D["delete the link,<br/>find the account by its address"] --> U["store the new hash,<br/>end every session"]
+    U --> S["open a session: 200"]
+    U -. "after the commit" .-> N["email: the password changed"]
+```
+
+- **The same rules as the registration's link**: one email whatever the address, a secret of 256 bits in the
+  fragment, used once, deleted before the password is hashed, so the confirmation needs no rate limit.
+- **A notice to an address with no account**, rather than nothing: sending nothing would answer faster, and the
+  `503` of a failed send would come for the accounts only. A simulated delay can't match a real send. Accepted risk:
+  a bogus address bounces, which weighs on the reputation of the sender; the limits per client and per recipient keep
+  them to a few an hour.
+- **The link lives an hour** (`MUSEFLOW_PASSWORD_RESET_LINK_EXPIRE_MINUTES`), against a day for a registration: it
+  hands the account over to whoever reads it, and the user waits for it.
+- **The account is found by the link's address**: a link sent before the account was deleted, or before its email
+  changed, opens nothing.
+- **Every session ends**, whoever knew the former password, and the owner is logged in again: they just chose it.
+- **An inactive account gets its link too**, as a third answer would reveal it: its confirmation changes the
+  password but opens no session, as the login.
+
+| Failure | Answer |
+|---|---|
+| The address was sent, or the client asked, too many emails | `429` + `Retry-After` |
+| The link could not be sent | `503`: ask again |
+| The link is unknown, already used, expired, or its account is gone | `400 “Invalid or expired link”`, one answer for all |
+| The account is inactive | `403`, which only the owner of the mailbox sees |
+| The notice “your password changed” could not be sent | a warning in the logs: the password changed all the same |
 
 ## Login, then every request
 
@@ -182,9 +221,9 @@ refused from the next request, its refresh token at once; the user's other sessi
 
 ## Changing the password or the email, deleting the account
 
-`PATCH /api/v1/users/me` asks for the current password with any change: an access token alone, stolen from a device,
-must not change what logs in to the account. A new password ends the user's other sessions in the same transaction;
-the one asking stays logged in.
+`PUT /api/v1/users/me/password` and `PATCH /api/v1/users/me` (the email) ask for the current password: an access
+token alone, stolen from a device, must not change what logs in to the account. A new password ends the user's other
+sessions in the same transaction; the one asking stays logged in.
 
 <div class="seq">
 <script type="application/json">
@@ -197,12 +236,12 @@ the one asking stays logged in.
     {"id": "db", "name": "PostgreSQL", "sub": "users, sessions", "color": "indigo"}
   ],
   "steps": [
-    {"from": "phone", "to": "api", "text": "PATCH /api/v1/users/me, Bearer of S1", "style": "human", "detail": "<code>{\"password\": \"new…\", \"current_password\": \"old…\"}</code>, typed by the user"},
+    {"from": "phone", "to": "api", "text": "PUT /api/v1/users/me/password, Bearer of S1", "style": "human", "detail": "<code>{\"current_password\": \"old…\", \"new_password\": \"new…\"}</code>, typed by the user"},
     {"from": "api", "to": "redis", "text": "Takes a hit of <code>account_change:user</code>", "detail": "Full: 429 with Retry-After, no password hashed"},
     {"note": "api", "style": "check", "text": "Checks the current password against its Argon2 hash", "detail": "Wrong: 403 “Current password is wrong”, the hit stays. Not a 401: the access token is valid, and a client would take a 401 for an ended session."},
     {"from": "api", "to": "redis", "text": "Gives the hit back: only failures count"},
     {"from": "api", "to": "db", "text": "Stores the new hash, deletes every session of the user but S1", "detail": "One transaction: no moment with the new password and the old sessions"},
-    {"from": "api", "to": "phone", "text": "200, the user", "detail": "S1 goes on: its tokens stay valid"},
+    {"from": "api", "to": "phone", "text": "204", "detail": "S1 goes on: its tokens stay valid. The mailbox then gets “Your MuseFlow password changed”; a failed send is only logged, as the password changed all the same"},
     {"from": "laptop", "to": "api", "text": "A request, or a refresh, of S2"},
     {"from": "api", "to": "laptop", "text": "401: the laptop logs in again, with the new password", "style": "fail"}
   ]
@@ -217,6 +256,10 @@ the one asking stays logged in.
   token gets a few guesses, not a brute force.
 - **Deleting the account asks for it too**: `DELETE /api/v1/users/me` with `{"current_password": "…"}` in a JSON body
   (a query string would land in the access logs), under the same limit. The sessions go with the user.
+- **A new password deletes a pending reset link**, in the same transaction: someone who read it would take the
+  account back.
+- **A new password is told to the mailbox**, from the route, a reset or the CLI: should someone else have changed it,
+  the owner learns it and resets it. A notice is sent at best: a failed send is logged, the change stands.
 - **The CLI asks for no password**: `museflow users update` is an admin's, run on the server. A new password set
   there ends every session of the user, none kept.
 

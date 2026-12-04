@@ -40,14 +40,14 @@ class TestRedisRateLimiter:
 
     async def test__hit__budget_comes_back(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=1, period=timedelta(milliseconds=50))
-        assert await rate_limiter.hit(RateLimitScope.REGISTER_IP, "203.0.113.7", limit) is None
+        assert await rate_limiter.hit(RateLimitScope.EMAIL_IP, "203.0.113.7", limit) is None
 
-        allowed_at = await rate_limiter.hit(RateLimitScope.REGISTER_IP, "203.0.113.7", limit)
+        allowed_at = await rate_limiter.hit(RateLimitScope.EMAIL_IP, "203.0.113.7", limit)
         assert allowed_at is not None
 
         # A millisecond more: the date is rounded to the microsecond, Redis's clock may be a hair behind
         await asyncio.sleep((allowed_at - datetime.now(UTC)).total_seconds() + 0.001)
-        assert await rate_limiter.hit(RateLimitScope.REGISTER_IP, "203.0.113.7", limit) is None
+        assert await rate_limiter.hit(RateLimitScope.EMAIL_IP, "203.0.113.7", limit) is None
 
     async def test__reserve__slots_in_order(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=2, period=timedelta(minutes=1))
@@ -147,7 +147,7 @@ class TestRedisRateLimiter:
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
 
         assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", limit) is None
-        assert await rate_limiter.hit(RateLimitScope.REGISTER_IP, "203.0.113.7", limit) is None
+        assert await rate_limiter.hit(RateLimitScope.EMAIL_IP, "203.0.113.7", limit) is None
         assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", limit) is not None
 
     async def test__hit__key(

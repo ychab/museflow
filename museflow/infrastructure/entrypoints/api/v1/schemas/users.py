@@ -9,7 +9,6 @@ from pydantic import Field
 
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
-from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.outputs.security import UserSessionTokens
 
 
@@ -70,8 +69,25 @@ class TokenRefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=128)
 
 
-class UserUpdateRequest(UserUpdateInput):
+class UserUpdateRequest(BaseModel):
+    # The password has a route of its own, which tells its owner: /users/me/password
+    email: Email
     current_password: CurrentPassword
+
+
+class UserPasswordUpdateRequest(BaseModel):
+    current_password: CurrentPassword
+    new_password: Password
+
+
+class UserPasswordResetRequest(BaseModel):
+    email: Email
+
+
+class UserPasswordResetConfirmRequest(BaseModel):
+    # Longer than any secret the API sends: a bigger one is refused before it is hashed
+    token: str = Field(min_length=1, max_length=128, description="The secret of the link the email holds")
+    new_password: Password
 
 
 class UserDeleteRequest(BaseModel):

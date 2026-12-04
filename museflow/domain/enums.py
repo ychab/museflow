@@ -106,6 +106,7 @@ class LLMBudgetPeriod(StrEnum):
 class EmailTokenPurpose(StrEnum):
     # What the link of an email proves, once its owner opens it
     REGISTRATION = "registration"  # the address of an account to create is the registrant's
+    PASSWORD_RESET = "password_reset"  # the owner of an account's address may choose its new password
 
 
 class RateLimitScope(StrEnum):
@@ -113,8 +114,8 @@ class RateLimitScope(StrEnum):
     LOGIN_EMAIL_IP = "login:email_ip"  # failed logins of one email from one address: the strict limit
     LOGIN_EMAIL = "login:email"  # failed logins of one email from any address: a loose limit, against a botnet
     LOGIN_IP = "login:ip"  # failed logins from one address, whatever the email
-    REGISTER_IP = "register:ip"  # registrations from one client address, refused ones included
-    REGISTER_EMAIL = "register:email"  # registrations of one email, from any address: each one sends it an email
+    EMAIL_IP = "email:ip"  # emails asked from one client address, whatever the route (registration, reset)
+    EMAIL_RECIPIENT = "email:recipient"  # emails sent to one address, whatever the route and whoever asks
     ACCOUNT_CHANGE_USER = (
         "account_change:user"  # wrong current passwords of one user, to change or delete their account
     )

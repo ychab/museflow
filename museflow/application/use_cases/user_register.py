@@ -30,26 +30,26 @@ async def register_user(
 
     Args:
         email: The address to register, normalized.
-        limits: The limits of the registration scopes.
+        limits: The limits of the email scopes.
         uow: The unit of work giving access to the user and email token repositories.
         rate_limiter: The rate limiter shared by the API processes.
         notifier: Sends the link or the notice.
         email_token_manager: Generates and hashes the link's secret.
 
     Raises:
-        TooManyAttemptsError: If the address was registered too often lately, whoever asked.
+        TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the registration is refused rather than
             unlimited.
         EmailSendError: If the email could not be sent: the user asks again, a new link replacing this one.
     """
     # Every request sends an email: without this limit, anyone could flood a mailbox from many addresses
-    scope = RateLimitScope.REGISTER_EMAIL
+    scope = RateLimitScope.EMAIL_RECIPIENT
     retry_at = await rate_limiter.hit(scope, email, limits[scope])
 
     if retry_at is not None:
         # Not the email: a log never holds it
-        logger.warning(f"Registration refused by its email rate limit until {retry_at.isoformat()}")
-        raise TooManyAttemptsError("Too many registrations of this email", retry_at=retry_at)
+        logger.warning(f"Registration refused by its recipient rate limit until {retry_at.isoformat()}")
+        raise TooManyAttemptsError("Too many emails to this address", retry_at=retry_at)
 
     async with uow:
         user = await uow.users.get_by_email(email)
@@ -66,7 +66,7 @@ async def register_user(
             purpose=EmailTokenPurpose.REGISTRATION,
             email=email,
             token_hash=email_token_manager.hash(secret),
-            expires_at=datetime.now(UTC) + email_token_manager.lifetime,
+            expires_at=datetime.now(UTC) + email_token_manager.lifetime(EmailTokenPurpose.REGISTRATION),
         )
 
     await notifier.send_registration_link(email, secret)
