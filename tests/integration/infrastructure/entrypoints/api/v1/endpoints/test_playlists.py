@@ -20,6 +20,7 @@ from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.main import app
 
@@ -138,6 +139,7 @@ class TestPlaylistDiscoveryCreate:
         assert response.status_code == status.HTTP_202_ACCEPTED
         response_data = response.json()
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert (response_data["kind"], response_data["status"]) == ("playlist_discovery_create", JobStatus.PENDING)
         assert response_data["input"] == {
             "provider": "spotify",
@@ -237,6 +239,7 @@ class TestPlaylistExplorationCreate:
         assert response.status_code == status.HTTP_202_ACCEPTED
         response_data = response.json()
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert response_data["kind"] == "playlist_exploration_create"
         assert response_data["input"] == {
             "provider": "spotify",
@@ -279,6 +282,7 @@ class TestPlaylistHistoryCreate:
         assert response.status_code == status.HTTP_202_ACCEPTED
         response_data = response.json()
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert response_data["kind"] == "playlist_history_create"
         assert response_data["input"] == {
             "provider": "spotify",

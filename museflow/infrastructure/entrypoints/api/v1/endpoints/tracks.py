@@ -28,6 +28,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import set_job_retry_after
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
@@ -170,6 +171,7 @@ async def import_streaming_history(
     )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)
 
 
@@ -203,4 +205,5 @@ async def enrich_tracks(
     job = await queue_track_enrichment(user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow)
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)

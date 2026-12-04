@@ -14,6 +14,7 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.utils.llm import get_period_bounds
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
@@ -37,6 +38,7 @@ class TestTasteProfileBuild:
         assert response.status_code == status.HTTP_202_ACCEPTED
         response_data = response.json()
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert response_data["kind"] == "taste_build"
         assert response_data["status"] == JobStatus.PENDING
         assert response_data["input"] == {"name": "soirees-d-hiver", "title": "Soirées d'hiver", "rated_only": True}

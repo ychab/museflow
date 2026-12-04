@@ -114,6 +114,9 @@ class AppSettings(BaseSettings):
     WORKER_JOB_STALLED_AFTER: timedelta = timedelta(hours=1)
     WORKER_JOB_RETENTION: timedelta = timedelta(days=30)
     WORKER_SWEEP_INTERVAL: timedelta = timedelta(minutes=5)
+    # The pace a client polls a job not ended at, sent as Retry-After: a job runs for seconds to minutes, and a request
+    # costs a database read
+    JOB_POLL_INTERVAL_SECONDS: int = Field(default=5, ge=1)
 
     # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs; a period left
     # out has no cap. A user's own budgets (`llm budget set`) take precedence. JSON: {"day": 0.5, "week": 2}

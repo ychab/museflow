@@ -26,6 +26,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import set_job_retry_after
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
@@ -89,6 +90,7 @@ async def create_discovery_playlist(
     )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)
 
 
@@ -114,7 +116,7 @@ async def create_exploration_playlist(
     uow: UnitOfWorkDep,
 ) -> JobResponse:
     """Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the
-    job it answers until it is done or failed, then read the playlist by its ID.
+    job it answers, at the pace of its `Retry-After`, until it is done or failed, then read the playlist by its ID.
 
     A job that failed saved no playlist: send the request again.
     """
@@ -123,6 +125,7 @@ async def create_exploration_playlist(
     )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)
 
 
@@ -153,6 +156,7 @@ async def create_history_playlist(
     job = await queue_playlist_history_create(user=current_user, job_in=job_in, uow=uow)
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
+    set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)
 
 

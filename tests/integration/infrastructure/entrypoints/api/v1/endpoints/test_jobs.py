@@ -1,8 +1,11 @@
 import dataclasses
 import uuid
+from typing import Any
 
 from fastapi import status
 from httpx import AsyncClient
+
+import pytest
 
 from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
@@ -11,6 +14,7 @@ from museflow.application.use_cases.track_history_import import ImportStreamingH
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.job import JobModelFactory
@@ -54,13 +58,51 @@ class TestJobList:
 
 
 class TestJobGet:
-    async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        job_db = await JobModelFactory.create_async(user_id=user.id)
+    @pytest.mark.parametrize("job_status", [JobStatus.PENDING, JobStatus.RUNNING])
+    async def test__nominal(
+        self,
+        job_status: JobStatus,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id, status=job_status)
 
         response = await async_client.get(app.url_path_for("job_get", job_id=str(job_db.id)))
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.json()["status"] == "pending"
+        assert response.json()["status"] == job_status.value
+        # Not ended: the client polls again at the API's pace
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
+
+    @pytest.mark.parametrize(
+        "job_params",
+        [
+            {
+                "status": JobStatus.DONE,
+                "result": dataclasses.asdict(
+                    ImportStreamingHistoryReport(items_read=6, plays_total=4, plays_created=4, tracks_created=4)
+                ),
+            },
+            {"status": JobStatus.FAILED, "error": "ProviderAuthTokenNotFoundError"},
+        ],
+        ids=["done", "failed"],
+    )
+    async def test__ended__no_retry_after(
+        self,
+        job_params: dict[str, Any],
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id, **job_params)
+
+        response = await async_client.get(app.url_path_for("job_get", job_id=str(job_db.id)))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["status"] == job_params["status"].value
+        # Nothing left to poll
+        assert "Retry-After" not in response.headers
 
     async def test__enrich__typed(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         report = EnrichTracksReport(enriched_count=180, error_count=1)
