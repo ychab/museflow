@@ -62,6 +62,8 @@ class AppSettings(BaseSettings):
     REGISTRATION_LINK_EXPIRE_HOURS: int = Field(default=24, ge=1)
     # Short: whoever asks a reset waits for its email, and the link hands the account over to whoever reads it
     PASSWORD_RESET_LINK_EXPIRE_MINUTES: int = Field(default=60, ge=1)
+    # As a registration's: the link proves the new mailbox is its owner's, it hands no account over
+    EMAIL_CHANGE_LINK_EXPIRE_HOURS: int = Field(default=24, ge=1)
 
     # Encrypts the provider OAuth tokens at rest. To rotate it, move it to the fallbacks, set a new one, run
     # `provider reencrypt-tokens`, then drop the fallback: see docs/technical/token-encryption.md
@@ -127,13 +129,14 @@ class AppSettings(BaseSettings):
     RATE_LIMIT_LOGIN_EMAIL: RateLimit = RateLimit(hits=100, period=timedelta(hours=1))
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
-    # Shared by the routes that email an address a stranger types (registration, password reset): each request sends
-    # one. Accepted risk: a registration sends its link to the address typed, a bogus one bouncing, which weighs on
+    # Shared by the routes that email an address a stranger types (registration, password reset, email change): each
+    # request sends one. Accepted risk: a registration sends its link to the address typed, a bogus one bouncing, which weighs on
     # the reputation of the sender; this limit keeps them to a few an hour
     RATE_LIMIT_EMAIL_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
     # Whoever asks, from wherever, through any of those routes, the owner of an address gets a few emails an hour at
-    # most. Accepted risk: someone asking on purpose keeps the owner from registering or resetting their password; a
-    # limit per recipient and client address, stricter, next to a looser one, as the login's, would spare them.
+    # most. Accepted risk: someone asking on purpose keeps the owner from registering, resetting their password or
+    # moving their account to it; a limit per recipient and client address, stricter, next to a looser one, as the
+    # login's, would spare them.
     RATE_LIMIT_EMAIL_RECIPIENT: RateLimit = RateLimit(hits=3, period=timedelta(hours=1))
     # Failures only: whoever holds a stolen access token gets a few guesses of the password, not a brute force
     RATE_LIMIT_ACCOUNT_CHANGE_USER: RateLimit = RateLimit(hits=5, period=timedelta(minutes=15))
@@ -173,7 +176,7 @@ class AppSettings(BaseSettings):
     STATS_BAYESIAN_CONFIDENCE: int = 5
 
     BACKEND_CORS_ALLOW_ORIGINS: list[HttpUrl | Literal["*"]] = Field(default_factory=list)
-    BACKEND_CORS_ALLOW_METHODS: list[str] = Field(default=["HEAD", "GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"])
+    BACKEND_CORS_ALLOW_METHODS: list[str] = Field(default=["HEAD", "GET", "POST", "PUT", "DELETE", "OPTIONS"])
     BACKEND_CORS_ALLOW_HEADERS: list[str] = Field(
         default=[
             "Content-Type",

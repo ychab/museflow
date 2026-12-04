@@ -772,15 +772,15 @@ flowchart TB
     V -- no --> L401["401<br/>the hits stay"]:::fail
     V -- yes --> G["refund the 3 hits"] --> L200["200 + token<br/>nothing counted"]:::ok
 
-    R["POST /users/register<br/>or /users/password/reset"] --> RH{"hit email:ip,<br/>then email:recipient"}
+    R["POST /users/register,<br/>/users/password/reset<br/>or /users/me/email"] --> RH{"hit email:ip,<br/>then email:recipient"}
     RH -- refused --> R429["429 + Retry-After"]:::fail
     RH -- taken --> C["send the link or the notice<br/>202 either way"]
 
-    P["PUT /users/me/password,<br/>PATCH or DELETE /users/me<br/>current_password"] --> PH{"hit account_change:user"}
+    P["PUT /users/me/password,<br/>POST /users/me/email,<br/>DELETE /users/me<br/>current_password"] --> PH{"hit account_change:user"}
     PH -- refused --> P429["429 + Retry-After<br/>no password hashed"]:::fail
     PH -- taken --> PV{"Current password right?"}
     PV -- no --> P403["403<br/>the hit stays"]:::fail
-    PV -- yes --> PG["refund the hit"] --> P200["200 or 204, the change made"]:::ok
+    PV -- yes --> PG["refund the hit"] --> P200["202 or 204, the change<br/>made or its link sent"]:::ok
 
     classDef fail stroke:#b42318,stroke-width:2px
     classDef ok stroke:#2f7d32,stroke-width:2px
@@ -791,8 +791,8 @@ flowchart TB
 | `museflow:rate_limit:login:email_ip:<sha256>` (the email and the address) | failed logins | 10 per 15 min | guessing one account's password from one address |
 | `museflow:rate_limit:login:email:<sha256>` | failed logins | 100 per hour | a botnet guessing one account's password from many addresses |
 | `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
-| `museflow:rate_limit:email:ip:<sha256>` | every registration or reset | 5 per hour | one address sending emails to many others, bogus registrations bouncing |
-| `museflow:rate_limit:email:recipient:<sha256>` | every registration or reset | 3 per hour | flooding one mailbox from many addresses, through any route |
+| `museflow:rate_limit:email:ip:<sha256>` | every registration, reset or email change | 5 per hour | one address sending emails to many others, bogus registrations bouncing |
+| `museflow:rate_limit:email:recipient:<sha256>` | every registration, reset or email change | 3 per hour | flooding one mailbox from many addresses, through any route |
 | `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over, or delete it |
 
 - **Take first, give back on success.** Each login attempt takes a hit in its three limits before the password is

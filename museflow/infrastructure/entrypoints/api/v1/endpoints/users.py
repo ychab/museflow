@@ -7,6 +7,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from museflow.application.use_cases.user_authenticate import authenticate_user
 from museflow.application.use_cases.user_delete import delete_user
+from museflow.application.use_cases.user_email_change import change_user_email
+from museflow.application.use_cases.user_email_change_confirm import confirm_user_email_change
 from museflow.application.use_cases.user_password_reset import reset_user_password
 from museflow.application.use_cases.user_password_reset_confirm import confirm_user_password_reset
 from museflow.application.use_cases.user_password_verify import verify_user_password
@@ -31,18 +33,18 @@ from museflow.infrastructure.entrypoints.api.dependencies import check_email_rat
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
-from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_password_update
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeConfirmRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
 
 router = APIRouter()
@@ -242,35 +244,61 @@ async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
     return UserResponse.model_validate(current_user)
 
 
-@router.patch("/me", name="user_me")
-async def update_current_user(
-    user_in: UserUpdateRequest,
+@router.post(
+    "/me/email",
+    name="user_me_email",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(check_email_rate_limit)],
+)
+async def change_current_user_email(
+    email_in: UserEmailChangeRequest,
     current_user: CurrentUserDep,
-    claims: AccessTokenClaimsDep,
     limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
     password_hasher: PasswordHasherDep,
     rate_limiter: RateLimiterDep,
     notifier: UserNotifierDep,
-) -> UserResponse:
-    """Changes the email, given the current password."""
+    email_token_manager: EmailTokenManagerDep,
+) -> SuccessResponse:
+    """Sends the new address a link that makes it the account's email, given the current password. The same answer
+    whether the address has an account or not: its owner gets a notice instead."""
     await verify_user_password(
         user=current_user,
-        password=user_in.current_password,
+        password=email_in.current_password,
         limits=limits,
         password_hasher=password_hasher,
         rate_limiter=rate_limiter,
     )
-    updated_user = await update_user(
+    await change_user_email(
         user=current_user,
-        user_in=to_user_update_input(user_in),
-        keep_session_id=claims.session_id,
+        new_email=email_in.new_email,
+        limits=limits,
         uow=uow,
-        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
         notifier=notifier,
+        email_token_manager=email_token_manager,
     )
 
-    return UserResponse.model_validate(updated_user)
+    return SuccessResponse(message="Check your mailbox to go on")
+
+
+# No login: the link often opens on another device. Accepted risk: no rate limit. A secret of 256 random bits can't be
+# guessed, and a wrong one costs an indexed query
+@router.post("/me/email/confirm", name="user_me_email_confirm", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_current_user_email(
+    confirm_in: UserEmailChangeConfirmRequest,
+    uow: UnitOfWorkDep,
+    email_token_manager: EmailTokenManagerDep,
+    notifier: UserNotifierDep,
+) -> None:
+    """Makes the link's address the email of the account that asked for it. The sessions go on."""
+    await confirm_user_email_change(
+        token=confirm_in.token,
+        uow=uow,
+        email_token_manager=email_token_manager,
+        notifier=notifier,
+    )
+    return None
 
 
 @router.put("/me/password", name="user_me_password", status_code=status.HTTP_204_NO_CONTENT)
@@ -294,7 +322,7 @@ async def update_current_user_password(
     )
     await update_user(
         user=current_user,
-        user_in=to_user_update_input_from_password_update(password_in),
+        user_in=to_user_update_input(password_in),
         keep_session_id=claims.session_id,
         uow=uow,
         password_hasher=password_hasher,

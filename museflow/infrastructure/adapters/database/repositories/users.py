@@ -177,13 +177,41 @@ class EmailTokenSQLRepository(EmailTokenRepository):
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def upsert(self, purpose: EmailTokenPurpose, email: str, token_hash: str, expires_at: datetime) -> None:
+    async def upsert(
+        self,
+        purpose: EmailTokenPurpose,
+        email: str,
+        token_hash: str,
+        expires_at: datetime,
+        user_id: uuid.UUID | None = None,
+    ) -> None:
+        # PostgreSQL infers a partial unique index only from its columns and its condition
+        if user_id is None:
+            index_elements = ["purpose", "email"]
+            index_where = EmailTokenModel.user_id.is_(None)
+        else:
+            index_elements = ["user_id", "purpose"]
+            index_where = EmailTokenModel.user_id.is_not(None)
+
         stmt = (
             pg_insert(EmailTokenModel)
-            .values(id=uuid.uuid4(), purpose=purpose, email=email, token_hash=token_hash, expires_at=expires_at)
+            .values(
+                id=uuid.uuid4(),
+                purpose=purpose,
+                email=email,
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+            )
             .on_conflict_do_update(
-                index_elements=["purpose", "email"],
-                set_={"token_hash": token_hash, "expires_at": expires_at, "updated_at": datetime.now(UTC)},
+                index_elements=index_elements,
+                index_where=index_where,
+                set_={
+                    "email": email,
+                    "token_hash": token_hash,
+                    "expires_at": expires_at,
+                    "updated_at": datetime.now(UTC),
+                },
             )
         )
 
@@ -202,6 +230,10 @@ class EmailTokenSQLRepository(EmailTokenRepository):
 
     async def delete(self, purpose: EmailTokenPurpose, email: str) -> None:
         stmt = delete(EmailTokenModel).where(EmailTokenModel.purpose == purpose, EmailTokenModel.email == email)
+        await self.session.execute(stmt)
+
+    async def purge(self, user_id: uuid.UUID) -> None:
+        stmt = delete(EmailTokenModel).where(EmailTokenModel.user_id == user_id)
         await self.session.execute(stmt)
 
     async def purge_expired(self) -> int:

@@ -337,31 +337,33 @@
             "OAuth2PasswordBearer": []
           }
         ]
-      },
-      "patch": {
+      }
+    },
+    "/api/v1/users/me/email": {
+      "post": {
         "tags": [
           "users"
         ],
-        "summary": "User Me",
-        "description": "Changes the email, given the current password.",
-        "operationId": "user_me_api_v1_users_me_patch",
+        "summary": "User Me Email",
+        "description": "Sends the new address a link that makes it the account's email, given the current password. The same answer\nwhether the address has an account or not: its owner gets a notice instead.",
+        "operationId": "user_me_email_api_v1_users_me_email_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserUpdateRequest"
+                "$ref": "#/components/schemas/UserEmailChangeRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
+                  "$ref": "#/components/schemas/SuccessResponse"
                 }
               }
             }
@@ -382,6 +384,41 @@
             "OAuth2PasswordBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/users/me/email/confirm": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Me Email Confirm",
+        "description": "Makes the link's address the email of the account that asked for it. The sessions go on.",
+        "operationId": "user_me_email_confirm_api_v1_users_me_email_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserEmailChangeConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/users/me/password": {
@@ -6033,6 +6070,43 @@
         ],
         "title": "UserDeleteRequest"
       },
+      "UserEmailChangeConfirmRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "description": "The secret of the link the email holds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "UserEmailChangeConfirmRequest"
+      },
+      "UserEmailChangeRequest": {
+        "properties": {
+          "new_email": {
+            "type": "string",
+            "format": "email",
+            "title": "New Email"
+          },
+          "current_password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Current Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_email",
+          "current_password"
+        ],
+        "title": "UserEmailChangeRequest"
+      },
       "UserPasswordResetConfirmRequest": {
         "properties": {
           "token": {
@@ -6153,27 +6227,6 @@
           "is_active"
         ],
         "title": "UserResponse"
-      },
-      "UserUpdateRequest": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          },
-          "current_password": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Current Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "current_password"
-        ],
-        "title": "UserUpdateRequest"
       },
       "UserWithToken": {
         "properties": {

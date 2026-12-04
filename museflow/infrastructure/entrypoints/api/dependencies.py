@@ -160,8 +160,8 @@ async def check_email_rate_limit(
     limits: Annotated[RateLimits, Depends(get_auth_rate_limits)],
     rate_limiter: Annotated[RateLimiterPort, Depends(get_rate_limiter)],
 ) -> None:
-    """Counts every request from the address to a route that emails a typed address (registration, password reset),
-    refused ones included: each one sends an email.
+    """Counts every request from the address to a route that emails a typed address (registration, password reset,
+    email change), refused ones included: each one sends an email.
 
     A guard of the route rather than a step of the use case: the client's address is the request's, which the
     application never sees. The limit per recipient, which the application sees, is its own.

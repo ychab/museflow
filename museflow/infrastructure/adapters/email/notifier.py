@@ -71,3 +71,36 @@ class EmailUserNotifier(UserNotifierPort):
             "If it was not you, reset your password at once from the login page, then check the email of your\n"
             "account.\n",
         )
+
+    async def send_email_change_link(self, recipient: str, token: str) -> None:
+        # In the fragment, as the registration link
+        link = f"{self._web_base_url}/email/confirm#token={token}"
+        await self._email_sender.send(
+            recipient,
+            "Confirm the new email of your MuseFlow account",
+            "Hello,\n\n"
+            "Open this link to make this address the email of your MuseFlow account:\n\n"
+            f"{link}\n\n"
+            "The link works only once, and expires soon. If you did not ask for it, ignore this email: no account\n"
+            "changes.\n",
+        )
+
+    async def send_email_change_attempt_notice(self, recipient: str) -> None:
+        await self._email_sender.send(
+            recipient,
+            "Someone tried to use your email on a MuseFlow account",
+            "Hello,\n\n"
+            "Someone tried to change the email of a MuseFlow account to yours, which already has one.\n\n"
+            "Ignore this email: your account has not changed.\n",
+        )
+
+    async def send_email_change_notice(self, recipient: str) -> None:
+        # The new address stays out of the text: whoever reads this mailbox may no longer be the owner
+        await self._email_sender.send(
+            recipient,
+            "The email of your MuseFlow account changed",
+            "Hello,\n\n"
+            "Your MuseFlow account no longer uses this address: its email just changed.\n\n"
+            "If it was not you, someone knows your password: ask the administrator of your MuseFlow to restore your\n"
+            "email.\n",
+        )

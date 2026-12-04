@@ -7,6 +7,7 @@ import pytest
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.user_delete import delete_user
 from museflow.domain.entities.user import User
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models.base import Base
@@ -56,9 +57,7 @@ class TestDeleteUserUseCase:
             await LLMBudgetModelFactory.create_async(user_id=user_id)
             await JobModelFactory.create_async(user_id=user_id)
             await UserSessionModelFactory.create_async(user_id=user_id)
-
-        # No owner: a registration's link belongs to an address with no account yet, which a deletion leaves alone
-        await EmailTokenModelFactory.create_async()
+            await EmailTokenModelFactory.create_async(purpose=EmailTokenPurpose.EMAIL_CHANGE, user_id=user_id)
 
         return other_user_db
 

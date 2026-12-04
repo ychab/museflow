@@ -107,6 +107,7 @@ class EmailTokenPurpose(StrEnum):
     # What the link of an email proves, once its owner opens it
     REGISTRATION = "registration"  # the address of an account to create is the registrant's
     PASSWORD_RESET = "password_reset"  # the owner of an account's address may choose its new password
+    EMAIL_CHANGE = "email_change"  # the new address an account asked for is its owner's
 
 
 class RateLimitScope(StrEnum):

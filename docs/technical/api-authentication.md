@@ -122,6 +122,51 @@ The change needs the current password, as the email's (see
 | The account is inactive | `403`, which only the owner of the mailbox sees |
 | The notice “your password changed” could not be sent | a warning in the logs: the password changed all the same |
 
+## Email: change through a link (#393)
+
+```mermaid
+flowchart TB
+    E["POST /users/me/email<br/>{new_email, current_password}"] --> L{"hit email:ip,<br/>current password right?<br/>hit email:recipient"}
+    L --> A{"Has the new email<br/>an account?"}
+    A -- no --> T["store the link's hash, with the account<br/>(replaces its previous one)"] --> M1["email to the new address:<br/>the link"]
+    A -- yes --> M2["email to the new address:<br/>a notice to its owner"]
+    M1 --> OK["202, the same answer"]
+    M2 --> OK
+    OK -. "the owner opens the link,<br/>on any device" .-> C["POST /users/me/email/confirm<br/>{token}, no login"]
+    C --> U["the email changes,<br/>the sessions go on: 204"]
+    U -. "after the commit, at best" .-> N["email to the former address:<br/>the email changed"]
+```
+
+- **The address is the account's only once its owner opened the link**: nobody can move an account to an address
+  that isn't theirs, and no route answers differently for a taken one.
+- **The same rules as the other links**: one email whatever the address, a secret of 256 bits in the fragment
+  (`/email/confirm#token=…`), used once, valid `MUSEFLOW_EMAIL_CHANGE_LINK_EXPIRE_HOURS`. The current password is
+  checked first, under its own limit (see [below](#changing-the-password-or-the-email-deleting-the-account)).
+- **One live link per account**: a new request replaces it, whatever its address. Two accounts asking the same
+  address each get theirs; the first to open it takes the address, the other gets a `409` that only the owner of
+  that mailbox sees.
+- **The confirmation needs no login**: the link often opens on another device. It needs no rate limit either, as a
+  wrong secret costs one indexed query.
+- **The former address is told**, without the new one, which whoever reads that mailbox may no longer own. A notice
+  is sent at best: a failed send is logged, the change stands.
+- **A new password ends a pending change**, from the route, a reset or the CLI: whoever knew the former password may
+  have asked it. The confirmation deletes a pending reset link of the former address too, which would otherwise open
+  the account of whoever registers that address next.
+- **An inactive account changes nothing**: its request is refused as any other, and an account deactivated since its
+  link was sent gets a `403` at the confirmation.
+- **The CLI changes the email straight away** (`users update --email`): the admin vouches for the address. It ends a
+  pending change and the reset link of the former address too.
+
+| Failure | Answer |
+|---|---|
+| The current password is wrong | `403`, the hit of `account_change:user` stays |
+| The address was sent, or the client asked, too many emails | `429` + `Retry-After` |
+| The link or the notice could not be sent | `503`: ask again |
+| The link is unknown, already used, expired, or its account is gone | `400 “Invalid or expired link”`, one answer for all |
+| The account was deactivated since the link was sent | `403`, the link used up |
+| The address got an account since the link was sent | `409`, which only its owner sees, the link used up |
+| The notice to the former address could not be sent | a warning in the logs: the email changed all the same |
+
 ## Login, then every request
 
 `POST /api/v1/users/register/confirm` ends like the login (steps 3 to 6): it opens a session straight away.
@@ -227,8 +272,8 @@ refused from the next request, its refresh token at once; the user's other sessi
 
 ## Changing the password or the email, deleting the account
 
-`PUT /api/v1/users/me/password` and `PATCH /api/v1/users/me` (the email) ask for the current password: an access
-token alone, stolen from a device, must not change what logs in to the account. A new password ends the user's other
+`PUT /api/v1/users/me/password` and `POST /api/v1/users/me/email` ask for the current password: an access token
+alone, stolen from a device, must not change what logs in to the account. A new password ends the user's other
 sessions in the same transaction; the one asking stays logged in.
 
 <div class="seq">
@@ -256,7 +301,7 @@ sessions in the same transaction; the one asking stays logged in.
 </div>
 
 - **The email changes nothing to the sessions**: it needs the current password all the same, as it is what a reset
-  of the password would go through.
+  of the password would go through, and then the new mailbox ([above](#email-change-through-a-link-393)).
 - **Wrong current passwords are limited per user**: 5 per 15 minutes, as the login's failures (see
   [the authentication routes](api-and-workers.md#the-authentication-routes-264)). Whoever holds a stolen access
   token gets a few guesses, not a brute force.
