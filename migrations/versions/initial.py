@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 1fca8e00c96f
+Revision ID: ae50836e6389
 Revises:
-Create Date: 2026-12-04 09:02:19.120456
+Create Date: 2026-12-04 10:03:57.909305
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '1fca8e00c96f'
+revision: str = 'ae50836e6389'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -44,31 +44,7 @@ def upgrade() -> None:
     sa.UniqueConstraint('token_hash')
     )
     op.create_index(op.f('ix_museflow_user_email_token_expires_at'), 'museflow_user_email_token', ['expires_at'], unique=False)
-    op.create_table('museflow_auth_state',
-    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
-    sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('provider', sa.Enum('SPOTIFY', name='musicprovider'), nullable=False),
-    sa.Column('state', sa.String(length=512), nullable=False),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'provider', name='uq_user_provider_auth_state')
-    )
-    op.create_index(op.f('ix_museflow_auth_state_state'), 'museflow_auth_state', ['state'], unique=True)
-    op.create_table('museflow_auth_token',
-    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
-    sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('provider', sa.Enum('SPOTIFY', name='musicprovider'), nullable=False),
-    sa.Column('token_type', sa.String(length=512), nullable=False),
-    sa.Column('token_access', sa.LargeBinary(), nullable=False),
-    sa.Column('token_refresh', sa.LargeBinary(), nullable=False),
-    sa.Column('token_expires_at', sa.DateTime(timezone=True), nullable=False),
-    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'provider', name='uq_user_provider_auth_token')
-    )
-    op.create_table('museflow_blacklisted_artist',
+    op.create_table('museflow_blacklist_artist',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
     sa.Column('artist_name', sa.String(length=512), nullable=False),
@@ -77,9 +53,9 @@ def upgrade() -> None:
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklisted_artist_user_fp')
+    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklist_artist_user_fp')
     )
-    op.create_table('museflow_blacklisted_track',
+    op.create_table('museflow_blacklist_track',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
     sa.Column('name', sa.String(length=512), nullable=False),
@@ -89,7 +65,7 @@ def upgrade() -> None:
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklisted_track_user_fp')
+    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklist_track_user_fp')
     )
     op.create_table('museflow_job',
     sa.Column('id', sa.UUID(), nullable=False),
@@ -121,6 +97,30 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'period', name='uq_museflow_llm_budget_user_period')
+    )
+    op.create_table('museflow_provider_auth_state',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('provider', sa.Enum('SPOTIFY', name='musicprovider'), nullable=False),
+    sa.Column('state', sa.String(length=512), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'provider', name='uq_museflow_provider_auth_state_user_provider')
+    )
+    op.create_index(op.f('ix_museflow_provider_auth_state_state'), 'museflow_provider_auth_state', ['state'], unique=True)
+    op.create_table('museflow_provider_auth_token',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('provider', sa.Enum('SPOTIFY', name='musicprovider'), nullable=False),
+    sa.Column('token_type', sa.String(length=512), nullable=False),
+    sa.Column('token_access', sa.LargeBinary(), nullable=False),
+    sa.Column('token_refresh', sa.LargeBinary(), nullable=False),
+    sa.Column('token_expires_at', sa.DateTime(timezone=True), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'provider', name='uq_museflow_provider_auth_token_user_provider')
     )
     op.create_table('museflow_taste_profile',
     sa.Column('id', sa.UUID(), nullable=False),
@@ -283,16 +283,16 @@ def downgrade() -> None:
     op.drop_table('museflow_track')
     op.drop_index(op.f('ix_museflow_taste_profile_user_id'), table_name='museflow_taste_profile')
     op.drop_table('museflow_taste_profile')
+    op.drop_table('museflow_provider_auth_token')
+    op.drop_index(op.f('ix_museflow_provider_auth_state_state'), table_name='museflow_provider_auth_state')
+    op.drop_table('museflow_provider_auth_state')
     op.drop_table('museflow_llm_budget')
     op.drop_index('uq_museflow_job_user_kind_active', table_name='museflow_job', postgresql_where=sa.text("status IN ('PENDING', 'RUNNING')"))
     op.drop_index(op.f('ix_museflow_job_user_id'), table_name='museflow_job')
     op.drop_index('ix_museflow_job_unpublished', table_name='museflow_job', postgresql_where=sa.text('published_at IS NULL'))
     op.drop_table('museflow_job')
-    op.drop_table('museflow_blacklisted_track')
-    op.drop_table('museflow_blacklisted_artist')
-    op.drop_table('museflow_auth_token')
-    op.drop_index(op.f('ix_museflow_auth_state_state'), table_name='museflow_auth_state')
-    op.drop_table('museflow_auth_state')
+    op.drop_table('museflow_blacklist_track')
+    op.drop_table('museflow_blacklist_artist')
     op.drop_index(op.f('ix_museflow_user_email_token_expires_at'), table_name='museflow_user_email_token')
     op.drop_table('museflow_user_email_token')
     op.drop_index(op.f('ix_museflow_user_email'), table_name='museflow_user')

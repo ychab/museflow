@@ -126,6 +126,9 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   - A schema change never adds a migration while in development: follow `migrations/AGENTS.md`.
   - `MappedAsDataclass` + `Base`; `id`, `created_at`, `updated_at` come from mixins (`init=False`).
   - The class is `<Entity>Model` (`TrackModel`), imported under that name, never an alias.
+  - The table is `museflow_<theme>[_<object>]`, singular and named after its row, the theme from the closed list of
+    [Naming](#naming) (`museflow_track_play`, `museflow_provider_auth_token`): whoever reads only the database sees the
+    features in its list of tables. A named constraint is `uq_<table>_<columns>`.
   - `from_entity(cls, entity)` and `to_entity(self)`, each only when the application calls it: no dead code to keep
     the pair. Repositories build rows with `from_entity` when the port takes an entity, never field by field; a port
     that takes an input schema (`users.create`) builds the row from it, with no `from_entity`.
