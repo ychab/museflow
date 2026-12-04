@@ -5,8 +5,9 @@ Rules shared by the API, the CLI and the worker under `museflow/infrastructure/e
 
 - **Wiring:** the `Wiring` class (`entrypoints/wiring.py`) builds each adapter from the settings and the resources of
   the process (the session factory), in one place for every entrypoint. It is the composition root of the process:
-  it holds the process resources and builds the adapters (what other stacks call a DI container). Each entrypoint opens one per process with
-  `Wiring.open()`, which creates those resources in the running event loop and closes them on exit, then reaches it
+  it holds the process resources and builds the adapters (what other stacks call a DI container). Each entrypoint
+  opens one per process with `Wiring.open()`, which creates those resources in the running event loop and closes them
+  on exit, then reaches it
   through its own `get_wiring` (a FastAPI dependency, `cli/dependencies.py`). Its methods are `build_*`
   (`wiring.build_provider_library(...)`): a new instance the caller owns, an async context manager when the adapter
   holds a client, apart from a CRUD `create` and from the `get_*` that hand over what the entrypoint already holds.
