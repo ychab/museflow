@@ -1,6 +1,6 @@
 # Contributing
 
-MuseFlow is a personal project and showcase, but it is set up so that a change can be made, checked and reviewed the same way each time. This page is the short version; the rules themselves live in [`AGENTS.md`](https://github.com/ychab/museflow/blob/main/AGENTS.md), with the testing rules in [`tests/AGENTS.md`](https://github.com/ychab/museflow/blob/main/tests/AGENTS.md).
+MuseFlow is a personal project and showcase, but it is set up so that a change can be made, checked and reviewed the same way each time. This page is the short version; the rules themselves live in [`AGENTS.md`](https://github.com/ychab/museflow/blob/main/AGENTS.md), with the testing rules in [`tests/AGENTS.md`](https://github.com/ychab/museflow/blob/main/tests/AGENTS.md) and the rules of a layer in the `AGENTS.md` next to its code.
 
 ## Setup
 
@@ -51,7 +51,7 @@ Run `make help` for the full list.
 - [ ] A test file mirrors its source file under `tests/unit` and `tests/integration`, never consolidated; test code is fully typed and uses factories, not helper functions.
 - [ ] Schema changes follow [`migrations/AGENTS.md`](https://github.com/ychab/museflow/blob/main/migrations/AGENTS.md) while in development: `initial.py` is regenerated, never a new revision, and the PR names the data a reset loses.
 - [ ] Logs carry no secrets; user-facing output stays in the CLI callback, not in the `*_logic` function, except what an interactive prompt shows.
-- [ ] An architecture review has been run (`/arch-review`), and a security review (`/security-review`) when auth, endpoints or external adapters changed.
+- [ ] `/pre-pr` has run: the gates, then the reviewers the diff calls for (conventions, tests, docs, security, performance).
 - [ ] User-visible behaviour changes update the [user guide](../user-guide/index.md); structural changes update these technical pages.
 
 ## Working with Claude Code
@@ -60,7 +60,8 @@ The repository is configured for [Claude Code](https://claude.ai/claude-code), w
 
 | Need | Use |
 |---|---|
-| Review a diff before opening a PR | `/arch-review`, and `/security-review` when auth, endpoints or external adapters changed |
+| Check a change and open its PR | `/pre-pr`: the gates, the reviewer subagents in parallel, the fixes, then the PR; a hook blocks a PR it did not validate |
+| Review a diff on demand | ask for a reviewer by name: `code-reviewer`, `test-reviewer`, `docs-reviewer`, `security-reviewer`, `perf-reviewer` |
 
 The human contributor stays responsible for every change: review the diff, run the checks, and decide. The full story and the reasoning are in [AI-assisted development](ai-assisted-development.md).
 

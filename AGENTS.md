@@ -3,8 +3,8 @@
 The instruction file for coding agents, at the root of a tree of them. Claude Code reads them natively: never add a
 `CLAUDE.md` or `CLAUDE.local.md`, which would replace them. A nested `AGENTS.md` is loaded when working in its folder:
 testing rules in `tests/AGENTS.md`, schema change rules in `migrations/AGENTS.md`, documentation rules in
-`docs/AGENTS.md`, and the rules of a layer next to its code (see [Infrastructure](#infrastructure)). Claude Code skills
-(`/arch-review`, `/security-review`) live in `.claude/`.
+`docs/AGENTS.md`, and the rules of a layer next to its code (see [Infrastructure](#infrastructure)). The Claude Code
+skill `/pre-pr` and the reviewer subagents it runs live in `.claude/`.
 
 ## Stack & tools
 - **Python:** 3.14 managed by `uv`
@@ -22,7 +22,8 @@ testing rules in `tests/AGENTS.md`, schema change rules in `migrations/AGENTS.md
 - `make openapi` — regenerate `openapi.json`, the web client's contract, after any change of a route or an API schema;
   the `openapi` pre-commit hook runs it, and a test fails while the file is stale
 
-Before considering a task done, run `make lint` and the relevant tests.
+Before considering a task done, run `make lint` and the relevant tests. Before a PR, run `/pre-pr`: the gates, the
+reviews, then the PR itself; a hook refuses `gh pr create` from a HEAD it did not validate.
 
 ## Language
 Everything written for the repo is in English, whatever the conversation language: code, comments, docstrings, logs,
@@ -114,10 +115,10 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   entrypoints import it there without reaching into an adapter.
 - **External APIs** (Spotify, OpenRouter): DTOs are Pydantic models matching the external shape exactly; standalone mapper
   functions (`to_domain_track(dto) -> Track`) hold the transformations (`providers/spotify/mappers.py`).
-- **Layer rules** live next to their code, each loaded when a file of its folder is read or written:
+- **Layer rules** live next to their code, each loaded when the agent reads a file of its folder:
   `adapters/database/AGENTS.md` (models, repositories), `entrypoints/AGENTS.md` (wiring, entrypoint parameters),
-  `entrypoints/api/AGENTS.md` (API schemas and errors), `entrypoints/cli/AGENTS.md` (CLI). Read the one of a folder
-  before creating a file there, and before editing one through the shell: neither loads it.
+  `entrypoints/api/AGENTS.md` (API schemas and errors), `entrypoints/cli/AGENTS.md` (CLI). Read it yourself before
+  creating a file there or editing one through the shell, which load nothing.
 
 ## Naming
 | Name | Meaning | Type |
@@ -236,7 +237,7 @@ Three words of the login stay apart, so that a search finds one thing:
   where mypy can't narrow after the guard, use `# type: ignore[union-attr]` at the call site.
 
 ## Issues and PRs
-- The backlog lives in GitHub issues; a PR closes its issue with `Closes #N`.
+- The backlog lives in GitHub issues; a PR closes its issue with `Closes #N` (the rest of the body: see `/pre-pr`).
 - An issue is short: a context paragraph, **Plan**, then **Done when** (or **Next time it fails** for a bug not yet
   reproduced, e.g. #85). Labels come from the repo's list.
 - Issues, PRs and docs are public: never real user data (genres, artists, taste profiles, listening history), only

@@ -166,7 +166,7 @@ After 3 failed fix attempts on the same problem (one attempt: run, form a hypoth
 
 | Failure mode | Typical options |
 |---|---|
-| Assertion keeps failing | A) fix the source · B) update the expectation · C) skip |
-| WireMock stub mismatch | A) update the stub · B) add `@pytest.mark.wiremock` · C) record it again from the live API |
-| DB or fixture error | A) fix the conftest chain · B) restart the containers (`make up-test`) · C) skip |
+| Assertion keeps failing | A) fix the source · B) update the expectation · C) skip, with an issue |
+| WireMock stub mismatch | A) update the stub · B) add `@pytest.mark.wiremock` · C) record it again from the live API (the user runs it: a paid call) |
+| DB or fixture error | A) fix the conftest chain · B) restart the containers (`make up-test`) · C) skip, with an issue |
 | External library break | A) pin the former version · B) adapt to the new API · C) skip, with an issue |
