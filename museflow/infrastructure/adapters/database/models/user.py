@@ -66,7 +66,7 @@ class UserSessionModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
 
 class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
-    __tablename__ = "museflow_email_token"
+    __tablename__ = "museflow_user_email_token"
 
     purpose: Mapped[EmailTokenPurpose] = mapped_column(Enum(EmailTokenPurpose), nullable=False)
     # No user: a registration's address has no account yet
@@ -78,7 +78,7 @@ class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 
     # One live link per address and purpose: a new one replaces it
-    __table_args__ = (UniqueConstraint("purpose", "email", name="uq_museflow_email_token_purpose_email"),)
+    __table_args__ = (UniqueConstraint("purpose", "email", name="uq_museflow_user_email_token_purpose_email"),)
 
     def to_entity(self) -> EmailToken:
         return EmailToken(
