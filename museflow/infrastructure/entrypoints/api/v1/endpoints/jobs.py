@@ -5,14 +5,13 @@ from fastapi import Response
 
 from museflow.application.use_cases.job_get import get_job
 from museflow.application.use_cases.job_list import get_jobs
-from museflow.domain.entities.job import Job
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
+from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
 
@@ -42,9 +41,3 @@ async def view_job(
 
     set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)
-
-
-def set_job_retry_after(response: Response, job: Job) -> None:
-    """Tells the client when to poll a job again, as long as it has not ended: the routes queuing one answer it too."""
-    if job.is_active:
-        response.headers["Retry-After"] = str(app_settings.JOB_POLL_INTERVAL_SECONDS)
