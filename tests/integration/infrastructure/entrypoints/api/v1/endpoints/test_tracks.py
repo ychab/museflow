@@ -210,6 +210,7 @@ class TestTrackStreamingHistoryImport:
         response_data = response.json()
         job_id = response_data["id"]
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=job_id)
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert response_data["kind"] == "track_history_import"
         assert response_data["status"] == JobStatus.PENDING
         assert response_data["input"] == {"provider": "spotify", "min_ms_played": 30_000, "purge": True}
@@ -321,6 +322,7 @@ class TestTrackEnrich:
         assert response.status_code == status.HTTP_202_ACCEPTED
         response_data = response.json()
         assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
+        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert response_data["kind"] == "track_enrich"
         assert response_data["status"] == JobStatus.PENDING
         assert response_data["input"] == {"fields": ["genre", "mood"], "reset": False}

@@ -62,13 +62,14 @@ flowchart LR
 A long flow can't run inside an HTTP request: the API records the job, answers at once, and the client polls it.
 
 - **`POST` answers `202 Accepted`** with the job ID. The client polls `GET /jobs/{id}` until the job is `done` or
-  `failed`; `GET /jobs` lists the user's jobs.
+  `failed`, at the pace of the `Retry-After` both answer while the job is not ended (#329); `GET /jobs` lists the
+  user's jobs.
 - **One job of a kind at a time per user**: a partial unique index refuses a second one (`409 Conflict`). Two
   enrichments at once would pay the LLM twice.
 - **A task message carries IDs only** (`job_id`, `user_id`): the task reloads what it needs, never stale data nor a
   token.
 - **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
-  short enough to poll.
+  short enough to poll. A stream to a web client waits for one (#401).
 - **Typed per kind**: `GET /jobs/{id}` documents the input and the result of each kind of job, the error as the name
   of its exception (#265).
 
@@ -122,7 +123,7 @@ flowchart TB
         {"from": "api", "to": "fs", "text": "Stores the archive as is, under <code>history/{job_id}/</code>", "detail": "First: a job never points to a file not there yet"},
         {"from": "api", "to": "db", "text": "<code>INSERT</code> the job, <code>pending</code>, <code>published_at</code> empty; <code>pg_notify</code>; commit", "detail": "The notification leaves on commit only: a rollback sends none"},
         {"from": "db", "to": "api", "text": "A job of this kind is already pending or running", "style": "fail", "detail": "The partial unique index refuses it: the archive deleted, <code>409 Conflict</code>"},
-        {"from": "api", "to": "client", "text": "<code>202 Accepted</code>, the job", "detail": "<code>Location: /api/v1/jobs/{id}</code>; no call to RabbitMQ"},
+        {"from": "api", "to": "client", "text": "<code>202 Accepted</code>, the job", "detail": "<code>Location: /api/v1/jobs/{id}</code>, <code>Retry-After: 5</code>; no call to RabbitMQ"},
         {"phase": "Publish, in the relay"},
         {"from": "db", "to": "relay", "text": "<code>NOTIFY</code> wakes the relay, which listens (<code>LISTEN</code>)", "detail": "Otherwise it wakes up every 5 seconds: a notification missed while it restarted is caught up"},
         {"from": "relay", "to": "db", "text": "Block 1: reads the jobs whose <code>published_at</code> is empty, the oldest first"},
@@ -982,7 +983,8 @@ The web client, in its own repository, generates its API types from the schema c
 ## What stays out
 
 - **Microservices**: one application, three entrypoints. The ports are where it would split.
-- **A Celery result backend, SSE, progress percentages**: the jobs table and polling cover the need.
+- **A Celery result backend, SSE, progress percentages**: the jobs table and polling cover the need, until a web
+  client wants the progress live (#401).
 - **Celery retrying an LLM failure**: the adapter already retries what a new call may fix. Past it (credits out, a long
   rate limit), more tries would hold a worker for nothing: the job fails, and the next one resumes.
 - **Migrations in production**: the single `initial` migration is still regenerated during development

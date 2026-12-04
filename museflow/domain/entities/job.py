@@ -27,3 +27,8 @@ class Job:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
+
+    @property
+    def is_active(self) -> bool:
+        """Not ended yet: waiting in the queue, or taken by a worker."""
+        return self.status in (JobStatus.PENDING, JobStatus.RUNNING)

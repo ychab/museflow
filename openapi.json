@@ -685,7 +685,7 @@
           "playlists"
         ],
         "summary": "Playlist Exploration Create",
-        "description": "Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the\njob it answers until it is done or failed, then read the playlist by its ID.\n\nA job that failed saved no playlist: send the request again.",
+        "description": "Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the\njob it answers, at the pace of its `Retry-After`, until it is done or failed, then read the playlist by its ID.\n\nA job that failed saved no playlist: send the request again.",
         "operationId": "playlist_exploration_create_api_v1_playlists_exploration_post",
         "requestBody": {
           "content": {
@@ -1076,7 +1076,7 @@
           "jobs"
         ],
         "summary": "Job Get",
-        "description": "A background job, polled until it is done or failed: another user's job is a 404, as an unknown one.",
+        "description": "A background job, polled at the pace of its `Retry-After` until it is done or failed: another user's job is a\n404, as an unknown one.",
         "operationId": "job_get_api_v1_jobs__job_id__get",
         "security": [
           {
