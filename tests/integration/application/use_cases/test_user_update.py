@@ -14,10 +14,13 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.user_update import update_user
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
+from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 
+from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
 
@@ -33,6 +36,14 @@ class TestUpdateUserUseCase:
         user_notifier: UserNotifierPort,
         mailpit_client: httpx.AsyncClient,
     ) -> None:
+        reset_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.PASSWORD_RESET,
+            email=user.email,
+        )
+        email_change_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.EMAIL_CHANGE,
+            user_id=user.id,
+        )
         user_update_data = UserUpdateInput(email="foo@example.com")
 
         await update_user(
@@ -50,6 +61,12 @@ class TestUpdateUserUseCase:
 
         assert user_db.email == user_update_data.email
         assert user_db.hashed_password == user.hashed_password
+        # A pending change would replace the admin's email, a reset link of the former address would open the account
+        # of whoever registers it next
+        email_token_ids = await async_session_db.scalars(
+            select(EmailTokenModel.id).where(EmailTokenModel.id.in_([reset_token_db.id, email_change_token_db.id]))
+        )
+        assert list(email_token_ids) == []
         # The password did not change: no notice
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         assert search_response.json()["messages_count"] == 0

@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 21cd2958b2bf
+Revision ID: 4f06291ff8fd
 Revises:
-Create Date: 2026-12-04 19:24:05.230331
+Create Date: 2026-12-04 21:39:51.101937
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '21cd2958b2bf'
+revision: str = '4f06291ff8fd'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -31,19 +31,6 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_museflow_user_email'), 'museflow_user', ['email'], unique=True)
-    op.create_table('museflow_user_email_token',
-    sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('purpose', sa.Enum('REGISTRATION', 'PASSWORD_RESET', name='emailtokenpurpose'), nullable=False),
-    sa.Column('email', sa.String(length=255), nullable=False),
-    sa.Column('token_hash', sa.String(length=64), nullable=False),
-    sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('purpose', 'email', name='uq_museflow_user_email_token_purpose_email'),
-    sa.UniqueConstraint('token_hash')
-    )
-    op.create_index(op.f('ix_museflow_user_email_token_expires_at'), 'museflow_user_email_token', ['expires_at'], unique=False)
     op.create_table('museflow_blacklist_artist',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -164,6 +151,22 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_track_user_fingerprint')
     )
     op.create_index('ix_museflow_track_user_id_name_id', 'museflow_track', ['user_id', 'name', 'id'], unique=False)
+    op.create_table('museflow_user_email_token',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('purpose', sa.Enum('REGISTRATION', 'PASSWORD_RESET', 'EMAIL_CHANGE', name='emailtokenpurpose'), nullable=False),
+    sa.Column('email', sa.String(length=255), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=True),
+    sa.Column('token_hash', sa.String(length=64), nullable=False),
+    sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('token_hash')
+    )
+    op.create_index(op.f('ix_museflow_user_email_token_expires_at'), 'museflow_user_email_token', ['expires_at'], unique=False)
+    op.create_index('uq_museflow_user_email_token_purpose_email', 'museflow_user_email_token', ['purpose', 'email'], unique=True, postgresql_where=sa.text('user_id IS NULL'))
+    op.create_index('uq_museflow_user_email_token_user_id_purpose', 'museflow_user_email_token', ['user_id', 'purpose'], unique=True, postgresql_where=sa.text('user_id IS NOT NULL'))
     op.create_table('museflow_user_session',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -279,6 +282,10 @@ def downgrade() -> None:
     op.drop_table('museflow_playlist')
     op.drop_index(op.f('ix_museflow_user_session_user_id'), table_name='museflow_user_session')
     op.drop_table('museflow_user_session')
+    op.drop_index('uq_museflow_user_email_token_user_id_purpose', table_name='museflow_user_email_token', postgresql_where=sa.text('user_id IS NOT NULL'))
+    op.drop_index('uq_museflow_user_email_token_purpose_email', table_name='museflow_user_email_token', postgresql_where=sa.text('user_id IS NULL'))
+    op.drop_index(op.f('ix_museflow_user_email_token_expires_at'), table_name='museflow_user_email_token')
+    op.drop_table('museflow_user_email_token')
     op.drop_index('ix_museflow_track_user_id_name_id', table_name='museflow_track')
     op.drop_table('museflow_track')
     op.drop_index(op.f('ix_museflow_taste_profile_user_id'), table_name='museflow_taste_profile')
@@ -293,8 +300,6 @@ def downgrade() -> None:
     op.drop_table('museflow_job')
     op.drop_table('museflow_blacklist_track')
     op.drop_table('museflow_blacklist_artist')
-    op.drop_index(op.f('ix_museflow_user_email_token_expires_at'), table_name='museflow_user_email_token')
-    op.drop_table('museflow_user_email_token')
     op.drop_index(op.f('ix_museflow_user_email'), table_name='museflow_user')
     op.drop_table('museflow_user')
     # ### end Alembic commands ###

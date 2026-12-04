@@ -153,6 +153,7 @@ class Sha256EmailTokenManager(Sha256SecretTokens, EmailTokenManagerPort):
         lifetimes = {
             EmailTokenPurpose.REGISTRATION: timedelta(hours=app_settings.REGISTRATION_LINK_EXPIRE_HOURS),
             EmailTokenPurpose.PASSWORD_RESET: timedelta(minutes=app_settings.PASSWORD_RESET_LINK_EXPIRE_MINUTES),
+            EmailTokenPurpose.EMAIL_CHANGE: timedelta(hours=app_settings.EMAIL_CHANGE_LINK_EXPIRE_HOURS),
         }
         return lifetimes[purpose]
 

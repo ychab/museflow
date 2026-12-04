@@ -145,8 +145,7 @@ class ProblemDetailsHandler:
 PROBLEMS: Final[dict[type[Exception], Problem]] = {
     # Raised by the confirmation of a registration only, to the owner of the address: it reveals nothing
     UserAlreadyExistsError: Problem(status=status.HTTP_409_CONFLICT, detail="Email already registered"),
-    # Accepted risk (#102): this answer reveals that the email has an account, until the change of an email is
-    # confirmed by a link too (#393)
+    # Raised by the confirmation of an email change only, to the owner of the new address: it reveals nothing
     UserEmailAlreadyExistsError: Problem(status=status.HTTP_409_CONFLICT, detail="Email already registered"),
     EmailTokenInvalidError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired link"),
     UserInvalidCredentialsError: Problem(

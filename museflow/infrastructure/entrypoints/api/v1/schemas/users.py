@@ -69,10 +69,14 @@ class TokenRefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=128)
 
 
-class UserUpdateRequest(BaseModel):
-    # The password has a route of its own, which tells its owner: /users/me/password
-    email: Email
+class UserEmailChangeRequest(BaseModel):
+    new_email: Email
     current_password: CurrentPassword
+
+
+class UserEmailChangeConfirmRequest(BaseModel):
+    # Longer than any secret the API sends: a bigger one is refused before it is hashed
+    token: str = Field(min_length=1, max_length=128, description="The secret of the link the email holds")
 
 
 class UserPasswordUpdateRequest(BaseModel):

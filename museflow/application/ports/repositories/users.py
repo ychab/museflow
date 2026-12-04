@@ -186,14 +186,24 @@ class EmailTokenRepository(ABC):
     """A repository for the links sent by email: one live link per address and purpose."""
 
     @abstractmethod
-    async def upsert(self, purpose: EmailTokenPurpose, email: str, token_hash: str, expires_at: datetime) -> None:
+    async def upsert(
+        self,
+        purpose: EmailTokenPurpose,
+        email: str,
+        token_hash: str,
+        expires_at: datetime,
+        user_id: uuid.UUID | None = None,
+    ) -> None:
         """Saves the link of an address, replacing its previous one for this purpose: the older link no longer opens.
+
+        A link of an account (an email change) replaces the account's previous one instead, whatever its address.
 
         Args:
             purpose: What the link proves.
             email: The address it was sent to.
             token_hash: The hash of its secret.
             expires_at: When it stops opening.
+            user_id: The account the link changes, if any.
         """
         ...
 
@@ -217,6 +227,15 @@ class EmailTokenRepository(ABC):
         Args:
             purpose: What the link proves.
             email: The address it was sent to.
+        """
+        ...
+
+    @abstractmethod
+    async def purge(self, user_id: uuid.UUID) -> None:
+        """Deletes the live links of an account, if it has any: they no longer open.
+
+        Args:
+            user_id: The account whose links to delete.
         """
         ...
 

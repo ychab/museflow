@@ -56,10 +56,12 @@ async def confirm_user_password_reset(
     # Hashing is slow on purpose: keep it out of the block.
     hashed_password = await password_hasher.hash(password)
 
-    # Every session ends, the one asking has none: whoever knew the former password is logged out
+    # Every session ends, the one asking has none, and a pending email change too: whoever knew the former password
+    # is logged out, and loses the address they may have asked for
     async with uow:
         updated_user = await uow.users.update(user.id, UserUpdateInput(password=password), hashed_password)
         await uow.user_sessions.purge(user.id)
+        await uow.email_tokens.purge(user.id)
 
     # A notice only: the password changed whatever, and an error would tell the user it did not
     try:

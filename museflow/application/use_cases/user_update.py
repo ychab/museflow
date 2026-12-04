@@ -24,8 +24,10 @@ async def update_user(
     """Updates an existing user's email or password.
 
     A new password ends the user's other sessions and its pending reset link, in the same transaction: a password
-    changed because it leaked must log out whoever used it, and the owner of the account is told, should someone else have changed it. The email
-    changes nothing to the sessions.
+    changed because it leaked must log out whoever used it, and the owner of the account is told, should someone else
+    have changed it. The email changes nothing to the sessions. Either ends a pending email change and reset link:
+    whoever knew the former password may have asked the change, and an admin's email would be replaced once its link
+    is opened.
 
     Args:
         user: The `User` entity to be updated.
@@ -52,10 +54,12 @@ async def update_user(
 
     async with uow:
         updated_user = await uow.users.update(user.id, user_in, hashed_password)
+        await uow.email_tokens.purge(user.id)
+        # A reset link read by someone else would take the account back from the new password, or, sent to the
+        # former address, open the account of whoever registers it next
+        await uow.email_tokens.delete(EmailTokenPurpose.PASSWORD_RESET, user.email)
         if hashed_password:
             await uow.user_sessions.purge(user.id, keep_session_id=keep_session_id)
-            # A reset link read by someone else would take the account back from the new password
-            await uow.email_tokens.delete(EmailTokenPurpose.PASSWORD_RESET, user.email)
 
     if hashed_password:
         # A notice only: the password changed whatever, and an error would tell the user it did not

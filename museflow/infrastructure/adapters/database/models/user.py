@@ -4,8 +4,9 @@ from datetime import datetime
 from sqlalchemy import DateTime
 from sqlalchemy import Enum
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import String
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import text
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
@@ -69,22 +70,46 @@ class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_user_email_token"
 
     purpose: Mapped[EmailTokenPurpose] = mapped_column(Enum(EmailTokenPurpose), nullable=False)
-    # No user: a registration's address has no account yet
+    # The address the link was sent to: a registration's has no account yet, a reset's is found by it, and an email
+    # change's is the new one
     email: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Only an email change's link has one: a deleted account takes its links with it
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("museflow_user.id", ondelete="CASCADE"),
+        default=None,
+    )
 
     # The hash, never the secret: a copy of the table opens no link
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     # Indexed for the sweep, which deletes the expired ones of every address
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 
-    # One live link per address and purpose: a new one replaces it
-    __table_args__ = (UniqueConstraint("purpose", "email", name="uq_museflow_user_email_token_purpose_email"),)
+    # One live link per address and purpose, or per account and purpose for an email change: a new one replaces it.
+    # Two accounts asking the same new address each get theirs, the first to open it takes the address
+    __table_args__ = (
+        Index(
+            "uq_museflow_user_email_token_purpose_email",
+            "purpose",
+            "email",
+            unique=True,
+            postgresql_where=text("user_id IS NULL"),
+        ),
+        # The user first: the index also serves the cascade of a deleted account
+        Index(
+            "uq_museflow_user_email_token_user_id_purpose",
+            "user_id",
+            "purpose",
+            unique=True,
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+    )
 
     def to_entity(self) -> EmailToken:
         return EmailToken(
             id=self.id,
             purpose=self.purpose,
             email=self.email,
+            user_id=self.user_id,
             token_hash=self.token_hash,
             expires_at=self.expires_at,
             created_at=self.created_at,

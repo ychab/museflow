@@ -45,6 +45,8 @@ class EmailToken:
     id: uuid.UUID
     purpose: EmailTokenPurpose
     email: str
+    # The account the link changes: None for a registration, which has none yet, and for a reset, found by its address
+    user_id: uuid.UUID | None = None
     # The hash, never the secret: a copy of the table opens no link
     token_hash: str
     expires_at: datetime

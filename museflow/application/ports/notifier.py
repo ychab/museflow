@@ -48,3 +48,27 @@ class UserNotifierPort(ABC):
         Raises:
             EmailSendError: If the message could not be sent.
         """
+
+    @abstractmethod
+    async def send_email_change_link(self, recipient: str, token: str) -> None:
+        """Sends the link that makes this address the email of the account that asked for it.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
+
+    @abstractmethod
+    async def send_email_change_attempt_notice(self, recipient: str) -> None:
+        """Tells the owner of an account that someone tried to move another account to their address.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
+
+    @abstractmethod
+    async def send_email_change_notice(self, recipient: str) -> None:
+        """Tells the former address of an account that its email changed.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """

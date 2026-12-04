@@ -501,6 +501,11 @@ class TestUserPasswordResetConfirm:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
+        email_change_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.EMAIL_CHANGE,
+            user_id=user.id,
+        )
+
         response = await async_client.post(url, json={"token": self.TOKEN, "new_password": "blahblah"})
 
         assert response.status_code == status.HTTP_200_OK
@@ -518,10 +523,11 @@ class TestUserPasswordResetConfirm:
         )
         assert set(session_ids) == {claims.session_id}
         assert claims.session_id != user_session.id
-        # The link opens once
-        assert (
-            await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.id == email_token.id)) is None
+        # The link opens once, and an email change whoever knew the former password asked no longer opens
+        email_token_ids = await async_session_db.scalars(
+            select(EmailTokenModel.id).where(EmailTokenModel.id.in_([email_token.id, email_change_token_db.id]))
         )
+        assert list(email_token_ids) == []
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         messages = search_response.json()["messages"]
         assert [message["Subject"] for message in messages] == ["Your MuseFlow password changed"]
@@ -937,161 +943,395 @@ class TestUserCurrentInfo:
         assert "User account is inactive" in response_data["detail"]
 
 
-class TestUserCurrentUpdate:
-    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
-        payload: dict[str, Any] = {
-            "email": "bar@example.com",
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
+class TestUserCurrentEmailChange:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_email")
 
-        response = await async_client.patch(url, json=payload)
+    @pytest.fixture
+    def new_email(self) -> str:
+        """An address of the test's own: the test processes share one Mailpit, and each finds its emails by it."""
+        return f"{uuid.uuid4()}@example.com"
+
+    async def test__not_authenticated(self, url: str, new_email: str, async_client: AsyncClient) -> None:
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    @pytest.mark.parametrize("user", [{"email": "foo@example.com"}], indirect=True)
-    async def test__update__nominal(
+    async def test__nominal__email_free(
         self,
+        url: str,
+        new_email: str,
+        user: User,
+        access_token: str,
         async_session_db: AsyncSession,
-        user: User,
-        access_token: str,
+        email_token_manager: EmailTokenManagerPort,
+        mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        payload: dict[str, Any] = {
-            "email": "bar@example.com",
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
+        response = await async_client.post(
+            url,
+            json={"new_email": new_email.upper(), "current_password": "testtest"},
+        )
 
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_200_OK
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json() == {"message": "Check your mailbox to go on"}
 
-        response_data = response.json()
-        assert response_data["id"] == str(user.id)
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{new_email}"'})
+        messages = search_response.json()["messages"]
+        assert len(messages) == 1
+        assert messages[0]["Subject"] == "Confirm the new email of your MuseFlow account"
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
+        link = re.search(r"https://app\.example\.com/email/confirm#token=([\w-]+)", message_response.json()["Text"])
+        assert link is not None
 
-        stmt = select(UserModel).where(UserModel.id == user.id)
-        result = await async_session_db.execute(stmt)
-        user_db = result.scalar_one()
-
-        assert user_db.email == response_data["email"] == payload["email"]
-        assert user_db.hashed_password == user.hashed_password
-
-    async def test__update_email__already_exists(
-        self,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        user_other = await UserModelFactory.create_async()
-        payload: dict[str, Any] = {
-            "email": str(user_other.email),
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
-
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_409_CONFLICT
-
-        response_data = response.json()
-        assert response_data["detail"] == "Email already registered"
-
-    async def test__update_email__already_exists__other_case(
-        self,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        user_other = await UserModelFactory.create_async()
-        payload: dict[str, Any] = {
-            "email": str(user_other.email).upper(),
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
-
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_409_CONFLICT
-        assert response.json()["detail"] == "Email already registered"
-
-    async def test__current_password__wrong(
-        self,
-        async_session_db: AsyncSession,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        payload: dict[str, Any] = {
-            "email": "bar@example.com",
-            "current_password": "blahblah",
-        }
-        url = app.url_path_for("user_me")
-
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        assert "www-authenticate" not in response.headers
-        assert response.json()["detail"] == "Current password is wrong"
-
-        user_db = await async_session_db.get(UserModel, user.id)
+        email_token_db = await async_session_db.scalar(
+            select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)
+        )
+        assert email_token_db is not None
+        assert email_token_db.purpose == EmailTokenPurpose.EMAIL_CHANGE
+        assert email_token_db.email == new_email
+        assert email_token_db.token_hash == email_token_manager.hash(link.group(1))
+        expires_at = datetime.now(UTC) + timedelta(hours=app_settings.EMAIL_CHANGE_LINK_EXPIRE_HOURS)
+        assert expires_at - timedelta(minutes=1) < email_token_db.expires_at <= expires_at
+        # The email waits for the link to be opened
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
         assert user_db is not None
         assert user_db.email == user.email
 
-    async def test__current_password__missing(self, access_token: str, async_client: AsyncClient) -> None:
-        payload: dict[str, Any] = {
-            "email": "bar@example.com",
-        }
-        url = app.url_path_for("user_me")
-
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-
-    async def test__password__not_accepted(
+    async def test__nominal__email_taken(
         self,
-        async_session_db: AsyncSession,
+        url: str,
         user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        other_user_db = await UserModelFactory.create_async(email=f"{uuid.uuid4()}@example.com")
+
+        response = await async_client.post(
+            url,
+            json={"new_email": other_user_db.email, "current_password": "testtest"},
+        )
+
+        # The same answer as for a free address: a change reveals no account
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json() == {"message": "Check your mailbox to go on"}
+
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{other_user_db.email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == [
+            "Someone tried to use your email on a MuseFlow account"
+        ]
+        assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)) is None
+
+    async def test__link_replaced(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        email_token_manager: EmailTokenManagerPort,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        first_email = f"{uuid.uuid4()}@example.com"
+        second_email = f"{uuid.uuid4()}@example.com"
+
+        await async_client.post(url, json={"new_email": first_email, "current_password": "testtest"})
+        await async_client.post(url, json={"new_email": second_email, "current_password": "testtest"})
+
+        # One live link per account, whatever the address: the first one no longer opens
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{second_email}"'})
+        message_response = await mailpit_client.get(f"/api/v1/message/{search_response.json()['messages'][0]['ID']}")
+        link = re.search(r"#token=([\w-]+)", message_response.json()["Text"])
+        assert link is not None
+
+        email_tokens_db = await async_session_db.scalars(
+            select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)
+        )
+        assert [(email_token_db.email, email_token_db.token_hash) for email_token_db in email_tokens_db] == [
+            (second_email, email_token_manager.hash(link.group(1)))
+        ]
+
+    async def test__link_per_account(
+        self,
+        url: str,
+        new_email: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        other_user_db = await UserModelFactory.create_async()
+        await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.EMAIL_CHANGE,
+            email=new_email,
+            user_id=other_user_db.id,
+        )
+
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
+        # Two accounts asking the same address each get their link: the first to open theirs takes it
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        user_ids = await async_session_db.scalars(
+            select(EmailTokenModel.user_id).where(EmailTokenModel.email == new_email)
+        )
+        assert set(user_ids) == {user.id, other_user_db.id}
+
+    async def test__current_password__wrong(
+        self,
+        url: str,
+        new_email: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "blahblah"})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert "www-authenticate" not in response.headers
+        assert response.json()["detail"] == "Current password is wrong"
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{new_email}"'})
+        assert search_response.json()["messages_count"] == 0
+        assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)) is None
+
+    async def test__current_password__missing(
+        self,
+        url: str,
+        new_email: str,
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        payload: dict[str, Any] = {
-            "password": "blahblah",
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
+        response = await async_client.post(url, json={"new_email": new_email})
 
-        # The password has a route of its own: an email is required here
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-
-        user_db = await async_session_db.get(UserModel, user.id)
-        assert user_db is not None
-        assert user_db.hashed_password == user.hashed_password
-
-    async def test__current_password__only(self, access_token: str, async_client: AsyncClient) -> None:
-        payload: dict[str, Any] = {
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
-
-        response = await async_client.patch(url, json=payload)
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_ACCOUNT_CHANGE_USER": 1}], indirect=True)
     async def test__current_password__too_many_attempts(
         self,
+        url: str,
+        new_email: str,
         tight_rate_limits: None,
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        url = app.url_path_for("user_me")
-        payload: dict[str, Any] = {
-            "email": "bar@example.com",
-            "current_password": "blahblah",
-        }
-        response = await async_client.patch(url, json=payload)
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "blahblah"})
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
         # The right password waits too: the limit is full
-        payload["current_password"] = "testtest"
-        response = await async_client.patch(url, json=payload)
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert "Retry-After" in response.headers
+
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_EMAIL_IP": 10}], indirect=True)
+    async def test__rate_limited__recipient_shared_with_register(
+        self,
+        url: str,
+        new_email: str,
+        tight_rate_limits: None,
+        access_token: str,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        await async_client.post(app.url_path_for("user_register"), json={"email": new_email})
+        await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
+        # A mailbox gets a few emails an hour, whichever route sends them
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{new_email}"'})
+        assert search_response.json()["messages_count"] == 2
+
+    async def test__rate_limited__ip_shared_with_register(
+        self,
+        url: str,
+        tight_rate_limits: None,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await async_client.post(app.url_path_for("user_register"), json={"email": f"{uuid.uuid4()}@example.com"})
+        await async_client.post(
+            url,
+            json={"new_email": f"{uuid.uuid4()}@example.com", "current_password": "testtest"},
+        )
+
+        response = await async_client.post(
+            url,
+            json={"new_email": f"{uuid.uuid4()}@example.com", "current_password": "testtest"},
+        )
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert "Retry-After" in response.headers
+
+    @pytest.mark.parametrize("taken", [False, True], ids=["free", "taken"])
+    async def test__email_not_sent(
+        self,
+        url: str,
+        new_email: str,
+        taken: bool,
+        access_token: str,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        if taken:
+            await UserModelFactory.create_async(email=new_email)
+        # Nothing listens on port 1: the connection is refused at once
+        monkeypatch.setattr(smtp_settings, "PORT", 1)
+
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
+        # The same failure whether the address is taken or not
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["detail"] == "The email could not be sent: try again later"
+
+
+class TestUserCurrentEmailChangeConfirm:
+    TOKEN: Final[str] = "the-secret-of-the-link"
+
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_email_confirm")
+
+    @pytest.fixture
+    async def email_token(
+        self,
+        request: pytest.FixtureRequest,
+        user: User,
+        email_token_manager: EmailTokenManagerPort,
+    ) -> EmailToken:
+        params = getattr(request, "param", {})
+        params.setdefault("purpose", EmailTokenPurpose.EMAIL_CHANGE)
+        params.setdefault("email", f"{uuid.uuid4()}@example.com")
+        params.setdefault("user_id", user.id)
+        params.setdefault("token_hash", email_token_manager.hash(self.TOKEN))
+
+        email_token_db = await EmailTokenModelFactory.create_async(**params)
+        return email_token_db.to_entity()
+
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    async def test__nominal(
+        self,
+        url: str,
+        user: User,
+        user_session: UserSession,
+        email_token: EmailToken,
+        async_session_db: AsyncSession,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        reset_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.PASSWORD_RESET,
+            email=user.email,
+        )
+
+        # No access token: the link often opens on another device
+        response = await async_client.post(url, json={"token": self.TOKEN})
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
+        assert user_db is not None
+        assert user_db.email == email_token.email
+        assert user_db.hashed_password == user.hashed_password
+        # The password did not change: the sessions go on
+        session_ids = await async_session_db.scalars(
+            select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
+        )
+        assert set(session_ids) == {user_session.id}
+        # The link opens once, and a reset link sent to the former address no longer opens
+        email_token_ids = await async_session_db.scalars(
+            select(EmailTokenModel.id).where(EmailTokenModel.id.in_([email_token.id, reset_token_db.id]))
+        )
+        assert list(email_token_ids) == []
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == ["The email of your MuseFlow account changed"]
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
+        assert email_token.email not in message_response.json()["Text"]
+
+    @pytest.mark.parametrize(
+        ("email_token", "token"),
+        [
+            ({}, "another-secret"),
+            ({"expires_at": datetime.now(UTC) - timedelta(minutes=1)}, TOKEN),
+            ({"purpose": EmailTokenPurpose.REGISTRATION, "user_id": None}, TOKEN),
+        ],
+        ids=["unknown", "expired", "other_purpose"],
+        indirect=["email_token"],
+    )
+    async def test__token__invalid(
+        self,
+        url: str,
+        user: User,
+        email_token: EmailToken,
+        token: str,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"token": token})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["detail"] == "Invalid or expired link"
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
+        assert user_db is not None
+        assert user_db.email == user.email
+
+    async def test__token__used_twice(self, url: str, email_token: EmailToken, async_client: AsyncClient) -> None:
+        await async_client.post(url, json={"token": self.TOKEN})
+
+        response = await async_client.post(url, json={"token": self.TOKEN})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["detail"] == "Invalid or expired link"
+
+    @pytest.mark.parametrize("user", [{"is_active": False}], indirect=True)
+    async def test__user__inactive(
+        self,
+        url: str,
+        user: User,
+        email_token: EmailToken,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"token": self.TOKEN})
+
+        # Deactivated since the link was sent: nothing changes, the link is used up all the same
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["detail"] == "User account is inactive"
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
+        assert user_db is not None
+        assert user_db.email == user.email
+        assert (
+            await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.id == email_token.id)) is None
+        )
+
+    async def test__email_taken_meanwhile(
+        self,
+        url: str,
+        user: User,
+        email_token: EmailToken,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        await UserModelFactory.create_async(email=email_token.email)
+
+        response = await async_client.post(url, json={"token": self.TOKEN})
+
+        # Only the owner of the new mailbox sees it: it reveals nothing
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "Email already registered"
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
+        assert user_db is not None
+        assert user_db.email == user.email
+        assert (
+            await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.id == email_token.id)) is None
+        )
 
 
 class TestUserCurrentPasswordUpdate:
@@ -1121,6 +1361,10 @@ class TestUserCurrentPasswordUpdate:
             purpose=EmailTokenPurpose.PASSWORD_RESET,
             email=user.email,
         )
+        email_change_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.EMAIL_CHANGE,
+            user_id=user.id,
+        )
 
         response = await async_client.put(url, json={"current_password": "testtest", "new_password": "blahblah"})
 
@@ -1134,11 +1378,11 @@ class TestUserCurrentPasswordUpdate:
             select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
         )
         assert set(session_ids) == {user_session.id}
-        # A reset link read by someone else no longer opens
-        assert (
-            await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.id == email_token_db.id))
-            is None
+        # A reset link read by someone else no longer opens, nor an email change whoever knew the password asked
+        email_token_ids = await async_session_db.scalars(
+            select(EmailTokenModel.id).where(EmailTokenModel.id.in_([email_token_db.id, email_change_token_db.id]))
         )
+        assert list(email_token_ids) == []
         response = await async_client.get(app.url_path_for("user_me"))
         assert response.status_code == status.HTTP_200_OK
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
