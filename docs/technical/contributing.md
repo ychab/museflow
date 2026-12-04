@@ -61,6 +61,8 @@ The repository is configured for [Claude Code](https://claude.ai/claude-code), w
 | Need | Use |
 |---|---|
 | Check a change and open its PR | `/pre-pr`: the gates, the reviewer subagents in parallel, the fixes, then the PR; a hook blocks a PR it did not validate |
+| Change the database schema | `/schema-change`: `initial.py` regenerated, the upgrade SQL checked against a fresh schema |
+| Clean up after a merge | `/post-merge`: back on the base, the branch deleted, the issues it closes closed |
 | Review a diff on demand | ask for a reviewer by name: `code-reviewer`, `test-reviewer`, `docs-reviewer`, `security-reviewer`, `perf-reviewer` |
 
 The human contributor stays responsible for every change: review the diff, run the checks, and decide. The full story and the reasoning are in [AI-assisted development](ai-assisted-development.md).

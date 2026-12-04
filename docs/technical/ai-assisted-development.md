@@ -55,6 +55,7 @@ timeline
 | Rules into tooling | #49 | 2026-10-30 | import-linter checks the hexagonal layering in `make lint`, pre-commit and CI, so the core architecture rule no longer depends on a review. A Claude Code hook runs Ruff on each edited file and feeds the errors back to the agent |
 | Layer rules nested | #383 | 2026-12-05 | The rules of one layer (models and repositories, wiring, API, CLI) left the root `AGENTS.md` for an `AGENTS.md` next to their code, loaded when the agent works there: the always-loaded file went from 26 KB to 20 KB. The `test` agent, almost never run, was dropped; its Dead End template moved to `tests/AGENTS.md` |
 | A review no one skips | #383 | 2026-12-05 | `/arch-review` and `/security-review` were run when remembered: convention slips reached the PRs (#384). `/pre-pr` now runs the gates, then five reviewer subagents picked by the paths of the diff, in parallel, before it opens the PR; a hook refuses `gh pr create` from a HEAD it did not validate |
+| Procedures into skills | #383 | 2026-12-05 | The procedures repeated at each ticket, the schema change and the cleanup after a merge, were written in the conversation each time and a step could be forgotten. They became skills with scripts: `/schema-change` never touches the user's database, `/post-merge` closes the issues GitHub doesn't close from an integration branch |
 | Conventional commits and trailers | from `d80bc85` | 2026-05-23 | `feat:` / `fix:` / `chore:` prefixes from late May; `Co-Authored-By` trailers on 15 commits, 12 of them in October 2026 |
 
 ## Growth
@@ -132,6 +133,8 @@ flowchart TB
 | `docs-reviewer` | The pages and instruction files against `docs/AGENTS.md`, the privacy rule, and the code they describe |
 | `security-reviewer` | Auth, endpoints, adapters, settings and dependencies (`uv audit`), when the diff touches them |
 | `perf-reviewer` | Every I/O, the async flow and the order of the steps, sized for a handful of users; `EXPLAIN` on new queries |
+| `/schema-change` (skill) | Regenerates `initial.py` on a scratch database and checks the upgrade SQL against a fresh schema; the user's database is never touched |
+| `/post-merge` (skill) | Back on the base, pulled, the branch deleted, the issues closed by its script: GitHub reads `Closes #N` only on the default branch |
 | `ruff.sh` (hook) | Formats and lints each Python file right after the agent edits it |
 | `pre-pr-gate.sh` (hook) | Refuses `gh pr create` from a HEAD `/pre-pr` did not validate; a hotfix of a few lines passes |
 

@@ -33,7 +33,7 @@ if [[ -f $marker && $(cat "$marker") == "$(git rev-parse HEAD)" && -z $(git stat
     exit 0
 fi
 
-base=$("$CLAUDE_PROJECT_DIR/.claude/skills/pre-pr/scripts/base.sh")
+base=$("$CLAUDE_PROJECT_DIR/.claude/scripts/base.sh")
 [[ -n $base ]] || block "no base branch found (origin/main or origin/feat/*): fetch, then run /pre-pr"
 
 # Small enough to read at a glance: a review would cost more than it finds. A binary file is never a hotfix.
