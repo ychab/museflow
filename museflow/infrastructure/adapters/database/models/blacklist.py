@@ -14,8 +14,8 @@ from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
 
 
 class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
-    __tablename__ = "museflow_blacklisted_artist"
-    __table_args__ = (UniqueConstraint("user_id", "fingerprint", name="uq_museflow_blacklisted_artist_user_fp"),)
+    __tablename__ = "museflow_blacklist_artist"
+    __table_args__ = (UniqueConstraint("user_id", "fingerprint", name="uq_museflow_blacklist_artist_user_fp"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
@@ -36,8 +36,8 @@ class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True
 
 
 class BlacklistedTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
-    __tablename__ = "museflow_blacklisted_track"
-    __table_args__ = (UniqueConstraint("user_id", "fingerprint", name="uq_museflow_blacklisted_track_user_fp"),)
+    __tablename__ = "museflow_blacklist_track"
+    __table_args__ = (UniqueConstraint("user_id", "fingerprint", name="uq_museflow_blacklist_track_user_fp"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
