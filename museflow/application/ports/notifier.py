@@ -32,8 +32,10 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_password_reset_notice(self, recipient: str) -> None:
-        """Tells the owner of an address with no account that someone asked to reset its password.
+    async def send_password_reset_decoy(self) -> None:
+        """Answers a reset asked for an address with no account with the same work as a link, sent to a mailbox of
+        the app's own rather than to the address, which may not exist: a bounce would weigh on the reputation of the
+        sender, and the owner of an address with no account has nothing to learn.
 
         Raises:
             EmailSendError: If the message could not be sent.

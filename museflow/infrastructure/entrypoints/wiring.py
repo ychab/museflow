@@ -158,7 +158,11 @@ class Wiring:
         )
 
     def build_user_notifier(self) -> UserNotifierPort:
-        return EmailUserNotifier(self.build_email_sender(), web_base_url=app_settings.WEB_BASE_URL)
+        return EmailUserNotifier(
+            self.build_email_sender(),
+            web_base_url=app_settings.WEB_BASE_URL,
+            decoy_recipient=smtp_settings.DECOY_RECIPIENT or smtp_settings.FROM.email,
+        )
 
     # --- Files ---
 

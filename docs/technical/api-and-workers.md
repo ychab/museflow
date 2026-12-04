@@ -791,7 +791,7 @@ flowchart TB
 | `museflow:rate_limit:login:email_ip:<sha256>` (the email and the address) | failed logins | 10 per 15 min | guessing one account's password from one address |
 | `museflow:rate_limit:login:email:<sha256>` | failed logins | 100 per hour | a botnet guessing one account's password from many addresses |
 | `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
-| `museflow:rate_limit:email:ip:<sha256>` | every registration or reset | 5 per hour | one address sending emails to many others, bogus ones bouncing |
+| `museflow:rate_limit:email:ip:<sha256>` | every registration or reset | 5 per hour | one address sending emails to many others, bogus registrations bouncing |
 | `museflow:rate_limit:email:recipient:<sha256>` | every registration or reset | 3 per hour | flooding one mailbox from many addresses, through any route |
 | `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over, or delete it |
 
