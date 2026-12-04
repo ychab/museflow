@@ -51,6 +51,7 @@ timeline
 | Single source | #48 | 2026-10-30 | `CLAUDE.md` (260 lines) and `CONVENTIONS.md` (181 lines, mostly duplicates) replaced by `AGENTS.md` (129 lines, read natively by Claude Code and other agents) and `tests/AGENTS.md` (66 lines, loaded only when working on tests). The always-loaded file went from 16 KB to 8 KB |
 | `.claude/` pruned | #48 | 2026-10-30 | Six commands and five agents became two skills (`/arch-review`, `/security-review`) and one agent (`test`). The scaffolding commands were never used and had drifted (`/new-migration` still created revisions the project no longer adds), and the reviewer checklists copied rules that had since changed (repositories passed to use cases, before the unit of work) |
 | Rules into tooling | #49 | 2026-10-30 | import-linter checks the hexagonal layering in `make lint`, pre-commit and CI, so the core architecture rule no longer depends on a review. A Claude Code hook runs Ruff on each edited file and feeds the errors back to the agent |
+| Layer rules nested | #383 | 2026-12-05 | The rules of one layer (models and repositories, wiring, API, CLI) left the root `AGENTS.md` for an `AGENTS.md` next to their code, loaded when the agent works there: the always-loaded file went from 26 KB to 20 KB. The `test` agent, almost never run, was dropped; its Dead End template moved to `tests/AGENTS.md` |
 | Conventional commits and trailers | from `d80bc85` | 2026-05-23 | `feat:` / `fix:` / `chore:` prefixes from late May; `Co-Authored-By` trailers on 15 commits, 12 of them in October 2026 |
 
 ## Growth
@@ -73,8 +74,7 @@ flowchart LR
     H["Human: intent and review"] --> P["Plan for large features"]
     P --> C["Claude Code session"]
     CL["AGENTS.md<br/>always loaded contract"] --> C
-    CV["tests/AGENTS.md<br/>loaded for test work"] --> C
-    T["test agent<br/>fixes tests and coverage"] --> C
+    CV["nested AGENTS.md<br/>loaded where the work is:<br/>tests, a layer, docs"] --> C
     C --> D["Diff"]
     D --> A["Review skills<br/>/arch-review, /security-review"]
     A --> H
@@ -82,9 +82,9 @@ flowchart LR
 ```
 
 - **[`AGENTS.md`](https://github.com/ychab/museflow/blob/main/AGENTS.md) is the always-loaded contract**: stack, architecture, transactions, naming, style, logging and error handling. It is short on purpose (see the diets above): rules that tooling enforces are left to the tooling, and examples are pointers to canonical files rather than code blocks that drift. Claude Code reads it natively, so there is no `CLAUDE.md`, and any other agent tool reads the same file.
-- **[`tests/AGENTS.md`](https://github.com/ychab/museflow/blob/main/tests/AGENTS.md) holds the testing rules**, loaded only when the agent works under `tests/`. It is the only nested instruction file, on purpose: rules scattered across many directories are hard to keep track of.
+- **Nested `AGENTS.md` files hold the rules of one place**, loaded only when the agent works there: [`tests/AGENTS.md`](https://github.com/ychab/museflow/blob/main/tests/AGENTS.md) for the tests, `migrations/` and `docs/` for theirs, and one per layer for the models and repositories, the wiring, the API and the CLI (#383). They were long kept to one, as rules scattered across many directories are hard to keep track of; the root file lists them all, and the rules of a layer are read by whoever works in it rather than by every session.
 - **Skills are reviews on demand.** `/arch-review` and `/security-review` run in a forked subagent, without the conversation, so the reviewer sees the diff with fresh eyes. They check it against `AGENTS.md` rather than a copy of the rules, and hold only what a review adds: known exceptions, severities, a verdict.
-- **Agents are specialised teammates**, "virtual teammates with roles" in the author's words, explicitly not people. Only `test` remains: it fixes failing tests and coverage gaps autonomously, under the Dead End Protocol.
+- **Agents are specialised teammates**, "virtual teammates with roles" in the author's words, explicitly not people. The last one, `test`, was dropped in #383: the session fixes its own tests under the Dead End Protocol, now in `tests/AGENTS.md`.
 - **Tools check what they can.** import-linter, Ruff and mypy run in `make lint`, pre-commit and CI, whatever wrote the code; a Claude Code hook runs Ruff right after each edit so the agent fixes its mistakes as it goes. Reviews are left with what tools can't see.
 - **The human decides and reviews every diff.** Nothing is merged on an agent's say-so, and the 100% branch gate, Ruff, mypy and deptry run regardless of who wrote the change.
 - **Plan first for large features**, so the review happens on a short plan before it has to happen on a large diff.
@@ -106,7 +106,7 @@ Most rules are advisory to the agent and enforced by review, not by tooling, so 
 
 ## Skills and agents
 
-The project configures [Claude Code](https://claude.ai/claude-code) through `AGENTS.md`, `.claude/skills/` and `.claude/agents/`.
+The project configures [Claude Code](https://claude.ai/claude-code) through `AGENTS.md` and `.claude/skills/`.
 
 ### Skills
 
@@ -118,12 +118,6 @@ uncommitted changes.
 |---|---|
 | `/arch-review` | Checks the changed files against `AGENTS.md`: layering, transactions (no remote call inside a unit of work block), repositories, CLI output. Reports BLOCKER / WARNING / INFO and a verdict |
 | `/security-review` | Checks the changed files for secrets, unprotected endpoints, OAuth state handling, input validation, raw SQL, unbounded `Retry-After` sleeps and error leakage; runs `uv audit` for CVEs |
-
-### Agents
-
-| Agent | What it does |
-|---|---|
-| `test` | Fixes failing tests and fills coverage gaps: runs `make test`, traces failures, writes missing branches following `tests/AGENTS.md`; applies the Dead End Protocol |
 
 ## Lessons
 

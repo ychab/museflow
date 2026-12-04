@@ -61,7 +61,6 @@ The repository is configured for [Claude Code](https://claude.ai/claude-code), w
 | Need | Use |
 |---|---|
 | Review a diff before opening a PR | `/arch-review`, and `/security-review` when auth, endpoints or external adapters changed |
-| Fix failing tests or coverage gaps | the `test` agent (stops after 3 failed attempts and reports options A / B / C) |
 
 The human contributor stays responsible for every change: review the diff, run the checks, and decide. The full story and the reasoning are in [AI-assisted development](ai-assisted-development.md).
 

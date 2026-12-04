@@ -1,9 +1,10 @@
 # MuseFlow agent guidelines
 
-The single instruction file for coding agents. Claude Code reads it natively: never add a `CLAUDE.md` or
-`CLAUDE.local.md`, which would replace it. Testing rules live in `tests/AGENTS.md`, loaded when working under `tests/`;
-schema change rules in `migrations/AGENTS.md`; documentation rules in `docs/AGENTS.md`.
-Claude Code skills (`/arch-review`, `/security-review`) and the `test` agent live in `.claude/`.
+The instruction file for coding agents, at the root of a tree of them. Claude Code reads them natively: never add a
+`CLAUDE.md` or `CLAUDE.local.md`, which would replace them. A nested `AGENTS.md` is loaded when working in its folder:
+testing rules in `tests/AGENTS.md`, schema change rules in `migrations/AGENTS.md`, documentation rules in
+`docs/AGENTS.md`, and the rules of a layer next to its code (see [Infrastructure](#infrastructure)). Claude Code skills
+(`/arch-review`, `/security-review`) live in `.claude/`.
 
 ## Stack & tools
 - **Python:** 3.14 managed by `uv`
@@ -111,78 +112,12 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   validation and self-healing of the LLM adapters in `common/llm/`). A pure helper that adapts nothing (formatting a
   duration) goes in `infrastructure/utils/`, grouped by subject in a few modules, never one module per function: the
   entrypoints import it there without reaching into an adapter.
-- **Wiring:** the `Wiring` class (`entrypoints/wiring.py`) builds each adapter from the settings and the resources of
-  the process (the session factory), in one place for every entrypoint. It is the composition root of the process:
-  it holds the process resources and builds the adapters (what other stacks call a DI container). Each entrypoint opens one per process with
-  `Wiring.open()`, which creates those resources in the running event loop and closes them on exit, then reaches it
-  through its own `get_wiring` (a FastAPI dependency, `cli/dependencies.py`). Its methods are `build_*`
-  (`wiring.build_provider_library(...)`): a new instance the caller owns, an async context manager when the adapter
-  holds a client, apart from a CRUD `create` and from the `get_*` that hand over what the entrypoint already holds.
-  A resource of the process (a pool, a client) goes in `open()` and the constructor, never in a `build_*` signature;
-  its factory lives in `infrastructure/resources/`, which imports no adapter nor entrypoint (import-linter): the
-  adapters get the client, they never build it.
-  The wiring imports no entrypoint nor framework (import-linter).
-- **Models** (canonical: `database/models/track.py`):
-  - A schema change never adds a migration while in development: follow `migrations/AGENTS.md`.
-  - `MappedAsDataclass` + `Base`; `id`, `created_at`, `updated_at` come from mixins (`init=False`).
-  - The class is `<Entity>Model` (`TrackModel`), imported under that name, never an alias.
-  - The table is `museflow_<theme>[_<object>]`, singular and named after its row, the theme from the closed list of
-    [Naming](#naming) (`museflow_track_play`, `museflow_provider_auth_token`): whoever reads only the database sees the
-    features in its list of tables. A named constraint is `uq_<table>_<columns>`.
-  - `from_entity(cls, entity)` and `to_entity(self)`, each only when the application calls it: no dead code to keep
-    the pair. Repositories build rows with `from_entity` when the port takes an entity, never field by field; a port
-    that takes an input schema (`users.create`) builds the row from it, with no `from_entity`.
-  - `JSONB` and `ARRAY(String)` from `sqlalchemy.dialects.postgresql`; `@declared_attr` for dynamic `__table_args__`.
-- **Repositories** (canonical: `database/repositories/users.py`):
-  - Take an `AsyncSession`; SQLAlchemy 2.0 `select/update/delete`; `.scalar_one_or_none()` / `.scalar_one()`.
-  - **Never commit**: the unit of work commits. The session has `autoflush=False`: `flush()` after ORM changes
-    (`session.add`, attribute changes) so constraints fail inside the method, then `refresh()` if needed. Statements
-    run with `session.execute(insert/update/delete)` hit the database at once and need no flush.
-  - `.returning()` instead of an extra SELECT; key returned rows by a column (e.g. fingerprint), never by position.
-  - Upserts with `pg_insert(...).on_conflict_do_update(...)`.
-  - A new repository is added to `UnitOfWorkPort` and `SQLUnitOfWork.__aenter__`.
 - **External APIs** (Spotify, OpenRouter): DTOs are Pydantic models matching the external shape exactly; standalone mapper
   functions (`to_domain_track(dto) -> Track`) hold the transformations (`providers/spotify/mappers.py`).
-- **Entrypoint parameters** are declared with `Annotated`, never with a framework marker as their default: the type
-  carries the `Query`, `Depends`, `typer.Option` or `typer.Argument`, the default stays a plain value
-  (`limit: Annotated[int, Query(ge=1)] = 20`), and the function can be called without the framework. A dependency or
-  an option several entrypoints take is an alias (`CurrentUserDep` in `api/dependencies.py`, `EmailOption` in
-  `cli/options.py`). A parameter without a default after one with a default makes the parameters keyword-only (`*`)
-  rather than reordering them; a mutable or computed default goes in `default_factory`. A guard that returns nothing
-  (a rate limit) goes in the route decorator's `dependencies=[Depends(...)]`: a parameter would hold a `None` the route
-  never reads.
-- **API schemas** follow the route that answers with them, not how generic they look: under `vN/schemas/` when the
-  route is versioned, part of that version's contract; in `api/schemas.py` when it is not (the error body
-  `ProblemDetails` answered by every route, the paging parameters, the `/health` check). In `v1/schemas/`, one module
-  per endpoint module, named alike (`v1/schemas/playlists.py` for `v1/endpoints/playlists.py`); `v1/schemas/common.py`
-  holds what every theme of the version reuses (`PageResponse[T]`, `SuccessResponse`). A shape a later version reuses
-  as is moves up to `api/schemas.py` then, not before. A request turned into an application input goes through a
-  standalone mapper in `v1/mappers/`, one module per schema module (`v1/mappers/users.py`: `to_user_update_input`),
-  never a method of the schema.
-- **API errors** (`entrypoints/api/errors.py`): a route catches no domain exception. Each one it lets through gets a
-  `Problem` (status, fixed detail) in `PROBLEMS`, answered as an RFC 9457 problem details body; another user's object
-  is a 404, as an unknown one. A collection is paged with `PageParamsDep` and `PageResponse[T]`.
-- **CLI:**
-  - Each Typer command is a thin sync wrapper calling `run_logic()` (`cli/dependencies.py`) on a co-located
-    `<command>_logic` function (never a `_`-prefixed name): it runs the logic like `asyncio.run()`, with the wiring
-    opened for the run and closed at the end. A command that must print between two steps runs them in one
-    `init_logic_runner()` (`provider/connect.py`): the pooled connections are bound to its event loop. The logic
-    builds what it needs from `get_wiring()`, held in a local `wiring` when it builds several things.
-  - The callback is `<group>_<command>_command`, its logic `<group>_<command>_logic`, one
-    `<group>_<command>_<step>_logic` per step when the command runs several (`provider_connect_start_logic`), with the
-    CLI names (dashes become underscores). The group looks redundant inside its module, but a reader skimming a test
-    or a search result sees which command it is (`playlist_history_logic`, not `history_logic`), and every name stays
-    unique. The decorator always names the command (`@app.command("history")`): without it, Typer would derive
-    `playlist-history-command` from the function name.
-  - `*_logic` returns data or raises; it never prints. All output (messages, Rich tables) belongs in the
-    `@app.command` callback. Exception: an interactive prompt that drives the logic mid-loop, with what it shows the
-    user to answer (the track before its rating, the tracks listed before a delete confirmation).
-  - Option order: filters (`--force`, `--provider`), then processing config (`--batch-size`), then the cap (`--limit`).
-  - Output reads in blocks: a step with its details, a panel, a table, the cost line. One blank line sets a block
-    apart from the next, never inside one, never two in a row.
-  - `--verbose` shows the user the details of a run, rendered from the progress events and the results; DEBUG logs
-    are the developer's diagnostics, set by the environment. Never a DEBUG line to tell the user something, nor a
-    `--verbose` detail that only repeats a log.
+- **Layer rules** live next to their code, each loaded when a file of its folder is read or written:
+  `adapters/database/AGENTS.md` (models, repositories), `entrypoints/AGENTS.md` (wiring, entrypoint parameters),
+  `entrypoints/api/AGENTS.md` (API schemas and errors), `entrypoints/cli/AGENTS.md` (CLI). Read the one of a folder
+  before creating a file there, and before editing one through the shell: neither loads it.
 
 ## Naming
 | Name | Meaning | Type |
@@ -311,4 +246,4 @@ Three words of the login stay apart, so that a search finds one thing:
 100% branch coverage; integration tests first, unit tests for error paths. Full rules: `tests/AGENTS.md`.
 
 **Dead End Protocol:** after 3 failed attempts to fix the same problem, stop and report options A/B/C instead of
-looping.
+looping (template in `tests/AGENTS.md`).

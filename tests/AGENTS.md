@@ -60,6 +60,8 @@ museflow/application/use_cases/user_create.py
 - `request.param` for parametrized fixtures, never module-level `_make_*` helpers.
 - `async_session_db` (rolled back at the end) by default; `async_session_trans` (real commits, TRUNCATE cleanup) only
   to test commit behaviour.
+- A deleted row is checked with a `select`, never with `session.get`: the identity map answers the object the session
+  already holds, without asking the database.
 - Use cases get `uow` (integration: each block runs in a savepoint of the test transaction) or `mock_uow` (unit: its
   repositories are the `mock_*_repository` fixtures; `mock_uow.block_open` tells whether a remote call ran inside a
   block).
@@ -143,5 +145,28 @@ Coverage measures those processes too (`patch` in `[tool.coverage.run]`), except
   xdist flakiness): a marked test runs in the serial group, so a test that never calls WireMock goes unmarked.
 
 ## Dead End Protocol
-After 3 failed fix attempts on the same problem, stop and report structured options A/B/C. Full template in the
-`test` agent (`.claude/agents/test.md`).
+After 3 failed fix attempts on the same problem (one attempt: run, form a hypothesis, fix, run again), stop and report:
+
+```
+## Dead End — <test or file name>
+
+### Attempts (3/3)
+1. <what was changed> → <error>
+2. <what was changed> → <error>
+3. <what was changed> → <error>
+
+### Root cause
+<What blocks, and why another attempt would not get past it.>
+
+### Options
+**A — <most likely fix>**  <steps>
+**B — <alternative>**  <steps>
+**C — Skip for now**  `@pytest.mark.skip(reason="<short description>")`, with an issue
+```
+
+| Failure mode | Typical options |
+|---|---|
+| Assertion keeps failing | A) fix the source · B) update the expectation · C) skip |
+| WireMock stub mismatch | A) update the stub · B) add `@pytest.mark.wiremock` · C) record it again from the live API |
+| DB or fixture error | A) fix the conftest chain · B) restart the containers (`make up-test`) · C) skip |
+| External library break | A) pin the former version · B) adapt to the new API · C) skip, with an issue |
