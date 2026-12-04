@@ -28,7 +28,6 @@ from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
-from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import set_job_retry_after
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
@@ -37,6 +36,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseA
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
+from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
 
