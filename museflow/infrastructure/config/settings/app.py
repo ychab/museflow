@@ -128,7 +128,8 @@ class AppSettings(BaseSettings):
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     # Shared by the routes that email an address a stranger types (registration, password reset): each request sends
-    # one, to a real address or a bogus one, whose bounces weigh on the reputation of the sender
+    # one. Accepted risk: a registration sends its link to the address typed, a bogus one bouncing, which weighs on
+    # the reputation of the sender; this limit keeps them to a few an hour
     RATE_LIMIT_EMAIL_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
     # Whoever asks, from wherever, through any of those routes, the owner of an address gets a few emails an hour at
     # most. Accepted risk: someone asking on purpose keeps the owner from registering or resetting their password; a

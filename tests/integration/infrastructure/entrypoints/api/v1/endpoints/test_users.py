@@ -385,8 +385,12 @@ class TestUserPasswordReset:
         async_session_db: AsyncSession,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         email = f"{uuid.uuid4()}@example.com"
+        # A decoy mailbox of the test's own: the test processes share one Mailpit
+        decoy_recipient = f"{uuid.uuid4()}@example.com"
+        monkeypatch.setattr(smtp_settings, "DECOY_RECIPIENT", decoy_recipient)
 
         response = await async_client.post(url, json={"email": email})
 
@@ -394,11 +398,16 @@ class TestUserPasswordReset:
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert response.json() == {"message": "Check your mailbox to go on"}
 
-        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
+        # The same work too, an email sent, but to the decoy mailbox: the address typed may bounce
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{decoy_recipient}"'})
         messages = search_response.json()["messages"]
         assert [message["Subject"] for message in messages] == [
-            "Someone asked to reset a MuseFlow password with your email"
+            "MuseFlow: a password reset for an address with no account"
         ]
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
+        assert email not in message_response.json()["Text"]
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
+        assert search_response.json()["messages_count"] == 0
         assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == email)) is None
 
     @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)

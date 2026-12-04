@@ -78,28 +78,34 @@ flowchart TB
 | The link is unknown, already used or expired | `400 “Invalid or expired link”`, one answer for all |
 | The address got an account since the link was sent (the CLI) | `409`, which only its owner sees |
 
-## Password reset: the link proves the mailbox (#392)
+## Password: change and reset (#392)
 
 ```mermaid
 flowchart TB
+    P["PUT /users/me/password<br/>{current_password, new_password}"] --> PS["204: the other sessions end,<br/>a pending reset link too"]
     R["POST /users/password/reset<br/>{email}"] --> L{"hit email:ip<br/>and email:recipient"}
     L --> A{"Has the email<br/>an account?"}
-    A -- yes --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
-    A -- no --> M2["email: a notice,<br/>no account here"]
-    M1 --> OK["202, the same answer"]
-    M2 --> OK
+    A -- yes --> T["email to the address:<br/>the link (60 min)"]
+    A -- no --> N["email to our own mailbox:<br/>a decoy"]
+    T --> OK["202, the same answer"]
+    N --> OK
     OK -. "the owner opens the link" .-> C["POST /users/password/reset/confirm<br/>{token, new_password}"]
-    C --> D["delete the link,<br/>find the account by its address"] --> U["store the new hash,<br/>end every session"]
-    U --> S["open a session: 200"]
-    U -. "after the commit" .-> N["email: the password changed"]
+    C --> CS["every session ends,<br/>a new one opens: 200"]
+    PS -. "after the commit, at best" .-> M["email: the password changed"]
+    CS -.-> M
 ```
+
+The change needs the current password, as the email's (see
+[below](#changing-the-password-or-the-email-deleting-the-account)); the reset needs the mailbox.
 
 - **The same rules as the registration's link**: one email whatever the address, a secret of 256 bits in the
   fragment, used once, deleted before the password is hashed, so the confirmation needs no rate limit.
-- **A notice to an address with no account**, rather than nothing: sending nothing would answer faster, and the
-  `503` of a failed send would come for the accounts only. A simulated delay can't match a real send. Accepted risk:
-  a bogus address bounces, which weighs on the reputation of the sender; the limits per client and per recipient keep
-  them to a few an hour.
+- **A decoy for an address with no account**, rather than nothing: sending nothing would answer faster, and the
+  `503` of a failed send would come for the accounts only; a simulated delay can't match a real send. The decoy goes
+  to a mailbox of our own (`SMTP_DECOY_RECIPIENT`, by default the sender's address, which must then be a real
+  mailbox), not to the address typed: it may not exist, and a bounce weighs on the reputation of the sender. Nor does
+  it hold the address typed: our mailbox would collect the addresses of strangers. Accepted risk: many clients typing
+  new addresses fill that mailbox, 5 decoys an hour each.
 - **The link lives an hour** (`MUSEFLOW_PASSWORD_RESET_LINK_EXPIRE_MINUTES`), against a day for a registration: it
   hands the account over to whoever reads it, and the user waits for it.
 - **The account is found by the link's address**: a link sent before the account was deleted, or before its email
@@ -111,7 +117,7 @@ flowchart TB
 | Failure | Answer |
 |---|---|
 | The address was sent, or the client asked, too many emails | `429` + `Retry-After` |
-| The link could not be sent | `503`: ask again |
+| The link or the decoy could not be sent | `503`: ask again |
 | The link is unknown, already used, expired, or its account is gone | `400 “Invalid or expired link”`, one answer for all |
 | The account is inactive | `403`, which only the owner of the mailbox sees |
 | The notice “your password changed” could not be sent | a warning in the logs: the password changed all the same |

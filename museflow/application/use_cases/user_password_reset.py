@@ -24,16 +24,16 @@ async def reset_user_password(
 ) -> None:
     """Starts a password reset: the password changes only once the link sent to the address is opened.
 
-    Whether the address has an account or not, it gets one email, a link if it has one, a notice if not: the caller
-    sees the same work and the same answer, so a reset reveals no account. An inactive account gets its link too: a
-    new password does not open it, as its confirmation and the login still refuse it.
+    Whether the address has an account or not, one email is sent, a link to it if it has one, a decoy to the app's own
+    mailbox if not: the caller sees the same work and the same answer, so a reset reveals no account. An inactive
+    account gets its link too: a new password does not open it, as its confirmation and the login still refuse it.
 
     Args:
         email: The address of the account, normalized.
         limits: The limits of the email scopes.
         uow: The unit of work giving access to the user and email token repositories.
         rate_limiter: The rate limiter shared by the API processes.
-        notifier: Sends the link or the notice.
+        notifier: Sends the link or the decoy.
         email_token_manager: Generates and hashes the link's secret.
 
     Raises:
@@ -53,11 +53,11 @@ async def reset_user_password(
     async with uow:
         user = await uow.users.get_by_email(email)
 
-    # Accepted risk: an address with no account may not exist, and its bounce weighs on the reputation of the sender;
-    # the limits per client and per recipient keep them to a few an hour. Sending nothing would answer faster, which
-    # reveals the accounts, and a simulated delay can't match a real send nor its failures.
+    # A real send, not nothing nor a simulated delay: those would answer faster, or fail otherwise, than a link.
+    # Accepted risk: the limit per recipient counts the address typed, so many clients typing new addresses fill the
+    # decoy mailbox, 5 an hour each; a limit of the decoys as a whole would cap them.
     if user is None:
-        await notifier.send_password_reset_notice(email)
+        await notifier.send_password_reset_decoy()
         return
 
     secret = email_token_manager.generate()

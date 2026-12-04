@@ -11,9 +11,10 @@ class EmailUserNotifier(UserNotifierPort):
     serves a handful of users. A product open to the public would send an HTML version along with the text.
     """
 
-    def __init__(self, email_sender: EmailSenderPort, web_base_url: HttpUrl) -> None:
+    def __init__(self, email_sender: EmailSenderPort, web_base_url: HttpUrl, decoy_recipient: str) -> None:
         self._email_sender = email_sender
         self._web_base_url = str(web_base_url).rstrip("/")
+        self._decoy_recipient = decoy_recipient
 
     async def send_registration_link(self, recipient: str, token: str) -> None:
         # The secret in the fragment, never sent to a server: in the query, it would reach the access logs of the web
@@ -52,14 +53,13 @@ class EmailUserNotifier(UserNotifierPort):
             "password has not changed.\n",
         )
 
-    async def send_password_reset_notice(self, recipient: str) -> None:
+    async def send_password_reset_decoy(self) -> None:
+        # Not the address typed: this mailbox would collect the addresses of strangers
         await self._email_sender.send(
-            recipient,
-            "Someone asked to reset a MuseFlow password with your email",
-            "Hello,\n\n"
-            "Someone asked to reset the password of a MuseFlow account with your email, but no account has it. If it\n"
-            "was you, you may have registered with another address.\n\n"
-            "If it was not you, ignore this email.\n",
+            self._decoy_recipient,
+            "MuseFlow: a password reset for an address with no account",
+            "A password reset was asked for an address with no account. This email does the work of a reset link, so\n"
+            "that the answer reveals no account; nothing to do.\n",
         )
 
     async def send_password_change_notice(self, recipient: str) -> None:

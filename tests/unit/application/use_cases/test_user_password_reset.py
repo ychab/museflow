@@ -35,7 +35,7 @@ class TestResetUserPasswordUseCase:
             sent_in_block.append(mock_uow.block_open)
 
         mock_user_notifier.send_password_reset_link.side_effect = record
-        mock_user_notifier.send_password_reset_notice.side_effect = record
+        mock_user_notifier.send_password_reset_decoy.side_effect = record
 
         await reset_user_password(
             email=user.email,
