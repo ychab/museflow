@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-base=$("$(dirname "$0")/base.sh")
+base=$(.claude/scripts/base.sh)
 # Committed since the base, then what is not committed yet
 mapfile -t files < <(
     { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } \
