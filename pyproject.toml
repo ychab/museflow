@@ -74,6 +74,8 @@ docs = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["museflow"]
+# The instructions of the coding agents sit next to the code they rule, but are no part of the app
+exclude = ["**/AGENTS.md"]
 
 [tool.bumpversion]
 current_version = "3.0.0"
