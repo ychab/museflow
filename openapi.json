@@ -89,6 +89,90 @@
         }
       }
     },
+    "/api/v1/users/password/reset": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Password Reset",
+        "description": "Sends the address a link that sets a new password. The same answer whether the address has an account or not:\nits owner gets a notice instead.",
+        "operationId": "user_password_reset_api_v1_users_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/password/reset/confirm": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Password Reset Confirm",
+        "description": "Sets the password the owner of the link's address chooses, ends every session of the account, and logs them in\nagain.",
+        "operationId": "user_password_reset_confirm_api_v1_users_password_reset_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPasswordResetConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserWithToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/login": {
       "post": {
         "tags": [
@@ -259,7 +343,7 @@
           "users"
         ],
         "summary": "User Me",
-        "description": "Changes the email or the password, given the current password. A new password ends the other sessions: the\none asking stays logged in.",
+        "description": "Changes the email, given the current password.",
         "operationId": "user_me_api_v1_users_me_patch",
         "requestBody": {
           "content": {
@@ -281,6 +365,46 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/password": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Me Password",
+        "description": "Changes the password, given the current one. The other sessions end: the one asking stays logged in.",
+        "operationId": "user_me_password_api_v1_users_me_password_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPasswordUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -5909,6 +6033,65 @@
         ],
         "title": "UserDeleteRequest"
       },
+      "UserPasswordResetConfirmRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "description": "The secret of the link the email holds"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "UserPasswordResetConfirmRequest"
+      },
+      "UserPasswordResetRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "UserPasswordResetRequest"
+      },
+      "UserPasswordUpdateRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "UserPasswordUpdateRequest"
+      },
       "UserRegisterConfirmRequest": {
         "properties": {
           "token": {
@@ -5974,29 +6157,9 @@
       "UserUpdateRequest": {
         "properties": {
           "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "email"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "email",
             "title": "Email"
-          },
-          "password": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100,
-                "minLength": 8
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Password"
           },
           "current_password": {
             "type": "string",
@@ -6007,6 +6170,7 @@
         },
         "type": "object",
         "required": [
+          "email",
           "current_password"
         ],
         "title": "UserUpdateRequest"

@@ -128,8 +128,8 @@ def get_auth_rate_limits() -> RateLimits:
         RateLimitScope.LOGIN_EMAIL_IP: app_settings.RATE_LIMIT_LOGIN_EMAIL_IP,
         RateLimitScope.LOGIN_EMAIL: app_settings.RATE_LIMIT_LOGIN_EMAIL,
         RateLimitScope.LOGIN_IP: app_settings.RATE_LIMIT_LOGIN_IP,
-        RateLimitScope.REGISTER_IP: app_settings.RATE_LIMIT_REGISTER_IP,
-        RateLimitScope.REGISTER_EMAIL: app_settings.RATE_LIMIT_REGISTER_EMAIL,
+        RateLimitScope.EMAIL_IP: app_settings.RATE_LIMIT_EMAIL_IP,
+        RateLimitScope.EMAIL_RECIPIENT: app_settings.RATE_LIMIT_EMAIL_RECIPIENT,
         RateLimitScope.ACCOUNT_CHANGE_USER: app_settings.RATE_LIMIT_ACCOUNT_CHANGE_USER,
     }
 
@@ -155,28 +155,28 @@ def get_client_ip(request: Request) -> str:
     return str(address)
 
 
-async def check_registration_rate_limit(
+async def check_email_rate_limit(
     client_ip: Annotated[str, Depends(get_client_ip)],
     limits: Annotated[RateLimits, Depends(get_auth_rate_limits)],
     rate_limiter: Annotated[RateLimiterPort, Depends(get_rate_limiter)],
 ) -> None:
-    """Counts every registration from the address, refused ones included: each one sends an email.
+    """Counts every request from the address to a route that emails a typed address (registration, password reset),
+    refused ones included: each one sends an email.
 
-    A guard of the route rather than a step of `register_user`: the client's address is the request's, which the
-    application never sees. The limit per email, which the application sees, is its own.
+    A guard of the route rather than a step of the use case: the client's address is the request's, which the
+    application never sees. The limit per recipient, which the application sees, is its own.
 
     Raises:
-        TooManyAttemptsError: If the address registered too often lately.
-        RateLimiterUnavailableError: If the rate limiter cannot answer: the registration is refused rather than
-            unlimited.
+        TooManyAttemptsError: If the address asked too many emails lately.
+        RateLimiterUnavailableError: If the rate limiter cannot answer: the request is refused rather than unlimited.
     """
-    scope = RateLimitScope.REGISTER_IP
+    scope = RateLimitScope.EMAIL_IP
     retry_at = await rate_limiter.hit(scope, client_ip, limits[scope])
 
     if retry_at is not None:
         # Not the address: a log never holds it in clear
-        logger.warning(f"Registration refused by its rate limit until {retry_at.isoformat()}")
-        raise TooManyAttemptsError("Too many registrations", retry_at=retry_at)
+        logger.warning(f"Email request refused by its client rate limit until {retry_at.isoformat()}")
+        raise TooManyAttemptsError("Too many emails asked", retry_at=retry_at)
 
 
 def forbid_caching(response: Response) -> None:

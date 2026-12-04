@@ -211,6 +211,16 @@ class EmailTokenRepository(ABC):
         ...
 
     @abstractmethod
+    async def delete(self, purpose: EmailTokenPurpose, email: str) -> None:
+        """Deletes the live link of an address for this purpose, if it has one: it no longer opens.
+
+        Args:
+            purpose: What the link proves.
+            email: The address it was sent to.
+        """
+        ...
+
+    @abstractmethod
     async def purge_expired(self) -> int:
         """Deletes the expired links of every address.
 

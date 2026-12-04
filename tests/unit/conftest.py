@@ -89,7 +89,9 @@ def mock_refresh_token_manager() -> mock.Mock:
 
 @pytest.fixture
 def mock_email_token_manager() -> mock.Mock:
-    return mock.Mock(spec=EmailTokenManagerPort, lifetime=timedelta(hours=24))
+    email_token_manager = mock.Mock(spec=EmailTokenManagerPort)
+    email_token_manager.lifetime.return_value = timedelta(hours=24)
+    return email_token_manager
 
 
 @pytest.fixture

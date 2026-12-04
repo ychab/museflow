@@ -4,6 +4,7 @@ from abc import abstractmethod
 from datetime import timedelta
 
 from museflow.application.outputs.security import AccessTokenClaims
+from museflow.domain.enums import EmailTokenPurpose
 
 
 class PasswordHasherPort(ABC):
@@ -123,10 +124,9 @@ class EmailTokenManagerPort(ABC):
     As for a refresh token, a secret is random and long: only its fast hash is stored.
     """
 
-    @property
     @abstractmethod
-    def lifetime(self) -> timedelta:
-        """How long a link stays valid once sent."""
+    def lifetime(self, purpose: EmailTokenPurpose) -> timedelta:
+        """How long a link of this purpose stays valid once sent: the more it hands over, the shorter."""
         pass
 
     @abstractmethod

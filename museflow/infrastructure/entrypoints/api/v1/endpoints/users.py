@@ -7,6 +7,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from museflow.application.use_cases.user_authenticate import authenticate_user
 from museflow.application.use_cases.user_delete import delete_user
+from museflow.application.use_cases.user_password_reset import reset_user_password
+from museflow.application.use_cases.user_password_reset_confirm import confirm_user_password_reset
 from museflow.application.use_cases.user_password_verify import verify_user_password
 from museflow.application.use_cases.user_register import register_user
 from museflow.application.use_cases.user_registration_confirm import confirm_user_registration
@@ -25,14 +27,18 @@ from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
 from museflow.infrastructure.entrypoints.api.dependencies import RefreshTokenManagerDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
-from museflow.infrastructure.entrypoints.api.dependencies import check_registration_rate_limit
+from museflow.infrastructure.entrypoints.api.dependencies import check_email_rate_limit
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
+from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_password_update
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetConfirmRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
@@ -46,7 +52,7 @@ router = APIRouter()
     "/register",
     name="user_register",
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(check_registration_rate_limit)],
+    dependencies=[Depends(check_email_rate_limit)],
 )
 async def register(
     register_in: UserRegisterRequest,
@@ -93,6 +99,70 @@ async def register_confirm(
         uow=uow,
         password_hasher=password_hasher,
         email_token_manager=email_token_manager,
+    )
+    tokens = await create_user_session(
+        user=user,
+        uow=uow,
+        access_token_manager=access_token_manager,
+        refresh_token_manager=refresh_token_manager,
+    )
+
+    return UserWithToken.from_user_tokens(UserResponse.model_validate(user), tokens)
+
+
+@router.post(
+    "/password/reset",
+    name="user_password_reset",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(check_email_rate_limit)],
+)
+async def password_reset(
+    reset_in: UserPasswordResetRequest,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+    email_token_manager: EmailTokenManagerDep,
+) -> SuccessResponse:
+    """Sends the address a link that sets a new password. The same answer whether the address has an account or not:
+    its owner gets a notice instead."""
+    await reset_user_password(
+        email=reset_in.email,
+        limits=limits,
+        uow=uow,
+        rate_limiter=rate_limiter,
+        notifier=notifier,
+        email_token_manager=email_token_manager,
+    )
+
+    return SuccessResponse(message="Check your mailbox to go on")
+
+
+# Accepted risk: no rate limit. A secret of 256 random bits can't be guessed, and a wrong one costs an indexed query:
+# the password is hashed only for a valid link
+@router.post(
+    "/password/reset/confirm",
+    name="user_password_reset_confirm",
+    dependencies=[Depends(forbid_caching)],
+)
+async def password_reset_confirm(
+    confirm_in: UserPasswordResetConfirmRequest,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    email_token_manager: EmailTokenManagerDep,
+    notifier: UserNotifierDep,
+    access_token_manager: AccessTokenManagerDep,
+    refresh_token_manager: RefreshTokenManagerDep,
+) -> UserWithToken:
+    """Sets the password the owner of the link's address chooses, ends every session of the account, and logs them in
+    again."""
+    user = await confirm_user_password_reset(
+        token=confirm_in.token,
+        password=confirm_in.new_password,
+        uow=uow,
+        password_hasher=password_hasher,
+        email_token_manager=email_token_manager,
+        notifier=notifier,
     )
     tokens = await create_user_session(
         user=user,
@@ -181,9 +251,9 @@ async def update_current_user(
     uow: UnitOfWorkDep,
     password_hasher: PasswordHasherDep,
     rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
 ) -> UserResponse:
-    """Changes the email or the password, given the current password. A new password ends the other sessions: the
-    one asking stays logged in."""
+    """Changes the email, given the current password."""
     await verify_user_password(
         user=current_user,
         password=user_in.current_password,
@@ -197,9 +267,40 @@ async def update_current_user(
         keep_session_id=claims.session_id,
         uow=uow,
         password_hasher=password_hasher,
+        notifier=notifier,
     )
 
     return UserResponse.model_validate(updated_user)
+
+
+@router.put("/me/password", name="user_me_password", status_code=status.HTTP_204_NO_CONTENT)
+async def update_current_user_password(
+    password_in: UserPasswordUpdateRequest,
+    current_user: CurrentUserDep,
+    claims: AccessTokenClaimsDep,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+) -> None:
+    """Changes the password, given the current one. The other sessions end: the one asking stays logged in."""
+    await verify_user_password(
+        user=current_user,
+        password=password_in.current_password,
+        limits=limits,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
+    await update_user(
+        user=current_user,
+        user_in=to_user_update_input_from_password_update(password_in),
+        keep_session_id=claims.session_id,
+        uow=uow,
+        password_hasher=password_hasher,
+        notifier=notifier,
+    )
+    return None
 
 
 # The password goes in a body: RFC 9110 gives a DELETE body no meaning, but nginx and the clients pass it, and a query

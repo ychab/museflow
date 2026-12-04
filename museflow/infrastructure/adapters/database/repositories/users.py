@@ -200,6 +200,10 @@ class EmailTokenSQLRepository(EmailTokenRepository):
 
         return email_token_db.to_entity() if email_token_db else None
 
+    async def delete(self, purpose: EmailTokenPurpose, email: str) -> None:
+        stmt = delete(EmailTokenModel).where(EmailTokenModel.purpose == purpose, EmailTokenModel.email == email)
+        await self.session.execute(stmt)
+
     async def purge_expired(self) -> int:
         stmt = delete(EmailTokenModel).where(EmailTokenModel.expires_at <= datetime.now(UTC))
         result = await self.session.execute(stmt)

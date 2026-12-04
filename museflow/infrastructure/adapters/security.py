@@ -31,6 +31,7 @@ from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.exceptions import TokenDecryptionError
 from museflow.infrastructure.config.settings.app import app_settings
 
@@ -148,9 +149,12 @@ class Sha256RefreshTokenManager(Sha256SecretTokens, RefreshTokenManagerPort):
 
 
 class Sha256EmailTokenManager(Sha256SecretTokens, EmailTokenManagerPort):
-    @property
-    def lifetime(self) -> timedelta:
-        return timedelta(hours=app_settings.EMAIL_TOKEN_EXPIRE_HOURS)
+    def lifetime(self, purpose: EmailTokenPurpose) -> timedelta:
+        lifetimes = {
+            EmailTokenPurpose.REGISTRATION: timedelta(hours=app_settings.REGISTRATION_LINK_EXPIRE_HOURS),
+            EmailTokenPurpose.PASSWORD_RESET: timedelta(minutes=app_settings.PASSWORD_RESET_LINK_EXPIRE_MINUTES),
+        }
+        return lifetimes[purpose]
 
 
 class AesSivTokenCipher(TokenCipherPort):

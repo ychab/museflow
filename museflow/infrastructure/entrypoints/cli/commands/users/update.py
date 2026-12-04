@@ -47,6 +47,7 @@ async def users_update_logic(
 ) -> None:
     wiring = get_wiring()
     password_hasher = wiring.build_password_hasher()
+    notifier = wiring.build_user_notifier()
     uow = wiring.build_unit_of_work()
 
     async with uow:
@@ -62,4 +63,5 @@ async def users_update_logic(
         keep_session_id=None,
         uow=uow,
         password_hasher=password_hasher,
+        notifier=notifier,
     )

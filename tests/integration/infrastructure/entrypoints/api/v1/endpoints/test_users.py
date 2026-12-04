@@ -55,8 +55,8 @@ def tight_rate_limits(request: pytest.FixtureRequest) -> Iterator[None]:
             "RATE_LIMIT_LOGIN_EMAIL_IP",
             "RATE_LIMIT_LOGIN_EMAIL",
             "RATE_LIMIT_LOGIN_IP",
-            "RATE_LIMIT_REGISTER_IP",
-            "RATE_LIMIT_REGISTER_EMAIL",
+            "RATE_LIMIT_EMAIL_IP",
+            "RATE_LIMIT_EMAIL_RECIPIENT",
             "RATE_LIMIT_ACCOUNT_CHANGE_USER",
         ):
             monkeypatch.setattr(app_settings, name, RateLimit(hits=hits.get(name, 2), period=timedelta(minutes=1)))
@@ -184,7 +184,7 @@ class TestUserRegister:
             "instance": url,
         }
 
-    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_REGISTER_IP": 10}], indirect=True)
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_EMAIL_IP": 10}], indirect=True)
     async def test__rate_limited__email(
         self,
         url: str,
@@ -333,6 +333,219 @@ class TestUserRegisterConfirm:
 
     async def test__password_min_length(self, url: str, email_token: EmailToken, async_client: AsyncClient) -> None:
         response = await async_client.post(url, json={"token": self.TOKEN, "password": "test"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert "String should have at least 8 characters" in response.json()["errors"][0]["msg"]
+
+
+class TestUserPasswordReset:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_password_reset")
+
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    async def test__nominal__account(
+        self,
+        url: str,
+        user: User,
+        async_session_db: AsyncSession,
+        email_token_manager: EmailTokenManagerPort,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"email": user.email.upper()})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json() == {"message": "Check your mailbox to go on"}
+
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        messages = search_response.json()["messages"]
+        assert len(messages) == 1
+        assert messages[0]["Subject"] == "Reset your MuseFlow password"
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
+        link = re.search(
+            r"https://app\.example\.com/password/reset/confirm#token=([\w-]+)",
+            message_response.json()["Text"],
+        )
+        assert link is not None
+
+        email_token_db = await async_session_db.scalar(
+            select(EmailTokenModel).where(EmailTokenModel.email == user.email)
+        )
+        assert email_token_db is not None
+        assert email_token_db.purpose == EmailTokenPurpose.PASSWORD_RESET
+        assert email_token_db.token_hash == email_token_manager.hash(link.group(1))
+        # Shorter than a registration link: it hands the account over
+        expires_at = datetime.now(UTC) + timedelta(minutes=app_settings.PASSWORD_RESET_LINK_EXPIRE_MINUTES)
+        assert expires_at - timedelta(minutes=1) < email_token_db.expires_at <= expires_at
+
+    async def test__nominal__no_account(
+        self,
+        url: str,
+        async_session_db: AsyncSession,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        email = f"{uuid.uuid4()}@example.com"
+
+        response = await async_client.post(url, json={"email": email})
+
+        # The same answer as for an account: a reset reveals none
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json() == {"message": "Check your mailbox to go on"}
+
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == [
+            "Someone asked to reset a MuseFlow password with your email"
+        ]
+        assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == email)) is None
+
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_EMAIL_IP": 10}], indirect=True)
+    async def test__rate_limited__recipient_shared_with_register(
+        self,
+        url: str,
+        user: User,
+        tight_rate_limits: None,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        await async_client.post(app.url_path_for("user_register"), json={"email": user.email})
+        await async_client.post(url, json={"email": user.email})
+
+        # A mailbox gets a few emails an hour, whichever route sends them
+        response = await async_client.post(url, json={"email": user.email})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        assert search_response.json()["messages_count"] == 2
+
+    async def test__rate_limited__ip_shared_with_register(
+        self,
+        url: str,
+        tight_rate_limits: None,
+        async_client: AsyncClient,
+    ) -> None:
+        await async_client.post(app.url_path_for("user_register"), json={"email": f"{uuid.uuid4()}@example.com"})
+        await async_client.post(url, json={"email": f"{uuid.uuid4()}@example.com"})
+
+        response = await async_client.post(url, json={"email": f"{uuid.uuid4()}@example.com"})
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert "Retry-After" in response.headers
+
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    @pytest.mark.parametrize("account", [True, False], ids=["account", "no_account"])
+    async def test__email_not_sent(
+        self,
+        url: str,
+        user: User,
+        account: bool,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        email = user.email if account else f"{uuid.uuid4()}@example.com"
+        # Nothing listens on port 1: the connection is refused at once
+        monkeypatch.setattr(smtp_settings, "PORT", 1)
+
+        response = await async_client.post(url, json={"email": email})
+
+        # The same failure with or without an account
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["detail"] == "The email could not be sent: try again later"
+
+
+class TestUserPasswordResetConfirm:
+    TOKEN: Final[str] = "the-secret-of-the-link"
+
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_password_reset_confirm")
+
+    @pytest.fixture
+    async def email_token(
+        self,
+        request: pytest.FixtureRequest,
+        user: User,
+        email_token_manager: EmailTokenManagerPort,
+    ) -> EmailToken:
+        params = getattr(request, "param", {})
+        params.setdefault("purpose", EmailTokenPurpose.PASSWORD_RESET)
+        params.setdefault("email", user.email)
+        params.setdefault("token_hash", email_token_manager.hash(self.TOKEN))
+
+        email_token_db = await EmailTokenModelFactory.create_async(**params)
+        return email_token_db.to_entity()
+
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    async def test__nominal(
+        self,
+        url: str,
+        user: User,
+        user_session: UserSession,
+        email_token: EmailToken,
+        async_session_db: AsyncSession,
+        password_hasher: PasswordHasherPort,
+        access_token_manager: AccessTokenManagerPort,
+        user_repository: UserRepository,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"token": self.TOKEN, "new_password": "blahblah"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.headers["Cache-Control"] == "no-store"
+        response_data = response.json()
+        assert response_data["user"]["id"] == str(user.id)
+
+        user_updated = await user_repository.get_by_email(user.email)
+        assert user_updated is not None
+        assert await password_hasher.verify("blahblah", user_updated.hashed_password) is True
+        # Whoever knew the former password is logged out; the owner is logged in again
+        claims = access_token_manager.decode(response_data["access_token"])
+        session_ids = await async_session_db.scalars(
+            select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
+        )
+        assert set(session_ids) == {claims.session_id}
+        assert claims.session_id != user_session.id
+        # The link opens once
+        assert (
+            await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.id == email_token.id)) is None
+        )
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == ["Your MuseFlow password changed"]
+
+    @pytest.mark.parametrize("email_token", [{"purpose": EmailTokenPurpose.REGISTRATION}], indirect=True)
+    async def test__token__other_purpose(
+        self,
+        url: str,
+        user: User,
+        email_token: EmailToken,
+        user_repository: UserRepository,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"token": self.TOKEN, "new_password": "blahblah"})
+
+        # A registration link sets no password
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["detail"] == "Invalid or expired link"
+        user_db = await user_repository.get_by_email(user.email)
+        assert user_db is not None
+        assert user_db.hashed_password == user.hashed_password
+
+    async def test__token__used_twice(self, url: str, email_token: EmailToken, async_client: AsyncClient) -> None:
+        await async_client.post(url, json={"token": self.TOKEN, "new_password": "blahblah"})
+
+        response = await async_client.post(url, json={"token": self.TOKEN, "new_password": "othertest"})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["detail"] == "Invalid or expired link"
+
+    async def test__password_min_length(self, url: str, email_token: EmailToken, async_client: AsyncClient) -> None:
+        response = await async_client.post(url, json={"token": self.TOKEN, "new_password": "test"})
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert "String should have at least 8 characters" in response.json()["errors"][0]["msg"]
@@ -719,7 +932,6 @@ class TestUserCurrentUpdate:
     async def test__not_authenticated(self, async_client: AsyncClient) -> None:
         payload: dict[str, Any] = {
             "email": "bar@example.com",
-            "password": "blahblah",
             "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
@@ -733,12 +945,10 @@ class TestUserCurrentUpdate:
         async_session_db: AsyncSession,
         user: User,
         access_token: str,
-        password_hasher: PasswordHasherPort,
         async_client: AsyncClient,
     ) -> None:
         payload: dict[str, Any] = {
             "email": "bar@example.com",
-            "password": "blahblah",
             "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
@@ -754,7 +964,7 @@ class TestUserCurrentUpdate:
         user_db = result.scalar_one()
 
         assert user_db.email == response_data["email"] == payload["email"]
-        assert await password_hasher.verify(payload["password"], user_db.hashed_password) is True
+        assert user_db.hashed_password == user.hashed_password
 
     async def test__update_email__already_exists(
         self,
@@ -792,30 +1002,6 @@ class TestUserCurrentUpdate:
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["detail"] == "Email already registered"
 
-    async def test__update_password__other_sessions_ended(
-        self,
-        async_session_db: AsyncSession,
-        user: User,
-        user_session: UserSession,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        await UserSessionModelFactory.create_async(user_id=user.id)
-        payload: dict[str, Any] = {
-            "password": "blahblah",
-            "current_password": "testtest",
-        }
-        url = app.url_path_for("user_me")
-
-        response = await async_client.patch(url, json=payload)
-        assert response.status_code == status.HTTP_200_OK
-
-        stmt = select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
-        assert set((await async_session_db.execute(stmt)).scalars().all()) == {user_session.id}
-        # The session asking stays logged in
-        response = await async_client.get(url)
-        assert response.status_code == status.HTTP_200_OK
-
     async def test__current_password__wrong(
         self,
         async_session_db: AsyncSession,
@@ -847,18 +1033,26 @@ class TestUserCurrentUpdate:
         response = await async_client.patch(url, json=payload)
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
-    async def test__invalid__passwords_not_echoed(self, access_token: str, async_client: AsyncClient) -> None:
+    async def test__password__not_accepted(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
         payload: dict[str, Any] = {
-            "password": "Zq7!x",
-            "current_password": "Kw3#current",
+            "password": "blahblah",
+            "current_password": "testtest",
         }
         url = app.url_path_for("user_me")
 
+        # The password has a route of its own: an email is required here
         response = await async_client.patch(url, json=payload)
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-        assert response.json()["errors"][0]["loc"] == ["body", "password"]
-        assert "Zq7!x" not in response.text
-        assert "Kw3#current" not in response.text
+
+        user_db = await async_session_db.get(UserModel, user.id)
+        assert user_db is not None
+        assert user_db.hashed_password == user.hashed_password
 
     async def test__current_password__only(self, access_token: str, async_client: AsyncClient) -> None:
         payload: dict[str, Any] = {
@@ -889,6 +1083,84 @@ class TestUserCurrentUpdate:
         response = await async_client.patch(url, json=payload)
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert "Retry-After" in response.headers
+
+
+class TestUserCurrentPasswordUpdate:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_password")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.put(url, json={"current_password": "testtest", "new_password": "blahblah"})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    async def test__nominal(
+        self,
+        url: str,
+        async_session_db: AsyncSession,
+        user: User,
+        user_session: UserSession,
+        access_token: str,
+        password_hasher: PasswordHasherPort,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        await UserSessionModelFactory.create_async(user_id=user.id)
+        email_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.PASSWORD_RESET,
+            email=user.email,
+        )
+
+        response = await async_client.put(url, json={"current_password": "testtest", "new_password": "blahblah"})
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        user_db = await async_session_db.get(UserModel, user.id)
+        assert user_db is not None
+        assert await password_hasher.verify("blahblah", user_db.hashed_password) is True
+        assert user_db.email == user.email
+        # The other sessions end, the one asking stays logged in
+        session_ids = await async_session_db.scalars(
+            select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
+        )
+        assert set(session_ids) == {user_session.id}
+        # A reset link read by someone else no longer opens
+        assert (
+            await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.id == email_token_db.id))
+            is None
+        )
+        response = await async_client.get(app.url_path_for("user_me"))
+        assert response.status_code == status.HTTP_200_OK
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == ["Your MuseFlow password changed"]
+
+    async def test__current_password__wrong(
+        self,
+        url: str,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.put(url, json={"current_password": "blahblah", "new_password": "othertest"})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["detail"] == "Current password is wrong"
+        user_db = await async_session_db.get(UserModel, user.id)
+        assert user_db is not None
+        assert user_db.hashed_password == user.hashed_password
+
+    async def test__invalid__passwords_not_echoed(
+        self, url: str, access_token: str, async_client: AsyncClient
+    ) -> None:
+        response = await async_client.put(url, json={"current_password": "Kw3#current", "new_password": "Zq7!x"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["body", "new_password"]
+        assert "Zq7!x" not in response.text
+        assert "Kw3#current" not in response.text
 
 
 class TestUserCurrentDelete:

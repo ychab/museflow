@@ -22,3 +22,27 @@ class UserNotifierPort(ABC):
         Raises:
             EmailSendError: If the message could not be sent.
         """
+
+    @abstractmethod
+    async def send_password_reset_link(self, recipient: str, token: str) -> None:
+        """Sends the link that lets the owner of an account choose a new password.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
+
+    @abstractmethod
+    async def send_password_reset_notice(self, recipient: str) -> None:
+        """Tells the owner of an address with no account that someone asked to reset its password.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
+
+    @abstractmethod
+    async def send_password_change_notice(self, recipient: str) -> None:
+        """Tells the owner of an account that its password changed.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
