@@ -354,7 +354,7 @@ class TrackSQLRepository(TrackRepository):
         created_count: int = 0
 
         index_elements: list[str] = ["user_id", "fingerprint"]
-        # score_skipped, genres, moods, locales excluded so re-imports never overwrite user decisions/enrichment
+        # A re-import never overwrites the user's decisions nor the enrichment
         index_excluded: list[str] = ["id", "score_skipped", "genres", "moods", "locales"] + index_elements
 
         # The play data is computed from the plays, saved on their own, and the album year only comes from the

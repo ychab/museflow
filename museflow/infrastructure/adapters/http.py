@@ -19,10 +19,10 @@ from museflow.infrastructure.config.settings.app import app_settings
 
 
 def _is_retryable_error(exception: BaseException) -> bool:
-    if isinstance(exception, httpx.HTTPStatusError):  # Retry 429 and 5xx only
+    if isinstance(exception, httpx.HTTPStatusError):
         return exception.response.status_code == codes.TOO_MANY_REQUESTS or exception.response.status_code >= 500
 
-    if isinstance(exception, httpx.RequestError):  # Retry network errors
+    if isinstance(exception, httpx.RequestError):
         return True
 
     return False
@@ -58,15 +58,9 @@ class WaitRetryAfter(wait_base):
 
 
 class HttpClientMixin:
-    """Generic HTTP mixin for infrastructure adapters.
+    """The httpx client of an HTTP adapter, its retries on transient errors and its lifecycle.
 
-    Provides shared httpx client setup, retry logic (5xx + 429 + network errors),
-    and lifecycle management (close / async context manager). Concrete adapters
-    combine this mixin with the relevant port (ProviderOAuthPort, AdvisorClientPort)
-    via multiple inheritance.
-
-    Split into separate mixins only if provider and advisor retry/transport concerns
-    genuinely diverge.
+    Shared by the provider and the LLM clients: split it only if their retry or transport needs diverge.
     """
 
     def __init__(self, base_url: HttpUrl, verify_ssl: bool = True, timeout: float = 30.0) -> None:
@@ -83,7 +77,7 @@ class HttpClientMixin:
 
     @retry(
         retry=retry_if_exception(_is_retryable_error),
-        wait=wait_exponential(multiplier=1, min=2, max=60),  # 2 + 4 + 8 + 16 + 32 = 62 seconds
+        wait=wait_exponential(multiplier=1, min=2, max=60),
         stop=stop_after_attempt(app_settings.HTTP_MAX_RETRIES),
         reraise=True,
     )

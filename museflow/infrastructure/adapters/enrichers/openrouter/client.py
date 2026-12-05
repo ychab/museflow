@@ -28,7 +28,7 @@ from museflow.infrastructure.config.settings.openrouter import LLMSettings
 
 
 class OpenRouterTrackEnricherAdapter(OpenRouterAdapterMixin, TrackEnricherPort):
-    """Adapter that infers genre, mood and locale metadata for tracks through OpenRouter."""
+    """Infers genre, mood and locale metadata for tracks through OpenRouter."""
 
     # Rejections that may depend on the batch content: the next batch can still succeed. A 403 is batch-scoped only
     # when moderation flagged the input (`LLMRequestError.moderated`), not for a key limit. Any other rejection fails

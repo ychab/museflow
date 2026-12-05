@@ -38,28 +38,12 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SpotifyLibraryFactory:
-    """Factory responsible for creating `SpotifyLibraryAdapter` instances.
-
-    This factory handles the dependency injection required to create a
-    `SpotifyLibraryAdapter`, specifically wiring up the `SpotifyOAuthSessionClient`
-    with the unit of work that persists refreshed tokens, and the OAuth client.
-
-    Give it its own unit of work, not the one of the use case: a refresh happens in the middle of a remote call.
-    """
+    """Give it its own unit of work, not the one of the use case: a refresh happens in the middle of a remote call."""
 
     uow: UnitOfWorkPort
     oauth_client: SpotifyOAuthAdapter
 
     def create(self, user: User, auth_token: OAuthProviderUserToken) -> ProviderLibraryPort:
-        """Creates a new `SpotifyLibraryAdapter` for a specific user.
-
-        Args:
-            user: The user for whom the adapter is being created.
-            auth_token: The user's OAuth token.
-
-        Returns:
-            A configured `ProviderLibraryPort` implementation for Spotify.
-        """
         return SpotifyLibraryAdapter(
             user=user,
             session_client=SpotifyOAuthSessionClient(
@@ -72,11 +56,6 @@ class SpotifyLibraryFactory:
 
 
 class SpotifyLibraryAdapter(ProviderLibraryPort):
-    """Adapter for interacting with the Spotify Web API.
-
-    Implements `ProviderLibraryPort` for track search and playlist creation.
-    """
-
     def __init__(
         self,
         user: User,
@@ -131,7 +110,6 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         tracks: list[Track],
         is_public: bool = False,
     ) -> Playlist:
-        # First, create the playlist
         data = await self._execute_request(
             method="POST",
             endpoint="/me/playlists",
@@ -144,7 +122,6 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         )
         spotify_playlist = SpotifyPlaylist.model_validate(data)
 
-        # Then, insert the playlist tracks in batches (Spotify caps this endpoint at 100 URIs per call).
         all_uris = [
             f"spotify:track:{pid}"
             for track in tracks
@@ -204,7 +181,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
     ) -> list[Track]:
         """Fetches the pages of a Spotify resource, until `max_pages` or an empty page.
 
-        A short page does not end the walk. Seen in November 2026 (#174, #203): for an `artist:"…"` search with a limit
+        A short page does not end the walk. Seen in November 2026: for an `artist:"…"` search with a limit
         of 10, the first pages, up to about offset 90, hold 5 tracks with a `total` equal to that count, then the
         pages are full and the `total` real (142, later 242). No track is skipped: over those first pages the offset
         advances at half speed too (offset 10 returns the 6th to 10th tracks), so stepping by `page_size` reads the

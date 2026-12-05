@@ -36,7 +36,7 @@ from museflow.infrastructure.config.settings.openrouter import LLMSettings
 
 
 class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
-    """Adapter that builds a taste profile through OpenRouter, each step (segment, merge, reflect) with its own model."""
+    """Builds a taste profile through OpenRouter, each step (segment, merge, reflect) with its own model."""
 
     # Without it, labels leak the processing ("2025 Current Batch") or keep dates a later merge makes stale
     _ERA_LABEL_RULE: Final[str] = (
@@ -159,10 +159,6 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
     async def reflect_on_profile(self, profile: TasteProfileData) -> TasteProfileData:
         profile_json = _profile_json(profile)
 
-        # Filter Triad for future playlist engine:
-        # current_vibe + technical_fingerprint (from latest era) + behavioral_traits
-        # → when given Mood + Genre inputs, cross-reference all three to generate tailored playlists
-        # (e.g. "Focus" + "Electronic" → check atmospheric score + core urban roots → "Urban-Ambient")
         prompt = (
             "You have the complete Master Taste Profile of a listener across their entire library.\n\n"
             f"Profile:\n{profile_json}\n\n"
