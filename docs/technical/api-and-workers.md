@@ -753,10 +753,10 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
 - **GCRA, not a counter per window**: the whole state is one date, the wait before the next hit is exact, and the
   budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
   its boundary.
-- **The port answers, the caller decides**: `hit` returns the date a refused hit will be allowed; `reserve` takes the
-  next slot even a later one, for a caller that waits; `refund` gives back a hit taken before the outcome was known;
-  `postpone` refuses every hit for a delay a remote service asked for. The authentication refuses with a `429`, the
-  Spotify calls wait for their slot.
+- **The port answers, the caller decides**: `hit` returns the date a refused hit will be allowed; `hit_all` takes a
+  hit in several limits in one script, all or none; `reserve` takes the next slot even a later one, for a caller that
+  waits; `refund` gives back a hit taken before the outcome was known; `postpone` refuses every hit for a delay a
+  remote service asked for. The authentication refuses with a `429`, the Spotify calls wait for their slot.
 - **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
   time: two hits never read the same date.
 - **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email
@@ -769,8 +769,8 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
 
 ```mermaid
 flowchart TB
-    L["POST /users/login"] --> H{"hit login:email_ip,<br/>login:email, login:ip"}
-    H -- "one full" --> L429["429 + Retry-After<br/>the other hits given back,<br/>no password hashed"]:::fail
+    L["POST /users/login"] --> H{"hit_all login:email_ip,<br/>login:email, login:ip"}
+    H -- "one full" --> L429["429 + Retry-After<br/>nothing taken,<br/>no password hashed"]:::fail
     H -- "all taken" --> V{"Password right?<br/>(unknown email: no)"}
     V -- no --> L401["401<br/>the hits stay"]:::fail
     V -- yes --> G["refund the 3 hits"] --> L200["200 + token<br/>nothing counted"]:::ok
@@ -799,9 +799,11 @@ flowchart TB
 | `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over, or delete it |
 
 - **Take first, give back on success.** Each login attempt takes a hit in its three limits before the password is
-  hashed; a right password gives them back (`refund`, one interval off the date). A hit is atomic, a check followed
-  by a hit is not: attempts sent at once would all pass the check before any of them counted. Only failures count in
-  the end, an unknown email as a wrong password, so the `429` reveals no account either.
+  hashed; a right password gives them back (`refund`, one interval off the date). A hit is atomic, a check followed by
+  a hit is not: attempts sent at once would all pass the check before any of them counted. The three are taken in one
+  script, all or none, so a burst of refused attempts holds no room in the other limits and cannot refuse an attempt
+  that has room (#382). Only failures count in the end, an unknown email as a wrong password, so the `429` reveals no
+  account either.
 - **10 per 15 minutes is a capacity, not a pace**: ten failures in ten seconds are all answered; the 11th waits 90
   seconds, then one attempt comes back every 90 seconds. A user who mistypes twice never waits.
 - **The strict limit is per email and address**: someone failing on purpose fills their own budget, not the owner's,

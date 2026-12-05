@@ -167,6 +167,52 @@ class TestRedisRateLimiter:
         # Expires once its queue is empty: one interval after a single hit
         assert 0 < await redis_client.pttl(keys[0]) <= 90_000
 
+    async def test__hit_all__nominal(self, rate_limiter: RateLimiterPort) -> None:
+        email_limit = RateLimit(hits=1, period=timedelta(minutes=1))
+        ip_limit = RateLimit(hits=2, period=timedelta(minutes=1))
+        subjects = {RateLimitScope.LOGIN_EMAIL: "jane@example.com", RateLimitScope.LOGIN_IP: "203.0.113.7"}
+        limits = {RateLimitScope.LOGIN_EMAIL: email_limit, RateLimitScope.LOGIN_IP: ip_limit}
+
+        assert await rate_limiter.hit_all(subjects, limits) is None
+
+        # Each limit took its hit: the email's only one, one of the address's two
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", email_limit) is not None
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit) is None
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit) is not None
+
+    async def test__hit_all__one_full__takes_nothing(self, rate_limiter: RateLimiterPort) -> None:
+        email_limit = RateLimit(hits=1, period=timedelta(minutes=1))
+        ip_limit = RateLimit(hits=1, period=timedelta(minutes=1))
+        subjects = {RateLimitScope.LOGIN_EMAIL: "jane@example.com", RateLimitScope.LOGIN_IP: "203.0.113.7"}
+        limits = {RateLimitScope.LOGIN_EMAIL: email_limit, RateLimitScope.LOGIN_IP: ip_limit}
+        before = datetime.now(UTC)
+        await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", email_limit)
+
+        allowed_at = await rate_limiter.hit_all(subjects, limits)
+        after = datetime.now(UTC)
+
+        # The email's date, one minute after its hit
+        assert allowed_at is not None
+        assert before + timedelta(minutes=1) - timedelta(seconds=1) <= allowed_at <= after + timedelta(minutes=1)
+        # The address had room: the refused attempt took none of it
+        assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit) is None
+
+    async def test__hit_all__several_full__latest_date(self, rate_limiter: RateLimiterPort) -> None:
+        email_limit = RateLimit(hits=1, period=timedelta(minutes=1))
+        ip_limit = RateLimit(hits=1, period=timedelta(minutes=10))
+        subjects = {RateLimitScope.LOGIN_EMAIL: "jane@example.com", RateLimitScope.LOGIN_IP: "203.0.113.7"}
+        limits = {RateLimitScope.LOGIN_EMAIL: email_limit, RateLimitScope.LOGIN_IP: ip_limit}
+        await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", email_limit)
+        await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit)
+
+        before = datetime.now(UTC)
+        allowed_at = await rate_limiter.hit_all(subjects, limits)
+        after = datetime.now(UTC)
+
+        # The address's date, ten minutes away, not the email's one
+        assert allowed_at is not None
+        assert before + timedelta(minutes=10) - timedelta(seconds=1) <= allowed_at <= after + timedelta(minutes=10)
+
     async def test__postpone__nominal(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=3, period=timedelta(minutes=1))
 
@@ -203,10 +249,10 @@ class TestRedisRateLimiter:
         rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
 
-        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope login:email"):
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for login:email"):
             await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
 
-        assert "The rate limiter cannot reach Redis for the scope login:email" in caplog.text
+        assert "The rate limiter cannot reach Redis for login:email" in caplog.text
         assert caplog.records[-1].levelname == "WARNING"
         assert caplog.records[-1].exc_info is not None
 
@@ -214,19 +260,19 @@ class TestRedisRateLimiter:
         rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
 
-        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope login:email"):
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for login:email"):
             await rate_limiter.refund(RateLimitScope.LOGIN_EMAIL, "jane@example.com", limit)
 
     async def test__postpone__redis_unavailable(self, unavailable_redis_client: Redis, redis_key_prefix: str) -> None:
         rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
 
-        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope provider:spotify"):
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for provider:spotify"):
             await rate_limiter.postpone(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))
 
     async def test__reserve__redis_unavailable(self, unavailable_redis_client: Redis, redis_key_prefix: str) -> None:
         rate_limiter = RedisRateLimiter(unavailable_redis_client, key_prefix=redis_key_prefix)
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
 
-        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for the scope provider:spotify"):
+        with pytest.raises(RateLimiterUnavailableError, match="cannot answer for provider:spotify"):
             await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(seconds=1))

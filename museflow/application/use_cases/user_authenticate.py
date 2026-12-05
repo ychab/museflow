@@ -1,5 +1,4 @@
 import logging
-from datetime import datetime
 
 from pydantic import EmailStr
 
@@ -30,7 +29,8 @@ async def authenticate_user(
 
     The failures are rate limited per email and address, per email and per address. Each attempt takes its hits
     before the password is hashed, so that attempts sent at once cannot all pass: a hit is atomic, a check followed by
-    a hit is not. A right password gives them back, so a user who logs in often never runs out.
+    a hit is not. It takes them in the three limits at once, all or none, so that an attempt refused by one holds no
+    room in the others. A right password gives them back, so a user who logs in often never runs out.
 
     Args:
         email: The user's email address.
@@ -59,21 +59,11 @@ async def authenticate_user(
         RateLimitScope.LOGIN_IP: client_ip,
     }
 
-    taken: dict[RateLimitScope, str] = {}
-    retry_ats: list[datetime] = []
-    for scope, subject in subjects.items():
-        allowed_at = await rate_limiter.hit(scope, subject, limits[scope])
-        if allowed_at is None:
-            taken[scope] = subject
-        else:
-            retry_ats.append(allowed_at)
-
-    if retry_ats:
-        # A refused attempt counts nowhere, not even in the limits that had room for it
-        await _give_back(taken, limits, rate_limiter)
-        # The latest date: before it, one of the limits still refuses. Neither the email nor the address in a log.
-        logger.warning(f"Login refused by its rate limit until {max(retry_ats).isoformat()}")
-        raise TooManyAttemptsError("Too many failed logins", retry_at=max(retry_ats))
+    retry_at = await rate_limiter.hit_all(subjects, limits)
+    if retry_at:
+        # Neither the email nor the address in a log
+        logger.warning(f"Login refused by its rate limit until {retry_at.isoformat()}")
+        raise TooManyAttemptsError("Too many failed logins", retry_at=retry_at)
 
     async with uow:
         user = await uow.users.get_by_email(email)
@@ -87,14 +77,10 @@ async def authenticate_user(
         raise UserInvalidCredentialsError()
 
     # The password is right: the attempt was no guess
-    await _give_back(taken, limits, rate_limiter)
+    for scope, subject in subjects.items():
+        await rate_limiter.refund(scope, subject, limits[scope])
 
     if not user.is_active:
         raise UserInactiveError()
 
     return user
-
-
-async def _give_back(taken: dict[RateLimitScope, str], limits: RateLimits, rate_limiter: RateLimiterPort) -> None:
-    for scope, subject in taken.items():
-        await rate_limiter.refund(scope, subject, limits[scope])
