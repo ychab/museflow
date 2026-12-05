@@ -35,6 +35,9 @@ that they run at the same time. Each one starts cold, without this conversation:
 Nothing else: no summary of the code, no hint of what to look for. Their eyes are fresh only if you don't lend them
 yours.
 
+Note each reviewer's `subagent_tokens` and `duration_ms` from the `<usage>` of its completion notification, reruns
+included: the PR reports them, to weigh what the reviews cost against what they find.
+
 ## 3. One report, then the fixes
 
 Merge the reports into one table, the most severe first: reviewer, severity, file and line, finding, and what you do
@@ -59,7 +62,8 @@ reviewer again only after a fix that reshaped what it reviewed.
    - `Closes #N` (or `Part of #N` and where it stands);
    - `## What changes`: the decisions, as a reader of the diff needs them, not a list of files;
    - for a schema change, the upgrade SQL checked against a fresh schema;
-   - `## Checks`: the gates passed, each reviewer's verdict and what changed after the reviews;
+   - `## Checks`: the gates passed, then one table row per reviewer run, a rerun on its own row: reviewer, verdict,
+     findings (fixed), tokens, duration, and a total of the tokens; then what changed after the reviews;
    - the attribution line the session gives.
 
 Never real user data in a PR, a commit or a report: counts, costs and fictional examples only.

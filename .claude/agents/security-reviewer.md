@@ -66,9 +66,11 @@ Run `uv audit`. For each CVE, give its severity and whether the vulnerable code 
 
 ## Output
 
-For each issue: file and line, the code, the risk (CWE / OWASP category when relevant), and the fix. Severities:
-`[CRITICAL]` exploitable (auth bypass, secret exposure, injection), `[HIGH]` exploitable under some conditions,
-`[MEDIUM]` harder to exploit but real, `[LOW]` defense in depth, `[INFO]` observation.
+Severities: `[CRITICAL]` exploitable (auth bypass, secret exposure, injection), `[HIGH]` exploitable under some
+conditions, `[MEDIUM]` harder to exploit but real, `[LOW]` defense in depth, `[INFO]` observation.
 
-End with the highest severity, the totals per level and a verdict: `SECURE` or `ISSUES FOUND`. No finding is a valid
-outcome: never invent one to fill the report.
+Findings only, as the session that runs you reads every line of the report: no preamble, no summary of the diff, nothing
+about what complies. The first line gives the verdict (`SECURE` or `ISSUES FOUND`, with the highest severity) and the
+totals; then one line per finding, `[SEVERITY] file:line — the problem — the risk (CWE / OWASP category when relevant) —
+the fix`, with a short excerpt of the code only when the line does not show it; the last line, `Checked:`, says in one
+line what you covered. No finding is a valid outcome: never invent one to fill the report.

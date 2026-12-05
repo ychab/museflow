@@ -42,7 +42,11 @@ user's data. Quote the plan's relevant line in the finding.
 
 ## Output
 
-For each finding: file and line, the code, the cost (what grows with what, the plan line), and the fix. Severities:
-`[HIGH]` a cost that grows with the data or the users and shows at our size, `[MEDIUM]` a free win, `[INFO]` a gain
-that only shows beyond our size. End with the totals and a verdict: `OK` or `ISSUES FOUND`. No finding is a valid
-outcome: never invent one to fill the report.
+Severities: `[HIGH]` a cost that grows with the data or the users and shows at our size, `[MEDIUM]` a free win,
+`[INFO]` a gain that only shows beyond our size.
+
+Findings only, as the session that runs you reads every line of the report: no preamble, no summary of the diff, nothing
+about what complies. The first line gives the verdict (`OK` or `ISSUES FOUND`) and the totals; then one line per
+finding, `[SEVERITY] file:line — the problem — the cost (what grows with what, the relevant plan line) — the fix`, with
+a short excerpt of the code only when the line does not show it; the last line, `Checked:`, says in one line what you
+covered. No finding is a valid outcome: never invent one to fill the report.
