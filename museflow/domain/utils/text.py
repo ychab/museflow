@@ -34,7 +34,10 @@ def unidecode_lower_text(text: str) -> str:
 
 
 def slugify(text: str, max_length: int) -> str:
-    """Lowercase ASCII words joined by hyphens ("Soirées d'hiver" → "soirees-d-hiver"); empty without a letter or digit."""
+    """Lowercase ASCII words joined by hyphens ("Soirées d'hiver" → "soirees-d-hiver").
+
+    Empty when the text holds no letter or digit.
+    """
     slug = re.sub(r"[^a-z0-9]+", "-", unidecode_lower_text(text)).strip("-")
     return slug[:max_length].rstrip("-")
 
@@ -63,7 +66,7 @@ def normalize_email(email: str) -> str:
 
 
 def strip_control_chars(text: str) -> str:
-    """Removes the control characters (NUL, ESC, ...) an LLM may emit in place of a letter, then collapses whitespace."""
+    """Removes control characters (NUL, ESC, ...) an LLM may emit in place of a letter, then collapses whitespace."""
     text = "".join(" " if unicodedata.category(char) == "Cc" else char for char in text)
     return " ".join(text.split())
 

@@ -116,8 +116,8 @@ class JobSQLRepository(JobRepository):
         return (await self.session.execute(stmt)).scalar_one_or_none() is not None
 
     async def fail_stalled(self, stalled_after: timedelta, error: str) -> list[Job]:
-        # In one statement against the database's clock, the one the heartbeats are written with: an attempt sending one
-        # at the same time waits on the row lock, then finds the job failed
+        # In one statement against the database's clock, the one the heartbeats are written with: an attempt sending
+        # one at the same time waits on the row lock, then finds the job failed
         stmt = (
             update(JobModel)
             .where(JobModel.status == JobStatus.RUNNING, JobModel.heartbeat_at < func.now() - stalled_after)

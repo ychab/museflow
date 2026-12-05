@@ -11,7 +11,8 @@ The issue: $ARGUMENTS (if empty, take it from the branch's commits or the conver
 
 ## The diff and its reviewers
 
-The base of the PR and the reviewers the diff calls for, by `scripts/route.sh` (a rule on the paths, not a judgement):
+The base of the PR and the reviewers the diff calls for, by `scripts/route.sh`: a rule, not a judgement. Run every
+reviewer it lists, and none it sets aside.
 
 !`"$(git rev-parse --show-toplevel)/.claude/skills/pre-pr/scripts/route.sh"`
 
@@ -64,7 +65,8 @@ reviewer again only after a fix that reshaped what it reviewed.
    - `## What changes`: the decisions, as a reader of the diff needs them, not a list of files;
    - for a schema change, the upgrade SQL checked against a fresh schema;
    - `## Checks`: the gates passed, then one table row per reviewer run, a rerun on its own row: reviewer, verdict,
-     findings (fixed), tokens, duration, and a total of the tokens; then what changed after the reviews;
+     findings (fixed), tokens, duration, and a total of the tokens; a reviewer `route.sh` set aside is named with the
+     reason it prints; then what changed after the reviews;
    - the attribution line the session gives.
 
 Never real user data in a PR, a commit or a report: counts, costs and fictional examples only.
