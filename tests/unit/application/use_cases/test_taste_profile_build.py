@@ -268,8 +268,9 @@ class TestBuildTasteProfileUseCase:
 
         # 3 segments + 2 merges + 1 reflection
         assert blocks_open == [False] * 6
-        # The lease claimed, the played tracks counted and the periods read, one checkpoint per period, the final upsert
-        # with the LLM usage, then the lease released: every cost was saved with its step, none is left for the end
+        # The lease claimed, the played tracks counted and the periods read, one checkpoint per period, the final
+        # upsert with the LLM usage, then the lease released: every cost was saved with its step, none is left for
+        # the end
         assert mock_uow.__aenter__.await_count == 7
 
     @pytest.mark.parametrize("periods", [1], indirect=True)

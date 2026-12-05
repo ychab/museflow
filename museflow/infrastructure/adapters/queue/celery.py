@@ -15,7 +15,7 @@ from museflow.infrastructure.utils.tracing import attach_trace_context
 class CeleryJobPublisher(JobPublisherPort):
     """Publishes the task of a job through the Celery app of the workers, so that it takes their routes and queues.
 
-    The app must confirm its publishes (`confirm_publish`): a publish then returns once RabbitMQ has stored the message.
+    The app must confirm its publishes (`confirm_publish`): a publish then returns once RabbitMQ stored the message.
     """
 
     # Any task class: the app's own is the worker's

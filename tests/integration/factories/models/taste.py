@@ -19,7 +19,7 @@ class TasteProfileDataFactory(TypedDictFactory[TasteProfileData]):
 class TasteProfileModelFactory(BaseModelFactory[TasteProfileModel]):
     __model__ = TasteProfileModel
 
-    # Never empty: String(n) gives polyfactory no min length, and LLMUsageService.record reads an empty name as no profile.
+    # Never empty: String(n) gives polyfactory no min length; LLMUsageService.record reads an empty name as no profile.
     name = Use(BaseModelFactory.__faker__.sha256)
     # Never empty either: the entity shows the name for an empty title, which the row would not hold
     title = Use(BaseModelFactory.__faker__.sentence, nb_words=3)

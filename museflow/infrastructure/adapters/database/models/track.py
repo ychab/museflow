@@ -61,7 +61,7 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __table_args__ = (
         UniqueConstraint("user_id", "fingerprint", name="uq_museflow_track_user_fingerprint"),
         # The search's sort: a page starts at its key in the index, instead of sorting all of the user's tracks
-        # It starts with user_id: it also serves the reads by user and the cascade of a user delete, no index of its own
+        # It starts with user_id: it also serves the reads by user and a user delete's cascade, no index of its own
         Index("ix_museflow_track_user_id_name_id", "user_id", "name", "id"),
     )
 
@@ -116,7 +116,7 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         played_at_first: datetime | None,
         played_at_last: datetime | None,
     ) -> TrackEntity:
-        """The play data is not on the track: the query that loads it computes it from the plays (`TrackPlaySQLRepository.plays_summary`)."""
+        """The play data is not on the track: the query that loads it computes it from the plays."""
         return TrackEntity(
             id=self.id,
             user_id=self.user_id,

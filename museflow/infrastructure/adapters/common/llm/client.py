@@ -129,7 +129,7 @@ class OpenRouterClient(HttpClientMixin):
             response.raise_for_status()
 
         except httpx.HTTPStatusError as e:
-            # Without its Retry-After, a 402 of the in-flight budget is no wait-and-retry case (OpenRouter's errors doc)
+            # Without its Retry-After, an in-flight budget 402 is no wait-and-retry case (OpenRouter's errors doc)
             retry_delay = parse_retry_after(e.response) if _is_rate_limited(e.response) else None
             if retry_delay is not None:
                 if retry_delay > self._max_retry_wait:

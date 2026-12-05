@@ -83,7 +83,7 @@ class CreateExplorationPlaylistUseCase:
 
         artists = self._draw_artists(artist_stats, blacklist, config)
 
-        # Each attempt saves what the advisor spent; what an attempt cut short spent is saved here, as it was billed too.
+        # Each attempt saves what the advisor spent; an attempt cut short is saved here, its calls were billed too.
         run_id = uuid.uuid4()
         try:
             result = await self._explore(user, config, run_id, artists, blacklist, liked_tracks)

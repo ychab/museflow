@@ -148,8 +148,8 @@ class TestTasteBuildWork:
         user: User,
         job: Job,
     ) -> None:
-        # Its first try died after the only period, its lease still unexpired: the job is left running. It cut one period
-        # of 3 tracks; 5 are played by now.
+        # Its first try died after the only period, its lease still unexpired: the job is left running. It cut one
+        # period of 3 tracks; 5 are played by now.
         await TrackModelFactory.create_batch_async(size=5, user_id=user.id, played_count=1)
         period = ListeningPeriodFactory.build(tracks=PeriodTrackFactory.batch(size=3))
         await TasteProfileModelFactory.create_async(

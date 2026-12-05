@@ -135,7 +135,7 @@ class TasteProfileAlreadyExistsError(Exception):
 
 
 class TasteProfileRatedOnlyMismatchError(Exception):
-    """A resume asks for another `rated_only` than the build it resumes: its saved periods hold the tracks of the other."""
+    """A resume asks for another `rated_only` than the build it resumes: its saved periods hold the other's tracks."""
 
 
 class TasteProfileNoSeedError(Exception): ...

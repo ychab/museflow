@@ -175,7 +175,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_provider_library: mock.AsyncMock,
         mock_advisor: mock.AsyncMock,
     ) -> None:
-        """Each attempt saves its cost once its advisor calls are done; what the attempt cut short spent is saved too."""
+        """Each attempt saves its cost once its advisor calls end; what the attempt cut short spent is saved too."""
         artist_1, artist_2 = ArtistSuggestedFactory.batch(2)
         mock_advisor.get_discovery_artists.side_effect = [
             DiscoveryArtistStrategyFactory.build(artists=[artist_1]),
