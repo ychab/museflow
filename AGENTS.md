@@ -240,6 +240,9 @@ Three words of the login stay apart, so that a search finds one thing:
 - The backlog lives in GitHub issues; a PR closes its issue with `Closes #N` (the rest of the body: see `/pre-pr`).
 - An issue is short: a context paragraph, **Plan**, then **Done when** (or **Next time it fails** for a bug not yet
   reproduced, e.g. #85). Labels come from the repo's list.
+- Every open issue has a milestone once triaged: a release (e.g. `V4`) when it is planned, `Backlog` when it is
+  accepted but not planned. The user triages: an agent creates an issue without a milestone unless the user names
+  one, so that `no:milestone` lists exactly what is left to triage.
 - Issues, PRs and docs are public: never real user data (genres, artists, taste profiles, listening history), only
   counts, costs and fictional examples.
 
