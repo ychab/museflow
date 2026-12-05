@@ -12,7 +12,9 @@ read -r number state base < <(
 [[ -z $(git status --porcelain) ]] || { echo "Uncommitted changes on $branch: nothing done"; exit 1; }
 
 # The remote side first: should GitHub fail, the branch is still there to run this again from
-issues=$(gh pr view "$number" --json body -q .body | grep -oiE '^(closes|fixes|resolves) #[0-9]+' | grep -oE '[0-9]+')
+body=$(gh pr view "$number" --json body -q .body)
+# A PR without `Closes #N` (one of several) finds no issue: grep fails, which pipefail would turn into an exit
+issues=$(grep -oiE '^(closes|fixes|resolves) #[0-9]+' <<<"$body" | grep -oE '[0-9]+' || true)
 for issue in $issues; do
     if [[ $(gh issue view "$issue" --json state -q .state) == OPEN ]]; then
         gh issue close "$issue" --comment "Done in #$number."
