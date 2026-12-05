@@ -17,13 +17,6 @@ async def exchange_oauth_code(
 
     The second step of the OAuth flow: the provider sends the code to the callback once the user has granted access.
 
-    Args:
-        code: The authorization code received from the OAuth provider.
-        user: The user who started the flow.
-        provider: The music provider (e.g., Spotify).
-        uow: The unit of work giving access to the OAuth token repository.
-        provider_oauth: The OAuth adapter for the provider.
-
     Raises:
         ProviderExchangeCodeError: If there's an error during the code exchange.
     """

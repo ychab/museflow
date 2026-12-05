@@ -28,14 +28,6 @@ async def reset_user_password(
     mailbox if not: the caller sees the same work and the same answer, so a reset reveals no account. An inactive
     account gets its link too: a new password does not open it, as its confirmation and the login still refuse it.
 
-    Args:
-        email: The address of the account, normalized.
-        limits: The limits of the email scopes.
-        uow: The unit of work giving access to the user and email token repositories.
-        rate_limiter: The rate limiter shared by the API processes.
-        notifier: Sends the link or the decoy.
-        email_token_manager: Generates and hashes the link's secret.
-
     Raises:
         TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the reset is refused rather than unlimited.

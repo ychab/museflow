@@ -66,7 +66,7 @@ class DiscoveryService:
         try:
             results = await asyncio.gather(*searches)
         finally:
-            # A failed search leaves the others running: cancel them (a no-op on those already done).
+            # A failed search leaves the others running: cancel them.
             for search in searches:
                 search.cancel()
 

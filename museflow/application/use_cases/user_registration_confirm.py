@@ -18,16 +18,6 @@ async def confirm_user_registration(
 
     The link is used up first: a wrong one costs one indexed query, never the slow hash of the password.
 
-    Args:
-        token: The secret of the link.
-        password: The password of the new account, validated.
-        uow: The unit of work giving access to the user and email token repositories.
-        password_hasher: The password hasher.
-        email_token_manager: Hashes the link's secret.
-
-    Returns:
-        The new user.
-
     Raises:
         EmailTokenInvalidError: If the link is unknown, already used or expired.
         UserAlreadyExistsError: If the address got an account since the link was sent (the CLI creates them too):

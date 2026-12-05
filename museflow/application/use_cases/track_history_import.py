@@ -43,12 +43,9 @@ class ImportStreamingHistoryReport:
 
 
 class ImportStreamingHistoryUseCase:
-    """
-    Import a user's streaming history from a provider's exported JSON files.
+    """Imports a user's streaming history from the files of a provider's export.
 
-    Parses the provider's streaming history files found under the given prefix of the user's file storage, filters
-    entries by minimum playback duration, deduplicates track IDs, and bulk-upserts them into the repository directly
-    from file metadata — no external API calls. The files are left in the storage: the caller deletes them.
+    No call to the provider: the files hold what a track needs. They are left in the storage: the caller deletes them.
     """
 
     def __init__(
@@ -78,11 +75,10 @@ class ImportStreamingHistoryUseCase:
         if not keys:
             raise StreamingHistoryFilesNotFoundError(f"No {pattern} files found under: {config.prefix}")
 
-        # Collect all play events per track across all files, keyed by fingerprint.
-        # When two provider_ids resolve to the same fingerprint, their play times are merged.
-        # The first entry seen for a given fingerprint is kept as representative metadata.
-        track_metadata: dict[str, StreamingHistoryEntryInput] = {}  # fingerprint → representative entry
-        track_play_times: dict[str, list[datetime]] = {}  # fingerprint → all played_at timestamps
+        # By fingerprint: two provider IDs of one song (a single and its album version) make one track, with the
+        # plays of both and the metadata of the first seen.
+        track_metadata: dict[str, StreamingHistoryEntryInput] = {}
+        track_play_times: dict[str, list[datetime]] = {}
         items_read = items_skipped_no_timestamp = items_skipped_short_play = items_skipped_no_track_id = 0
 
         await self._progress.publish(StepStarted(step=ProgressStep.HISTORY_READ, total=len(keys)))

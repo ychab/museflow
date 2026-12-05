@@ -8,8 +8,6 @@ from museflow.domain.enums import PlaylistType
 
 
 class PlaylistRepository(ABC):
-    """Port for persisting and querying playlists."""
-
     @abstractmethod
     async def create(self, playlist: Playlist) -> Playlist: ...
 

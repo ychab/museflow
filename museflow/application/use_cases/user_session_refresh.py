@@ -26,12 +26,6 @@ async def refresh_user_session(
     once: the session ends, which ends the tokens of whoever holds it, its user's too. They log in again. Any other
     wrong token is only refused: the session id is no secret, and a forged token must not end a session.
 
-    Args:
-        refresh_token: The refresh token the client holds.
-        uow: The unit of work giving access to the session and user repositories.
-        access_token_manager: Signs the new access token.
-        refresh_token_manager: Generates and hashes the refresh token's secrets.
-
     Returns:
         The new access token and the refresh token that replaces the one given.
 

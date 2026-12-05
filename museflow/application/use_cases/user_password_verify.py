@@ -25,13 +25,6 @@ async def verify_user_password(
     The failures are rate limited per user, as the login's: the attempt takes its hit before the password is hashed,
     and a right password gives it back.
 
-    Args:
-        user: The logged-in user.
-        password: The password they typed, in plain text.
-        limits: The limits of the authentication scopes.
-        password_hasher: The password hasher.
-        rate_limiter: The rate limiter shared by the API processes.
-
     Raises:
         TooManyAttemptsError: If the user gave too many wrong passwords lately: the password is not checked.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the change is refused rather than unlimited.

@@ -205,11 +205,18 @@ Three words of the login stay apart, so that a search finds one thing:
   - the closing log, or an `if ...: return` right above, sticks to the final `return`;
   - a body of one or two statements stays compact; a table printed by a command (its columns, the loop adding its
     rows, the print) is one step; in tests, arrange / act / assert.
-- A comment says why, the idea a reader can't see in the code: never how the code works, the values of a setting, or
-  what another file or component does, which change without the comment and then mislead. A constraint a library or
-  a protocol puts on us is a why: it stays (`adapters/archive/zip.py`, the errors `zipfile` raises).
+- A comment says why, the idea a reader can't see in the code: never how the code works, the current value of a
+  setting, or what another file or component does, which change without the comment and then mislead. A constraint a
+  library or a protocol puts on us is a why: it stays (`adapters/archive/zip.py`, the errors `zipfile` raises).
+  - Keep: an accepted risk, a measure behind a choice, the unit or the special values of a setting (`0 disables
+    it`), a field whose name alone is ambiguous (`tag  # a genre, a mood or a locale`), a label over a group of
+    members (`# --- User exceptions ---`).
+  - Drop: what a name or a type already says, the number of a closed issue: no reader opens one to understand a
+    line, so its reason goes in words (an open issue that will change the code keeps its number).
 - No docstrings for obvious code; only for ports, complex algorithms and non-obvious `Raises:`. Google style, without
-  repeating the types.
+  repeating the types. A docstring gives the idea, not the steps the code shows; `Args:` and `Returns:` list only
+  what the name and the type don't say (a constraint, a unit, what None means), never an injected port. No class
+  docstring that names its kind (`Port for…`, `Use case for…`) or repeats its method's.
 
 ## Logging and errors
 - `logger = logging.getLogger(__name__)`. Levels: ERROR unrecoverable, WARNING handled but unexpected, INFO milestones

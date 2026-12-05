@@ -42,8 +42,6 @@ class CreateExplorationPlaylistResult:
 
 
 class CreateExplorationPlaylistUseCase:
-    """Use case for the tracks the user missed from the artists they already love."""
-
     _PLAYLIST_NAME: Final[str] = "Explore"
     # The user's best-rated tracks of an artist shown to the advisor: what they love in them
     _LIKED_TRACKS_PER_ARTIST: Final[int] = 5
@@ -58,7 +56,6 @@ class CreateExplorationPlaylistUseCase:
         self._uow = uow
         self._advisor = advisor
         self._progress = progress
-        # Application services built from the ports above, not ports: never injected
         self._discovery = DiscoveryService(uow=uow, provider_library=provider_library)
         self._llm_usage = LLMUsageService(uow=uow)
 

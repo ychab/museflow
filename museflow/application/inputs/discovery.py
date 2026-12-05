@@ -29,8 +29,6 @@ class CreateDiscoveryPlaylistConfigInput:
             user.
         artist_tracks_concurrency: Artists whose catalogue tracks are searched at the same time, few enough for the
             provider not to rate limit the run.
-        playlist_limit: Target number of tracks in the generated playlist.
-        max_attempts: Maximum number of advisor rounds before stopping.
         max_tracks_per_artist: Maximum tracks per credited artist in the final playlist, except an artist whose own
             tracks the request asks for.
         liked_tracks_score_threshold: Minimum user score for a track to be sent to the advisor as a positive example.
@@ -38,7 +36,6 @@ class CreateDiscoveryPlaylistConfigInput:
         disliked_tracks_score_threshold: Maximum user score for a track to be sent to the advisor as a negative example.
         disliked_tracks_limit: Maximum number of disliked tracks to send (lowest-scored first).
         covered_artists_limit: Maximum number of artists the user owns the most tracks of to send (0 sends none).
-        dry_run: If True, skip playlist creation.
         job_id: The job creating the playlist, saved with it: a retry of the job finds it instead of creating another.
     """
 

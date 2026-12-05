@@ -14,7 +14,7 @@ from museflow.domain.enums import LLMUsageGroupBy
 
 
 class LLMUsageRepository(ABC):
-    """Port for the history of what the LLM calls cost."""
+    """The history of what the LLM calls cost."""
 
     @abstractmethod
     async def get_list(self, user_id: uuid.UUID) -> list[LLMUsageRecord]:
@@ -73,7 +73,7 @@ class LLMUsageRepository(ABC):
 
 
 class LLMBudgetRepository(ABC):
-    """Port for the LLM budgets a user has in place of the defaults, one per period at most."""
+    """The LLM budgets a user has in place of the defaults, one per period at most."""
 
     @abstractmethod
     async def get_list(self, user_id: uuid.UUID) -> list[LLMBudget]: ...

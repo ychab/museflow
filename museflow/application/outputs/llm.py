@@ -46,4 +46,4 @@ class LLMBudgetStatus:
     amount: Decimal
     is_default: bool  # the default of the settings, the user having no budget of their own for the period
     spent: Decimal
-    resets_at: datetime  # the start of the next period
+    resets_at: datetime

@@ -45,8 +45,6 @@ class CreateDiscoveryPlaylistResult:
 
 
 class CreateDiscoveryPlaylistUseCase:
-    """Use case for discovering new tracks guided by the user's AI taste profile."""
-
     def __init__(
         self,
         uow: UnitOfWorkPort,
@@ -57,7 +55,6 @@ class CreateDiscoveryPlaylistUseCase:
         self._uow = uow
         self._advisor = advisor
         self._progress = progress
-        # Application services built from the ports above, not ports: never injected
         self._discovery = DiscoveryService(uow=uow, provider_library=provider_library)
         self._llm_usage = LLMUsageService(uow=uow)
 
@@ -74,19 +71,13 @@ class CreateDiscoveryPlaylistUseCase:
         per-artist cap, or once no other artist is wanted: an attempt suggests none, or only artists whose own tracks
         the request asks for. Those are searched deeper and not capped.
 
-        Args:
-            user: The user for whom to create the playlist.
-            config: The configuration for the discovery process.
-
         Returns:
-            A CreateDiscoveryPlaylistResult with the playlist (or None if dry-run), the last strategy, and the final list of
-            tracks. Each step is published to the progress port as it runs.
+            The playlist is None on a dry run.
 
         Raises:
             TasteProfileNotFoundError: If no matching taste profile is found.
             DiscoveryTrackNoNewError: If no new tracks are found after all attempts.
         """
-        # Load everything the attempts need once, before the loop
         async with self._uow as uow:
             if config.profile_name is not None:
                 profile = await uow.taste_profiles.get(user_id=user.id, name=config.profile_name)
@@ -112,7 +103,7 @@ class CreateDiscoveryPlaylistUseCase:
                 limit=config.disliked_tracks_limit,
             )
 
-            # Told from the first attempt on, so that it suggests fewer known tracks (#154). It mirrors the
+            # Told from the first attempt on, so that it suggests fewer known tracks. It mirrors the
             # known-tracks filter, which drops any track of the library: if that filter changes, this count must
             # follow. The most played tracks were measured too: no gain, as 100 tracks barely cover a library of
             # thousands.

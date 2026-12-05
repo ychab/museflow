@@ -31,12 +31,6 @@ async def change_user_email(
 
     Args:
         user: The account whose email changes, whose current password was checked.
-        new_email: The address it asks for, normalized.
-        limits: The limits of the email scopes.
-        uow: The unit of work giving access to the user and email token repositories.
-        rate_limiter: The rate limiter shared by the API processes.
-        notifier: Sends the link or the notice.
-        email_token_manager: Generates and hashes the link's secret.
 
     Raises:
         TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.

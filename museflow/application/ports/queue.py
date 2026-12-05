@@ -5,7 +5,7 @@ from museflow.domain.entities.job import Job
 
 
 class JobPublisherPort(ABC):
-    """Port for the queue the workers take the jobs from."""
+    """The queue the workers take the jobs from."""
 
     @abstractmethod
     async def publish(self, job: Job) -> None:
