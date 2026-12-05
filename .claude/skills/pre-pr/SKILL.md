@@ -50,8 +50,9 @@ reviewer again only after a fix that reshaped what it reviewed.
 
 ## 4. The PR
 
-1. Commit: a conventional message (`feat(scope): …`), its body saying what and why, `Closes #N` (or `Part of #N` for one
-   PR of several), and the co-author trailer the session gives.
+1. Commit, in a shell that sourced `.envrc` (`set -a; source .envrc; set +a`): the `openapi` pre-commit hook loads the
+   settings. A conventional message (`feat(scope): …`), its body saying what and why, `Closes #N` (or `Part of #N` for
+   one PR of several), and the co-author trailer the session gives.
 2. Mark the HEAD as validated: `git rev-parse HEAD > "$(git rev-parse --git-dir)/museflow-pre-pr"`. A commit after it
    needs the gates and this step again: the hook compares the HEAD.
 3. Push, then `gh pr create --base <base without origin/>`. The body:
