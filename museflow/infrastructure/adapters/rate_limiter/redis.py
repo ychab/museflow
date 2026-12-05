@@ -1,5 +1,6 @@
 import hashlib
 import logging
+from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -15,6 +16,7 @@ from museflow import PROJECT_DIR
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import RateLimiterUnavailableError
+from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.domain.value_objects.rate_limit import RateLimitSlot
 
@@ -43,8 +45,18 @@ class RedisRateLimiter(RateLimiterPort):
         self._key_prefix = key_prefix
 
     async def hit(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> datetime | None:
-        args = [self._to_microseconds(limit.interval), self._to_microseconds(limit.period)]
-        allowed_at = await self._run(self._script, scope, subject, args)
+        return await self.hit_all({scope: subject}, {scope: limit})
+
+    async def hit_all(self, subjects: Mapping[RateLimitScope, str], limits: RateLimits) -> datetime | None:
+        args = [
+            microseconds
+            for scope in subjects
+            for microseconds in (
+                self._to_microseconds(limits[scope].interval),
+                self._to_microseconds(limits[scope].period),
+            )
+        ]
+        allowed_at = await self._run(self._script, subjects, args)
 
         if allowed_at < 0:
             return None
@@ -62,12 +74,12 @@ class RedisRateLimiter(RateLimiterPort):
             self._to_microseconds(limit.period),
             self._to_microseconds(max_wait),
         ]
-        reserved, wait = await self._run(self._reserve_script, scope, subject, args)
+        reserved, wait = await self._run(self._reserve_script, {scope: subject}, args)
 
         return RateLimitSlot(wait=timedelta(microseconds=wait), reserved=bool(reserved))
 
     async def refund(self, scope: RateLimitScope, subject: str, limit: RateLimit) -> None:
-        await self._run(self._refund_script, scope, subject, args=[self._to_microseconds(limit.interval)])
+        await self._run(self._refund_script, {scope: subject}, args=[self._to_microseconds(limit.interval)])
 
     async def postpone(self, scope: RateLimitScope, subject: str, limit: RateLimit, delay: timedelta) -> None:
         args = [
@@ -75,18 +87,22 @@ class RedisRateLimiter(RateLimiterPort):
             self._to_microseconds(limit.period),
             self._to_microseconds(delay),
         ]
-        await self._run(self._postpone_script, scope, subject, args)
+        await self._run(self._postpone_script, {scope: subject}, args)
 
-    async def _run(self, script: AsyncScript, scope: RateLimitScope, subject: str, args: list[int]) -> Any:
-        key = f"{self._key_prefix}:{scope}:{hashlib.sha256(subject.encode()).hexdigest()}"
+    async def _run(self, script: AsyncScript, subjects: Mapping[RateLimitScope, str], args: list[int]) -> Any:
+        keys = [
+            f"{self._key_prefix}:{scope}:{hashlib.sha256(subject.encode()).hexdigest()}"
+            for scope, subject in subjects.items()
+        ]
 
         try:
             # An integer, or a list of them for a script returning several values
-            result = await script(keys=[key], args=args)
+            result = await script(keys=keys, args=args)
         except RedisError as e:
+            scopes = ", ".join(subjects)
             # The callers refuse or wait without a word: the cause of the outage is told here
-            logger.warning(f"The rate limiter cannot reach Redis for the scope {scope}", exc_info=True)
-            raise RateLimiterUnavailableError(f"The rate limiter cannot answer for the scope {scope}") from e
+            logger.warning(f"The rate limiter cannot reach Redis for {scopes}", exc_info=True)
+            raise RateLimiterUnavailableError(f"The rate limiter cannot answer for {scopes}") from e
 
         return result
 

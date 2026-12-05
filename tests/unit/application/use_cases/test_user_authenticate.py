@@ -47,13 +47,14 @@ class TestAuthenticateUserUseCase:
 
         mock_password_hasher.verify_simulate.assert_awaited_once_with("testtest")
         # Counted as a wrong password: the hits are kept
-        assert mock_rate_limiter.hit.await_args_list == [
-            mock.call(
-                RateLimitScope.LOGIN_EMAIL_IP, "foo@example.com|203.0.113.7", limits[RateLimitScope.LOGIN_EMAIL_IP]
-            ),
-            mock.call(RateLimitScope.LOGIN_EMAIL, "foo@example.com", limits[RateLimitScope.LOGIN_EMAIL]),
-            mock.call(RateLimitScope.LOGIN_IP, "203.0.113.7", limits[RateLimitScope.LOGIN_IP]),
-        ]
+        mock_rate_limiter.hit_all.assert_awaited_once_with(
+            {
+                RateLimitScope.LOGIN_EMAIL_IP: "foo@example.com|203.0.113.7",
+                RateLimitScope.LOGIN_EMAIL: "foo@example.com",
+                RateLimitScope.LOGIN_IP: "203.0.113.7",
+            },
+            limits,
+        )
         mock_rate_limiter.refund.assert_not_awaited()
 
     async def test__authenticate__wrong_password(
@@ -79,7 +80,7 @@ class TestAuthenticateUserUseCase:
                 rate_limiter=mock_rate_limiter,
             )
 
-        assert mock_rate_limiter.hit.await_count == 3
+        mock_rate_limiter.hit_all.assert_awaited_once()
         mock_rate_limiter.refund.assert_not_awaited()
 
     async def test__authenticate__email_case__one_subject(
@@ -103,11 +104,13 @@ class TestAuthenticateUserUseCase:
                 rate_limiter=mock_rate_limiter,
             )
 
-        mock_rate_limiter.hit.assert_any_await(
-            RateLimitScope.LOGIN_EMAIL_IP, "jane.doe@example.com|203.0.113.7", limits[RateLimitScope.LOGIN_EMAIL_IP]
-        )
-        mock_rate_limiter.hit.assert_any_await(
-            RateLimitScope.LOGIN_EMAIL, "jane.doe@example.com", limits[RateLimitScope.LOGIN_EMAIL]
+        mock_rate_limiter.hit_all.assert_awaited_once_with(
+            {
+                RateLimitScope.LOGIN_EMAIL_IP: "jane.doe@example.com|203.0.113.7",
+                RateLimitScope.LOGIN_EMAIL: "jane.doe@example.com",
+                RateLimitScope.LOGIN_IP: "203.0.113.7",
+            },
+            limits,
         )
 
     async def test__authenticate__rate_limited__refused_before_hashing(
@@ -119,10 +122,8 @@ class TestAuthenticateUserUseCase:
         mock_rate_limiter: mock.AsyncMock,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        email_ip_allowed_at = datetime(2026, 11, 30, 12, 1, 30, tzinfo=UTC)
-        ip_allowed_at = datetime(2026, 11, 30, 12, 3, tzinfo=UTC)
-        # Full per email and address, room per email, full per address
-        mock_rate_limiter.hit.side_effect = [email_ip_allowed_at, None, ip_allowed_at]
+        retry_at = datetime(2026, 11, 30, 12, 3, tzinfo=UTC)
+        mock_rate_limiter.hit_all.return_value = retry_at
 
         with pytest.raises(TooManyAttemptsError) as exc_info:
             await authenticate_user(
@@ -135,12 +136,9 @@ class TestAuthenticateUserUseCase:
                 rate_limiter=mock_rate_limiter,
             )
 
-        # The later of the two dates: before it, one of the limits still refuses
-        assert exc_info.value.retry_at == ip_allowed_at
-        # The limit that had room gives its hit back: a refused attempt counts nowhere
-        mock_rate_limiter.refund.assert_awaited_once_with(
-            RateLimitScope.LOGIN_EMAIL, "jane.doe@example.com", limits[RateLimitScope.LOGIN_EMAIL]
-        )
+        assert exc_info.value.retry_at == retry_at
+        # A refused attempt took nothing: there is nothing to give back
+        mock_rate_limiter.refund.assert_not_awaited()
         mock_user_repository.get_by_email.assert_not_awaited()
         mock_password_hasher.verify.assert_not_awaited()
         mock_password_hasher.verify_simulate.assert_not_awaited()
