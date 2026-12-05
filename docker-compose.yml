@@ -20,6 +20,9 @@ x-app-env: &app-env
   MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
   # INFO shows uvicorn's access logs (one line per request)
   MUSEFLOW_LOG_LEVEL_THIRD_PARTY: ${MUSEFLOW_LOG_LEVEL_THIRD_PARTY:-WARNING}
+  # The traces, off unless the shell or .env enables them: the stack's Jaeger receives them (`make up-jaeger`)
+  MUSEFLOW_TRACING_ENABLED: ${MUSEFLOW_TRACING_ENABLED:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
   # No default: a wrong one would send dead links in the emails. Unset, the app refuses to start.
   MUSEFLOW_WEB_BASE_URL:
   # The relay of .env in production, the stack's Mailpit otherwise (`make up-mailpit`). The host's processes keep the
@@ -213,6 +216,8 @@ services:
       # One connection for its rounds, plus the one it listens on, out of the pool
       DATABASE_POOL_SIZE: 1
       DATABASE_MAX_OVERFLOW: 0
+      # Only the publishes, under the trace of their request: a round of its own, every few seconds, would drown them
+      OTEL_TRACES_SAMPLER: parentbased_always_off
     healthcheck:
       # The image's check calls the API; the relay answers nothing, its logs show its rounds
       disable: true
@@ -280,6 +285,19 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+    networks:
+      - museflow-network
+
+  jaeger:
+    # Receives the traces of the API, the workers and the relay, for development: `make up` leaves it out,
+    # `make up-jaeger` names it. Its page shows them: http://127.0.0.1:16686
+    profiles: [tracing]
+    image: jaegertracing/jaeger:2.23.0
+    container_name: museflow-jaeger
+    ports:
+      # OTLP over HTTP, for the processes of the host (`make run`)
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:16686:16686"
     networks:
       - museflow-network
 

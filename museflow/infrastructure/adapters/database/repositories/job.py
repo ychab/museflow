@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -15,6 +16,7 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.infrastructure.adapters.database.models import JOB_CHANNEL
 from museflow.infrastructure.adapters.database.models import JobModel
+from museflow.infrastructure.utils.tracing import get_trace_context
 
 
 class JobSQLRepository(JobRepository):
@@ -22,7 +24,9 @@ class JobSQLRepository(JobRepository):
         self.session = session
 
     async def create(self, job: Job) -> Job:
-        job_db = JobModel.from_entity(job)
+        # The trace of the request goes with the job, for the relay to publish its task under: the application never
+        # sees a trace
+        job_db = JobModel.from_entity(replace(job, trace_context=get_trace_context()))
 
         # The partial unique index settles a race no check before the insert could see. The savepoint keeps the
         # session usable after the conflict.

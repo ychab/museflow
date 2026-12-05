@@ -24,6 +24,9 @@ class Job:
     # Why it failed, fit for the user: never a traceback
     error: str | None = None
 
+    # The trace of the request that queued it, carried to its task across the outbox: opaque to the application
+    trace_context: str | None = None
+
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None

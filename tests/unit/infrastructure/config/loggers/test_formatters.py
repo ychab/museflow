@@ -4,6 +4,8 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
 
 from museflow.infrastructure.config.loggers.formatters import JsonFormatter
 
@@ -36,6 +38,14 @@ class TestJsonFormatter:
             "line": 42,
             "message": "Tracks: 3 found",
         }
+
+    def test__trace__ids(self, record: logging.LogRecord) -> None:
+        with TracerProvider().get_tracer("tests").start_as_current_span("task") as span:
+            line = json.loads(JsonFormatter().format(record))
+
+        span_context = span.get_span_context()
+        assert line["trace_id"] == trace.format_trace_id(span_context.trace_id)
+        assert line["span_id"] == trace.format_span_id(span_context.span_id)
 
     def test__extra__nested__serialized(self, record: logging.LogRecord) -> None:
         user_id = uuid.uuid4()

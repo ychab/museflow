@@ -59,7 +59,7 @@ $(BUMP_TARGETS): bump-%:
 # Docker
 ########
 
-.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-test down restart reload reset
+.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-jaeger up-test down restart reload reset
 
 ps:  ## List containers
 	docker compose ps --all
@@ -84,6 +84,9 @@ up-wiremock:  ## Start wiremock containers only
 
 up-mailpit:  ## Start the Mailpit container only, which catches the emails: http://127.0.0.1:8025
 	docker compose up --detach --wait mailpit
+
+up-jaeger:  ## Start the Jaeger container only, which receives the traces (MUSEFLOW_TRACING_ENABLED=true): http://127.0.0.1:16686
+	docker compose up --detach --wait jaeger
 
 up-test: up-db up-broker up-redis up-wiremock up-mailpit  ## Start the DB, RabbitMQ, Redis, Wiremock and Mailpit containers
 

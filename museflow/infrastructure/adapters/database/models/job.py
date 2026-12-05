@@ -7,6 +7,7 @@ from sqlalchemy import DateTime
 from sqlalchemy import Enum
 from sqlalchemy import ForeignKey
 from sqlalchemy import Index
+from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -52,6 +53,8 @@ class JobModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     input: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True, default=None)
     error: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    # The W3C `traceparent` of the request that queued the job, which the relay publishes the task under
+    trace_context: Mapped[str | None] = mapped_column(String(55), nullable=True, default=None)
 
     # Empty until the relay has published the task message: the outbox written in the transaction of the job
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
@@ -69,6 +72,7 @@ class JobModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             kind=entity.kind,
             status=entity.status,
             input=entity.input,
+            trace_context=entity.trace_context,
         )
 
     def to_entity(self) -> JobEntity:
@@ -80,6 +84,7 @@ class JobModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             input=self.input,
             result=self.result,
             error=self.error,
+            trace_context=self.trace_context,
             created_at=self.created_at,
             started_at=self.started_at,
             finished_at=self.finished_at,

@@ -9,6 +9,7 @@ from museflow.application.ports.queue import JobPublisherPort
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
 from museflow.domain.exceptions import JobPublishError
+from museflow.infrastructure.utils.tracing import attach_trace_context
 
 
 class CeleryJobPublisher(JobPublisherPort):
@@ -24,13 +25,15 @@ class CeleryJobPublisher(JobPublisherPort):
 
     async def publish(self, job: Job) -> None:
         # The message carries IDs only: the task reloads what it needs. The job ID names the task too, which ties the
-        # worker's logs to the job.
+        # worker's logs to the job. Published under the trace of the request that queued the job, which the message
+        # headers carry on to the worker.
         try:
-            await asyncio.to_thread(
-                self._app.send_task,
-                self._task_names[job.kind],
-                args=[str(job.id), str(job.user_id)],
-                task_id=str(job.id),
-            )
+            with attach_trace_context(job.trace_context):
+                await asyncio.to_thread(
+                    self._app.send_task,
+                    self._task_names[job.kind],
+                    args=[str(job.id), str(job.user_id)],
+                    task_id=str(job.id),
+                )
         except (KombuError, OSError) as e:
             raise JobPublishError(f"Job {job.id} not published: {e}") from e

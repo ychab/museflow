@@ -27,6 +27,11 @@ server {
     # would choose, and with it the budget of the rate limits per address.
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
+    # A trace starts here: a client's context would choose the trace ID of the logs and whether a request is sampled,
+    # and its baggage would go on to the providers. An empty value drops the header.
+    proxy_set_header traceparent "";
+    proxy_set_header tracestate "";
+    proxy_set_header baggage "";
 
     # The streaming history archive: the API caps the file, the proxy the whole body (the file and a few form fields).
     # An archive a few hundred bytes under the cap may be refused here first: a 413 either way.
