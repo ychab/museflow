@@ -35,7 +35,7 @@ class AppSettings(BaseSettings):
 
     CLI_DEFAULT_EMAIL: EmailStr | None = None
     # Port of the redirect URI of `provider connect`, see `cli_oauth_redirect_uri`: one where nothing listens, so that
-    # the page doesn't load and no service (the API on 8000) receives the code.
+    # the page doesn't load and no service (the API) receives the code.
     CLI_OAUTH_REDIRECT_PORT: int = Field(default=65535, ge=1, le=65535)
 
     LOCALE: str = Field(default="en-US", pattern=r"^[a-z]{2}-[A-Z]{2}$")
@@ -138,8 +138,8 @@ class AppSettings(BaseSettings):
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     # Shared by the routes that email an address a stranger types (registration, password reset, email change): each
-    # request sends one. Accepted risk: a registration sends its link to the address typed, a bogus one bouncing, which weighs on
-    # the reputation of the sender; this limit keeps them to a few an hour
+    # request sends one. Accepted risk: a registration sends its link to the address typed, a bogus one bouncing,
+    # which weighs on the reputation of the sender; this limit keeps them to a few an hour
     RATE_LIMIT_EMAIL_IP: RateLimit = RateLimit(hits=5, period=timedelta(hours=1))
     # Whoever asks, from wherever, through any of those routes, the owner of an address gets a few emails an hour at
     # most. Accepted risk: someone asking on purpose keeps the owner from registering, resetting their password or
@@ -161,7 +161,7 @@ class AppSettings(BaseSettings):
     DISCOVERY_ADVISOR_LIMIT_RATIO: float = 1.5
     DISCOVERY_ARTIST_TRACKS_PAGES: int = Field(default=2, ge=1)  # pages of 10 search results per suggested artist
     # Per query of the catalogue search (one per release year range on Spotify), for an artist whose own tracks the
-    # request asks for: the plain search's first pages hold their best-known tracks (#203)
+    # request asks for: the plain search's first pages hold only their best-known tracks
     DISCOVERY_REQUESTED_ARTIST_TRACKS_PAGES: int = Field(default=10, ge=1)
     DISCOVERY_MAX_ATTEMPTS: int = 3
     DISCOVERY_MAX_TRACKS_PER_ARTIST: int = 3
@@ -178,7 +178,8 @@ class AppSettings(BaseSettings):
     EXPLORE_ARTISTS_LIMIT: int = Field(default=20, ge=1)
     EXPLORE_ARTISTS_PER_ATTEMPT: int = Field(default=5, ge=1)
     # Artists whose catalogue is searched at the same time, each with SPOTIFY_SEARCH_CONCURRENCY queries in flight:
-    # 4 artists (16 queries) met 22 to 28 retried 429s a run (#208); 1 keeps the 4 queries of a single artist's search
+    # 4 artists (16 queries) met 22 to 28 retried 429s in a measured run; 1 keeps the 4 queries of a single artist's
+    # search
     EXPLORE_ARTISTS_CONCURRENCY: int = Field(default=1, ge=1)
 
     STATS_BAYESIAN_CONFIDENCE: int = 5

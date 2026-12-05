@@ -181,7 +181,7 @@ class TestProviderConnectComplete:
         spotify_oauth: SpotifyOAuthAdapter,
         async_client: AsyncClient,
     ) -> None:
-        # #101: someone starts a flow, consents with their own provider account, then gets this user to send the code
+        # Someone starts a flow, consents with their own provider account, then gets this user to send the code
         # and the state. Without the check, that person's provider account would be linked to this user.
         other_user_db = await UserModelFactory.create_async()
         other_state_db = await AuthProviderStateModelFactory.create_async(

@@ -1,6 +1,6 @@
 ---
 name: pre-pr
-description: Runs the gates (lint, OpenAPI, docs, tests) and the reviewer subagents the diff calls for, fixes what they find, then opens the PR. Use before every PR; a hook refuses `gh pr create` from a HEAD it did not validate, apart from a hotfix of a few lines.
+description: Runs the gates (lint, issue numbers in comments, OpenAPI, docs, tests) and the reviewer subagents the diff calls for, fixes what they find, then opens the PR. Use before every PR; a hook refuses `gh pr create` from a HEAD it did not validate, apart from a hotfix of a few lines.
 argument-hint: "[issue number]"
 ---
 
@@ -20,8 +20,9 @@ The base of the PR and the reviewers the diff calls for, by `scripts/route.sh` (
 Run `.claude/skills/pre-pr/scripts/gates.sh` (about 2 minutes): the same checks in the same environment every time,
 whatever the shell, so that none is skipped and no exit code is misread. It stops at the first failure and prints the
 end of its log: fix, run it again, until `ALL GATES PASSED`. A gate that regenerates a file (`openapi.json`) fails
-until the file is committed with the change. After 3 failed attempts on one failure, follow the Dead End Protocol of
-`tests/AGENTS.md`.
+until the file is committed with the change; the `refs` gate flags an issue number, in a comment or a docstring,
+that is not an open issue (see the comments rule of `AGENTS.md`). After 3 failed attempts on one failure, follow the
+Dead End Protocol of `tests/AGENTS.md`.
 
 ## 2. The reviews, in parallel
 

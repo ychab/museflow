@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    # Only load configuration loggers at bootstrap, not at import (testing conflicts).
+    # At startup, not at import: importing the app, as the tests do, leaves their loggers alone
     configure_loggers(
         level=app_settings.LOG_LEVEL_API,
         third_party_level=app_settings.LOG_LEVEL_THIRD_PARTY,
@@ -67,7 +67,6 @@ app = FastAPI(
 )
 ProblemDetailsHandler(PROBLEMS).register(app)
 
-# CORS middleware must be added at the top of the list to prevent any side effect.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[str(origin) for origin in app_settings.BACKEND_CORS_ALLOW_ORIGINS],
@@ -108,7 +107,7 @@ FastAPIInstrumentor.instrument_app(
 async def health_check(
     session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ) -> HealthCheckResponse:
-    """Health check endpoint to verify application and database status."""
+    """Whether the API is up and reaches its database."""
     # A raw session, the health check's only: everything else goes through the unit of work.
     try:
         async with session_factory() as session:

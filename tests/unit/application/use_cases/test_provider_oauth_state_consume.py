@@ -65,7 +65,7 @@ class TestConsumeOAuthStateUseCase:
         auth_state: OAuthProviderState,
         mock_auth_state_repository: mock.AsyncMock,
     ) -> None:
-        # #101: a state issued to someone else, whose code was sent to this user to finish the flow.
+        # A state issued to someone else, whose code was sent to this user to finish the flow.
         mock_auth_state_repository.consume.return_value = auth_state
 
         with pytest.raises(ProviderOAuthStateInvalidError):

@@ -12,13 +12,10 @@ from museflow import BASE_DIR
 
 
 class DatabaseSettings(BaseSettings):
-    """Database connection settings loaded from environment variables.
+    """The PostgreSQL database of the application.
 
-    This class supports two ways of configuring the database connection:
-    1. Providing a complete connection URI (`DATABASE_URI`).
-    2. Providing individual components (host, port, user, password, path).
-
-    If the URI is not provided, it is constructed from the individual components.
+    Either a complete URI (`DATABASE_URI`, as production and the CI get it), or its components (host, port, user,
+    password, path), from which the URI is built.
     """
 
     model_config = SettingsConfigDict(
@@ -32,10 +29,10 @@ class DatabaseSettings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    # Option 1: Provide complete URI only (production/CI), its password included
+    # Option 1: the complete URI, its password included
     URI: Secret[PostgresDsn] | None = None
 
-    # Option 2: Provide individual components (development)
+    # Option 2: its components (development)
     HOST: str | None = None
     PORT: int | None = None
     USER: str | None = None

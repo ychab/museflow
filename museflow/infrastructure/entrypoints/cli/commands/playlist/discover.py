@@ -161,15 +161,8 @@ async def playlist_discover_logic(
     """Discovers new music guided by the user's taste profile and creates a playlist.
 
     Args:
-        email: The email of the user.
-        provider: The music provider to use for search and playlist creation.
-        config: The configuration for the discovery process.
-        progress: Follows the steps as they run.
         model: An OpenRouter model id overriding the configured advisor model.
         meter: Collects the tokens and cost of the advisor calls.
-
-    Returns:
-        A CreateDiscoveryPlaylistResult with the playlist, strategy, and final tracks.
 
     Raises:
         UserNotFoundError: If the user with the given email is not found.

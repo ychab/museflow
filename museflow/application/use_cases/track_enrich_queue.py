@@ -24,8 +24,8 @@ async def queue_track_enrichment(
     The tracks are not read: a job with nothing to enrich is done at once, which costs a message and spares a second
     path that would race with the worker anyway. A reset clears their fields with the job, in its transaction: refused,
     the job leaves the tags as they were; queued, it resumes from the tracks still empty, so the reset is paid once.
-    Accepted risk: a job stopped by the budget (#333) leaves the tracks it did not reach empty until a job after the
-    period.
+    Accepted risk: a job the budget stops between two batches leaves the tracks it did not reach empty until a job
+    after the period.
 
     Raises:
         LLMBudgetExceededError: If the user spent their LLM budget of a period: nothing is queued.

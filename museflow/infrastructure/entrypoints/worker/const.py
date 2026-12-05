@@ -16,7 +16,7 @@ from museflow.domain.enums import JobKind
 # A first enrichment, the longest job, took 8 minutes for 10,000 tracks (51 LLM batches of 200): 2 hours leave room for
 # a library several times larger and for the LLM retries.
 BATCH_CONSUMER_TIMEOUT: Final[timedelta] = timedelta(hours=2)
-# A playlist takes a minute or two (estimated, until #267 measures it): several times that, LLM retries included.
+# A playlist takes a minute or two (estimated, not measured): several times that, LLM retries included.
 INTERACTIVE_CONSUMER_TIMEOUT: Final[timedelta] = timedelta(minutes=15)
 
 # Where RabbitMQ moves a message rejected for good: a task that failed after its retries, or on an error not worth one.
