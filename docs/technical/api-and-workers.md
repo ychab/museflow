@@ -181,6 +181,8 @@ publishes the jobs whose `published_at` is empty, then sets it: the pattern is c
 
 - **Woken by `LISTEN/NOTIFY`**, sent on commit only. A 5-second poll catches a notification missed.
 - **Publishes out of any transaction**, each message confirmed by RabbitMQ. A failed publish waits for the next round.
+- **Under the trace of the request**, saved with the job: the outbox would break it otherwise
+  ([Traces](logging.md#traces)).
 - **A single relay** (the `relay` service, `make run-relay`). Several would need a lease (the pattern of #246); at a
   much larger scale, change data capture (Debezium).
 

@@ -12,9 +12,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
 from museflow import __version__
 from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.config.tracing import configure_tracing
+from museflow.infrastructure.config.tracing import drop_server_url_query
+from museflow.infrastructure.config.tracing import shutdown_tracing
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.dependencies import get_session_factory
 from museflow.infrastructure.entrypoints.api.errors import PROBLEMS
@@ -43,10 +48,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         handlers=app_settings.LOG_HANDLERS_API,
     )
 
+    configure_tracing("museflow-api")
+
     # Opened in the server's event loop, in the process that serves (never before a fork).
-    async with Wiring.open() as wiring:
-        app.state.wiring = wiring
-        yield
+    try:
+        async with Wiring.open() as wiring:
+            app.state.wiring = wiring
+            yield
+    finally:
+        shutdown_tracing()
 
 
 app = FastAPI(
@@ -81,6 +91,15 @@ api_v1_router.include_router(stats_router, prefix="/stats", tags=["stats"])
 api_v1_router.include_router(provider_router, prefix="/{provider}", tags=["provider"])
 
 app.include_router(api_v1_router, prefix=API_V1_PREFIX)
+
+# At import: the middleware stack is built at the first call, the lifespan's. Its spans record nothing until the
+# lifespan configures tracing, if enabled. The health check, polled every few seconds, would drown the traces: its
+# path only, anchored, since the pattern also reads the Host a client sends.
+FastAPIInstrumentor.instrument_app(
+    app,
+    excluded_urls=r"^https?://[^/]+/health$",
+    server_request_hook=drop_server_url_query,
+)
 
 
 @app.get("/health", name="health_check", tags=["health"])

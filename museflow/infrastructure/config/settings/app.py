@@ -85,6 +85,11 @@ class AppSettings(BaseSettings):
 
     LOG_LEVEL_THIRD_PARTY: LogLevel = "WARNING"
 
+    # The traces of the API, the workers and the relay, never the CLI's. Off by default: the tests and a host process
+    # pay nothing. Where they go and how many are kept read the standard OTEL_* variables
+    # (OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_TRACES_SAMPLER, ...), which every backend's documentation speaks.
+    TRACING_ENABLED: bool = False
+
     HTTP_MAX_RETRIES: int = 5
 
     # Root of the files kept between their upload and their processing (streaming history exports), one directory

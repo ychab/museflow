@@ -15,7 +15,7 @@ flowchart LR
     U["User"] -->|"email, password hash,<br/>OAuth consent"| DB
 ```
 
-Everything runs on the user's own machine; the only outbound traffic is to OpenRouter (which forwards the prompts to one model provider) and to Spotify. There is no MuseFlow-operated server and no telemetry.
+Everything runs on the user's own machine; the only outbound traffic is to OpenRouter (which forwards the prompts to one model provider) and to Spotify. There is no MuseFlow-operated server and no telemetry. The [traces](logging.md#traces), off by default, go where the operator points them (the stack's Jaeger in development): they carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until #411: a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
 
 ## What is stored locally
 

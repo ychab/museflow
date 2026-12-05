@@ -3,6 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.database import database_settings
 
 
@@ -34,12 +37,19 @@ def create_engine_from_settings() -> AsyncEngine:
     if database_settings.URI is None:
         raise RuntimeError("Did you forget to export DATABASE_ env vars?")
 
-    return create_engine(
+    engine = create_engine(
         str(database_settings.URI.get_secret_value()),
         idle_in_transaction_timeout=database_settings.IDLE_IN_TRANSACTION_TIMEOUT,
         pool_size=database_settings.POOL_SIZE,
         max_overflow=database_settings.MAX_OVERFLOW,
     )
+
+    # The statements, without their parameters. Instrumented once per process (a second engine would not be): each
+    # entrypoint builds one.
+    if app_settings.TRACING_ENABLED:
+        SQLAlchemyInstrumentor().instrument(engine=engine.sync_engine)
+
+    return engine
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

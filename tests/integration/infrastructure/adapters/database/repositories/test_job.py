@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import pytest
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
 
 from museflow.application.ports.repositories.job import JobRepository
 from museflow.domain.entities.job import Job
@@ -49,8 +51,21 @@ class TestJobSQLRepository:
         assert job.id == job_in.id
         assert job.status == JobStatus.PENDING
         assert job.input == {"chunk_size": 500}
+        assert job.trace_context is None
         job_db = (await async_session_db.execute(select(JobModel).where(JobModel.id == job.id))).scalar_one()
         assert job_db.published_at is None
+
+    async def test__create__trace_context(self, user: User, job_repository: JobRepository) -> None:
+        job_in = Job(user_id=user.id, kind=JobKind.TRACK_HISTORY_IMPORT)
+
+        with TracerProvider().get_tracer("tests").start_as_current_span("request") as span:
+            job = await job_repository.create(job_in)
+
+        # The W3C traceparent of the request's span: version, trace, span, flags
+        span_context = span.get_span_context()
+        trace_id = trace.format_trace_id(span_context.trace_id)
+        span_id = trace.format_span_id(span_context.span_id)
+        assert job.trace_context == f"00-{trace_id}-{span_id}-{span_context.trace_flags:02x}"
 
     @pytest.mark.parametrize("job_db", [{"status": JobStatus.PENDING}, {"status": JobStatus.RUNNING}], indirect=True)
     async def test__create__active__conflict(

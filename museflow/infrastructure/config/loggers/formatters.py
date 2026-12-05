@@ -5,6 +5,8 @@ from datetime import datetime
 from typing import Any
 from typing import Final
 
+from opentelemetry import trace
+
 
 class JsonFormatter(logging.Formatter):
     """Formats a record as one JSON object per line, for a log aggregator: the only output that carries `extra`.
@@ -27,6 +29,13 @@ class JsonFormatter(logging.Formatter):
             "line": record.lineno,
             "message": record.getMessage(),
         }
+
+        # The trace of the line, which a backend joins the logs and the spans on
+        span_context = trace.get_current_span().get_span_context()
+        if span_context.is_valid:
+            line["trace_id"] = trace.format_trace_id(span_context.trace_id)
+            line["span_id"] = trace.format_span_id(span_context.span_id)
+
         if extra := {key: value for key, value in record.__dict__.items() if key not in self._RECORD_ATTRIBUTES}:
             line["extra"] = extra
         if record.exc_info:

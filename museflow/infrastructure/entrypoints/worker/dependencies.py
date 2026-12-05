@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 from collections.abc import Coroutine
 from typing import Any
 
@@ -19,7 +20,8 @@ class WorkerProcess:
         self.wiring = self._runner.run(self._opened.__aenter__())
 
     def run[T](self, main: Coroutine[Any, Any, T]) -> T:
-        return self._runner.run(main)
+        # In the context of the caller, not the runner's own: the span Celery opened for the task is its parent
+        return self._runner.run(main, context=contextvars.copy_context())
 
     def close(self) -> None:
         try:
