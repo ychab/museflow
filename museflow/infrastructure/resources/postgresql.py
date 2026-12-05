@@ -55,9 +55,8 @@ def create_engine_from_settings() -> AsyncEngine:
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(
         bind=engine,
-        # Prevent attributes from being expired after commit/transaction for async DB.
-        # @see https://docs.sqlalchemy.org/en/20/orm/session_api.html#sqlalchemy.orm.Session.params.expire_on_commit
+        # An async session can't lazy load: an attribute the commit expired would fail when read after it
         expire_on_commit=False,
-        autoflush=False,  # Require explicit .flush() in transaction to see changes
-        autocommit=False,  # Require explicit .commit() in transaction to see changes
+        autoflush=False,
+        autocommit=False,
     )

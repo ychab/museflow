@@ -214,13 +214,8 @@ async def playlist_history_logic(
 ) -> CreateHistoryPlaylistResult:
     """Creates a playlist from the user's history tracks.
 
-    Args:
-        email: The email of the user.
-        provider: The music provider to use for playlist creation.
-        config: The filters/limit/dedup configuration for the playlist.
-
     Returns:
-        A CreateHistoryPlaylistResult with the created Playlist (or None if dry-run) and the tracks.
+        The tracks, and the playlist created, None for a dry run.
 
     Raises:
         UserNotFoundError: If the user with the given email is not found.

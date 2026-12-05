@@ -73,7 +73,8 @@ class OpenRouterSettings(BaseSettings):
         REASONING_EFFORT=ReasoningEffort.MINIMAL,
         MAX_TOKENS=4_096,
     )
-    # Low effort: same profile as the default effort for 56% less on the merge step (#82). This model rejects `none`.
+    # Low effort: same profile as the default effort for 56% less on the merge step, as measured.
+    # This model rejects `none`.
     PROFILER_MERGE: LLMSettings = LLMSettings(
         MODEL="google/gemini-3.5-flash",
         REASONING_EFFORT=ReasoningEffort.LOW,

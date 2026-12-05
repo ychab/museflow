@@ -53,7 +53,7 @@ async def connect_complete(
     """Ends the OAuth flow: stores the provider tokens of the user who started it, and of no one else.
 
     The state must have been issued to the user of the Bearer token: a code obtained by someone else, sent to this
-    user, can't link that person's provider account to the wrong user (#101). `redirect_uri` is the one of `connect`:
+    user, can't link that person's provider account to the wrong user. `redirect_uri` is the one of `connect`:
     the provider refuses the exchange otherwise.
     """
     await consume_oauth_state(state=payload.state, user=current_user, provider=provider, uow=uow)

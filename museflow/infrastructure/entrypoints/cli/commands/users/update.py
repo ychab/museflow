@@ -21,7 +21,7 @@ def users_update_command(
     email: Annotated[str | None, typer.Option(help="User email address to change", parser=parse_email)] = None,
     password: Annotated[str | None, typer.Option(help="User password to change", parser=parse_password)] = None,
 ) -> None:
-    # Set only explicit values to update.
+    # Only the options given: a field set to None is refused, one left unset is kept as it is
     attributes = {k: v for k, v in {"email": email, "password": password}.items() if v is not None}
 
     try:

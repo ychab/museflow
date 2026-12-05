@@ -112,29 +112,20 @@ def configure_loggers(
     handlers: list[LogHandler],
     propagate: bool = False,
 ) -> None:
-    """Configures the application's loggers based on the provided level and handlers.
-
-    This function takes a default logging configuration, modifies the log level and
-    handlers for the application's main logger, and applies the same handlers
-    to other defined loggers and the root logger.
+    """Sends every logger to the same handlers, the application's at `level`.
 
     Args:
-        level: The minimum logging level of the application (e.g., "INFO", "DEBUG").
-        third_party_level: The minimum logging level of the libraries that are not pinned, and of the uvicorn access logs.
-        handlers: A list of handler names (e.g., ["console"], ["rich"]) to use.
-        propagate: Whether messages should be propagated to ancestor loggers.
+        third_party_level: The level of the libraries without one of their own, and of the uvicorn access logs.
+        propagate: Whether the application's records also reach the root logger, where the tests capture them.
     """
     conf = deepcopy(default_conf)
 
-    # Change level and propagate only for our main logger.
     conf["loggers"][LOGGER_MUSEFLOW]["level"] = level
     conf["loggers"][LOGGER_MUSEFLOW]["propagate"] = propagate
 
-    # However, change handlers for all loggers defined to use the same.
     for logger in conf["loggers"].keys():
         conf["loggers"][logger]["handlers"] = handlers
 
-    # Without forgetting the root handlers.
     conf["root"]["handlers"] = handlers
     conf["root"]["level"] = third_party_level
     conf["loggers"]["uvicorn.access"]["level"] = third_party_level

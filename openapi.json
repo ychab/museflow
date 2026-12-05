@@ -2937,7 +2937,7 @@
           "provider"
         ],
         "summary": "Provider Connect Complete",
-        "description": "Ends the OAuth flow: stores the provider tokens of the user who started it, and of no one else.\n\nThe state must have been issued to the user of the Bearer token: a code obtained by someone else, sent to this\nuser, can't link that person's provider account to the wrong user (#101). `redirect_uri` is the one of `connect`:\nthe provider refuses the exchange otherwise.",
+        "description": "Ends the OAuth flow: stores the provider tokens of the user who started it, and of no one else.\n\nThe state must have been issued to the user of the Bearer token: a code obtained by someone else, sent to this\nuser, can't link that person's provider account to the wrong user. `redirect_uri` is the one of `connect`:\nthe provider refuses the exchange otherwise.",
         "operationId": "provider_connect_complete_api_v1__provider__connect_complete_post",
         "security": [
           {
@@ -3007,7 +3007,7 @@
           "health"
         ],
         "summary": "Health Check",
-        "description": "Health check endpoint to verify application and database status.",
+        "description": "Whether the API is up and reaches its database.",
         "operationId": "health_check_health_get",
         "responses": {
           "200": {

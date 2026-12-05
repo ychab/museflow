@@ -73,10 +73,7 @@ def main(
         ),
     ] = None,
 ) -> None:
-    """Main entry point for the Museflow CLI application.
-
-    This function initializes the logging configuration.
-    """
+    """Sets up the logging of every command from the global options."""
     configure_loggers(
         level=log_level,
         third_party_level=app_settings.LOG_LEVEL_THIRD_PARTY,
@@ -84,6 +81,6 @@ def main(
     )
 
 
-# This entrypoint should be used only for local debugging.
+# Run as a script for local debugging: the installed `museflow` command calls `app` itself
 if __name__ == "__main__":
     app()

@@ -212,7 +212,8 @@ Three words of the login stay apart, so that a search finds one thing:
     it`), a field whose name alone is ambiguous (`tag  # a genre, a mood or a locale`), a label over a group of
     members (`# --- User exceptions ---`).
   - Drop: what a name or a type already says, the number of a closed issue: no reader opens one to understand a
-    line, so its reason goes in words (an open issue that will change the code keeps its number).
+    line, so its reason goes in words (an open issue that will change the code keeps its number). The `refs` gate of
+    `/pre-pr` flags every number in the comments and docstrings of `museflow/` and `tests/` that is not an open issue.
 - No docstrings for obvious code; only for ports, complex algorithms and non-obvious `Raises:`. Google style, without
   repeating the types. A docstring gives the idea, not the steps the code shows; `Args:` and `Returns:` list only
   what the name and the type don't say (a constraint, a unit, what None means), never an injected port. No class
