@@ -44,3 +44,6 @@ base, applies the SQL, and compares its `pg_dump -s` with a fresh database built
 Run the tests (`/pre-pr` runs them), then give the user the SQL: in the conversation, and in the PR body under
 `## Schema`, with what the check left (`MATCH`, or the column positions). Never run it on their database: they
 apply it themselves, e.g. `docker exec -i museflow-db psql -U museflow -d museflow -v ON_ERROR_STOP=1 < upgrade.sql`.
+
+When the PR merges an integration branch into `main`, remind the user of the full reset `migrations/AGENTS.md` asks
+for before it: the upgrade SQL is the way along the branch, the reset the proof at its end.

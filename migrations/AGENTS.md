@@ -14,6 +14,9 @@ migrations. When that ends, this file is deleted and schema changes become ordin
      SQL dump, the way back with the current code (`make db-restore`).
   2. Change the models and regenerate `initial.py` (`/schema-change`, step 1), then `make reset && make up`.
   3. `museflow users create`, `make backup-import` (migrations, history, then the exports), `museflow provider connect`.
+- **Before an integration branch merges into `main`**, the reset runs once in full, even when every change shipped
+  its SQL: the SQL never proves that `initial.py` builds the schema the data needs, nor that the exports and imports
+  still make the round trip. The user runs it.
 - **The reset is the user's call.** `make backup-export` is free and read-only; `make reset` destroys the local
   database: ask before running it.
 - Data a reset still loses (anything without an export/import, e.g. the saved playlists) is named in the PR; a new
