@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 class JobRelay:
-    """Publishes the unpublished jobs whenever a new one is notified, and at every poll for the notifications missed."""
+    """Publishes the unpublished jobs whenever a new one is notified, and at every poll for missed notifications."""
 
     # The longest a job waits when its notification was lost (the relay restarting, the listener reconnecting)
     POLL_INTERVAL: Final[timedelta] = timedelta(seconds=5)

@@ -41,7 +41,7 @@ class DiscoveryService:
         catalogue_tracks_pages: int,
         concurrency: int,
     ) -> list[ArtistSearch]:
-        """Returns the search of each artist, in the artists' order, with their catalogue tracks the user does not know.
+        """Returns the search of each artist, in the artists' order, with the catalogue tracks the user does not know.
 
         The `artists_deep` get the catalogue search, `catalogue_tracks_pages` per query; the others the plain search,
         `artist_tracks_pages` deep. A track is kept only when it credits the artist, and is neither blacklisted nor in

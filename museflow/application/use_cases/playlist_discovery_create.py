@@ -113,7 +113,7 @@ class CreateDiscoveryPlaylistUseCase:
                     user_id=user.id, limit=config.covered_artists_limit
                 )
 
-        # Each attempt saves what the advisor spent; what an attempt cut short spent is saved here, as it was billed too.
+        # Each attempt saves what the advisor spent; an attempt cut short is saved here, its calls were billed too.
         run_id = uuid.uuid4()
         try:
             result = await self._discover(
@@ -143,7 +143,7 @@ class CreateDiscoveryPlaylistUseCase:
         covered_artists: dict[str, int],
     ) -> CreateDiscoveryPlaylistResult:
         tracks_picked: list[TrackPicked] = []
-        # What the playlist would hold now: the loop stops on it, so an attempt cut by the per-artist cap needs another.
+        # What the playlist would hold now, where the loop stops: an attempt cut by the per-artist cap needs another.
         tracks: list[Track] = []
         strategy: DiscoveryArtistStrategy | None = None
         # The artists asked in earlier attempts, not to be suggested again.
@@ -249,7 +249,7 @@ class CreateDiscoveryPlaylistUseCase:
                 logger.debug(f"Attempt {attempt}/{config.max_attempts}: only requested artists, stopping")
                 break
 
-        # strategy can only be None if no attempt ran, which CreateDiscoveryPlaylistConfigInput forbids (max_attempts >= 1)
+        # strategy is None only if no attempt ran, which CreateDiscoveryPlaylistConfigInput forbids (max_attempts >= 1)
         if strategy is None or not tracks:
             raise DiscoveryTrackNoNewError()
 

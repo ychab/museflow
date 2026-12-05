@@ -48,7 +48,8 @@ class TestSpotifyLibraryLive:
     * connect a user account with Spotify and manually copy its real refresh token from the DB
 
     Then execute:
-    > SPOTIFY_CLIENT_ID=<REAL_CLIENT_ID> SPOTIFY_CLIENT_SECRET=<REAL_CLIENT_SECRET> uv run pytest ./tests/integration/live/spotify --spotify-refresh-token=<REFRESH_TOKEN> --no-cov
+    > export SPOTIFY_CLIENT_ID=<REAL_CLIENT_ID> SPOTIFY_CLIENT_SECRET=<REAL_CLIENT_SECRET>
+    > uv run pytest ./tests/integration/live/spotify --spotify-refresh-token=<REFRESH_TOKEN> --no-cov
     """
 
     @pytest.fixture

@@ -15,7 +15,7 @@ from tests.integration.factories.models.user import UserModelFactory
 class TestTrackPlaySQLRepository:
     @pytest.fixture
     async def tracks_db(self, user: User) -> dict[str, TrackModel]:
-        """Plays of 2020 then 2022: `replayed` in both years, `early` and `rated` in 2020, `late` in 2022, `silent` never.
+        """Plays: `replayed` in 2020 and 2022, `early` and `rated` in 2020, `late` in 2022, `silent` never.
 
         Sorted, the 8 plays split into 2 periods of 4: replayed ×2, early, rated | replayed ×2, late ×2.
         """
