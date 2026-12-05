@@ -2,23 +2,19 @@ import asyncio
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Final
-from typing import cast
 
 from pydantic import PostgresDsn
 from pydantic import Secret
 
 from alembic import command
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
-from alembic.runtime.migration import MigrationContext
 from sqlalchemy import URL
 from sqlalchemy import text
-from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import pytest
 
-from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.config.settings.database import database_settings
 
 ROOT_DIR = Path(__file__).parents[3]
@@ -28,6 +24,41 @@ ENCODED_PASSWORD: Final[str] = "migration@pass"
 
 
 class TestMigrations:
+    # Read in the catalog rather than compared by Alembic, whose autogenerate misses server defaults, enum members and
+    # the WHERE of a partial index
+    SCHEMA_QUERIES: Final[dict[str, str]] = {
+        "columns": """
+            SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                pg_get_expr(d.adbin, d.adrelid)
+            FROM pg_attribute a
+            JOIN pg_class c ON c.oid = a.attrelid
+            LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname <> 'alembic_version'
+                AND a.attnum > 0 AND NOT a.attisdropped
+            ORDER BY 1, 2
+        """,
+        "constraints": """
+            SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid)
+            FROM pg_constraint
+            WHERE connamespace = 'public'::regnamespace AND conrelid::regclass::text <> 'alembic_version'
+            ORDER BY 1, 2
+        """,
+        "indexes": """
+            SELECT indexname, indexdef
+            FROM pg_indexes
+            WHERE schemaname = 'public' AND tablename <> 'alembic_version'
+            ORDER BY 1
+        """,
+        "enums": """
+            SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder)
+            FROM pg_type t
+            JOIN pg_enum e ON e.enumtypid = t.oid
+            WHERE t.typnamespace = 'public'::regnamespace
+            GROUP BY t.typname
+            ORDER BY 1
+        """,
+    }
+
     @pytest.fixture
     async def migration_db_url(self, admin_database_url: URL, test_db_name: str) -> AsyncGenerator[str]:
         db_name = f"{test_db_name}_migrations"
@@ -65,7 +96,8 @@ class TestMigrations:
 
         await admin_engine.dispose()
 
-    async def test__upgrade_head__matches_models(self, migration_db_url: str) -> None:
+    async def test__upgrade_head__matches_models(self, migration_db_url: str, async_engine: AsyncEngine) -> None:
+        """The schema initial.py builds is the one the models build, which the rest of the suite runs on."""
         config = Config()
         config.set_main_option("script_location", str(ROOT_DIR / "migrations"))
         config.set_main_option("sqlalchemy.url", migration_db_url)
@@ -73,15 +105,15 @@ class TestMigrations:
         # env.py calls asyncio.run(), which cannot run inside the test event loop.
         await asyncio.to_thread(command.upgrade, config, "head")
 
-        def diff(connection: Connection) -> list[object]:
-            return cast(list[object], compare_metadata(MigrationContext.configure(connection), Base.metadata))
-
-        engine = create_async_engine(url=migration_db_url)
+        migration_engine = create_async_engine(url=migration_db_url)
         try:
-            async with engine.connect() as conn:
-                assert await conn.run_sync(diff) == []
+            async with migration_engine.connect() as migration_conn, async_engine.connect() as models_conn:
+                for kind, query in self.SCHEMA_QUERIES.items():
+                    migration_rows = (await migration_conn.execute(text(query))).all()
+                    models_rows = (await models_conn.execute(text(query))).all()
+                    assert migration_rows == models_rows, f"The {kind} of initial.py differ from the models"
         finally:
-            await engine.dispose()
+            await migration_engine.dispose()
 
     async def test__upgrade_head__settings_uri_with_encoded_password(
         self,
