@@ -20,11 +20,7 @@ from museflow.infrastructure.adapters.database.models.base import NumericIdMixin
 
 
 class AuthProviderStateModel(NumericIdMixin, DatetimeTrackMixin, Base, kw_only=True):
-    """SQLAlchemy model for storing OAuth provider state.
-
-    This model is used to persist the state token generated during the OAuth flow,
-    linking it to a user and a specific music provider.
-    """
+    """The state of an OAuth flow, which ties the provider's callback to the user who started it."""
 
     __tablename__ = "museflow_provider_auth_state"
 
@@ -50,14 +46,7 @@ class AuthProviderStateModel(NumericIdMixin, DatetimeTrackMixin, Base, kw_only=T
 
 
 class AuthProviderTokenModel(NumericIdMixin, Base, kw_only=True):
-    """SQLAlchemy model for storing OAuth provider user tokens.
-
-    This model persists the access and refresh tokens for a user, allowing the
-    application to make authenticated API calls to the music provider on their behalf.
-
-    Note: DatetimeTrackMixin is intentionally omitted — token rows are identified
-    by their expiry (token_expires_at), not by generic created_at/updated_at timestamps.
-    """
+    """No `DatetimeTrackMixin`: a token row is dated by its expiry (`token_expires_at`)."""
 
     __tablename__ = "museflow_provider_auth_token"
 

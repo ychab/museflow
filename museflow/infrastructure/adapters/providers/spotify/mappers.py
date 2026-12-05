@@ -16,11 +16,7 @@ def to_domain_token_payload(
     spotify_token: SpotifyToken,
     existing_refresh_token: str | None = None,
 ) -> OAuthProviderTokenPayload:
-    """Converts a SpotifyToken schema object to a domain OAuthProviderTokenPayload.
-
-    This function maps the raw token data received from Spotify into the application's
-    domain representation, ensuring that a refresh token is always present.
-    """
+    """Keeps `existing_refresh_token` when Spotify sends no refresh token, as on a refresh."""
     refresh_token = spotify_token.refresh_token or existing_refresh_token
     if not refresh_token:
         raise ValueError("Refresh token is missing from both response and existing state.")
@@ -37,7 +33,6 @@ def to_domain_track(
     spotify_track: SpotifyTrack,
     user_id: uuid.UUID,
 ) -> Track:
-    """Converts a SpotifyTrack schema object to a domain Track entity."""
     return Track(
         user_id=user_id,
         name=spotify_track.name,

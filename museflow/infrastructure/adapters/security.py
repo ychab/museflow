@@ -37,7 +37,7 @@ from museflow.infrastructure.config.settings.app import app_settings
 
 
 class Argon2PasswordHasher(PasswordHasherPort):
-    """An implementation of the `PasswordHasherPort` using the Argon2 algorithm, from the `argon2-cffi` library.
+    """Argon2, from `argon2-cffi`.
 
     Each hash takes tens of milliseconds of CPU and tens of MiB of memory, on purpose: it runs in the executor the
     process gives, never in the event loop, whose other requests would wait. A small executor caps the memory a flood
@@ -71,7 +71,7 @@ class Argon2PasswordHasher(PasswordHasherPort):
 
 
 class JwtAccessTokenManager(AccessTokenManagerPort):
-    """An implementation of the `AccessTokenManagerPort` using JSON Web Tokens (JWT), from the `PyJWT` library.
+    """JSON Web Tokens (JWT), from `PyJWT`.
 
     The current key signs; the former ones only verify, so that the key changes without logging anyone out. Each token
     names its key in the `kid` header: computed from the key, never configured. A token whose `kid` names none of the
@@ -159,7 +159,7 @@ class Sha256EmailTokenManager(Sha256SecretTokens, EmailTokenManagerPort):
 
 
 class AesSivTokenCipher(TokenCipherPort):
-    """An implementation of `TokenCipherPort` using AES-SIV (RFC 5297), from the `cryptography` library.
+    """AES-SIV (RFC 5297), from `cryptography`.
 
     SIV derives its IV from the value and the context instead of drawing it at random: the encryption is
     deterministic, as the port requires, and stays authenticated (an altered value fails to decrypt). Equal values in
@@ -202,12 +202,6 @@ class AesSivTokenCipher(TokenCipherPort):
 
 
 class SystemStateTokenGenerator(StateTokenGeneratorPort):
-    """An implementation of `StateTokenGeneratorPort` using `random.SystemRandom`.
-
-    This class generates cryptographically secure random strings suitable for use as
-    state tokens in OAuth flows.
-    """
-
     UNICODE_ASCII_CHARACTER_SET: Final[str] = string.ascii_letters + string.digits
 
     def generate(self, length: int = 30) -> str:

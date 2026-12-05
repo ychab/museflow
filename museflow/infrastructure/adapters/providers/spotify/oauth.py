@@ -47,24 +47,21 @@ def _is_retryable_error(exception: BaseException) -> bool:
         exception,
         (SpotifyTokenExpiredError, SpotifyRefreshTokenInvalidError, ProviderRateLimitExceededError, SpotifyApiError),
     ):
-        return False  # Let the Session handler deal with this!
+        return False  # handled by the session or the caller, never retried here
 
-    if isinstance(exception, httpx.HTTPStatusError):  # Retry 429 and 5xx only
+    if isinstance(exception, httpx.HTTPStatusError):
         return exception.response.status_code == codes.TOO_MANY_REQUESTS or exception.response.status_code >= 500
 
-    # Retry network error OR manual retry signal (used for 429 with header)
     if isinstance(exception, (httpx.RequestError, RateLimitRetry)):
-        return True  # Raised once we already slept as asked by the provider
+        return True
 
     return False
 
 
 class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
-    """An asynchronous Spotify API client with OAuth and automatic token refresh.
+    """Spotify's OAuth and Web API calls, retried on transient errors.
 
-    This adapter includes robust retry logic for handling transient network errors and
-    rate limiting (429 Too Many Requests). Its API calls share one budget with every process (`rate_limiter`), and
-    a 429 pauses them all for its Retry-After.
+    The API calls share one budget with every process (`rate_limiter`), and a 429 pauses them all for its Retry-After.
     """
 
     # Accepted risk: when the rate limiter cannot answer (Redis down), the calls go on without it, as each process did
@@ -168,10 +165,8 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         )
 
         if response.is_error:
-            # Spotify returns 400 + {"error": "invalid_grant"} for revoked/expired refresh tokens.
-            # This is an expected lifecycle event, not an infra failure — the caller handles it
-            # and logs it with user context (see SpotifyOAuthSessionClient._refresh_token_safely),
-            # so we deliberately skip the generic error log below.
+            # Spotify answers 400 + {"error": "invalid_grant"} for a revoked or expired refresh token: the end of the
+            # token's life, not an infrastructure failure, which the caller logs with the user's context.
             if response.status_code == codes.BAD_REQUEST and response.json().get("error") == "invalid_grant":
                 raise SpotifyRefreshTokenInvalidError()
 
@@ -186,7 +181,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
     @retry(
         retry=retry_if_exception(_is_retryable_error),
-        wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),  # 2 + 4 + 8 + 16 + 32 = 62 s
+        wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),
         stop=stop_after_attempt(spotify_settings.HTTP_MAX_RETRIES),
         reraise=True,
     )
@@ -201,11 +196,6 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         token_payload: OAuthProviderTokenPayload | None = None,
         ignored_status_codes: frozenset[int] | None = None,
     ) -> dict[str, Any]:
-        """Makes an authenticated API call to the Spotify API.
-
-        This method includes retry logic for transient errors and rate limiting.
-        It specifically handles the `Retry-After` header from Spotify for 429 responses.
-        """
         headers = {"Content-Type": "application/json"} | (headers or {})
         if token_payload:
             headers["Authorization"] = f"{token_payload.token_type} {token_payload.access_token}"
@@ -223,11 +213,10 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             response.raise_for_status()
 
         except httpx.HTTPStatusError as e:
-            # Explicitly check for 401 first to bypass retry logic
+            # Never retried: the session refreshes the token first
             if e.response.status_code == codes.UNAUTHORIZED:
                 raise SpotifyTokenExpiredError() from e
 
-            # Special handling for 429 with Retry-After header returned by Spotify
             if e.response.status_code == codes.TOO_MANY_REQUESTS:
                 if retry_after := e.response.headers.get("Retry-After"):
                     wait_seconds = int(retry_after) + 1
