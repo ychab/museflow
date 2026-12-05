@@ -30,7 +30,6 @@ def validate_locales(value: object) -> list[LocaleCode] | None:
 
 
 def unidecode_lower_text(text: str) -> str:
-    """Remove accents and convert to lowercase"""
     return unidecode(text).lower()
 
 

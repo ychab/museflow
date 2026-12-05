@@ -21,7 +21,7 @@ class StepStarted:
 @dataclass(frozen=True, kw_only=True)
 class StepAdvanced:
     step: ProgressStep
-    done: int  # units gone through so far
+    done: int
     total: int
 
 

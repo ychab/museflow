@@ -24,7 +24,7 @@ class TasteEra(TypedDict):
 class TasteProfileData(TypedDict):
     taste_timeline: list[TasteEra]  # chronological map of taste eras
     core_identity: dict[str, float]  # stable DNA, e.g. {"progressive metal": 0.8}
-    current_vibe: dict[str, float]  # active trajectory (last ~400 tracks)
+    current_vibe: dict[str, float]  # the latest period's tags
 
     # Populated by final psychographic reflection only
     personality_archetype: str | None

@@ -20,7 +20,7 @@ from museflow.application.ports.repositories.users import UserSessionRepository
 
 
 class UnitOfWorkPort(ABC):
-    """Port for one short transaction per `async with` block.
+    """One short transaction per `async with` block.
 
     Entering the block opens a transaction and gives access to the repositories. A clean exit commits, an exception
     rolls back, and the transaction never outlives the block. Keep remote calls (providers, advisors) out of the

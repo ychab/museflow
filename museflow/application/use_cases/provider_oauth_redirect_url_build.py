@@ -12,21 +12,7 @@ async def build_oauth_redirect_url(
     provider_oauth: ProviderOAuthPort,
     state_token_generator: StateTokenGeneratorPort,
 ) -> str:
-    """Generates a URL to redirect the user for OAuth provider authentication.
-
-    This function generates a state token, constructs the authorization URL,
-    and stores the state in the repository to be verified at the callback stage.
-
-    Args:
-        user: The user entity initiating the authentication.
-        provider: The music provider to authenticate with.
-        uow: The unit of work giving access to the OAuth state repository.
-        provider_oauth: The OAuth adapter for the provider.
-        state_token_generator: The generator for creating a state token.
-
-    Returns:
-        The URL to redirect the user to for authentication.
-    """
+    """Returns the URL of the provider's consent page, and saves the state its callback must bring back."""
     state = state_token_generator.generate()
     authorization_url = provider_oauth.get_authorization_url(state=state)
 

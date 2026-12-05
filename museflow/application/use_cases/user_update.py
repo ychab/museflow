@@ -30,16 +30,8 @@ async def update_user(
     is opened.
 
     Args:
-        user: The `User` entity to be updated.
-        user_in: The data for the user update.
         keep_session_id: The session asking the change, kept on a new password. None (an admin, from the CLI) ends
             them all.
-        uow: The unit of work giving access to the user, session and email token repositories.
-        password_hasher: The password hasher.
-        notifier: Tells the owner that the password changed.
-
-    Returns:
-        The updated `User` entity.
 
     Raises:
         UserEmailAlreadyExistsError: If the new email is already registered by another user.

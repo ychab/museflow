@@ -18,15 +18,6 @@ async def create_user_session(
     """Opens a session for a user who just proved who they are (a login, a registration), and issues its tokens.
 
     Only the hash of the refresh token's secret is stored.
-
-    Args:
-        user: The authenticated user.
-        uow: The unit of work giving access to the session repository.
-        access_token_manager: Signs the access token.
-        refresh_token_manager: Generates and hashes the refresh token's secret.
-
-    Returns:
-        The access token and the refresh token of the new session.
     """
     secret = refresh_token_manager.generate()
 

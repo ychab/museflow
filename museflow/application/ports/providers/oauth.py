@@ -5,51 +5,24 @@ from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 
 
 class ProviderOAuthPort(ABC):
-    """A port defining the contract for a stateless OAuth client for a music provider.
-
-    This interface abstracts the details of interacting with a provider's OAuth2
-    endpoints, ensuring that the application's domain logic remains decoupled from
-    specific provider implementations. It handles URL generation, token exchange,
-    and token refresh.
-    """
+    """The OAuth endpoints of a music provider; stateless, the tokens are saved by the caller."""
 
     @abstractmethod
     def get_authorization_url(self, state: str) -> str:
-        """Generates the provider's OAuth authorization URL.
-
-        Args:
-            state: A unique string to prevent CSRF attacks.
-
-        Returns:
-            The full authorization URL to redirect the user to.
-        """
+        """Returns the URL of the provider's consent page, carrying the state the callback brings back."""
         ...
 
     @abstractmethod
     async def exchange_code_for_token(self, code: str) -> OAuthProviderTokenPayload:
-        """Exchanges an authorization code for an access token.
-
-        Args:
-            code: The authorization code received from the provider's callback.
-
-        Returns:
-            A payload containing the access token, refresh token, and expiry information.
-        """
+        """Exchanges the code the callback received for the user's tokens."""
         ...
 
     @abstractmethod
     async def refresh_access_token(self, refresh_token: str) -> OAuthProviderTokenPayload:
-        """Refreshes an expired access token using a refresh token.
-
-        Args:
-            refresh_token: The refresh token associated with the user's authorization.
-
-        Returns:
-            A payload containing the new access token and its expiry information.
-        """
+        """Returns a new access token for the refresh token."""
         ...
 
     @abstractmethod
     async def close(self) -> None:
-        """Closes the client and cleans up any underlying resources, like HTTP sessions."""
+        """Closes the client and its connections."""
         ...

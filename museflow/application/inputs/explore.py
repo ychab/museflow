@@ -19,7 +19,6 @@ class CreateExplorationPlaylistConfigInput:
         title: Optional playlist name, used as is; if omitted the playlist is named `Explore` with a timestamp.
         artists_limit: The favourite artists the rounds draw from, best first; shuffled, so that two runs do not start
             with the same artists.
-        artists_per_attempt: The favourite artists searched per round.
         ratings_confidence: Bayesian confidence constant ranking the favourites: an artist with fewer rated tracks
             than this is pulled toward the user's mean rating.
         picks_limit: Tracks the advisor may pick per round, above `playlist_limit` as the per-artist cap and short
@@ -27,12 +26,8 @@ class CreateExplorationPlaylistConfigInput:
         catalogue_tracks_pages: Search pages per query of an artist's catalogue search.
         artist_tracks_concurrency: Artists whose catalogue is searched at the same time, few enough for the provider
             not to rate limit the run.
-        playlist_limit: Target number of tracks in the generated playlist.
-        max_attempts: Maximum number of rounds before stopping.
-        max_tracks_per_artist: Maximum tracks per credited artist in the final playlist.
         liked_tracks_score_threshold: Minimum user score for a track to be shown to the advisor as one the user loves.
         liked_tracks_limit: Maximum number of liked tracks read (top-scored first), before they are split per artist.
-        dry_run: If True, skip playlist creation.
         job_id: The job creating the playlist, saved with it: a retry of the job finds it instead of creating another.
     """
 

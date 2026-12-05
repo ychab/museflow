@@ -8,7 +8,7 @@ from museflow.domain.entities.job import Job
 
 
 class JobRepository(ABC):
-    """Port for the background jobs: the source of truth of their status, and the outbox of their task messages.
+    """The background jobs: the source of truth of their status, and the outbox of their task messages.
 
     A job is created unpublished; the relay publishes its message, then marks it published, in another transaction.
     """

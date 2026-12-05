@@ -28,17 +28,6 @@ async def confirm_user_password_reset(
     is found by the address the link was sent to: a link sent before the account was deleted, or before its email
     changed, opens nothing.
 
-    Args:
-        token: The secret of the link.
-        password: The new password, validated.
-        uow: The unit of work giving access to the user, session and email token repositories.
-        password_hasher: The password hasher.
-        email_token_manager: Hashes the link's secret.
-        notifier: Tells the owner that the password changed.
-
-    Returns:
-        The updated user.
-
     Raises:
         EmailTokenInvalidError: If the link is unknown, already used or expired, or its address has no account anymore.
         UserInactiveError: If the account is inactive: its password changed, but no session opens, as for a login.

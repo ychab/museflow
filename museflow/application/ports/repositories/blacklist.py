@@ -8,8 +8,6 @@ from museflow.domain.value_objects.blacklist import UserBlacklist
 
 
 class BlacklistRepository(ABC):
-    """Port for persisting and querying user blacklist entries."""
-
     @abstractmethod
     async def add_artist(self, user_id: uuid.UUID, artist_name: str) -> BlacklistedArtist: ...
 

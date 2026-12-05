@@ -73,14 +73,12 @@ class TasteProfileStatus(StrEnum):
 class JobKind(StrEnum):
     """What a background job runs: at most one job of each kind runs per user at a time."""
 
-    TRACK_HISTORY_IMPORT = "track_history_import"  # the streaming history import (#265)
-    TRACK_ENRICH = "track_enrich"  # the enrichment of the tracks missing a field (#262): paid LLM batches
-    TASTE_BUILD = "taste_build"  # the build of a taste profile (#266): paid LLM periods, then a reflection
-    PLAYLIST_DISCOVERY_CREATE = "playlist_discovery_create"  # a discovery playlist (#267): paid advisor attempts
-    PLAYLIST_EXPLORATION_CREATE = (
-        "playlist_exploration_create"  # an exploration playlist (#267): paid advisor attempts
-    )
-    PLAYLIST_HISTORY_CREATE = "playlist_history_create"  # a playlist of the history tracks (#267): free
+    TRACK_HISTORY_IMPORT = "track_history_import"  # the streaming history import
+    TRACK_ENRICH = "track_enrich"  # the enrichment of the tracks missing a field: paid LLM batches
+    TASTE_BUILD = "taste_build"  # the build of a taste profile: paid LLM periods, then a reflection
+    PLAYLIST_DISCOVERY_CREATE = "playlist_discovery_create"  # a discovery playlist: paid advisor attempts
+    PLAYLIST_EXPLORATION_CREATE = "playlist_exploration_create"  # an exploration playlist: paid advisor attempts
+    PLAYLIST_HISTORY_CREATE = "playlist_history_create"  # a playlist of the history tracks: free
 
 
 class JobStatus(StrEnum):
@@ -200,7 +198,6 @@ class GenreTier(StrEnum):
 
 
 class GenreTag(StrEnum):
-    # Convention: genres list is ordered [macro, meso, micro?]
     # ── L1 Macro (broad umbrella) ────────────────────────────────────────────
     HIP_HOP = "hip-hop"  # umbrella for rap, trap, drill, lo-fi
     ELECTRONIC = "electronic"  # house, techno, dnb, trance, dubstep

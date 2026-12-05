@@ -23,15 +23,6 @@ async def confirm_user_email_change(
 
     No login: the link often opens on another device. The sessions go on, as the password did not change.
 
-    Args:
-        token: The secret of the link.
-        uow: The unit of work giving access to the user and email token repositories.
-        email_token_manager: Hashes the link's secret.
-        notifier: Tells the former address that the email changed.
-
-    Returns:
-        The updated user.
-
     Raises:
         EmailTokenInvalidError: If the link is unknown, already used or expired, or its account is gone.
         UserInactiveError: If the account was deactivated since the link was sent: its email stays, the link is used

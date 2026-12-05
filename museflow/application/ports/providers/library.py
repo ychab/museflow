@@ -7,10 +7,7 @@ from museflow.domain.enums import PlaylistType
 
 
 class ProviderLibraryPort(ABC):
-    """A port defining the contract for interacting with a music provider's library.
-
-    This interface abstracts the artist track search and playlist creation on a specific music provider.
-    """
+    """The catalogue search and the playlists of the user's account on a music provider."""
 
     @abstractmethod
     async def search_artist_tracks(
@@ -49,17 +46,7 @@ class ProviderLibraryPort(ABC):
         tracks: list[Track],
         is_public: bool = False,
     ) -> Playlist:
-        """Create a user's playlist with the given tracks.
-
-        Args:
-            name: The name of the playlist
-            type: The type of playlist being created (e.g. discovery)
-            tracks: A list of tracks to add to the playlist
-            is_public: Whether the playlist should be public or private
-
-        Returns:
-            The entity's playlist created.
-        """
+        """Creates the playlist on the user's account, with the tracks in their order."""
         ...
 
     @abstractmethod

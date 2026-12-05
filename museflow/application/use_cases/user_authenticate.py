@@ -32,18 +32,6 @@ async def authenticate_user(
     a hit is not. It takes them in the three limits at once, all or none, so that an attempt refused by one holds no
     room in the others. A right password gives them back, so a user who logs in often never runs out.
 
-    Args:
-        email: The user's email address.
-        password: The user's plain text password.
-        client_ip: The address the request comes from.
-        limits: The limits of the login scopes.
-        uow: The unit of work giving access to the user repository.
-        password_hasher: The password hasher.
-        rate_limiter: The rate limiter shared by the API processes.
-
-    Returns:
-        The authenticated `User` entity.
-
     Raises:
         TooManyAttemptsError: If one of the limits is full: the password is not checked.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the login is refused rather than unlimited.

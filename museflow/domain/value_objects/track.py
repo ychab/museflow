@@ -10,7 +10,7 @@ from museflow.domain.types import LocaleCode
 
 @dataclass(frozen=True, kw_only=True)
 class TrackKnownIdentifiers:
-    """Value Object representing the tracks a user already knows."""
+    """The tracks a user already knows."""
 
     fingerprints: frozenset[str]
 

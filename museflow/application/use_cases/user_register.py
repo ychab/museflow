@@ -28,14 +28,6 @@ async def register_user(
     the same work and the same answer, so a registration reveals no account. The owner of the mailbox chooses the
     password when opening the link: nobody can create an account with a password of theirs on someone else's address.
 
-    Args:
-        email: The address to register, normalized.
-        limits: The limits of the email scopes.
-        uow: The unit of work giving access to the user and email token repositories.
-        rate_limiter: The rate limiter shared by the API processes.
-        notifier: Sends the link or the notice.
-        email_token_manager: Generates and hashes the link's secret.
-
     Raises:
         TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the registration is refused rather than

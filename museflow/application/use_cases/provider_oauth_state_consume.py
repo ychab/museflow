@@ -8,7 +8,7 @@ async def consume_oauth_state(state: str, user: User, provider: MusicProvider, u
     """Consumes an OAuth state, single use, which must have been issued to `user`.
 
     The caller authenticates `user` on its own (the API's Bearer token, the CLI's email): a state alone proves only that
-    someone started a flow, not that the person finishing it is the same (#101).
+    someone started a flow, not that the person finishing it is the same.
 
     Raises:
         ProviderOAuthStateInvalidError: If the state is unknown, expired, issued for another provider, or issued to

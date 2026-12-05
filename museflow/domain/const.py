@@ -23,8 +23,9 @@ DISCOVERY_PROMPT_MAX_LENGTH: Final[int] = 500
 HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 200
 
 # Default tracks per listening period, the period count it aims at past that: each period should hold about one era of
-# the timeline, so a large library is not folded down to 15 eras by many forced merges (10,155 seeds: 50 merges in
-# batches of 200, 20 in batches of 500, for a cheaper build and a timeline spread over the whole history)
+# the timeline, so a large library is not folded into a few eras by many forced merges. Measured on a library of
+# about 10k seeds: 50 forced merges with small batches, 20 with this target, for a cheaper build and a timeline spread
+# over the whole history
 TASTE_BATCH_SIZE_MIN: Final[int] = 200
 TASTE_BATCH_COUNT_TARGET: Final[int] = 20
 # Past this many eras, the two oldest become one: a long library keeps a readable timeline
