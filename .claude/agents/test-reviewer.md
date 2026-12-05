@@ -31,7 +31,11 @@ each file against them, in particular:
 
 ## Output
 
-For each finding: file and line, the code, the rule it breaks (quote the line of `tests/AGENTS.md`), and the fix.
 Severities: `[WARNING]` a convention deviation, `[INFO]` a suggestion; `[BLOCKER]` only for a test that proves nothing
-(asserts a mock it set up, or nothing at all). End with the totals and a verdict: `COMPLIANT` or `NON-COMPLIANT`. No
-finding is a valid outcome.
+(asserts a mock it set up, or nothing at all).
+
+Findings only, as the session that runs you reads every line of the report: no preamble, no summary of the diff, nothing
+about what complies. The first line gives the verdict (`COMPLIANT` or `NON-COMPLIANT`) and the totals; then one line per
+finding, `[SEVERITY] file:line — the problem — the rule (tests/AGENTS.md and a few words of the rule) — the fix`, with
+a short excerpt of the code only when the line does not show it; the last line, `Checked:`, says in one line what you
+covered. No finding is a valid outcome: never invent one to fill the report.

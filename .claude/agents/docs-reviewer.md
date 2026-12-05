@@ -32,6 +32,11 @@ Read `docs/AGENTS.md` and the Language and Issues sections of the root `AGENTS.m
 
 ## Output
 
-For each finding: file and line, the text, the rule it breaks, and the fix. Severities: `[WARNING]` a rule broken or
-the page wrong about the code, `[INFO]` a suggestion; `[BLOCKER]` only for real user data or a secret. End with the
-totals and a verdict: `COMPLIANT` or `NON-COMPLIANT`. No finding is a valid outcome.
+Severities: `[WARNING]` a rule broken or the page wrong about the code, `[INFO]` a suggestion; `[BLOCKER]` only for
+real user data or a secret.
+
+Findings only, as the session that runs you reads every line of the report: no preamble, no summary of the diff, nothing
+about what complies. The first line gives the verdict (`COMPLIANT` or `NON-COMPLIANT`) and the totals; then one line per
+finding, `[SEVERITY] file:line — the problem — the rule (its file and a few words of the rule) — the fix`, with a short
+excerpt of the text only when the line does not show it; the last line, `Checked:`, says in one line what you covered.
+No finding is a valid outcome: never invent one to fill the report.
