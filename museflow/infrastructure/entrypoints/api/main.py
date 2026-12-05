@@ -94,11 +94,13 @@ app.include_router(api_v1_router, prefix=API_V1_PREFIX)
 
 # At import: the middleware stack is built at the first call, the lifespan's. Its spans record nothing until the
 # lifespan configures tracing, if enabled. The health check, polled every few seconds, would drown the traces: its
-# path only, anchored, since the pattern also reads the Host a client sends.
+# path only, anchored, since the pattern also reads the Host a client sends. Nor a span per chunk of a body read or
+# sent: an archive upload made a hundred of them.
 FastAPIInstrumentor.instrument_app(
     app,
     excluded_urls=r"^https?://[^/]+/health$",
     server_request_hook=drop_server_url_query,
+    exclude_spans=["receive", "send"],
 )
 
 
