@@ -70,9 +70,10 @@ Measured with `git ls-tree` / `git show` on each revision (Python lines under `m
 | Baseline `16c9ce7` | 2026-02-25 | 3,430 | 238 |
 | Claude Code start `2349370` | 2026-03-20 | 5,909 | 358 |
 | `v1.0.0` (`9dcf396`) | 2026-05-23 | 9,063 | 587 |
-| `HEAD` (`aebe41d`) | 2026-10-25 | 12,122 | 1,000 |
+| `aebe41d` | 2026-10-25 | 12,122 | 1,000 |
+| `HEAD` (`2882b4c`) | 2026-12-06 | 26,477 | 1,936 |
 
-The project grew roughly 3.5 times in source and 4 times in tests after the agent was introduced, while the 100% branch gate stayed on. That is the claim the structure is designed to support; it is not evidence that the code is flawless.
+The project grew roughly 4.5 times in source and 5.4 times in tests after the agent was introduced, while the 100% branch gate stayed on. That is the claim the structure is designed to support; it is not evidence that the code is flawless.
 
 ## How it works day to day
 

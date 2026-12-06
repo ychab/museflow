@@ -13,12 +13,18 @@ erDiagram
     USER ||--o{ AUTH_STATE : owns
     USER ||--o{ USER_SESSION : logs_in
     USER ||--o{ LLM_USAGE : spent
+    USER ||--o{ LLM_BUDGET : capped_by
+    USER ||--o{ JOB : queues
+    USER ||--o{ TASTE_PROFILE_BUILD : leases
+    USER |o--o{ USER_EMAIL_TOKEN : confirms
     PLAYLIST ||--o{ PLAYLIST_TRACK : contains
     TRACK ||--o{ PLAYLIST_TRACK : appears_in
     TRACK ||--o{ TRACK_PLAY : played
     TASTE_PROFILE |o--o{ PLAYLIST : guided
     TASTE_PROFILE |o--o{ LLM_USAGE : cost
     PLAYLIST |o--o{ LLM_USAGE : cost
+    JOB |o--o| PLAYLIST : created
+    JOB |o--o| TASTE_PROFILE_BUILD : runs
 
     USER {
         uuid id PK
@@ -103,6 +109,39 @@ erDiagram
         string provider
         string state UK
     }
+    USER_EMAIL_TOKEN {
+        uuid id PK
+        uuid user_id FK
+        string purpose
+        string email
+        string token_hash UK
+        timestamp expires_at
+    }
+    JOB {
+        uuid id PK
+        uuid user_id FK
+        string kind
+        string status
+        jsonb input
+        jsonb result
+        text error
+        timestamp published_at
+        timestamp heartbeat_at
+    }
+    TASTE_PROFILE_BUILD {
+        uuid id PK
+        uuid user_id FK
+        string name
+        uuid build_id
+        timestamp lease_until
+        uuid job_id FK
+    }
+    LLM_BUDGET {
+        uuid id PK
+        uuid user_id FK
+        string period
+        numeric amount
+    }
     LLM_USAGE {
         uuid id PK
         uuid user_id FK
@@ -122,7 +161,7 @@ erDiagram
     }
 ```
 
-The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin) and a few Playlist columns (`snapshot_id`, `prompt`). Models live in [`museflow/infrastructure/adapters/database/models/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/database/models); the matching frozen-dataclass entities live in [`museflow/domain/entities/`](https://github.com/ychab/museflow/tree/main/museflow/domain/entities).
+The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin), a few Playlist columns (`snapshot_id`, `prompt`) and the Job's timestamps of its start and end. Models live in [`museflow/infrastructure/adapters/database/models/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/database/models); the matching frozen-dataclass entities live in [`museflow/domain/entities/`](https://github.com/ychab/museflow/tree/main/museflow/domain/entities).
 
 ## Track and its plays
 
@@ -233,7 +272,7 @@ No `SELECT … FOR UPDATE` or advisory lock held for the whole build: either wou
 
 ## LLM usage
 
-`museflow_llm_usage` keeps what the LLM calls cost: one row per command run, step and model, with the reasoning effort (`ReasoningEffort`,
+`museflow_llm_usage` keeps what the LLM calls cost: one row per run (a command or a job), step and model, with the reasoning effort (`ReasoningEffort`,
 always sent, see [Model choice per step](llm-pipeline.md#model-choice-per-step)), the calls, tokens,
 cost (`NUMERIC(12, 6)`, in USD) and the time spent waiting for the replies (`INTERVAL`). `run_id` groups the rows of one run and `operation` (`LLMOperation`) names the command:
 `taste_build`, `discover`, `explore` or `enrich`. Rows are written batch by batch, each batch adding its calls, tokens,
@@ -253,6 +292,16 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 - **Email links.** `museflow_user_email_token` holds the links sent by email (a registration): the SHA-256 of a random secret, the address, the purpose and the expiry. Unique on `(purpose, email)`, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. A registration's address has no account yet: the row names no user.
 - **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Token encryption](token-encryption.md)).
 
+## Jobs and budgets
+
+- **Jobs.** `museflow_job` holds one row per flow queued through the API: its kind, its status, its input and its
+  result or error (`JSONB`). It is the source of truth of the workers and the
+  outbox of the relay: [The jobs table is the source of truth](api-and-workers.md#the-jobs-table-is-the-source-of-truth).
+  The sweep deletes the jobs ended 30 days ago; `ON DELETE SET NULL` keeps what they made.
+- **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
+  without a row takes the default of the settings:
+  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during V2 development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). That is fine for a single-user project and would need to change before any multi-user deployment.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, enrichment, taste profiles, blacklist, LLM usage) carry a user's paid and hand-made data across a reset; the discovery playlists are not kept yet (#410).

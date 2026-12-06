@@ -71,4 +71,5 @@ IDs is merged into one track with the combined play times.
 museflow tracks history --archive ~/Downloads/my_spotify_data.zip
 ```
 
-Or, if you unzipped it already: `--directory ~/Downloads/MySpotifyData`. See [`tracks history`](commands/tracks.md#tracks-history) for all options and the printed report.
+Or, if you unzipped it already: `--directory ~/Downloads/MySpotifyData`. See [`tracks history`](cli/commands/tracks.md#tracks-history) for all options and the printed report.
+Through the API, upload the archive as it is: [Import the history](api.md#import-the-history).

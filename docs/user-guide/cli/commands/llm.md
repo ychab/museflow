@@ -2,7 +2,7 @@
 
 Look back at what the LLM calls cost. Every paid command (`taste build`, `playlist discover`, `enrich tracks`) saves
 its tokens and cost as it runs, batch by batch or attempt by attempt, whatever the outcome: a paused build or a failed
-discovery was billed too. See [Cost tracking](../../technical/llm-pipeline.md#cost-tracking) for what is counted.
+discovery was billed too. See [Cost tracking](../../../technical/llm-pipeline.md#cost-tracking) for what is counted.
 
 ## `llm usage`
 

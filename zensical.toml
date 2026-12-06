@@ -25,21 +25,25 @@ nav = [
     { "Example taste profiles" = "product/examples/index.md" }
   ] },
   { "User guide" = [
-    { "Getting started" = "user-guide/index.md" },
+    { "Overview" = "user-guide/index.md" },
     { "Spotify data export" = "user-guide/spotify-data-export.md" },
-    { "Commands" = [
-      { "`users`" = "user-guide/commands/users.md" },
-      { "`provider`" = "user-guide/commands/provider.md" },
-      { "`tracks`" = "user-guide/commands/tracks.md" },
-      { "`taste`" = "user-guide/commands/taste.md" },
-      { "`playlist`" = "user-guide/commands/playlist.md" },
-      { "`rate`" = "user-guide/commands/rate.md" },
-      { "`blacklist`" = "user-guide/commands/blacklist.md" },
-      { "`enrich`" = "user-guide/commands/enrich.md" },
-      { "`llm`" = "user-guide/commands/llm.md" },
-      { "`stats`" = "user-guide/commands/stats.md" }
+    { "CLI" = [
+      { "Getting started" = "user-guide/cli/index.md" },
+      { "Commands" = [
+        { "`users`" = "user-guide/cli/commands/users.md" },
+        { "`provider`" = "user-guide/cli/commands/provider.md" },
+        { "`tracks`" = "user-guide/cli/commands/tracks.md" },
+        { "`taste`" = "user-guide/cli/commands/taste.md" },
+        { "`playlist`" = "user-guide/cli/commands/playlist.md" },
+        { "`rate`" = "user-guide/cli/commands/rate.md" },
+        { "`blacklist`" = "user-guide/cli/commands/blacklist.md" },
+        { "`enrich`" = "user-guide/cli/commands/enrich.md" },
+        { "`llm`" = "user-guide/cli/commands/llm.md" },
+        { "`stats`" = "user-guide/cli/commands/stats.md" }
+      ] },
+      { "Recipes" = "user-guide/cli/recipes.md" }
     ] },
-    { "Recipes" = "user-guide/recipes.md" }
+    { "API" = "user-guide/api.md" }
   ] },
   { "Technical" = [
     { "Overview" = "technical/index.md" },

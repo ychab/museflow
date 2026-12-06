@@ -1,0 +1,66 @@
+# API
+
+The API is how a user reaches MuseFlow: each user logs in to their own account, and the long flows (an import, an
+enrichment, a taste build, a playlist) run as jobs in the background. This page gives the way through the routes; each
+route, its parameters and its answers are in Swagger (`/docs`) and in
+[`openapi.json`](https://github.com/ychab/museflow/blob/main/openapi.json). Swagger is meant for development: #422
+turns it off in production.
+
+```mermaid
+flowchart TB
+    REG["register, then confirm<br/>with the emailed token"] --> LOG["log in"]
+    LOG --> CON["connect Spotify"]
+    CON --> UP["upload the streaming history"]
+    UP --> JOB["a job: 202"]
+    JOB --> FOL["follow it: GET /jobs/{id}"]
+    FOL --> NEXT["enrich, build a taste profile,<br/>create playlists: jobs too"]
+```
+
+## Start the stack
+
+```bash
+make up
+```
+
+The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs>. In development the emails
+land in Mailpit: <http://127.0.0.1:8025>.
+
+## Create an account
+
+`POST /api/v1/users/register` takes an email and answers `202`, whether or not the address has an account. The email
+holds a link to the web client (`MUSEFLOW_WEB_BASE_URL`) ending in `#token=…`: send that token with a password to
+`POST /api/v1/users/register/confirm`, which creates the account and logs it in. Why a link:
+[Registration](../technical/api-authentication.md#registration-the-link-proves-the-email-391).
+
+## Log in
+
+`POST /api/v1/users/login` takes the email as `username` and the password, as a form, and returns an access token and
+a refresh token. In Swagger, **Authorize** does the same with the email and the password, then sends the access token
+with every request. The refresh and the logout: [API authentication](../technical/api-authentication.md).
+
+## Connect Spotify
+
+1. `POST /api/v1/spotify/connect?redirect_uri=…` returns the Spotify consent URL. The redirect URI must be one of
+   `SPOTIFY_REDIRECT_URIS`, registered in the Spotify application.
+2. Open that URL and accept: Spotify sends the browser to the redirect URI, with `code` and `state` in its query.
+3. `POST /api/v1/spotify/connect/complete`, with the same `redirect_uri`, takes that `code` and `state`.
+
+Without a web client, the redirect page may not load: its URL in the address bar is enough. The flow:
+[OAuth flows](../technical/oauth-flows.md#web-client).
+
+## Import the history
+
+`POST /api/v1/tracks/streaming-history` takes the export archive as it came from Spotify (see
+[Spotify data export](spotify-data-export.md)) and answers `202` with a job. Every long flow does the same: the
+enrichment (`POST /tracks/enrichment`), the taste build (`POST /taste-profiles`) and the playlists
+(`POST /playlists/discovery`, `/exploration`, `/history`). A flow that calls an LLM is refused with `429` once the
+user's budget is spent, `Retry-After` telling when it resets:
+[LLM budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+
+## Follow a job
+
+`GET /api/v1/jobs/{job_id}` gives its status, `pending` then `running`, and in the end `done` with its result or
+`failed` with its error; `GET /api/v1/jobs` lists them. A failed paid job resumes from what it saved when queued again:
+[A paid job resumes from its data](../technical/api-and-workers.md#a-paid-job-resumes-from-its-data).
+
+The reads (tracks, ratings, stats, the blacklist, the playlists, the taste profiles) answer at once: Swagger lists them.

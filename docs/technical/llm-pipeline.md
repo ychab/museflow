@@ -237,8 +237,9 @@ time the reply took. The meter sums the calls, tokens, cost and time per step an
 - **Time**: from sending the request to receiving the reply, transient retries and rate-limit waits included: the time
   the step actually waited, to weigh a cheaper model against a slower one.
 
-The CLI creates the meter and passes it down to the client through the dependency factories. `taste build`,
-`playlist discover` and `enrich tracks` print it as a last table: one row per step and model, then the total, followed
+The entrypoint, a CLI command or a worker task, creates the meter and passes it down to the client through the
+wiring. A worker task logs what its job spent. The CLI's `taste build`, `playlist discover`, `playlist explore` and
+`enrich tracks` print it as a last table: one row per step and model, then the total, followed
 by the elapsed time of the whole command. Being created when the command starts, the meter times it too: the LLM
 calls plus the database work and the throttling sleeps. That wall-clock time is printed only, never saved: a resumed
 build spans two runs, and the LLM time is the one worth comparing. They print it whatever the outcome, including after a paused build, an aborted enrichment or a failed discovery, because
@@ -274,6 +275,9 @@ it never hides the outcome: a failure is logged and the use case goes on with it
 a reply received but not yet committed is lost with its batch when the process dies or the block rolls back; one
 batch at most.
 
-`museflow llm usage` reads them back ([`llm`](../user-guide/commands/llm.md)): one `GROUP BY ROLLUP` per call, by
+Through the API, a paid job is refused once the user's spend reaches their budget:
+[A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+
+`museflow llm usage` reads them back ([`llm`](../user-guide/cli/commands/llm.md)): one `GROUP BY ROLLUP` per call, by
 operation, model, step, month, profile, user or run, for one user or all of them. The `ROLLUP` row gives the total, where a
 run spread over several groups counts once.
