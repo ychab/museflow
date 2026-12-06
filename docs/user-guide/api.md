@@ -18,6 +18,8 @@ flowchart TB
 
 ## Start the stack
 
+The operator's step, or yours in development:
+
 ```bash
 make up
 ```

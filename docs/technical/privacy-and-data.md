@@ -28,7 +28,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | Playlists and membership | `museflow_playlist`, `museflow_playlist_track` | Includes the reasoning and the prompt used |
 | Blacklist | `museflow_blacklist_*` | Artists and tracks the user excluded |
 | LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period |
-| Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted 30 days after it ended |
+| Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted once past its retention, 30 days by default |
 | User | `museflow_user` | Email and Argon2 password hash |
 | API sessions | `museflow_user_session` | One row per login on a device: the SHA-256 of its refresh token, never the token, and its expiry |
 | Email links | `museflow_user_email_token` | The address and the SHA-256 of the link's secret, deleted once expired |
