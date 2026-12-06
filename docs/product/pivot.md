@@ -16,6 +16,7 @@ timeline
     Jul : Rediscovery playlists : Language filters
     Oct : Python 3.14 : LLM self-healing
     Nov : V2.0.0 released : V3, any model through OpenRouter
+    Dec : V4, an API and workers for a few users
 ```
 
 ## V1: sync everything through the provider's API

@@ -16,15 +16,18 @@ MuseFlow turns your own streaming history (exported through your GDPR right of a
 The AI steps run on the model of your choice through [OpenRouter](https://openrouter.ai/), and every paid command
 shows what it cost.
 
-It is a personal project and a showcase, built with Python, FastAPI and Typer. For now, **only [Spotify](https://open.spotify.com/) is supported**.
+MuseFlow is an API for a few users, built with FastAPI: each user has an account, and the long flows (history
+import, enrichment, taste profile build, playlist creation) run as background jobs on Celery workers. A CLI, built
+with Typer, is the operator's tool on the server. It is a personal project and a showcase. For now,
+**only [Spotify](https://open.spotify.com/) is supported**.
 
 ## Documentation
 
 Full documentation: **<https://ychab.github.io/museflow/>**
 
-*   [Product](https://ychab.github.io/museflow/product/): why MuseFlow exists, the V1 → V2 pivot, V3 (any model), lessons learned.
-*   [User guide](https://ychab.github.io/museflow/user-guide/): install, import your history, generate playlists. See [Getting started](https://ychab.github.io/museflow/user-guide/cli/) for the "first playlist" flow.
-*   [Technical](https://ychab.github.io/museflow/technical/): hexagonal architecture, LLM pipeline, testing.
+*   [Product](https://ychab.github.io/museflow/product/): why MuseFlow exists, the V1 → V2 pivot, V3 (any model), V4 (an API for a few users), lessons learned.
+*   [User guide](https://ychab.github.io/museflow/user-guide/): the [API](https://ychab.github.io/museflow/user-guide/api/), from an account to a first job, and the operator's [CLI](https://ychab.github.io/museflow/user-guide/cli/), with its "first playlist" flow.
+*   [Technical](https://ychab.github.io/museflow/technical/): hexagonal architecture, API and workers, LLM pipeline, testing.
 
 How this project is built with AI agents: [AI-assisted development](https://ychab.github.io/museflow/technical/ai-assisted-development/).
 
@@ -128,6 +131,8 @@ You can run the application and the database using Docker Compose or the provide
     ```bash
     make up
     ```
+    *The API answers on `http://127.0.0.1:8000`, its Swagger on `/docs`; the emails land in Mailpit on
+    `http://127.0.0.1:8025`.*
 
 *   **Run the API server locally (with hot reload):**
     ```bash

@@ -68,7 +68,7 @@ What I would instrument first:
 - **Privacy is POC-grade.** The import minimises personal data and no user identifier is sent to the LLM — only
   artist/title pairs, ratings and the profile. Prompts are only routed to Zero Data Retention endpoints, but that
   rests on the policies the providers declare. And users are identified by email in the database. A real product
-  would need contractual guarantees or a self-hosted model, data retention rules and account deletion. Details in
+  would need contractual guarantees or a self-hosted model, and data retention rules. Details in
   [privacy & data](../technical/privacy-and-data.md).
 - **One LLM gateway.** The pivot reduced the dependency on the music provider and created one on the LLM provider.
   OpenRouter removed the lock-in on a model vendor and moved it to a gateway; the ports would let a direct vendor
@@ -88,7 +88,8 @@ What I would instrument first:
   through a classic unit of work (one session per `async with` block, repositories never commit), so a remote call
   inside a transaction is visible in the code instead of hidden behind a read. The full story is in
   [Why a unit of work](../technical/unit-of-work.md).
-- **A CLI, not an app.** Perfect for me, a barrier for anyone else.
+- **An API, not an app.** [V4](v4.md) opened MuseFlow to my family, but Swagger is no app for them: a web client is
+  still missing.
 - **One application doing everything.** See below.
 
 ## If it grew: services, not one app
@@ -99,8 +100,8 @@ and playlists, enrichment. The hexagonal ports already mark most of the seams.
 
 I have not done it, deliberately. Running several services (and the cluster around them) costs money that a solo
 side project cannot justify, and one person jumping between several repositories pays a real overhead. A
-well-layered single application is the right shape for today; the split is a decision for when there is a team and
-a reason.
+well-layered single application, run by three entrypoints (the CLI, the API and the workers), is the right shape for
+today; the split is a decision for when there is a team and a reason.
 
 ## Ideas not explored yet
 
@@ -116,7 +117,7 @@ could become a way to choose a model on the result that matters rather than on a
 1. Instrument the metrics above, starting with the discovery keep rate.
 2. Fix the era segmentation and merge logic of the taste profile.
 3. Compare models on quality *and* cost, now that the OpenRouter gateway makes each step a setting.
-4. Only then, think about a UI.
+4. Only then, build a web client on the API.
 
 ## The meta-lesson
 
