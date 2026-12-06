@@ -161,7 +161,7 @@ erDiagram
     }
 ```
 
-The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin), a few Playlist columns (`snapshot_id`, `prompt`) and the Job's timestamps of its start and end. Models live in [`museflow/infrastructure/adapters/database/models/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/database/models); the matching frozen-dataclass entities live in [`museflow/domain/entities/`](https://github.com/ychab/museflow/tree/main/museflow/domain/entities).
+The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin), a few Playlist columns (`snapshot_id`, `prompt`) and the Job's start and end timestamps and its `trace_context`. Models live in [`museflow/infrastructure/adapters/database/models/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/database/models); the matching frozen-dataclass entities live in [`museflow/domain/entities/`](https://github.com/ychab/museflow/tree/main/museflow/domain/entities).
 
 ## Track and its plays
 
@@ -289,15 +289,14 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 - **Blacklist.** Two tables, `museflow_blacklist_artist` and `museflow_blacklist_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
 - **Users.** `email` (unique, stored lowercased: another case is the same account) and an Argon2 password hash. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
 - **Sessions.** `museflow_user_session` holds one row per login on a device: the SHA-256 of its current refresh token, of the one it replaced, and when it ends unless refreshed. Each access token names its session, checked at every request: deleting the row is a logout (see [API authentication](api-authentication.md)). An index on `user_id` serves the cleanup of a user's expired sessions at their next login.
-- **Email links.** `museflow_user_email_token` holds the links sent by email (a registration): the SHA-256 of a random secret, the address, the purpose and the expiry. Unique on `(purpose, email)`, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. A registration's address has no account yet: the row names no user.
+- **Email links.** `museflow_user_email_token` holds the links sent by email (a registration, a password reset, an email change): the SHA-256 of a random secret, the address, the purpose and the expiry. One live link per address and purpose, or per account and purpose for an email change, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. Only an email change's row names its user: a registration's address has no account yet.
 - **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Token encryption](token-encryption.md)).
 
 ## Jobs and budgets
 
 - **Jobs.** `museflow_job` holds one row per flow queued through the API: its kind, its status, its input and its
-  result or error (`JSONB`). It is the source of truth of the workers and the
-  outbox of the relay: [The jobs table is the source of truth](api-and-workers.md#the-jobs-table-is-the-source-of-truth).
-  The sweep deletes the jobs ended 30 days ago; `ON DELETE SET NULL` keeps what they made.
+  result or error (`JSONB`). It is the source of truth of the workers and the outbox of the relay: [The jobs table is the source of truth](api-and-workers.md#the-jobs-table-is-the-source-of-truth).
+  The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
 - **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
   without a row takes the default of the settings:
   [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).

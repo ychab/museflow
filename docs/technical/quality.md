@@ -17,7 +17,7 @@ The testing rules are written in [`tests/AGENTS.md`](https://github.com/ychab/mu
 | **Fixtures as close to use as possible** | Class, then module, then `conftest.py`; no `with mock.patch(...)` inside a test body, a fixture instead |
 | **Factories, not helpers** | `polyfactory` factories (`DataclassFactory` for entities, `ModelFactory` for Pydantic, `SQLAlchemyFactory` for DB models, `TypedDictFactory` for TypedDicts). Module-level `_make_*` builders are banned |
 
-Honest reading of the numbers: by count, unit tests outnumber integration tests (721 to 279 test functions). "Integration-first" describes where flows are proven and where effort goes, not the ratio of functions; the unit tests are many because every CLI command carries three small unit classes (parser, command, logic) beside one integration test of the logic.
+Honest reading of the numbers: by count, unit tests outnumber integration tests (1,100 to 836 test functions). "Integration-first" describes where flows are proven and where effort goes, not the ratio of functions; the unit tests are many because every CLI command carries three small unit classes (parser, command, logic) beside one integration test of the logic.
 
 ## Numbers
 

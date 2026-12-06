@@ -9,13 +9,13 @@ flowchart TB
     subgraph INFRA["infrastructure (implements ports, owns every framework)"]
         direction TB
         EP["entrypoints<br/>cli (Typer) / api (FastAPI) / worker (Celery)"]
-        AD["adapters<br/>providers/spotify<br/>advisors, profilers, enrichers / openrouter<br/>database (models + repositories)<br/>queue, storage, email, rate limiter"]
+        AD["adapters<br/>providers/spotify<br/>advisors, profilers, enrichers / openrouter<br/>database (models + repositories)<br/>queue, storage, email, …"]
     end
     subgraph APP["application (orchestration)"]
         direction TB
         UC["use_cases"]
         ASVC["services: DiscoveryService,<br/>LLMUsageService, LLMBudgetService"]
-        PORTS["ports (ABCs)<br/>repositories, providers,<br/>advisors, profilers, enrichers,<br/>security, queue, storage, email"]
+        PORTS["ports (ABCs)<br/>repositories, providers,<br/>advisors, profilers, enrichers,<br/>security, queue, storage, email, …"]
         INP["inputs (command schemas)"]
         OUT["outputs (stats, LLM usage, progress events)"]
     end

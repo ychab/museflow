@@ -12,7 +12,7 @@ This page walks through the path from an empty install to a first playlist. Ever
 - The CLI's redirect URI registered in the Spotify application, when connecting a Spotify account: see
   [`provider connect`](commands/provider.md#provider-connect).
 - An OpenRouter API key configured, for the steps that call an LLM (`enrich tracks`, `taste build`,
-  `playlist discover`).
+  `playlist discover`, `playlist explore`).
 - Your Spotify **Extended streaming history**, see [Spotify data export](../spotify-data-export.md).
 
 The CLI is available as `museflow` when installed in the environment, or as `uv run museflow` from the
@@ -66,8 +66,8 @@ Request the export first ([Spotify data export](../spotify-data-export.md)), the
 museflow tracks history --archive ~/Downloads/my_spotify_data.zip
 ```
 
-Short plays are ignored (90 seconds by default), and tracks are stored with their play count and first/last
-played dates. See [`tracks`](commands/tracks.md).
+Short plays are ignored (90 seconds by default), and each play is stored with its track, which keeps their count
+and its first and last play. See [`tracks`](commands/tracks.md).
 
 ### 4. Rate tracks (optional)
 

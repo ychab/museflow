@@ -23,7 +23,7 @@ It is a personal project and a showcase, built with Python, FastAPI and Typer. F
 Full documentation: **<https://ychab.github.io/museflow/>**
 
 *   [Product](https://ychab.github.io/museflow/product/): why MuseFlow exists, the V1 → V2 pivot, V3 (any model), lessons learned.
-*   [User guide](https://ychab.github.io/museflow/user-guide/): install, import your history, generate playlists. See [Getting started](https://ychab.github.io/museflow/user-guide/) for the "first playlist" flow.
+*   [User guide](https://ychab.github.io/museflow/user-guide/): install, import your history, generate playlists. See [Getting started](https://ychab.github.io/museflow/user-guide/cli/) for the "first playlist" flow.
 *   [Technical](https://ychab.github.io/museflow/technical/): hexagonal architecture, LLM pipeline, testing.
 
 How this project is built with AI agents: [AI-assisted development](https://ychab.github.io/museflow/technical/ai-assisted-development/).
