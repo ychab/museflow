@@ -4,8 +4,9 @@ Rules for the pages under `docs/`, built with Zensical (`zensical.toml`). The la
 `AGENTS.md` apply: English only, never real user data.
 
 ## Text
-- A page holds the decisions and their reason, one sentence per idea. What the code already says (paths, settings,
-  every edge case) stays in the code; the page names the issue that built it (#261) for the rest.
+- A page holds the decisions and their reason, one sentence per idea. Less is more (root `AGENTS.md`): what another
+  source already holds (the code's paths, settings and edge cases, `openapi.json` and Swagger, the issue that built
+  it, #261) gets a link, not a copy, which would drift from its source.
 - Visual first, text after: a section opens on its overview diagram, then the detail. A reader who stops after the
   first diagram still has the essential.
 - The happy path apart from the failures: a flow shows the way through, and the failures get their own section or

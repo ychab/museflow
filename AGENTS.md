@@ -29,6 +29,10 @@ reviews, then the PR itself; a hook refuses `gh pr create` from a HEAD it did no
 Everything written for the repo is in English, whatever the conversation language: code, comments, docstrings, logs,
 CLI help, tests, commit messages, issues, PR descriptions, plans and docs.
 
+## Less is more
+The simplest solution that meets the need, in few lines, in code as in docs: it is the easiest to read and to
+maintain, for a human as for an agent.
+
 ## Architecture: Clean / Hexagonal
 
 ```
