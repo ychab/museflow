@@ -303,7 +303,7 @@ sessions in the same transaction; the one asking stays logged in.
 - **The email changes nothing to the sessions**: it needs the current password all the same, as it is what a reset
   of the password would go through, and then the new mailbox ([above](#email-change-through-a-link-393)).
 - **Wrong current passwords are limited per user**: 5 per 15 minutes, as the login's failures (see
-  [the authentication routes](api-and-workers.md#the-authentication-routes-264)). Whoever holds a stolen access
+  [the authentication routes](rate-limits.md#the-authentication-routes-264)). Whoever holds a stolen access
   token gets a few guesses, not a brute force.
 - **Deleting the account asks for it too**: `DELETE /api/v1/users/me` with `{"current_password": "…"}` in a JSON body
   (a query string would land in the access logs), under the same limit. The sessions go with the user.

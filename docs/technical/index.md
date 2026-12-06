@@ -77,9 +77,25 @@ Measured on the current `HEAD` of the branch this documentation was written on:
 
     ---
 
-    The multi-user API and its background jobs: Celery on RabbitMQ, a jobs table clients poll, the worker's event loop, the API conventions.
+    The multi-user API and its background jobs: Celery on RabbitMQ, a jobs table clients poll, the worker's event loop.
 
     [:octicons-arrow-right-24: API and workers](api-and-workers.md)
+
+-   **Rate limits**
+
+    ---
+
+    One limiter in Redis for the API and the workers: GCRA, the authentication routes, the Spotify calls.
+
+    [:octicons-arrow-right-24: Rate limits](rate-limits.md)
+
+-   **API conventions**
+
+    ---
+
+    Errors as problem details, offset then cursor pagination, and `openapi.json` as the web client's contract.
+
+    [:octicons-arrow-right-24: API conventions](api-conventions.md)
 
 -   **Privacy & data**
 
