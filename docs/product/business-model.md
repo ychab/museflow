@@ -6,8 +6,8 @@
 
 ## Where the cost is
 
-MuseFlow has almost no infrastructure cost: one server running the API, its workers, PostgreSQL, Redis and a broker. The real variable cost is **LLM
-usage**, and it is very unevenly distributed:
+MuseFlow has almost no infrastructure cost: one server running the API, its workers, PostgreSQL, Redis and a
+broker. The real variable cost is **LLM usage**, and it is very unevenly distributed:
 
 | Operation | How often | LLM work | Relative cost |
 |---|---|---|---|
