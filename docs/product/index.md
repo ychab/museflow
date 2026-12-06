@@ -1,7 +1,8 @@
 # Product
 
 MuseFlow is a side project, but I built it the way I would build a product: starting from a problem, choosing what
-to depend on, listening to the only user I had (me), and changing course when the evidence said so.
+to depend on, listening to the only user I had (me), then to a few people close to me, and changing course when the
+evidence said so.
 
 This section is about the *why* and the *what*. The *how* lives in the [technical section](../technical/index.md).
 
@@ -16,6 +17,8 @@ This section is about the *why* and the *what*. The *how* lives in the [technica
 - **V3.** One AI vendor was the next single point of failure. MuseFlow now reaches most models on the market through
   one gateway: no vendor lock-in, a profile per model to compare, and a model chosen per step to control the cost.
   → [V3: any model](v3.md)
+- **V4.** Does the concept work for other listeners? MuseFlow opens to my family as beta testers, through an API
+  whose long flows run in the background. → [V4: an API for a few users](v4.md)
 - **The second cut.** Asked for track titles, the model invented some and repeated what I knew. Discovery now asks it
   for artists and lets it pick among their real tracks: more relevant, three times faster, a third of the cost, and a
   whole subsystem deleted. → [Discovery: from titles to artists](discovery-by-artists.md)

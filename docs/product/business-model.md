@@ -6,7 +6,7 @@
 
 ## Where the cost is
 
-MuseFlow has almost no infrastructure cost: a PostgreSQL database and a small API. The real variable cost is **LLM
+MuseFlow has almost no infrastructure cost: one server running the API, its workers, PostgreSQL, Redis and a broker. The real variable cost is **LLM
 usage**, and it is very unevenly distributed:
 
 | Operation | How often | LLM work | Relative cost |
@@ -33,6 +33,8 @@ That asymmetry suggests a simple model:
 - **Include playlists in the subscription.** The margin on profiles absorbs a number of discovery playlists per
   month, depending on the tier.
 - **Rediscovery is free.** It costs nothing to run and is the best hook for long-time listeners.
+
+Since [V4](v4.md), each user's paid jobs are capped by a budget per period: the first piece a tier would build on.
 
 ## Why the product can exist next to the platforms
 
