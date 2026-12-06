@@ -5,7 +5,7 @@ Import the streaming history and delete tracks from the library.
 ## `tracks history`
 
 Imports the extended streaming history: the zip archive Spotify delivers, or the directory it unzips to (see
-[Spotify data export](../spotify-data-export.md)).
+[Spotify data export](../../spotify-data-export.md)).
 
 ```bash
 museflow tracks history [--email <email>] (--archive <file> | --directory <path>) [OPTIONS]

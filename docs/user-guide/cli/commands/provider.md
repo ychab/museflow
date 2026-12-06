@@ -9,7 +9,7 @@ Connects a user account to a provider through OAuth. A browser window opens on t
 accepted, the provider sends the browser back to `http://127.0.0.1:<port>/cli/callback`
 (`MUSEFLOW_CLI_OAUTH_REDIRECT_PORT`, default `65535`). Nothing listens there, so the page does not load: paste its full
 URL, which holds the authorisation code, into the terminal. The code therefore never leaves the machine running the command, and the API server is not
-needed. The flow, step by step: [OAuth flows](../../technical/oauth-flows.md#cli).
+needed. The flow, step by step: [OAuth flows](../../../technical/oauth-flows.md#cli).
 
 ```bash
 museflow provider connect [--email <email>] [OPTIONS]
@@ -68,7 +68,7 @@ Spotify tests: do not paste that output in public.
 Encrypts the stored tokens of every user again with the current key (`MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`): the
 step of a key rotation between setting a new key, with the former one in
 `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS`, and dropping that fallback. The procedure:
-[Rotating the key](../../technical/token-encryption.md#rotating-the-key).
+[Rotating the key](../../../technical/token-encryption.md#rotating-the-key).
 
 ```bash
 museflow provider reencrypt-tokens

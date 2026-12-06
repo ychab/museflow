@@ -166,7 +166,7 @@ and Python's `MultiFernet` keeps several keys:
    ```
    New writes use the new key; every token still reads, and refreshes under concurrency still compare, whichever key
    wrote them.
-2. Run [`museflow provider reencrypt-tokens`](../user-guide/commands/provider.md#provider-reencrypt-tokens): it encrypts
+2. Run [`museflow provider reencrypt-tokens`](../user-guide/cli/commands/provider.md#provider-reencrypt-tokens): it encrypts
    every stored token again with the new key. A refresh is not enough on its own: Spotify doesn't always issue a new
    refresh token, and the stored one would stay under the former key.
 3. Drop the fallback and restart.

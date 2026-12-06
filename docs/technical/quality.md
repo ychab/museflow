@@ -25,11 +25,11 @@ Measured on the current tree:
 
 | Metric | Value |
 |---|---|
-| Test functions (`def test_`) | 1,000 (parametrisation expands this at run time) |
-| Test files | 146 (77 unit, 69 integration) |
-| Unit / integration functions | 721 / 279 |
-| Source lines (`museflow/`) | ~12,100 |
-| Test lines (`tests/`) | ~21,300 |
+| Test functions (`def test_`) | 1,936 (parametrisation expands this at run time) |
+| Test files | 316 (157 unit, 159 integration) |
+| Unit / integration functions | 1,100 / 836 |
+| Source lines (`museflow/`) | ~26,500 |
+| Test lines (`tests/`) | ~41,900 |
 | Coverage gate | 100% branch |
 
 ## Test infrastructure
@@ -247,7 +247,7 @@ The live tests are a deliberate manual step, never part of `make test` or CI.
 | Ruff | Lint and format, line length 119 | Rule sets `E F I UP B PERF FURB` plus `S101` (no `assert` outside tests); isort with one import per line and custom sections (FastAPI, Pydantic, SQLAlchemy grouped separately) |
 | mypy | Static typing over `museflow` and `tests` | `strict = true`, Pydantic plugin on, Python 3.14 target |
 | deptry | Unused, missing and transitive dependency detection | `asyncpg` allow-listed as a driver loaded by SQLAlchemy |
-| import-linter | Architecture contracts over the import graph, transitive imports included | Five contracts in `pyproject.toml`: the hexagonal layers (infrastructure → application → domain), no framework in `domain`, no infrastructure framework in `application` (Pydantic allowed for input schemas), adapters independent of entrypoints, API and CLI independent of each other |
+| import-linter | Architecture contracts over the import graph, transitive imports included | Seven contracts in `pyproject.toml`: the hexagonal layers (infrastructure → application → domain), no framework in `domain`, no infrastructure framework in `application` (Pydantic allowed for input schemas, no `pathlib`), adapters independent of entrypoints, resources free of adapters and entrypoints, the wiring free of entrypoints, API, CLI and worker independent of each other |
 | pre-commit | Runs the above plus hygiene hooks (merge-conflict markers, YAML / TOML / JSON validity, trailing whitespace, debug statements) | `.pre-commit-config.yaml` |
 
 `make lint` formats and checks locally; `make lint-check` is the non-mutating variant used in CI.
@@ -258,7 +258,7 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main` | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL and both WireMock containers, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
+| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main` | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
 | [`dependabot-auto-merge.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/dependabot-auto-merge.yml) | Pull requests from Dependabot | Enables auto-merge for patch and minor updates; major bumps stay manual |
 

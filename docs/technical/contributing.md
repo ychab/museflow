@@ -18,15 +18,15 @@ make db-upgrade     # apply the schema
 | Target | What it does |
 |---|---|
 | `make install` | Install dependencies and the pre-commit hooks |
-| `make lint` | Ruff check and format, mypy, deptry (mutating: applies fixes) |
+| `make lint` | Ruff check and format, mypy, deptry, import-linter (mutating: applies fixes) |
 | `make lint-check` | The same checks without modifying files; what CI runs |
-| `make test` | The full suite with the 100% branch gate (starts PostgreSQL, RabbitMQ and both WireMock containers, stops them afterwards) |
+| `make test` | The full suite with the 100% branch gate (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, stops them afterwards) |
 | `make test-unit` | Unit tests only; needs no containers |
-| `make test-integration` | Integration tests (real PostgreSQL, RabbitMQ, WireMock) |
-| `make up`, `make up-db`, `make up-broker`, `make up-wiremock`, `make up-mailpit`, `make down` | Docker Compose services: `make up` starts the app behind its nginx proxy (8000, the only port open to the network: the others listen on the loopback, for the host's tools and tests), two Celery workers (one per task queue), the database, RabbitMQ and Redis; WireMock (profile `test`) starts only for the integration tests, and Mailpit (profile `test` too) for them and to read the emails sent in development, on http://127.0.0.1:8025. The app takes `MUSEFLOW_JWT_SIGNING_KEY` and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` from `.env` (`openssl rand -hex 32` each, see `.env.example`), with no default: without them it refuses to start |
+| `make test-integration` | Integration tests (real PostgreSQL, RabbitMQ, Redis, WireMock, Mailpit) |
+| `make up`, `make up-db`, `make up-broker`, `make up-redis`, `make up-wiremock`, `make up-mailpit`, `make down` | Docker Compose services: `make up` starts the app behind its nginx proxy (8000, the only port open to the network: the others listen on the loopback, for the host's tools and tests), two Celery workers (one per task queue), the database, RabbitMQ and Redis; WireMock (profile `test`) starts only for the integration tests, and Mailpit (profile `test` too) for them and to read the emails sent in development, on http://127.0.0.1:8025. The app takes `MUSEFLOW_JWT_SIGNING_KEY` and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` from `.env` (`openssl rand -hex 32` each, see `.env.example`), with no default: without them it refuses to start |
 | `make db-revision` | Create an Alembic migration |
 | `make db-upgrade` / `make db-downgrade` | Apply or roll back migrations |
-| `make docs-serve` | Serve this documentation locally with live reload |
+| `make docs-serve` | Serve this documentation locally with live reload, on port 8000: while the stack runs, `uv run zensical serve -a 127.0.0.1:8765` |
 | `make docs-build` | Build the documentation in strict mode, as CI does |
 | `make run` | Start the FastAPI dev server |
 | `make run-worker` | Start a Celery worker on the host, consuming both task queues (starts the database and RabbitMQ first) |

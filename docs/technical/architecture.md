@@ -9,13 +9,13 @@ flowchart TB
     subgraph INFRA["infrastructure (implements ports, owns every framework)"]
         direction TB
         EP["entrypoints<br/>cli (Typer) / api (FastAPI) / worker (Celery)"]
-        AD["adapters<br/>providers/spotify<br/>advisors, profilers, enrichers / openrouter<br/>database (models + repositories)"]
+        AD["adapters<br/>providers/spotify<br/>advisors, profilers, enrichers / openrouter<br/>database (models + repositories)<br/>queue, storage, email, rate limiter"]
     end
     subgraph APP["application (orchestration)"]
         direction TB
         UC["use_cases"]
-        ASVC["services: DiscoveryService, LLMUsageService"]
-        PORTS["ports (ABCs)<br/>repositories, providers,<br/>advisors, profilers, enrichers, security"]
+        ASVC["services: DiscoveryService,<br/>LLMUsageService, LLMBudgetService"]
+        PORTS["ports (ABCs)<br/>repositories, providers,<br/>advisors, profilers, enrichers,<br/>security, queue, storage, email"]
         INP["inputs (command schemas)"]
         OUT["outputs (stats, LLM usage, progress events)"]
     end
@@ -54,12 +54,17 @@ Two points are easy to miss:
 | `ProviderOAuthPort` | `SpotifyOAuthAdapter` |
 | `StreamingHistoryPort` (parse an export file) | `SpotifyStreamingHistoryAdapter` |
 | `FileStoragePort` (a user's files between their upload and their processing, keyed per user) | `LocalFileStorage`, a directory per user on a disk or a shared volume |
+| `ArchivePort` (check, then extract, an archive a user gives) | `ZipArchiveAdapter` |
+| `JobPublisherPort` (send a job to its task queue) | `CeleryJobPublisher` |
+| `ProgressPort` (report the steps of a long flow) | `RichProgressAdapter` (CLI), `LogProgressAdapter` (worker) |
+| `RateLimiterPort` | `RedisRateLimiter` |
+| `UserNotifierPort` (the message: a link, a notice), `EmailSenderPort` (its sending) | `EmailUserNotifier`, `SmtpEmailSender` |
 | `AdvisorPort` | `OpenRouterAdvisorAdapter` |
 | `TasteProfilerPort` | `OpenRouterTasteProfileAdapter` |
 | `TrackEnricherPort` | `OpenRouterTrackEnricherAdapter` |
 | `UnitOfWorkPort` (one short transaction per `async with` block, gives access to the repositories) | `SQLUnitOfWork`, a new session per block |
-| `TrackRepository`, `PlaylistRepository`, `TasteProfileRepository`, `BlacklistRepository`, `UserRepository`, OAuth token and state repositories | `*SQLRepository` classes over the block's `AsyncSession`; they never commit, the unit of work does |
-| `PasswordHasherPort`, `StateTokenGeneratorPort`, `AccessTokenManagerPort`, `RefreshTokenManagerPort` | Argon2, a `random.SystemRandom` state-token generator, PyJWT, `secrets` and SHA-256 |
+| One repository per aggregate ([`ports/repositories/`](https://github.com/ychab/museflow/tree/main/museflow/application/ports/repositories)) | `*SQLRepository` classes over the block's `AsyncSession`; they never commit, the unit of work does |
+| `PasswordHasherPort`, `StateTokenGeneratorPort`, `AccessTokenManagerPort`, `RefreshTokenManagerPort`, `EmailTokenManagerPort`, `TokenCipherPort` | Argon2, a `random.SystemRandom` state-token generator, PyJWT, `secrets` and SHA-256, AES-SIV |
 
 Where the vendor is an enum (`MusicProvider`), the entrypoints pick the adapter with a `match` in [`wiring.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/wiring.py), which builds the adapters for all of them. Adding a provider means one new `case` plus the adapter package. The LLM side needs no such switch: OpenRouter is the single adapter, and the vendor choice became a model setting per step ([LLM pipeline](llm-pipeline.md#model-choice-per-step)). The move from direct Gemini calls to the gateway replaced the adapters and the settings; the ports and the use cases did not change, apart from dropping the vendor enums.
 

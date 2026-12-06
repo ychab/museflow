@@ -21,7 +21,7 @@ stored with that user, and the code is accepted only from them.
 
 `museflow provider connect` sends the browser back to a loopback address where nothing listens: the page doesn't load,
 and the user pastes its URL into the terminal. Neither the API nor a local server sees the code. Usage:
-[`provider connect`](../user-guide/commands/provider.md#provider-connect).
+[`provider connect`](../user-guide/cli/commands/provider.md#provider-connect).
 
 <div class="seq">
 <script type="application/json">
