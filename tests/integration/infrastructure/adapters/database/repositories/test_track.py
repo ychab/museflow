@@ -783,19 +783,19 @@ class TestTrackSQLRepository:
         track_db = (await async_session_db.execute(stmt)).scalar_one()
         assert track_db.score_skipped is True
 
-    async def test__rate__updates_score(
+    async def test__rate__updates_score_and_clears_skip(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=True)
 
         await track_repository.rate(user_id=user.id, track_id=track_db.id, score=7)
 
         stmt = select(TrackModel).where(TrackModel.id == track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert updated.score == 7
+        assert (updated.score, updated.score_skipped) == (7, False)
 
     async def test__rate__raises_when_track_not_found(
         self,

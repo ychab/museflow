@@ -161,7 +161,7 @@ class TrackRepository(ABC):
 
     @abstractmethod
     async def rate(self, user_id: uuid.UUID, track_id: uuid.UUID, score: int) -> None:
-        """Saves the user's rating of the track.
+        """Saves the user's rating of the track, which is then no longer skipped.
 
         Raises:
             TrackNotFoundError: If the track is not found for this user.
