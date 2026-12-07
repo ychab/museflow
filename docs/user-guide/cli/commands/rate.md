@@ -15,7 +15,7 @@ Both interactive commands (`history` and `playlist`) behave the same way. For ea
 | --- | --- |
 | `0` to `10` | Saves the score. |
 | `s` (default, or Enter) | Skips the track for now; it will be proposed again later. |
-| `u` (`rate history` only) | Permanently skips the track: it will not be proposed again. |
+| `u` (`rate history` only) | Permanently skips the track: it will not be proposed again, until a `--reset`. |
 
 When the score is at or below the blacklist threshold (setting `DISCOVERY_BLACKLIST_SCORE_THRESHOLD`, default
 `3`), two follow-up questions offer to blacklist the track and its artist (see
@@ -34,7 +34,7 @@ museflow rate history [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--limit` | `10` | Maximum number of tracks to rate. |
-| `--reset` | off | Clear all existing history track scores before rating. |
+| `--reset` | off | Clear all existing history track scores and skips before rating. |
 | `--play` | off | Play each track before rating. |
 | `--play-provider` | `spotify` | Provider to use for playback. Requires `--play` (an error otherwise). |
 | `--artist` | none | Filter by primary artist (case-insensitive). |
@@ -52,7 +52,7 @@ museflow rate history --play --limit 25
 
 **Output.** The prompts above, then `Saved N rating(s). X track(s) and Y artist(s) blacklisted. Z track(s)
 permanently skipped.`, or `No unrated history tracks.`. With `--reset`, a confirmation is asked first and the
-number of cleared scores is printed.
+number of tracks cleared is printed.
 
 ## `rate playlist`
 
@@ -67,7 +67,7 @@ museflow rate playlist [playlist_id] [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `playlist_id` | none | Playlist UUID to rate. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--reset` | off | Clear all existing discovery track scores before rating. Without a playlist only (an error otherwise). |
+| `--reset` | off | Clear all existing discovery track scores and skips before rating. Without a playlist only (an error otherwise). |
 | `--limit` | `20` | Max unrated tracks to show (queue mode only). |
 | `--play` | off | Play each track before rating. |
 | `--play-provider` | `spotify` | Provider to use for playback. Requires `--play` (an error otherwise). |
@@ -80,7 +80,7 @@ museflow rate playlist 3f2b8c1e-0000-4000-8000-000000000000
 ```
 
 **Output.** Same prompts and summary as `rate history`, or `No unrated discovery tracks.`. With `--reset`, a
-confirmation is asked first and the number of cleared scores is printed.
+confirmation is asked first and the number of tracks cleared is printed.
 
 ## `rate export`
 

@@ -179,7 +179,7 @@ class TrackRepository(ABC):
 
     @abstractmethod
     async def reset_score(self, user_id: uuid.UUID, source: TrackSource) -> int:
-        """Clears the rating of the user's tracks of the source, and returns how many."""
+        """Clears the rating and the skip of the user's tracks of the source, and returns how many had one."""
         ...
 
     @abstractmethod

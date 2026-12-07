@@ -620,7 +620,7 @@ DELETE /tracks/ratings?source=history                            clear the ratin
   and can be narrowed to one `artist`; the discovery ones the newest first. Each track carries its provider links,
   so that the client opens it there: playback on a device stays CLI-only.
 - **Rating and skipping are idempotent** (`204`); another user's track is a `404`. Clearing the ratings of a source,
-  as the CLI `--reset`, makes its tracks unrated again.
+  as the CLI `--reset`, makes its tracks unrated and no longer skipped.
 - **A playlist** is rated from `GET /playlists/{playlist_id}`, whose tracks carry their score: no list repeats it.
   The blacklist after a low score goes through the blacklist routes below: the client already holds the track's
   name and primary artist.

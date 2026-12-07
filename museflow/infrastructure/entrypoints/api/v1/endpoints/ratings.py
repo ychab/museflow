@@ -81,9 +81,7 @@ async def reset_ratings(
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
 ) -> TrackRatingsResetResponse:
-    """Clears the ratings of every track of a source: they are unrated again. The tracks whose rating was skipped for
-    good stay skipped.
-    """
+    """Clears the ratings and the skips of every track of a source: they are offered for rating again."""
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
     reset_count = await use_case.reset_scores(source=TrackSource[source.name])
     return TrackRatingsResetResponse(reset_count=reset_count)

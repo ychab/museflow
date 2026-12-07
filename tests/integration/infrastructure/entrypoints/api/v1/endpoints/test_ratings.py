@@ -137,6 +137,9 @@ class TestTrackRatingsReset:
         skipped_db = await TrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=True
         )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=False
+        )
         discovery_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
         other_user_db = await UserModelFactory.create_async()
         other_db = await TrackModelFactory.create_async(user_id=other_user_db.id, source=TrackSource.HISTORY, score=6)
@@ -148,7 +151,7 @@ class TestTrackRatingsReset:
         for track_db in (history_db, skipped_db, discovery_db, other_db):
             await async_session_db.refresh(track_db)
         assert history_db.score is None
-        assert skipped_db.score_skipped is True
+        assert skipped_db.score_skipped is False
         assert (discovery_db.score, other_db.score) == (4, 6)
 
     async def test__source__missing(self, url: str, access_token: str, async_client: AsyncClient) -> None:

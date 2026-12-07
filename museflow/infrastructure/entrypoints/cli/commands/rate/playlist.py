@@ -42,7 +42,9 @@ def rate_playlist_command(
     playlist_id: Annotated[uuid.UUID | None, typer.Argument(help="Playlist UUID to rate")] = None,
     reset: Annotated[
         bool,
-        typer.Option("--reset", help="Clear all existing discovery track scores before rating (without a playlist)"),
+        typer.Option(
+            "--reset", help="Clear all existing discovery track scores and skips before rating (without a playlist)"
+        ),
     ] = False,
     limit: Annotated[int, typer.Option(help="Max unrated tracks to show (queue mode only)", min=1)] = 20,
     play: Annotated[bool, typer.Option("--play", help="Play each track before rating")] = False,
@@ -58,14 +60,14 @@ def rate_playlist_command(
         raise typer.BadParameter("--reset clears every discovery track score: it takes no playlist")
 
     if reset:
-        typer.confirm("This will clear all discovery track scores. Continue?", abort=True)
+        typer.confirm("This will clear all discovery track scores and skips. Continue?", abort=True)
 
     try:
         # One runner for both steps: the reset count prints before the rating loop starts.
         with init_logic_runner() as runner:
             if reset:
                 count = runner.run(rate_playlist_reset_logic(email=email))
-                typer.secho(f"Reset {count} score(s).", fg=typer.colors.YELLOW)
+                typer.secho(f"Reset {count} track(s).", fg=typer.colors.YELLOW)
 
             result = runner.run(
                 rate_playlist_logic(

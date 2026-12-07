@@ -836,23 +836,33 @@ class TestTrackSQLRepository:
         await async_session_db.refresh(other_db)
         assert (other_db.genres, other_db.moods, other_db.locales) == ([GenreTag.JAZZ], [MoodTag.CHILL], ["fr"])
 
-    async def test__reset_score__resets_matching_source(
+    async def test__reset_score__clears_rated_and_skipped_of_the_source(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
         history_db = await TrackModelFactory.create_async(user_id=user.id, source=int(TrackSource.HISTORY), score=8)
+        skipped_db = await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=True
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False
+        )
         discovery_db = await TrackModelFactory.create_async(
             user_id=user.id, source=int(TrackSource.DISCOVERY), score=6
         )
 
         count = await track_repository.reset_score(user_id=user.id, source=TrackSource.HISTORY)
-        assert count == 1
+        assert count == 2
 
         stmt = select(TrackModel).where(TrackModel.id == history_db.id)
         history_updated = (await async_session_db.execute(stmt)).scalar_one()
         assert history_updated.score is None
+
+        stmt = select(TrackModel).where(TrackModel.id == skipped_db.id)
+        skipped_updated = (await async_session_db.execute(stmt)).scalar_one()
+        assert skipped_updated.score_skipped is False
 
         stmt = select(TrackModel).where(TrackModel.id == discovery_db.id)
         discovery_updated = (await async_session_db.execute(stmt)).scalar_one()
