@@ -27,7 +27,7 @@ async def publish_jobs(limit: int, uow: UnitOfWorkPort, job_publisher: JobPublis
             await job_publisher.publish(job)
         except JobPublishError as e:
             # The broker down is an outage the message explains: one line per try, no traceback
-            logger.warning(f"Job {job.id} not published, retried next time: {e}")
+            logger.warning(f"{e}, retried next time", extra={"job_id": str(job.id)})
             break
         published_ids.append(job.id)
 

@@ -151,7 +151,7 @@ flowchart TB
 ### Delivery and retries
 
 - **At least once.** A message is acknowledged once its task is over (`acks_late`): a worker that dies leaves it to
-  another. A task may then run twice, so **every task is idempotent**: it starts its job by a compare-and-set, and the
+  another, and a task whose broker connection drops is cancelled, as its message comes back to another worker. A task may then run twice, so **every task is idempotent**: it starts its job by a compare-and-set, and the
   use cases resume from their checkpoints.
 - **Transient errors only are retried** (database or network unreachable), 5 times with backoff. A domain error would
   fail the same way again.
