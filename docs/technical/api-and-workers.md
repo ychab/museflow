@@ -74,7 +74,7 @@ A long flow can't run inside an HTTP request: the API records the job, answers a
 - **Typed per kind**: `GET /jobs/{id}` documents the input and the result of each kind of job (#265).
 - **A failed job carries a stable code**, mapped from the error by the worker, with `retry_at` when waiting fixes it
   (the LLM budget). The API adds the message for the code when it answers, so a message fixed later holds for the
-  jobs failed before; an unexpected error gives a generic code, never its internals.
+  jobs failed before. An unexpected error gives a generic code, never its internals.
 
 ```mermaid
 stateDiagram-v2

@@ -7,6 +7,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MusicProvider
+from museflow.domain.exceptions import ArchiveEmptyError
 from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
@@ -60,6 +61,28 @@ class TestQueueHistoryImport:
             await queue_history_import(
                 user=user,
                 archive=zip_archive,
+                provider=MusicProvider.SPOTIFY,
+                min_ms_played=30_000,
+                purge=False,
+                uow=uow,
+                file_storage=file_storage,
+                archive_reader=archive_reader,
+            )
+
+        assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
+
+    async def test__archive__empty__nothing_stored(
+        self,
+        user: User,
+        uow: UnitOfWorkPort,
+        file_storage: LocalFileStorage,
+        archive_reader: ArchivePort,
+    ) -> None:
+        # What `zipfile` writes for an archive with no entry: its end-of-central-directory record alone
+        with pytest.raises(ArchiveEmptyError, match="The zip archive holds no entry"):
+            await queue_history_import(
+                user=user,
+                archive=b"PK\x05\x06" + bytes(18),
                 provider=MusicProvider.SPOTIFY,
                 min_ms_played=30_000,
                 purge=False,

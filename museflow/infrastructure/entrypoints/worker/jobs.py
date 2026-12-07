@@ -72,7 +72,10 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
             await use_case.fail(job_error)
             # Not raised again: the task ends normally, acknowledged, so Celery logs no traceback and dead-letters
             # nothing
-            logger.warning(f"Job {job_id} failed: {job_error.code}: {e}", extra={"job_id": str(job_id)})
+            logger.warning(
+                f"Job {job_id} failed: {job_error.code}: {e}",
+                extra={"job_id": str(job_id), "error_code": job_error.code},
+            )
             return
 
         transient = isinstance(e, TRANSIENT_ERRORS)
@@ -82,9 +85,12 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         # A code only: the client may show it, never the message of an unexpected error, which may hold internals. If
         # this write fails too (the database unreachable), or the process dies on every try, its heartbeat stops: the
         # sweeper fails it.
-        await use_case.fail(JobError(code=JobErrorCode.UNAVAILABLE if transient else JobErrorCode.UNEXPECTED))
+        error_code = JobErrorCode.UNAVAILABLE if transient else JobErrorCode.UNEXPECTED
+        await use_case.fail(JobError(code=error_code))
         # Celery logs the traceback of the error raised again
-        logger.warning(f"Job {job_id} failed: {type(e).__name__}", extra={"job_id": str(job_id)})
+        logger.warning(
+            f"Job {job_id} failed: {type(e).__name__}", extra={"job_id": str(job_id), "error_code": error_code}
+        )
         raise
 
     # In JSON mode: a report may hold an ID, which JSON has no type for
