@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import anyio
 
+from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobStatus
 
 from tests.integration.factories.models.job import JobModelFactory
@@ -41,7 +42,7 @@ class TestRunJob:
         job_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.FAILED)
-        assert job_db.error == "ValueError"
+        assert job_db.error_code == JobErrorCode.UNEXPECTED
 
     async def test__expected_error__failed__task_succeeded(
         self,
@@ -54,12 +55,12 @@ class TestRunJob:
         job_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
 
         job_db = await wait_for_job(job_db.id, JobStatus.FAILED)
-        assert job_db.error == "PlaylistNoTracksError"
+        assert job_db.error_code == JobErrorCode.PLAYLIST_NO_TRACKS
         # Acknowledged as a success, so never dead-lettered
         with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
             while f"Task tests.job[{job_db.id}] succeeded" not in worker.logs:
                 await anyio.sleep(0.2)
-        assert f"Job {job_db.id} failed: PlaylistNoTracksError: No track to add" in worker.logs
+        assert f"Job {job_db.id} failed: playlist_no_tracks: No track to add" in worker.logs
         assert "Traceback" not in worker.logs
 
     async def test__running__duplicate__dropped(self, worker: CeleryWorker, async_session_trans: AsyncSession) -> None:

@@ -4,6 +4,7 @@ from typing import Any
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.job import Job
+from museflow.domain.value_objects.job import JobError
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ class RunJobUseCase:
 
         logger.info(f"Job {self._job_id} done", extra={"job_id": str(self._job_id)})
 
-    async def fail(self, error: str) -> None:
+    async def fail(self, error: JobError) -> None:
         async with self._uow as uow:
             failed = await uow.jobs.fail(self._user_id, self._job_id, error)
 

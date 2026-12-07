@@ -7,6 +7,7 @@ from typing import Any
 
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.value_objects.job import JobError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -21,8 +22,7 @@ class Job:
     # JSON objects: what the job runs on (its options), then what it returns (its report)
     input: dict[str, Any] = field(default_factory=dict)
     result: dict[str, Any] | None = None
-    # Why it failed, fit for the user: never a traceback
-    error: str | None = None
+    error: JobError | None = None
 
     # The trace of the request that queued it, carried to its task across the outbox: opaque to the application
     trace_context: str | None = None

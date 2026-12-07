@@ -5,6 +5,8 @@ from unittest import mock
 import pytest
 
 from museflow.application.use_cases.job_run import RunJobUseCase
+from museflow.domain.enums import JobErrorCode
+from museflow.domain.value_objects.job import JobError
 
 
 class TestRunJobUseCase:
@@ -51,6 +53,6 @@ class TestRunJobUseCase:
         use_case = RunJobUseCase(user_id=uuid.uuid4(), job_id=job_id, uow=mock_uow)
 
         with caplog.at_level(logging.WARNING):
-            await use_case.fail("ValueError")
+            await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
 
         assert f"Job {job_id} not failed: no longer running" in caplog.text

@@ -9,6 +9,8 @@ from unittest import mock
 import pytest
 from celery import Task
 
+from museflow.domain.enums import JobErrorCode
+from museflow.domain.value_objects.job import JobError
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
 
@@ -91,7 +93,7 @@ class TestRunJob:
             run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), mock.AsyncMock(side_effect=ConnectionError))
             await mock_run_task.call_args.args[0]
 
-        mock_use_case.fail.assert_awaited_once_with("ConnectionError")
+        mock_use_case.fail.assert_awaited_once_with(JobError(code=JobErrorCode.UNAVAILABLE))
 
     async def test__heartbeat__job_lost__work_cancelled(
         self,
@@ -161,4 +163,4 @@ class TestRunJob:
             run_job(task, str(uuid.uuid4()), str(uuid.uuid4()), work)
             await mock_run_task.call_args.args[0]
 
-        mock_use_case.fail.assert_awaited_once_with("ValueError")
+        mock_use_case.fail.assert_awaited_once_with(JobError(code=JobErrorCode.UNEXPECTED))

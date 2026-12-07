@@ -13,11 +13,13 @@ from celery import Task
 
 from museflow.application.use_cases.job_run import RunJobUseCase
 from museflow.domain.entities.job import Job
+from museflow.domain.enums import JobErrorCode
+from museflow.domain.value_objects.job import JobError
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
-from museflow.infrastructure.entrypoints.worker.errors import EXPECTED_JOB_ERRORS
+from museflow.infrastructure.entrypoints.worker.errors import to_job_error
 
 logger = logging.getLogger(__name__)
 
@@ -65,19 +67,22 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
             f"Job {job_id} stopped: no longer running, failed by the sweeper", extra={"job_id": str(job_id)}
         )
         return
-    except EXPECTED_JOB_ERRORS as e:
-        await use_case.fail(type(e).__name__)
-        # Not raised again: the task ends normally, acknowledged, so Celery logs no traceback and dead-letters nothing
-        logger.warning(f"Job {job_id} failed: {type(e).__name__}: {e}", extra={"job_id": str(job_id)})
-        return
     except Exception as e:
-        if isinstance(e, TRANSIENT_ERRORS) and not last_try:
+        if job_error := to_job_error(e):
+            await use_case.fail(job_error)
+            # Not raised again: the task ends normally, acknowledged, so Celery logs no traceback and dead-letters
+            # nothing
+            logger.warning(f"Job {job_id} failed: {job_error.code}: {e}", extra={"job_id": str(job_id)})
+            return
+
+        transient = isinstance(e, TRANSIENT_ERRORS)
+        if transient and not last_try:
             raise
 
-        # The name of the error only: the client may show it, never its message, which may hold internals. If this
-        # write fails too (the database unreachable), or the process dies on every try, its heartbeat stops: the
+        # A code only: the client may show it, never the message of an unexpected error, which may hold internals. If
+        # this write fails too (the database unreachable), or the process dies on every try, its heartbeat stops: the
         # sweeper fails it.
-        await use_case.fail(type(e).__name__)
+        await use_case.fail(JobError(code=JobErrorCode.UNAVAILABLE if transient else JobErrorCode.UNEXPECTED))
         # Celery logs the traceback of the error raised again
         logger.warning(f"Job {job_id} failed: {type(e).__name__}", extra={"job_id": str(job_id)})
         raise

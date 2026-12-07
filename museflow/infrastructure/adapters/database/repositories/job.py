@@ -14,6 +14,7 @@ from museflow.application.ports.repositories.job import JobRepository
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobStatus
 from museflow.domain.exceptions import JobAlreadyActiveError
+from museflow.domain.value_objects.job import JobError
 from museflow.infrastructure.adapters.database.models import JOB_CHANNEL
 from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.utils.tracing import get_trace_context
@@ -102,7 +103,7 @@ class JobSQLRepository(JobRepository):
     async def finish(self, user_id: uuid.UUID, job_id: uuid.UUID, result: dict[str, Any] | None) -> bool:
         return await self._mark_ended(user_id, job_id, status=JobStatus.DONE, result=result)
 
-    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: str) -> bool:
+    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: JobError) -> bool:
         return await self._mark_ended(user_id, job_id, status=JobStatus.FAILED, error=error)
 
     async def heartbeat(self, user_id: uuid.UUID, job_id: uuid.UUID) -> bool:
@@ -115,13 +116,18 @@ class JobSQLRepository(JobRepository):
 
         return (await self.session.execute(stmt)).scalar_one_or_none() is not None
 
-    async def fail_stalled(self, stalled_after: timedelta, error: str) -> list[Job]:
+    async def fail_stalled(self, stalled_after: timedelta, error: JobError) -> list[Job]:
         # In one statement against the database's clock, the one the heartbeats are written with: an attempt sending
         # one at the same time waits on the row lock, then finds the job failed
         stmt = (
             update(JobModel)
             .where(JobModel.status == JobStatus.RUNNING, JobModel.heartbeat_at < func.now() - stalled_after)
-            .values(status=JobStatus.FAILED, error=error, finished_at=func.now())
+            .values(
+                status=JobStatus.FAILED,
+                error_code=error.code,
+                error_retry_at=error.retry_at,
+                finished_at=func.now(),
+            )
             .returning(JobModel)
         )
 
@@ -153,12 +159,18 @@ class JobSQLRepository(JobRepository):
         job_id: uuid.UUID,
         status: JobStatus,
         result: dict[str, Any] | None = None,
-        error: str | None = None,
+        error: JobError | None = None,
     ) -> bool:
         stmt = (
             update(JobModel)
             .where(JobModel.user_id == user_id, JobModel.id == job_id, JobModel.status == JobStatus.RUNNING)
-            .values(status=status, result=result, error=error, finished_at=func.now())
+            .values(
+                status=status,
+                result=result,
+                error_code=error.code if error else None,
+                error_retry_at=error.retry_at if error else None,
+                finished_at=func.now(),
+            )
             .returning(JobModel.id)
         )
 

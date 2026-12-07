@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: a91ab86892bc
+Revision ID: 7f177be9e8d5
 Revises:
-Create Date: 2026-12-05 09:29:52.172850
+Create Date: 2026-12-07 18:00:25.827061
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = 'a91ab86892bc'
+revision: str = '7f177be9e8d5'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -61,7 +61,8 @@ def upgrade() -> None:
     sa.Column('status', sa.Enum('PENDING', 'RUNNING', 'DONE', 'FAILED', name='jobstatus'), nullable=False),
     sa.Column('input', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('result', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
-    sa.Column('error', sa.Text(), nullable=True),
+    sa.Column('error_code', sa.Enum('USER_NOT_FOUND', 'LLM_BUDGET_EXCEEDED', 'RATE_LIMITED', 'PROVIDER_NOT_CONNECTED', 'ARCHIVE_INVALID', 'HISTORY_FILES_NOT_FOUND', 'HISTORY_INVALID_FORMAT', 'ENRICHMENT_ABORTED', 'TASTE_BUILD_PAUSED', 'TASTE_BUILD_FAILED', 'TASTE_BUILD_IN_PROGRESS', 'TASTE_PROFILE_NOT_FOUND', 'TASTE_PROFILE_NOT_READY', 'TASTE_PROFILE_RATED_ONLY_MISMATCH', 'TASTE_NO_SEED', 'DISCOVERY_NO_NEW_TRACKS', 'DISCOVERY_STRATEGY_FAILED', 'PLAYLIST_NO_TRACKS', 'STALLED', 'UNAVAILABLE', 'UNEXPECTED', name='joberrorcode'), nullable=True),
+    sa.Column('error_retry_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('trace_context', sa.String(length=55), nullable=True),
     sa.Column('published_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('started_at', sa.DateTime(timezone=True), nullable=True),

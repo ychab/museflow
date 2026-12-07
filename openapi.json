@@ -1421,11 +1421,11 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "The request is invalid, or the archive holds no file",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -3935,6 +3935,67 @@
         ],
         "title": "HealthCheckResponse"
       },
+      "JobErrorCode": {
+        "type": "string",
+        "enum": [
+          "user_not_found",
+          "llm_budget_exceeded",
+          "rate_limited",
+          "provider_not_connected",
+          "archive_invalid",
+          "history_files_not_found",
+          "history_invalid_format",
+          "enrichment_aborted",
+          "taste_build_paused",
+          "taste_build_failed",
+          "taste_build_in_progress",
+          "taste_profile_not_found",
+          "taste_profile_not_ready",
+          "taste_profile_rated_only_mismatch",
+          "taste_no_seed",
+          "discovery_no_new_tracks",
+          "discovery_strategy_failed",
+          "playlist_no_tracks",
+          "stalled",
+          "unavailable",
+          "unexpected"
+        ],
+        "title": "JobErrorCode",
+        "description": "Why a job failed, stable for a client to switch on: one per expected error, then the catch-alls."
+      },
+      "JobErrorResponse": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/JobErrorCode"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At",
+            "description": "From when posting the job again may succeed, when known"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "retry_at",
+          "message"
+        ],
+        "title": "JobErrorResponse",
+        "description": "Why the job failed: the code to switch on, what the user can do, and from when posting it again may succeed."
+      },
       "JobStatus": {
         "type": "string",
         "enum": [
@@ -4261,14 +4322,13 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error",
-            "description": "Why the job failed, once failed: the name of the error"
+            "description": "Why the job failed, once failed"
           },
           "created_at": {
             "type": "string",
@@ -4387,14 +4447,13 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error",
-            "description": "Why the job failed, once failed: the name of the error"
+            "description": "Why the job failed, once failed"
           },
           "created_at": {
             "type": "string",
@@ -4627,14 +4686,13 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error",
-            "description": "Why the job failed, once failed: the name of the error"
+            "description": "Why the job failed, once failed"
           },
           "created_at": {
             "type": "string",
@@ -5139,14 +5197,13 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error",
-            "description": "Why the job failed, once failed: the name of the error"
+            "description": "Why the job failed, once failed"
           },
           "created_at": {
             "type": "string",
@@ -5675,14 +5732,13 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error",
-            "description": "Why the job failed, once failed: the name of the error"
+            "description": "Why the job failed, once failed"
           },
           "created_at": {
             "type": "string",
@@ -5803,14 +5859,13 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error",
-            "description": "Why the job failed, once failed: the name of the error"
+            "description": "Why the job failed, once failed"
           },
           "created_at": {
             "type": "string",

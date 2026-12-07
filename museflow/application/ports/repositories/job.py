@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Any
 
 from museflow.domain.entities.job import Job
+from museflow.domain.value_objects.job import JobError
 
 
 class JobRepository(ABC):
@@ -66,7 +67,7 @@ class JobRepository(ABC):
         ...
 
     @abstractmethod
-    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: str) -> bool:
+    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: JobError) -> bool:
         """Moves a running job to failed, with its error.
 
         Returns:
@@ -84,7 +85,7 @@ class JobRepository(ABC):
         ...
 
     @abstractmethod
-    async def fail_stalled(self, stalled_after: timedelta, error: str) -> list[Job]:
+    async def fail_stalled(self, stalled_after: timedelta, error: JobError) -> list[Job]:
         """Fails the running jobs, of every user, whose last heartbeat is older than `stalled_after`.
 
         Returns:

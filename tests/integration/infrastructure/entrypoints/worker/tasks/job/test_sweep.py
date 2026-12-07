@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.domain.entities.user import User
+from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobStatus
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import JobModel
@@ -39,7 +40,7 @@ class TestJobSweepTask:
         job_sweep_task.apply_async()
 
         job_db = await wait_for_job(job_db.id, JobStatus.FAILED)
-        assert job_db.error == "JobStalledError"
+        assert job_db.error_code == JobErrorCode.STALLED
 
 
 @pytest.mark.usefixtures("worker_wiring")

@@ -2,8 +2,9 @@ import logging
 from datetime import timedelta
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.const import JOB_STALLED_ERROR
 from museflow.domain.entities.job import Job
+from museflow.domain.enums import JobErrorCode
+from museflow.domain.value_objects.job import JobError
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ async def fail_stalled_jobs(stalled_after: timedelta, uow: UnitOfWorkPort) -> li
         The jobs failed.
     """
     async with uow:
-        jobs = await uow.jobs.fail_stalled(stalled_after, error=JOB_STALLED_ERROR)
+        jobs = await uow.jobs.fail_stalled(stalled_after, error=JobError(code=JobErrorCode.STALLED))
 
     for job in jobs:
         logger.warning(
