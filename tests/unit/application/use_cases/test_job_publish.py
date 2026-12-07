@@ -24,7 +24,11 @@ class TestPublishJobsUseCase:
     ) -> None:
         jobs = JobFactory.batch(3)
         mock_job_repository.get_unpublished.return_value = jobs
-        mock_job_publisher.publish.side_effect = [None, JobPublishError("Broker down"), None]
+        mock_job_publisher.publish.side_effect = [
+            None,
+            JobPublishError(f"Job {jobs[1].id} not published: Broker down"),
+            None,
+        ]
 
         with caplog.at_level(logging.WARNING):
             published = await publish_jobs(10, uow=mock_uow, job_publisher=mock_job_publisher)
@@ -33,7 +37,7 @@ class TestPublishJobsUseCase:
         assert published == 1
         assert mock_job_publisher.publish.await_count == 2
         mock_job_repository.mark_published.assert_awaited_once_with([jobs[0].id])
-        assert f"Job {jobs[1].id} not published, retried next time: Broker down" in caplog.text
+        assert f"Job {jobs[1].id} not published: Broker down, retried next time" in caplog.text
         assert caplog.records[-1].exc_info is None
 
     async def test__none(
