@@ -9,6 +9,7 @@ from typing import Final
 
 from museflow.application.outputs.archive import ArchiveFile
 from museflow.application.ports.archive import ArchivePort
+from museflow.domain.exceptions import ArchiveEmptyError
 from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
 
@@ -28,6 +29,8 @@ class ZipArchiveAdapter(ArchivePort):
 
     # The first bytes of any zip archive: what the file is, whatever its name claims
     _SIGNATURE: Final[bytes] = b"PK\x03\x04"
+    # The whole start of a zip archive with no entry: its end-of-central-directory record comes first
+    _EMPTY_SIGNATURE: Final[bytes] = b"PK\x05\x06"
     # The start of each record of the central directory, one per entry: counted before the archive is opened, which
     # reads them all, so that millions of empty entries can't hold the process
     _CENTRAL_DIRECTORY_SIGNATURE: Final[bytes] = b"PK\x01\x02"
@@ -57,6 +60,8 @@ class ZipArchiveAdapter(ArchivePort):
                 yield ArchiveFile(rank=rank, name=name, content=file_content)
 
     def _check(self, content: bytes) -> None:
+        if content.startswith(self._EMPTY_SIGNATURE):
+            raise ArchiveEmptyError("The zip archive holds no entry")
         if not content.startswith(self._SIGNATURE):
             raise ArchiveInvalidError("Not a zip archive")
 

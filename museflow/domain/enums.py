@@ -88,6 +88,32 @@ class JobStatus(StrEnum):
     FAILED = "failed"  # stopped for good, with its error
 
 
+class JobErrorCode(StrEnum):
+    """Why a job failed, stable for a client to switch on: one per expected error, then the catch-alls."""
+
+    USER_NOT_FOUND = "user_not_found"  # the user was deleted while the job waited
+    LLM_BUDGET_EXCEEDED = "llm_budget_exceeded"  # the LLM budget of a period is spent, until `retry_at`
+    RATE_LIMITED = "rate_limited"  # a provider or LLM rate limit refused a call, past its retries
+    PROVIDER_NOT_CONNECTED = "provider_not_connected"  # the user has no token for the provider
+    ARCHIVE_INVALID = "archive_invalid"  # the uploaded zip can't be read, or decompresses beyond the caps
+    HISTORY_FILES_NOT_FOUND = "history_files_not_found"  # the zip holds no streaming history file
+    HISTORY_INVALID_FORMAT = "history_invalid_format"  # a history file is not in Spotify's format
+    ENRICHMENT_ABORTED = "enrichment_aborted"  # the enricher failed: the batches done are kept
+    TASTE_BUILD_PAUSED = "taste_build_paused"  # the profiler failed: the periods done are kept
+    TASTE_BUILD_FAILED = "taste_build_failed"  # the profiler answered nothing usable
+    TASTE_BUILD_IN_PROGRESS = "taste_build_in_progress"  # another build of the profile runs
+    TASTE_PROFILE_NOT_FOUND = "taste_profile_not_found"  # the profile named was deleted
+    TASTE_PROFILE_NOT_READY = "taste_profile_not_ready"  # the profile named is not built yet
+    TASTE_PROFILE_RATED_ONLY_MISMATCH = "taste_profile_rated_only_mismatch"  # resumed with the other track scope
+    TASTE_NO_SEED = "taste_no_seed"  # no track to build the profile from
+    DISCOVERY_NO_NEW_TRACKS = "discovery_no_new_tracks"  # every track found is already known
+    DISCOVERY_STRATEGY_FAILED = "discovery_strategy_failed"  # the advisor gave no usable search strategy
+    PLAYLIST_NO_TRACKS = "playlist_no_tracks"  # no track matched the playlist's filters
+    STALLED = "stalled"  # its attempts stopped their heartbeat: failed by the sweeper
+    UNAVAILABLE = "unavailable"  # the database or the network stayed unreachable past the retries
+    UNEXPECTED = "unexpected"  # a bug: the logs hold the traceback
+
+
 class LLMOperation(StrEnum):
     TASTE_BUILD = "taste_build"  # `taste build`: segment, merge and reflect steps
     DISCOVER = "discover"  # `playlist discover`: advisor calls

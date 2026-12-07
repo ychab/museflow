@@ -71,8 +71,10 @@ A long flow can't run inside an HTTP request: the API records the job, answers a
   token.
 - **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
   short enough to poll. A stream to a web client waits for one (#401).
-- **Typed per kind**: `GET /jobs/{id}` documents the input and the result of each kind of job, the error as the name
-  of its exception (#265).
+- **Typed per kind**: `GET /jobs/{id}` documents the input and the result of each kind of job (#265).
+- **A failed job carries a stable code**, mapped from the error by the worker, with `retry_at` when waiting fixes it
+  (the LLM budget). The API adds the message for the code when it answers, so a message fixed later holds for the
+  jobs failed before; an unexpected error gives a generic code, never its internals.
 
 ```mermaid
 stateDiagram-v2
@@ -136,7 +138,7 @@ flowchart TB
         {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time, stores each"},
         {"note": "worker", "text": "The import use case, on the files extracted, as on the CLI", "detail": "A block per chunk of tracks; a play already saved is skipped, so a second run creates none"},
         {"from": "worker", "to": "db", "text": "Block: <code>done</code>, the report as the result"},
-        {"from": "worker", "to": "db", "text": "Or, after the retries: <code>failed</code>, with the name of the error", "style": "fail", "detail": "Transient errors only are retried, with backoff; an unexpected error then goes to the dead-letter queue"},
+        {"from": "worker", "to": "db", "text": "Or, after the retries: <code>failed</code>, with its error code", "style": "fail", "detail": "Transient errors only are retried, with backoff; an unexpected error then goes to the dead-letter queue"},
         {"from": "worker", "to": "fs", "text": "Deletes the archive and the files extracted", "detail": "Kept after a transient error, for the next try"},
         {"from": "worker", "to": "mq", "text": "Acknowledges the message"},
         {"phase": "Poll"},

@@ -4,8 +4,6 @@ from museflow.domain.enums import GenreTag
 
 OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 
-# The error the sweeper gives a job whose attempts stopped their heartbeat: no exception or code is left to carry it
-JOB_STALLED_ERROR: Final[str] = "JobStalledError"
 # Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
 HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 

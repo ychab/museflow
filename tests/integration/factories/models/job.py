@@ -26,7 +26,8 @@ class JobModelFactory(BaseModelFactory[JobModel]):
         ).model_dump(mode="json")
     )
     result = None
-    error = None
+    error_code = None
+    error_retry_at = None
     published_at = None
     started_at = None
     finished_at = None

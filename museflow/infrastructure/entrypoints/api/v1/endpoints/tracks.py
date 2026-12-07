@@ -132,6 +132,10 @@ async def batch_delete_tracks(
         status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "A history import is already running"},
         status.HTTP_413_CONTENT_TOO_LARGE: {"model": ProblemDetails, "description": "The archive is too large"},
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"model": ProblemDetails, "description": "Not a zip archive"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the archive holds no file",
+        },
     },
 )
 async def import_streaming_history(

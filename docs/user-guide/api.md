@@ -62,7 +62,8 @@ user's budget is spent, `Retry-After` telling when it resets:
 ## Follow a job
 
 `GET /api/v1/jobs/{job_id}` gives its status, `pending` then `running`, and in the end `done` with its result or
-`failed` with its error; `GET /api/v1/jobs` lists them. A failed paid job resumes from what it saved when queued again:
+`failed` with its error: a `code` to switch on (OpenAPI lists them), a `message` saying what to do, and `retry_at` when
+waiting fixes it. `GET /api/v1/jobs` lists them. A failed paid job resumes from what it saved when queued again:
 [A paid job resumes from its data](../technical/api-and-workers.md#a-paid-job-resumes-from-its-data).
 
 The reads (tracks, ratings, stats, the blacklist, the playlists, the taste profiles) answer at once: Swagger lists them.

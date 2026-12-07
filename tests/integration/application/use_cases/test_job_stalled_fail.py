@@ -9,6 +9,7 @@ import pytest
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.job_stalled_fail import fail_stalled_jobs
+from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobStatus
 
 from tests.integration.factories.models.job import JobModelFactory
@@ -30,5 +31,5 @@ class TestFailStalledJobs:
 
         assert [job.id for job in jobs] == [job_db.id]
         await async_session_db.refresh(job_db)
-        assert (job_db.status, job_db.error) == (JobStatus.FAILED, "JobStalledError")
+        assert (job_db.status, job_db.error_code) == (JobStatus.FAILED, JobErrorCode.STALLED)
         assert f"Job {job_db.id} failed: no heartbeat for 1:00:00" in caplog.text

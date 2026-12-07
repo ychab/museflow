@@ -17,9 +17,11 @@ from opentelemetry.sdk.trace import TracerProvider
 from museflow.application.ports.repositories.job import JobRepository
 from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
+from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.exceptions import JobAlreadyActiveError
+from museflow.domain.value_objects.job import JobError
 from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.adapters.database.repositories.job import JobSQLRepository
 
@@ -250,13 +252,16 @@ class TestJobSQLRepository:
         job_db: JobModel,
         job_repository: JobRepository,
     ) -> None:
-        failed = await job_repository.fail(user.id, job_db.id, "StreamingHistoryInvalidFormatError")
+        failed = await job_repository.fail(
+            user.id, job_db.id, JobError(code=JobErrorCode.LLM_BUDGET_EXCEEDED, retry_at=NOW + timedelta(days=1))
+        )
 
         assert failed is True
 
         await async_session_db.refresh(job_db)
         assert job_db.status == JobStatus.FAILED
-        assert job_db.error == "StreamingHistoryInvalidFormatError"
+        assert job_db.error_code == JobErrorCode.LLM_BUDGET_EXCEEDED
+        assert job_db.error_retry_at == NOW + timedelta(days=1)
 
     async def test__finish__pending__unchanged(
         self,
@@ -311,11 +316,11 @@ class TestJobSQLRepository:
         )
         pending_db = await JobModelFactory.create_async(status=JobStatus.PENDING)
 
-        jobs = await job_repository.fail_stalled(timedelta(hours=1), error="JobStalledError")
+        jobs = await job_repository.fail_stalled(timedelta(hours=1), error=JobError(code=JobErrorCode.STALLED))
 
         assert [job.id for job in jobs] == [stalled_db.id]
         assert jobs[0].status == JobStatus.FAILED
-        assert jobs[0].error == "JobStalledError"
+        assert jobs[0].error == JobError(code=JobErrorCode.STALLED)
         assert jobs[0].finished_at is not None
         await async_session_db.refresh(alive_db)
         assert alive_db.status == JobStatus.RUNNING

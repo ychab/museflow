@@ -243,6 +243,10 @@ class ArchiveTooLargeError(ArchiveError):
     """The archive, or what it extracts to, goes beyond a cap."""
 
 
+class ArchiveEmptyError(ArchiveError):
+    """A valid zip archive with no entry."""
+
+
 # --- Streaming history exceptions ---
 
 

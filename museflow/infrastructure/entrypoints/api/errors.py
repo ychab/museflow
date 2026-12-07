@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from museflow.domain.exceptions import ArchiveEmptyError
 from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import BlacklistItemNotFoundError
@@ -228,6 +229,7 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         detail="The file is not a readable zip archive",
     ),
     ArchiveTooLargeError: Problem(status=status.HTTP_413_CONTENT_TOO_LARGE, detail="The archive is too large"),
+    ArchiveEmptyError: Problem(status=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The archive holds no file"),
 }
 
 # The OpenAPI answer of a route that queues a paid job

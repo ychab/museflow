@@ -258,6 +258,23 @@ class TestTrackStreamingHistoryImport:
         assert response.json()["detail"] == "The file is not a readable zip archive"
         assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
 
+    async def test__empty_zip(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        file_storage: LocalFileStorage,
+    ) -> None:
+        # What `zipfile` writes for an archive with no entry: its end-of-central-directory record alone
+        content = b"PK\x05\x06" + bytes(18)
+
+        response = await async_client.post(url, files={"archive": ("export.zip", content, "application/zip")})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["detail"] == "The archive holds no file"
+        assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
+
     @pytest.mark.parametrize("zip_archive", [{"é.json": b"1"}], indirect=True)
     async def test__not_zip__directory_unreadable(
         self,

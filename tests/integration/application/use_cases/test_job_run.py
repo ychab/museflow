@@ -3,7 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.job_run import RunJobUseCase
 from museflow.domain.entities.user import User
+from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobStatus
+from museflow.domain.value_objects.job import JobError
 
 from tests.integration.factories.models.job import JobModelFactory
 
@@ -26,10 +28,10 @@ class TestRunJobUseCase:
         use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow)
 
         await use_case.start(resumed=False)
-        await use_case.fail("ValueError")
+        await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
 
         await async_session_db.refresh(job_db)
-        assert (job_db.status, job_db.error) == (JobStatus.FAILED, "ValueError")
+        assert (job_db.status, job_db.error_code) == (JobStatus.FAILED, JobErrorCode.UNEXPECTED)
 
     async def test__heartbeat__running(self, async_session_db: AsyncSession, uow: UnitOfWorkPort, user: User) -> None:
         job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)

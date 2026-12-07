@@ -9,10 +9,12 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import TypeAdapter
+from pydantic import computed_field
 
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
+from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MoodTag
@@ -113,6 +115,54 @@ class PlaylistCreateJobResultResponse(BaseModel):
     tracks_count: int = Field(description="The tracks of the playlist, fewer than asked when too few were found")
 
 
+# What the user can do about each failure: a client shows it, or its own text for the code
+JOB_ERROR_MESSAGES: Final[dict[JobErrorCode, str]] = {
+    JobErrorCode.USER_NOT_FOUND: "The account was deleted",
+    JobErrorCode.LLM_BUDGET_EXCEEDED: (
+        "The LLM budget of the period is spent: post the job again from retry_at, an enrichment or a taste build "
+        "resumes where it stopped"
+    ),
+    JobErrorCode.RATE_LIMITED: "A service refused too many calls: post the job again in a few minutes",
+    JobErrorCode.PROVIDER_NOT_CONNECTED: "The music provider is not connected: connect it, then post the job again",
+    JobErrorCode.ARCHIVE_INVALID: "The archive can't be read, or is too large: upload another export",
+    JobErrorCode.HISTORY_FILES_NOT_FOUND: (
+        "The archive holds no streaming history file: upload the extended streaming history export"
+    ),
+    JobErrorCode.HISTORY_INVALID_FORMAT: "A streaming history file is not in the provider's format",
+    JobErrorCode.ENRICHMENT_ABORTED: (
+        "The enrichment stopped: post the job again later, it resumes with the tracks left"
+    ),
+    JobErrorCode.TASTE_BUILD_PAUSED: "The build stopped: post the job again later, it resumes where it stopped",
+    JobErrorCode.TASTE_BUILD_FAILED: "The profile could not be built from the answer of the LLM: post the job again",
+    JobErrorCode.TASTE_BUILD_IN_PROGRESS: "Another build of this profile runs: wait for it to end",
+    JobErrorCode.TASTE_PROFILE_NOT_FOUND: "The taste profile was not found: it may have been deleted",
+    JobErrorCode.TASTE_PROFILE_NOT_READY: "The taste profile is not built yet: build it first",
+    JobErrorCode.TASTE_PROFILE_RATED_ONLY_MISMATCH: (
+        "The build under way uses the other track scope: post it again with the same rated-only choice"
+    ),
+    JobErrorCode.TASTE_NO_SEED: "No track to build the profile from: import a streaming history first",
+    JobErrorCode.DISCOVERY_NO_NEW_TRACKS: "Every track found is already known: try another prompt or focus",
+    JobErrorCode.DISCOVERY_STRATEGY_FAILED: "No search could be drawn from the request: try another prompt",
+    JobErrorCode.PLAYLIST_NO_TRACKS: "No track matches the filters: widen them",
+    JobErrorCode.STALLED: "The job stopped answering: post it again",
+    JobErrorCode.UNAVAILABLE: "A service stayed unreachable: post the job again later",
+    JobErrorCode.UNEXPECTED: "An unexpected error occurred",
+}
+
+
+class JobErrorResponse(BaseModel):
+    """Why the job failed: the code to switch on, what the user can do, and from when posting it again may succeed."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: JobErrorCode
+    retry_at: datetime | None = Field(description="From when posting the job again may succeed, when known")
+
+    @computed_field
+    def message(self) -> str:
+        return JOB_ERROR_MESSAGES[self.code]
+
+
 class BaseJobResponse(BaseModel):
     """What every kind of job answers; each kind adds its `kind`, `input` and `result`."""
 
@@ -120,7 +170,7 @@ class BaseJobResponse(BaseModel):
 
     id: uuid.UUID
     status: JobStatus
-    error: str | None = Field(description="Why the job failed, once failed: the name of the error")
+    error: JobErrorResponse | None = Field(description="Why the job failed, once failed")
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
