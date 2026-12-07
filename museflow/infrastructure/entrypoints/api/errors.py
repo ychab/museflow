@@ -31,12 +31,16 @@ from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.exceptions import RetryLaterError
+from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
+from museflow.domain.exceptions import TasteProfileNoSeedError
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfileStatusNotReadyError
 from museflow.domain.exceptions import TooManyAttemptsError
+from museflow.domain.exceptions import TrackEnrichmentNoTrackError
+from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
@@ -223,6 +227,19 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         status=status.HTTP_409_CONFLICT,
         detail="This taste profile was started with another rated_only: send the same to resume it, or delete it",
     ),
+    # The checks of a job before it is queued: it would fail in the worker
+    TasteProfileNoSeedError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        detail="No played track to build from: import a streaming history first, or rate tracks with rated_only",
+    ),
+    TrackEnrichmentNoTrackError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        detail="No track lacks these fields: import tracks, or send reset to enrich them again",
+    ),
+    TrackLibraryEmptyError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        detail="No track yet: import a streaming history first",
+    ),
     # The checks of an upload, before it is stored
     ArchiveInvalidError: Problem(
         status=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
@@ -230,6 +247,10 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ),
     ArchiveTooLargeError: Problem(status=status.HTTP_413_CONTENT_TOO_LARGE, detail="The archive is too large"),
     ArchiveEmptyError: Problem(status=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The archive holds no file"),
+    StreamingHistoryFilesNotFoundError: Problem(
+        status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail="The archive holds no streaming history file",
+    ),
 }
 
 # The OpenAPI answer of a route that queues a paid job

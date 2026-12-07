@@ -37,7 +37,7 @@ TasteProfileNamePath = Annotated[str, Path(pattern=TASTE_PROFILE_NAME_PATTERN, d
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
-            "description": "The profile is already built, was started with another rated_only, or a build is already running",
+            "description": "The profile is already built, was started with another rated_only, has no played track to start from, or a build is already running",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
     },

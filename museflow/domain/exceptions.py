@@ -172,6 +172,10 @@ class TrackEnrichmentAbortedError(Exception):
         )
 
 
+class TrackEnrichmentNoTrackError(Exception):
+    """No track lacks the fields asked: an enrichment would have nothing to do."""
+
+
 # --- Blacklist exceptions ---
 
 
@@ -185,6 +189,10 @@ class TrackNotFoundError(Exception): ...
 
 
 class RateScoreInvalidError(Exception): ...
+
+
+class TrackLibraryEmptyError(Exception):
+    """The user has no track a job reads: it would end with nothing to work from."""
 
 
 # --- Playlist exceptions ---

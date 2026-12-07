@@ -9,8 +9,9 @@ class ArchivePort(ABC):
     """Archives a user gives: untrusted input, checked before it is stored, capped while it is extracted."""
 
     @abstractmethod
-    async def check(self, content: bytes) -> None:
-        """Checks that the content is a readable archive, without extracting anything.
+    async def check(self, content: bytes, pattern: str) -> int:
+        """Checks that the content is a readable archive, without extracting anything, and returns how many of its
+        files `extract` would yield for the pattern.
 
         Raises:
             ArchiveInvalidError: If it is not.

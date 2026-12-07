@@ -1,3 +1,5 @@
+from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
@@ -12,6 +14,8 @@ from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MoodTag
 from museflow.domain.exceptions import JobAlreadyActiveError
+from museflow.domain.exceptions import TrackEnrichmentNoTrackError
+from museflow.infrastructure.adapters.database.models import JobModel
 
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
@@ -19,6 +23,7 @@ from tests.integration.factories.models.track import TrackModelFactory
 
 class TestQueueTrackEnrichment:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort) -> None:
+        await TrackModelFactory.create_async(user_id=user.id)
         job_in = EnrichTracksJobInput(fields=frozenset({EnrichField.MOOD, EnrichField.GENRE}))
 
         job = await queue_track_enrichment(user=user, job_in=job_in, default_budgets={}, uow=uow)
@@ -83,7 +88,18 @@ class TestQueueTrackEnrichment:
     async def test__other_kind_active(self, user: User, uow: UnitOfWorkPort) -> None:
         # One job of each kind at a time: an import running does not hold the enrichment back
         await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
+        await TrackModelFactory.create_async(user_id=user.id)
 
         job = await queue_track_enrichment(user=user, job_in=EnrichTracksJobInput(), default_budgets={}, uow=uow)
 
         assert job.input == {"fields": ["genre", "locale", "mood"], "reset": False}
+
+    async def test__no_track_to_enrich(self, user: User, uow: UnitOfWorkPort, async_session_db: AsyncSession) -> None:
+        await TrackModelFactory.create_async(
+            user_id=user.id, genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL], locales=[]
+        )
+
+        with pytest.raises(TrackEnrichmentNoTrackError):
+            await queue_track_enrichment(user=user, job_in=EnrichTracksJobInput(), default_budgets={}, uow=uow)
+
+        assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0

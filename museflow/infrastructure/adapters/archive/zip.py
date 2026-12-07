@@ -40,17 +40,16 @@ class ZipArchiveAdapter(ArchivePort):
     def __init__(self, limits: ArchiveLimits) -> None:
         self._limits = limits
 
-    async def check(self, content: bytes) -> None:
+    async def check(self, content: bytes, pattern: str) -> int:
         # Off the event loop: listing a large archive would hold every other request
-        await asyncio.to_thread(self._check, content)
+        return await asyncio.to_thread(self._check, content, pattern)
 
     def extract(self, content: bytes, pattern: str) -> Iterator[ArchiveFile]:
         with self._open(content) as archive:
             extracted_size = 0
             for rank, entry in enumerate(archive.infolist()):
-                # The file name alone, whatever the path (`../../`, absolute, Windows separators): no path traversal
-                name = PurePosixPath(entry.filename.replace("\\", "/")).name
-                if entry.is_dir() or not fnmatchcase(name, pattern):
+                name = self._match(entry, pattern)
+                if name is None:
                     continue
 
                 max_size = min(self._limits.max_file_size, self._limits.max_total_size - extracted_size)
@@ -59,14 +58,20 @@ class ZipArchiveAdapter(ArchivePort):
 
                 yield ArchiveFile(rank=rank, name=name, content=file_content)
 
-    def _check(self, content: bytes) -> None:
+    def _check(self, content: bytes, pattern: str) -> int:
         if content.startswith(self._EMPTY_SIGNATURE):
             raise ArchiveEmptyError("The zip archive holds no entry")
         if not content.startswith(self._SIGNATURE):
             raise ArchiveInvalidError("Not a zip archive")
 
-        with self._open(content):
-            pass
+        with self._open(content) as archive:
+            return sum(1 for entry in archive.infolist() if self._match(entry, pattern) is not None)
+
+    @staticmethod
+    def _match(entry: zipfile.ZipInfo, pattern: str) -> str | None:
+        # The file name alone, whatever the path (`../../`, absolute, Windows separators): no path traversal
+        name = PurePosixPath(entry.filename.replace("\\", "/")).name
+        return None if entry.is_dir() or not fnmatchcase(name, pattern) else name
 
     def _open(self, content: bytes) -> zipfile.ZipFile:
         # A signature inside compressed data counts too: an archive may be refused for a few entries short of the cap,

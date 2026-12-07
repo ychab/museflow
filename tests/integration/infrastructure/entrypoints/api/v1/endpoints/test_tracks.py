@@ -258,6 +258,22 @@ class TestTrackStreamingHistoryImport:
         assert response.json()["detail"] == "The file is not a readable zip archive"
         assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
 
+    @pytest.mark.parametrize("zip_archive", [{"Spotify Account Data/Userdata.json": b"{}"}], indirect=True)
+    async def test__no_history_file(
+        self,
+        url: str,
+        zip_archive: bytes,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        file_storage: LocalFileStorage,
+    ) -> None:
+        response = await async_client.post(url, files={"archive": ("export.zip", zip_archive, "application/zip")})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["detail"] == "The archive holds no streaming history file"
+        assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
+
     async def test__empty_zip(
         self,
         url: str,
@@ -334,6 +350,8 @@ class TestTrackEnrich:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__nominal(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
+        await TrackModelFactory.create_async(user_id=user.id)
+
         response = await async_client.post(url, json={"fields": ["mood", "genre", "mood"]})
 
         assert response.status_code == status.HTTP_202_ACCEPTED
@@ -345,7 +363,15 @@ class TestTrackEnrich:
         assert response_data["input"] == {"fields": ["genre", "mood"], "reset": False}
         assert response_data["result"] is None
 
-    async def test__fields__default_all(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+    async def test__fields__default_all(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id)
+
         response = await async_client.post(url, json={})
 
         assert response.status_code == status.HTTP_202_ACCEPTED
@@ -415,3 +441,22 @@ class TestTrackEnrich:
         response = await async_client.post(url, json={})
 
         assert response.status_code == status.HTTP_409_CONFLICT
+
+    async def test__no_track_to_enrich(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id, genres=[GenreTag.JAZZ])
+
+        response = await async_client.post(url, json={"fields": ["genre"]})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert (
+            response.json()["detail"]
+            == "No track lacks these fields: import tracks, or send reset to enrich them again"
+        )
+        response = await async_client.get(app.url_path_for("job_list"))
+        assert response.json()["items"] == []

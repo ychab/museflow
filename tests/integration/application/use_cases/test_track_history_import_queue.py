@@ -10,6 +10,8 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveEmptyError
 from museflow.domain.exceptions import ArchiveInvalidError
 from museflow.domain.exceptions import JobAlreadyActiveError
+from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
+from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 
 from tests.integration.factories.models.job import JobModelFactory
@@ -23,6 +25,7 @@ class TestQueueHistoryImport:
         uow: UnitOfWorkPort,
         file_storage: LocalFileStorage,
         archive_reader: ArchivePort,
+        spotify_streaming_history: SpotifyStreamingHistoryAdapter,
     ) -> None:
         job = await queue_history_import(
             user=user,
@@ -33,6 +36,7 @@ class TestQueueHistoryImport:
             uow=uow,
             file_storage=file_storage,
             archive_reader=archive_reader,
+            streaming_history=spotify_streaming_history,
         )
 
         assert job.kind == JobKind.TRACK_HISTORY_IMPORT
@@ -54,6 +58,7 @@ class TestQueueHistoryImport:
         uow: UnitOfWorkPort,
         file_storage: LocalFileStorage,
         archive_reader: ArchivePort,
+        spotify_streaming_history: SpotifyStreamingHistoryAdapter,
     ) -> None:
         await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
 
@@ -67,6 +72,7 @@ class TestQueueHistoryImport:
                 uow=uow,
                 file_storage=file_storage,
                 archive_reader=archive_reader,
+                streaming_history=spotify_streaming_history,
             )
 
         assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
@@ -77,6 +83,7 @@ class TestQueueHistoryImport:
         uow: UnitOfWorkPort,
         file_storage: LocalFileStorage,
         archive_reader: ArchivePort,
+        spotify_streaming_history: SpotifyStreamingHistoryAdapter,
     ) -> None:
         # What `zipfile` writes for an archive with no entry: its end-of-central-directory record alone
         with pytest.raises(ArchiveEmptyError, match="The zip archive holds no entry"):
@@ -89,6 +96,7 @@ class TestQueueHistoryImport:
                 uow=uow,
                 file_storage=file_storage,
                 archive_reader=archive_reader,
+                streaming_history=spotify_streaming_history,
             )
 
         assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
@@ -99,6 +107,7 @@ class TestQueueHistoryImport:
         uow: UnitOfWorkPort,
         file_storage: LocalFileStorage,
         archive_reader: ArchivePort,
+        spotify_streaming_history: SpotifyStreamingHistoryAdapter,
     ) -> None:
         with pytest.raises(ArchiveInvalidError, match="Not a zip archive"):
             await queue_history_import(
@@ -110,6 +119,32 @@ class TestQueueHistoryImport:
                 uow=uow,
                 file_storage=file_storage,
                 archive_reader=archive_reader,
+                streaming_history=spotify_streaming_history,
+            )
+
+        assert await file_storage.list_keys(user_id=user.id, prefix="history") == []
+
+    @pytest.mark.parametrize("zip_archive", [{"Spotify Account Data/Userdata.json": b"{}"}], indirect=True)
+    async def test__no_history_file__nothing_stored(
+        self,
+        user: User,
+        zip_archive: bytes,
+        uow: UnitOfWorkPort,
+        file_storage: LocalFileStorage,
+        archive_reader: ArchivePort,
+        spotify_streaming_history: SpotifyStreamingHistoryAdapter,
+    ) -> None:
+        with pytest.raises(StreamingHistoryFilesNotFoundError, match="files found in the archive"):
+            await queue_history_import(
+                user=user,
+                archive=zip_archive,
+                provider=MusicProvider.SPOTIFY,
+                min_ms_played=30_000,
+                purge=False,
+                uow=uow,
+                file_storage=file_storage,
+                archive_reader=archive_reader,
+                streaming_history=spotify_streaming_history,
             )
 
         assert await file_storage.list_keys(user_id=user.id, prefix="history") == []

@@ -18,12 +18,14 @@ from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import TasteProfileAlreadyExistsError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
+from museflow.domain.exceptions import TasteProfileNoSeedError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.infrastructure.adapters.database.models import JobModel
 
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 
 
 class TestQueueTasteProfileBuild:
@@ -32,6 +34,8 @@ class TestQueueTasteProfileBuild:
         return BuildTasteProfileJobInput(title="Soirées d'hiver")
 
     async def test__nominal(self, user: User, job_in: BuildTasteProfileJobInput, uow: UnitOfWorkPort) -> None:
+        await TrackModelFactory.create_async(user_id=user.id, played_count=1)
+
         job = await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
         assert job.kind == JobKind.TASTE_BUILD
@@ -46,7 +50,7 @@ class TestQueueTasteProfileBuild:
         job_in: BuildTasteProfileJobInput,
         uow: UnitOfWorkPort,
     ) -> None:
-        # A paused build: its lease released, its profile partial
+        # A paused build: its lease released, its profile partial. No play left: it reads back its checkpoint.
         await TasteProfileModelFactory.create_async(
             user_id=user.id,
             name=job_in.name,
@@ -115,6 +119,7 @@ class TestQueueTasteProfileBuild:
         uow: UnitOfWorkPort,
     ) -> None:
         # One build per user at a time, whatever its profile
+        await TrackModelFactory.create_async(user_id=user.id, played_count=1)
         await JobModelFactory.create_async(
             user_id=user.id,
             kind=JobKind.TASTE_BUILD,
@@ -124,3 +129,31 @@ class TestQueueTasteProfileBuild:
 
         with pytest.raises(JobAlreadyActiveError):
             await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
+
+    async def test__no_seed(
+        self,
+        user: User,
+        job_in: BuildTasteProfileJobInput,
+        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
+    ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id)  # never played
+
+        with pytest.raises(TasteProfileNoSeedError):
+            await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
+
+        assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0
+
+    async def test__no_seed__rated_only(
+        self,
+        user: User,
+        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
+    ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id, score=None, played_count=1)
+        job_in = BuildTasteProfileJobInput(title="Rated", rated_only=True)
+
+        with pytest.raises(TasteProfileNoSeedError):
+            await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
+
+        assert (await async_session_db.execute(select(func.count()).select_from(JobModel))).scalar_one() == 0

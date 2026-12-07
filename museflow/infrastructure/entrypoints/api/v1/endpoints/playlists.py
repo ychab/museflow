@@ -2,7 +2,6 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter
-from fastapi import Depends
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
@@ -23,7 +22,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
-from museflow.infrastructure.entrypoints.api.dependencies import get_wiring
+from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
@@ -32,7 +31,6 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseA
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistSummaryResponse
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
-from museflow.infrastructure.entrypoints.wiring import Wiring
 
 router = APIRouter()
 
@@ -101,7 +99,7 @@ async def create_discovery_playlist(
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
-            "description": "The provider is not connected, or an exploration is running",
+            "description": "The provider is not connected, the user has no track, or an exploration is running",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
     },
@@ -136,7 +134,7 @@ async def create_exploration_playlist(
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
-            "description": "The provider is not connected, or a history playlist is being created",
+            "description": "The provider is not connected, the user has no history track, or a history playlist is being created",
         },
     },
 )
@@ -199,7 +197,7 @@ async def remove_playlist(
     ] = True,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
-    wiring: Annotated[Wiring, Depends(get_wiring)],
+    wiring: WiringDep,
 ) -> None:
     """Deletes a playlist, from the provider's library too unless told otherwise: sent again after an error, it
     finishes the deletion.
