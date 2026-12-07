@@ -49,6 +49,20 @@ class TestPlaylistListCommand:
         with mock.patch(f"{TARGET_PATH}.playlist_list_logic", new_callable=mock.AsyncMock) as patched:
             yield patched
 
+    def test__narrow_terminal__ids_kept_whole(
+        self,
+        mock_playlist_list_logic: mock.AsyncMock,
+        runner: CliRunner,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("COLUMNS", "80")
+        playlist = PlaylistFactory.build()
+        mock_playlist_list_logic.return_value = [playlist]
+
+        result = runner.invoke(app, ["playlist", "list", "--email", "test@example.com"])
+        assert result.exit_code == 0
+        assert str(playlist.id) in result.output
+
     def test__user_not_found(
         self,
         mock_playlist_list_logic: mock.AsyncMock,

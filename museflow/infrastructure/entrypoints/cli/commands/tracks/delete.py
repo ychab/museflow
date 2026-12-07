@@ -62,6 +62,9 @@ def tracks_delete_command(
         )
     except UserNotFoundError as e:
         raise typer.BadParameter(f"User not found with email: {email}") from e
+    # A declined prompt: Typer prints "Aborted.", where the catch-all below would print an empty error.
+    except typer.Abort:
+        raise
     except Exception as e:
         typer.secho(f"Error: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from e

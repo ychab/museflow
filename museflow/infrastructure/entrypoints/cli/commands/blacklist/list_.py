@@ -33,7 +33,7 @@ def blacklist_list_command(
         return
 
     table = Table(title="Your Blacklist")
-    table.add_column("ID", style="dim")
+    table.add_column("ID", style="dim", no_wrap=True)
     table.add_column("Type")
     table.add_column("Artist Name")
     table.add_column("Track Name")

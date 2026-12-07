@@ -31,7 +31,7 @@ def taste_list_command(
         return
 
     table = Table(title="Taste Profiles")
-    table.add_column("ID", style="dim")
+    table.add_column("ID", style="dim", no_wrap=True)
     table.add_column("Name")
     table.add_column("Title")
     table.add_column("Logic")

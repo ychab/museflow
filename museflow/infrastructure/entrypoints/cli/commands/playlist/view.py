@@ -46,7 +46,7 @@ def playlist_view_command(
 
     track_table = Table(title="Tracks")
     track_table.add_column("#", justify="right", style="dim")
-    track_table.add_column("ID", style="dim")
+    track_table.add_column("ID", style="dim", no_wrap=True)
     track_table.add_column("Artist(s)")
     track_table.add_column("Track")
     track_table.add_column("Score", justify="center")

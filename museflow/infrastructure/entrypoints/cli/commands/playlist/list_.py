@@ -42,7 +42,7 @@ def playlist_list_command(
         return
 
     table = Table(title="Playlists")
-    table.add_column("ID")
+    table.add_column("ID", no_wrap=True)
     table.add_column("Name")
     table.add_column("Type")
     table.add_column("Prompt", max_width=40, overflow="ellipsis", no_wrap=True)

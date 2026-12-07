@@ -238,6 +238,21 @@ class TestRatePlaylistCommand:
         output = clean_typer_text(result.stderr)
         assert "Error: Boom" in output
 
+    def test__aborted(
+        self,
+        mock_rate_playlist_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        mock_rate_playlist_logic.side_effect = typer.Abort()
+        playlist_id = uuid.uuid4()
+
+        result = runner.invoke(app, ["rate", "playlist", "--email", "test@example.com", str(playlist_id)])
+        assert result.exit_code == 1
+        output = clean_typer_text(result.output)
+        assert "Aborted." in output
+        assert "Error:" not in output
+
 
 @pytest.mark.usefixtures(
     "mock_wiring",
