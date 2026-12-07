@@ -419,7 +419,7 @@ class TrackSQLRepository(TrackRepository):
         stmt = (
             update(TrackModel)
             .where(TrackModel.id == track_id, TrackModel.user_id == user_id)
-            .values(score=score)
+            .values(score=score, score_skipped=False)
             .returning(TrackModel.id)
         )
         result = await self.session.execute(stmt)
