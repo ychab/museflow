@@ -740,7 +740,7 @@
             }
           },
           "409": {
-            "description": "The provider is not connected, or an exploration is running",
+            "description": "The provider is not connected, the user has no track, or an exploration is running",
             "content": {
               "application/json": {
                 "schema": {
@@ -846,7 +846,7 @@
             }
           },
           "409": {
-            "description": "The provider is not connected, or a history playlist is being created",
+            "description": "The provider is not connected, the user has no history track, or a history playlist is being created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1421,7 +1421,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid, or the archive holds no file",
+            "description": "The request is invalid, or the archive holds no streaming history file",
             "content": {
               "application/json": {
                 "schema": {
@@ -1499,7 +1499,7 @@
             }
           },
           "409": {
-            "description": "An enrichment is already running",
+            "description": "An enrichment is already running, or no track lacks the fields",
             "content": {
               "application/json": {
                 "schema": {
@@ -2170,7 +2170,7 @@
             }
           },
           "409": {
-            "description": "The profile is already built, was started with another rated_only, or a build is already running",
+            "description": "The profile is already built, was started with another rated_only, has no played track to start from, or a build is already running",
             "content": {
               "application/json": {
                 "schema": {

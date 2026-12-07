@@ -26,6 +26,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
@@ -134,7 +135,7 @@ async def batch_delete_tracks(
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"model": ProblemDetails, "description": "Not a zip archive"},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ProblemDetails,
-            "description": "The request is invalid, or the archive holds no file",
+            "description": "The request is invalid, or the archive holds no streaming history file",
         },
     },
 )
@@ -156,6 +157,7 @@ async def import_streaming_history(
     uow: UnitOfWorkDep,
     file_storage: FileStorageDep,
     archive_reader: ArchiveReaderDep,
+    wiring: WiringDep,
 ) -> JobResponse:
     """Queues the import of a streaming history export: poll the job it answers until it is done or failed.
 
@@ -172,6 +174,7 @@ async def import_streaming_history(
         uow=uow,
         file_storage=file_storage,
         archive_reader=archive_reader,
+        streaming_history=wiring.build_streaming_history(provider),
     )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
@@ -184,7 +187,10 @@ async def import_streaming_history(
     name="track_enrich",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
-        status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "An enrichment is already running"},
+        status.HTTP_409_CONFLICT: {
+            "model": ProblemDetails,
+            "description": "An enrichment is already running, or no track lacks the fields",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
     },
 )

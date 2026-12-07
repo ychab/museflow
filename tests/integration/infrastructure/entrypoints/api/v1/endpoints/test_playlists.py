@@ -18,6 +18,7 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TasteProfileStatus
+from museflow.domain.enums import TrackSource
 from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.config.settings.app import app_settings
@@ -228,10 +229,13 @@ class TestPlaylistDiscoveryCreate:
 class TestPlaylistExplorationCreate:
     async def test__nominal(
         self,
+        user: User,
         auth_token: OAuthProviderUserToken,
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id)
+
         response = await async_client.post(
             app.url_path_for("playlist_exploration_create"), json={"prompt": "calm and acoustic"}
         )
@@ -271,10 +275,13 @@ class TestPlaylistHistoryCreate:
     async def test__nominal(
         self,
         url: str,
+        user: User,
         auth_token: OAuthProviderUserToken,
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
+        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
+
         response = await async_client.post(
             url, json={"genres": ["jazz"], "locales": ["fr"], "played_first_min": "2020-01-01", "limit": 50}
         )
@@ -337,10 +344,25 @@ class TestPlaylistHistoryCreate:
     ) -> None:
         # No LLM call: the budget does not apply.
         await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
+        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
 
         response = await async_client.post(url, json={})
 
         assert response.status_code == status.HTTP_202_ACCEPTED
+
+    async def test__library_empty(
+        self,
+        url: str,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={})
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["detail"] == "No track yet: import a streaming history first"
+        response = await async_client.get(app.url_path_for("job_list"))
+        assert response.json()["items"] == []
 
 
 class TestPlaylistGet:

@@ -267,6 +267,7 @@ async def get_current_user(
 
 
 # What several routes take: the dependency rides on the type.
+WiringDep = Annotated[Wiring, Depends(get_wiring)]
 UnitOfWorkDep = Annotated[UnitOfWorkPort, Depends(get_unit_of_work)]
 PasswordHasherDep = Annotated[PasswordHasherPort, Depends(get_password_hasher)]
 AccessTokenManagerDep = Annotated[AccessTokenManagerPort, Depends(get_access_token_manager)]
