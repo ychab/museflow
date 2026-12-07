@@ -43,8 +43,8 @@ class SpotifyAlbum(BaseModel):
 
 
 class SpotifyItem(BaseModel):
-    id: str = Field(..., min_length=1, max_length=512)
-    name: str = Field(..., min_length=1, max_length=255)
+    id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
     href: HttpUrl
 
 

@@ -28,32 +28,6 @@ class TestSpotifyScope:
 
 
 class TestSpotifyTrack:
-    def test__id__validation_error(self, user: User) -> None:
-        with pytest.raises(ValidationError) as exc_info:
-            SpotifyTrack(
-                id="".join(["a" for _ in range(513)]),
-                name="Yé hô",
-                href=HttpUrl("https://spotify.com/foo"),
-                is_local=False,
-                artists=[SpotifyTrackArtist(name="foo")],
-            )
-
-        assert "1 validation error for SpotifyTrack\nid" in str(exc_info.value)
-        assert "String should have at most 512 characters" in str(exc_info.value)
-
-    def test__name__validation_error(self, user: User) -> None:
-        with pytest.raises(ValidationError) as exc_info:
-            SpotifyTrack(
-                id="foo",
-                name="".join(["a" for _ in range(256)]),
-                href=HttpUrl("https://spotify.com/foo"),
-                is_local=False,
-                artists=[SpotifyTrackArtist(name="foo")],
-            )
-
-        assert "1 validation error for SpotifyTrack\nname" in str(exc_info.value)
-        assert "String should have at most 255 characters" in str(exc_info.value)
-
     def test__is_local__validation_error(self, user: User) -> None:
         with pytest.raises(ValidationError) as exc_info:
             SpotifyTrack(

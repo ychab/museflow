@@ -80,6 +80,28 @@ class TestSpotifyLibrary:
             ("Mi Pueblo", "Llegando Al 100%", 1992),
         ]
 
+    async def test__search_artist_tracks__long_name(
+        self,
+        spotify_library: SpotifyLibraryAdapter,
+        spotify_wiremock: WireMockContext,
+    ) -> None:
+        search_page = json.loads(
+            (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
+        )
+        name = "a" * 300
+        search_page["tracks"]["items"][0]["name"] = name
+        spotify_wiremock.create_mapping(
+            method="GET",
+            url_path="/search",
+            status=200,
+            json_body=search_page,
+            priority=0,
+        )
+
+        tracks = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=1)
+
+        assert tracks[0].name == name
+
     async def test__search_artist_tracks__empty_page__stops(
         self,
         spotify_library: SpotifyLibraryAdapter,

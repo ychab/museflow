@@ -71,15 +71,17 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         sort_order=-50,
     )
 
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # The texts a provider gives have no length: each provider has its own limits. Accepted risk: an index entry holds
+    # ~2.7 kB, so a name over that fails the insert (the name index, the fingerprint's unique key); none seen so far.
+    name: Mapped[str] = mapped_column(String, nullable=False)
 
     provider_links: Mapped[list[ProviderLinkDict]] = mapped_column(JSONB, nullable=False, default_factory=list)
 
     artists: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default_factory=list)
-    album_name: Mapped[str | None] = mapped_column(String(512), nullable=True, default=None)
+    album_name: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
 
     # No index of its own: every lookup is by user, served by the unique constraint (user_id, fingerprint)
-    fingerprint: Mapped[str] = mapped_column(String(512), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String, nullable=False)
 
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
