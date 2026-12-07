@@ -30,7 +30,8 @@ The levels come from `--log-level` / `-l` (CLI) and the settings `MUSEFLOW_LOG_L
 `MUSEFLOW_LOG_LEVEL_WORKER` (`INFO` by default: a job's progress goes there) for the `museflow` loggers, `MUSEFLOW_LOG_LEVEL_THIRD_PARTY` for the libraries. Two libraries stay at `WARNING`
 whatever the setting: from `INFO`, `sqlalchemy.engine` logs the SQL with its parameters (tokens, password hashes) and
 `httpx` every URL with its query string. The uvicorn access logs, one line per request, follow
-`MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too, `INFO` shows them. The containers of `make up` get the levels of the API, the
+`MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too, `INFO` shows them, except the container checks' calls of `/health`, every few
+seconds from the loopback (nginx leaves them out of its log too). The containers of `make up` get the levels of the API, the
 workers and the libraries from the shell or `.env`, as `make run` does; `.envrc` sets the workers to `DEBUG` in
 development.
 
@@ -108,5 +109,5 @@ flowchart TB
 - **A trace starts at the proxy**, which drops the trace headers a client sends: a client would otherwise choose the
   trace ID of the logs, whether its request is sampled, and the baggage sent on to the providers.
 
-In development, the stack's Jaeger receives them: `make up-jaeger`, then `MUSEFLOW_TRACING_ENABLED=true make up`, and
-its page shows each trace on a timeline: http://127.0.0.1:16686. A backend for production is #411.
+In development, `make up` turns them on and its Jaeger receives them: its page shows each trace on a timeline,
+http://127.0.0.1:16686. A backend for production is #411.

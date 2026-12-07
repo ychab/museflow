@@ -6,6 +6,8 @@ from typing import Annotated
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import FastAPI
+from fastapi import Response
+from fastapi import status
 from starlette.middleware.cors import CORSMiddleware
 
 from sqlalchemy import text
@@ -103,8 +105,14 @@ FastAPIInstrumentor.instrument_app(
 )
 
 
-@app.get("/health", name="health_check", tags=["health"])
+@app.get(
+    "/health",
+    name="health_check",
+    tags=["health"],
+    responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": HealthCheckResponse, "description": "Unhealthy"}},
+)
 async def health_check(
+    response: Response,
     session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ) -> HealthCheckResponse:
     """Whether the API is up and reaches its database."""
@@ -112,8 +120,10 @@ async def health_check(
     try:
         async with session_factory() as session:
             await session.execute(text("SELECT 1"))
-    except Exception:
-        logger.exception("Health Check Failed")
+    except Exception as e:
+        # A 503, read as a failure by the container checks; one line, as it repeats at every check of an outage
+        logger.warning(f"Health check failed, the database is unreachable: {e}")
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return HealthCheckResponse(status="unhealthy", database="unavailable")
     else:
         return HealthCheckResponse(status="healthy", database="connected")

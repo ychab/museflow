@@ -3,6 +3,13 @@
 # it whole, before any check of the route or the access token. The official image fills the ${...} of this template
 # from the environment at startup (envsubst); nginx's own variables ($host) stay as they are.
 
+# The container checks call /health from the loopback every few seconds: their lines would drown the access log. A
+# client's calls stay logged: unauthenticated, each one opens a database session.
+map $remote_addr $museflow_loggable {
+    127.0.0.1 0;
+    default 1;
+}
+
 server {
     listen 80;
 
@@ -22,7 +29,8 @@ server {
     # Refused as the API refuses: an RFC 9457 problem details body, not nginx's HTML page
     error_page 413 @content_too_large;
 
-    proxy_set_header Host $host;
+    # The Host as the client sent it, its port included: the API builds its redirects (a trailing slash) from it
+    proxy_set_header Host $http_host;
     # The client's address replaces any it sent: uvicorn trusts the leftmost one, which a client appending to the header
     # would choose, and with it the budget of the rate limits per address.
     proxy_set_header X-Forwarded-For $remote_addr;
@@ -41,6 +49,11 @@ server {
     }
 
     location / {
+        proxy_pass $museflow_api;
+    }
+
+    location = /health {
+        access_log /var/log/nginx/access.log main if=$museflow_loggable;
         proxy_pass $museflow_api;
     }
 

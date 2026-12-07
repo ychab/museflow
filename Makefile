@@ -64,11 +64,11 @@ $(BUMP_TARGETS): bump-%:
 ps:  ## List containers
 	docker compose ps --all
 
-logs:  ## Follow the container logs: all, or some services (make logs s=api, make logs s="api redis")
+logs:  ## Follow the container logs: all, or some services (make logs s=app, make logs s="app redis")
 	docker compose logs -f $(s)
 
-up: ## Start containers
-	docker compose up --detach --build --wait
+up: up-mailpit up-jaeger ## Start the development stack, traces on: Mailpit http://127.0.0.1:8025, Jaeger http://127.0.0.1:16686, RabbitMQ http://127.0.0.1:15672
+	MUSEFLOW_TRACING_ENABLED=true docker compose up --detach --build --wait
 
 up-db:  ## Start database container only
 	docker compose up --detach --wait db
