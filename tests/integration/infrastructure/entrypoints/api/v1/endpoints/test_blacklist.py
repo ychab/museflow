@@ -129,7 +129,7 @@ class TestBlacklistArtistAdd:
         async_client: AsyncClient,
         async_session_db: AsyncSession,
     ) -> None:
-        artist_name = "x" * 1_000
+        artist_name = "x" * 512
 
         response = await async_client.post(app.url_path_for("blacklist_artist_add"), json={"artist_name": artist_name})
 
@@ -137,7 +137,7 @@ class TestBlacklistArtistAdd:
         artist_db = (await async_session_db.execute(select(BlacklistedArtistModel))).scalar_one()
         assert artist_db.artist_name == artist_name
 
-    @pytest.mark.parametrize("artist_name", ["", "   ", "x" * 1_001], ids=["empty", "blank", "too_long"])
+    @pytest.mark.parametrize("artist_name", ["", "   ", "x" * 513], ids=["empty", "blank", "too_long"])
     async def test__artist_name__invalid(
         self,
         artist_name: str,

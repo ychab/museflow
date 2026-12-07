@@ -11,6 +11,8 @@ from museflow.domain.entities.blacklist import BlacklistedTrack as BlacklistedTr
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
+from museflow.infrastructure.adapters.database.models.track import FINGERPRINT_MAX_LENGTH
+from museflow.infrastructure.utils.text import NAME_MAX_LENGTH
 
 
 class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
@@ -22,9 +24,8 @@ class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True
         nullable=False,
         sort_order=-50,
     )
-    # No length, as the track's names: see `TrackModel.name`
-    artist_name: Mapped[str] = mapped_column(String, nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String, nullable=False)
+    artist_name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(FINGERPRINT_MAX_LENGTH), nullable=False)
 
     def to_entity(self) -> BlacklistedArtistEntity:
         return BlacklistedArtistEntity(
@@ -45,10 +46,9 @@ class BlacklistedTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True)
         nullable=False,
         sort_order=-50,
     )
-    # No length, as the track's names: see `TrackModel.name`
-    name: Mapped[str] = mapped_column(String, nullable=False)
-    artist_name: Mapped[str] = mapped_column(String, nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String, nullable=False)
+    name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH), nullable=False)
+    artist_name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(FINGERPRINT_MAX_LENGTH), nullable=False)
 
     def to_entity(self) -> BlacklistedTrackEntity:
         return BlacklistedTrackEntity(

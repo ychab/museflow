@@ -1,3 +1,5 @@
+import json
+import logging
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
@@ -76,6 +78,30 @@ class TestSpotifyStreamingHistoryAdapter:
         assert len(entries) == 1
         assert entries[0].provider_id == "real_track_id"
         assert stats.items_skipped_no_track_id == 2
+
+    @pytest.mark.parametrize("field", ["master_metadata_track_name", "master_metadata_album_artist_name"])
+    async def test__parse_file__filter__name_too_long(
+        self,
+        field: str,
+        adapter: SpotifyStreamingHistoryAdapter,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        item = {
+            "ts": "2024-01-01T00:00:00Z",
+            "ms_played": 60_000,
+            "spotify_track_uri": "spotify:track:abc123",
+            "master_metadata_track_name": "Song Name",
+            "master_metadata_album_artist_name": "Artist Name",
+            "master_metadata_album_album_name": "Album Name",
+        }
+        too_long = {**item, "spotify_track_uri": "spotify:track:def456", field: "a" * 513}
+
+        with caplog.at_level(logging.WARNING):
+            entries, stats = await adapter.parse_file(content=json.dumps([item, too_long]).encode(), min_ms_played=0)
+
+        assert [entry.provider_id for entry in entries] == ["abc123"]
+        assert stats.items_read == 2
+        assert caplog.messages == ["Streaming history entry of track def456 skipped: a name over 512 characters"]
 
     async def test__parse_file__duplicate_tracks_all_kept(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         entries, stats = await adapter.parse_file(

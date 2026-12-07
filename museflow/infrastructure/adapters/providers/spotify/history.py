@@ -9,6 +9,8 @@ from museflow.application.inputs.history import StreamingHistoryEntryInput
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.infrastructure.utils.text import NAME_MAX_LENGTH
+from museflow.infrastructure.utils.text import is_name_too_long
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +72,13 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                 track_id = parts[2]
                 artist = item.get("master_metadata_album_artist_name") or ""
                 album_name = item.get("master_metadata_album_album_name") or None
+                # Logged, not counted: no real track has such a name, a stats field would always read 0
+                if is_name_too_long(name, artist, album_name):
+                    logger.warning(
+                        f"Streaming history entry of track {track_id} skipped: a name over {NAME_MAX_LENGTH} characters",
+                        extra={"provider_id": track_id},
+                    )
+                    continue
 
                 track_entries.append(
                     StreamingHistoryEntryInput(

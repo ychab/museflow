@@ -1,5 +1,6 @@
 import pytest
 
+from museflow.domain.const import NORMALIZED_TEXT_MAX_LENGTH
 from museflow.domain.utils.text import normalize_email
 from museflow.domain.utils.text import normalize_text
 from museflow.domain.utils.text import slugify
@@ -88,6 +89,10 @@ class TestNormalizeText:
     )
     def test__nominal(self, text: str, expected_str: str) -> None:
         assert normalize_text(text) == expected_str
+
+    def test__transliteration__cut(self) -> None:
+        # Each symbol transliterates to a dozen letters
+        assert len(normalize_text("♗" * 512)) == NORMALIZED_TEXT_MAX_LENGTH
 
 
 class TestValidateLocales:
