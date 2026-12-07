@@ -61,6 +61,13 @@ class TrackSQLRepository(TrackRepository):
         EnrichField.MOOD: [],
         EnrichField.LOCALE: None,
     }
+    # The links already held, then the incoming ones they don't hold yet: a re-import adds no duplicate, and the
+    # first link of a provider, the one a track plays from, stays first.
+    _MERGE_PROVIDER_LINKS: Final[TextClause] = text(
+        "museflow_track.provider_links || (SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb) "
+        "FROM jsonb_array_elements(excluded.provider_links) AS elem "
+        "WHERE NOT museflow_track.provider_links @> jsonb_build_array(elem))"
+    )
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -379,7 +386,7 @@ class TrackSQLRepository(TrackRepository):
                         if key == "source"
                         else func.coalesce(getattr(TrackModel, key), excluded[key])
                         if key == "score"
-                        else TrackModel.provider_links.op("||")(excluded[key])
+                        else self._MERGE_PROVIDER_LINKS
                         if key == "provider_links"
                         else excluded[key]
                     )
