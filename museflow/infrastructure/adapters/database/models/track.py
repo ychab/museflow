@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Final
 from typing import TypedDict
 
 from sqlalchemy import Boolean
@@ -25,6 +26,10 @@ from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import NumericIdMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
+from museflow.infrastructure.utils.text import NAME_MAX_LENGTH
+
+# Two normalized texts and a separator, in ASCII: one byte a character, so it fits in the unique key's entry (~2.7 kB)
+FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
 
 
 class ProviderLinkDict(TypedDict):
@@ -71,17 +76,15 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         sort_order=-50,
     )
 
-    # The texts a provider gives have no length: each provider has its own limits. Accepted risk: an index entry holds
-    # ~2.7 kB, so a name over that fails the insert (the name index, the fingerprint's unique key); none seen so far.
-    name: Mapped[str] = mapped_column(String, nullable=False)
+    name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH), nullable=False)
 
     provider_links: Mapped[list[ProviderLinkDict]] = mapped_column(JSONB, nullable=False, default_factory=list)
 
     artists: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default_factory=list)
-    album_name: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
+    album_name: Mapped[str | None] = mapped_column(String(NAME_MAX_LENGTH), nullable=True, default=None)
 
     # No index of its own: every lookup is by user, served by the unique constraint (user_id, fingerprint)
-    fingerprint: Mapped[str] = mapped_column(String, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(FINGERPRINT_MAX_LENGTH), nullable=False)
 
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)

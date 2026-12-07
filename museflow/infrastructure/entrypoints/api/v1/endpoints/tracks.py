@@ -64,7 +64,8 @@ async def find_tracks(
         Query(min_length=1, max_length=255, description="The tracks whose name contains it, ignoring case"),
     ] = None,
     source: Annotated[SourceFilter, Query(description="The tracks of this source")] = SourceFilter.ALL,
-    # Bounds the decoding: a key holds a name of ~2.7 kB at most, what the name index takes, then base64 adds a third
+    # Bounds the decoding: a key holds a name of up to `NAME_MAX_LENGTH` characters, 4 bytes each at most, then base64
+    # adds a third
     cursor: Annotated[
         str | None,
         Query(max_length=4_096, description="The `next_cursor` of the previous page; none for the first one"),

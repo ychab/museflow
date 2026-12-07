@@ -7,6 +7,10 @@ OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 # Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
 HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 
+# A fingerprint compares this many normalized characters of a name at most: the transliteration can make a name ten
+# times longer (a chess symbol gives a dozen letters), and a fingerprint, stored and indexed, needs a bounded size
+NORMALIZED_TEXT_MAX_LENGTH: Final[int] = 512
+
 TRACK_SCORE_MIN: Final[int] = 0
 TRACK_SCORE_MAX: Final[int] = 10
 

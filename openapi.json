@@ -3159,7 +3159,7 @@
       },
       "BlacklistName": {
         "type": "string",
-        "maxLength": 1000,
+        "maxLength": 512,
         "minLength": 1
       },
       "BlacklistPurgeResponse": {

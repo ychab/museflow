@@ -5,6 +5,7 @@ from typing import Final
 
 from unidecode import unidecode
 
+from museflow.domain.const import NORMALIZED_TEXT_MAX_LENGTH
 from museflow.domain.types import LocaleCode
 
 _ASCII_LOWERCASE: Final[dict[int, int]] = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
@@ -54,7 +55,7 @@ def normalize_text(text: str) -> str:
     # Remove purely non-alphanumeric noise and extra whitespace
     text = re.sub(r"[^\w\s]", "", text)
 
-    return " ".join(text.split())
+    return " ".join(text.split())[:NORMALIZED_TEXT_MAX_LENGTH].rstrip()
 
 
 def normalize_email(email: str) -> str:

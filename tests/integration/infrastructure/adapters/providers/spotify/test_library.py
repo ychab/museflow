@@ -84,12 +84,15 @@ class TestSpotifyLibrary:
         self,
         spotify_library: SpotifyLibraryAdapter,
         spotify_wiremock: WireMockContext,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
+        """A name at the maximum is kept; one beyond leaves its track out, not the page."""
         search_page = json.loads(
             (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
         )
-        name = "a" * 300
-        search_page["tracks"]["items"][0]["name"] = name
+        items = search_page["tracks"]["items"]
+        items[0]["name"] = "a" * 512
+        items[1]["album"]["name"] = "a" * 513
         spotify_wiremock.create_mapping(
             method="GET",
             url_path="/search",
@@ -98,9 +101,12 @@ class TestSpotifyLibrary:
             priority=0,
         )
 
-        tracks = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=1)
+        with caplog.at_level(logging.WARNING):
+            tracks = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=1)
 
-        assert tracks[0].name == name
+        assert tracks[0].name == "a" * 512
+        assert items[1]["id"] not in [track.get_provider_id(MusicProvider.SPOTIFY) for track in tracks]
+        assert f"Spotify track {items[1]['id']} skipped: a name over 512 characters" in caplog.messages
 
     async def test__search_artist_tracks__empty_page__stops(
         self,
