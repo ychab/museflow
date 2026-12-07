@@ -765,6 +765,21 @@ class TestTrackSQLRepository:
             {"provider": MusicProvider.SPOTIFY.value, "provider_id": "album_version"},
         ]
 
+    async def test__bulk_upsert__long_name(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        name = "a" * 300
+        track = TrackFactory.build(user_id=user.id, name=name, album_name=name)
+
+        await track_repository.bulk_upsert([track], batch_size=1)
+
+        stmt = select(TrackModel).where(TrackModel.id == track.id)
+        track_db = (await async_session_db.execute(stmt)).scalar_one()
+        assert (track_db.name, track_db.album_name) == (name, name)
+
     async def test__bulk_upsert__does_not_overwrite_score_skipped(
         self,
         async_session_db: AsyncSession,

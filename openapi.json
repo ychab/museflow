@@ -1233,7 +1233,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 2048
+                  "maxLength": 4096
                 },
                 {
                   "type": "null"
@@ -3159,7 +3159,7 @@
       },
       "BlacklistName": {
         "type": "string",
-        "maxLength": 512,
+        "maxLength": 1000,
         "minLength": 1
       },
       "BlacklistPurgeResponse": {

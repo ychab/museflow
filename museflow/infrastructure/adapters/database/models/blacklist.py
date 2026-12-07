@@ -22,8 +22,9 @@ class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True
         nullable=False,
         sort_order=-50,
     )
-    artist_name: Mapped[str] = mapped_column(String(512), nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String(512), nullable=False)
+    # No length, as the track's names: see `TrackModel.name`
+    artist_name: Mapped[str] = mapped_column(String, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String, nullable=False)
 
     def to_entity(self) -> BlacklistedArtistEntity:
         return BlacklistedArtistEntity(
@@ -44,9 +45,10 @@ class BlacklistedTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True)
         nullable=False,
         sort_order=-50,
     )
-    name: Mapped[str] = mapped_column(String(512), nullable=False)
-    artist_name: Mapped[str] = mapped_column(String(512), nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String(512), nullable=False)
+    # No length, as the track's names: see `TrackModel.name`
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    artist_name: Mapped[str] = mapped_column(String, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String, nullable=False)
 
     def to_entity(self) -> BlacklistedTrackEntity:
         return BlacklistedTrackEntity(
