@@ -198,6 +198,20 @@ class TestRateHistoryCommand:
         output = clean_typer_text(result.stderr)
         assert "Error: Boom" in output
 
+    def test__aborted(
+        self,
+        mock_rate_history_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        mock_rate_history_logic.side_effect = typer.Abort()
+
+        result = runner.invoke(app, ["rate", "history", "--email", "test@example.com"])
+        assert result.exit_code == 1
+        output = clean_typer_text(result.output)
+        assert "Aborted." in output
+        assert "Error:" not in output
+
 
 @pytest.mark.usefixtures("mock_wiring")
 class TestRateHistoryResetLogic:

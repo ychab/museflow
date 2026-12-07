@@ -69,6 +69,23 @@ class TestBlacklistListCommand:
         assert "Taylor Swift" in result.output
         assert "Shake It Off" in result.output
 
+    def test__narrow_terminal__ids_kept_whole(
+        self,
+        runner: CliRunner,
+        mock_blacklist_list_logic: mock.AsyncMock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("COLUMNS", "80")
+        artist = BlacklistedArtistFactory.build(artist_name="A Fictional Band With A Rather Long Name")
+        track = BlacklistedTrackFactory.build(name="A Fictional Track With A Long Title", artist_name="Another Band")
+        mock_blacklist_list_logic.return_value = UserBlacklist(artists=[artist], tracks=[track])
+
+        result = runner.invoke(app, ["blacklist", "list", "--email", "test@example.com"])
+
+        assert result.exit_code == 0
+        assert str(artist.id) in result.output
+        assert str(track.id) in result.output
+
     def test__user_not_found(
         self,
         runner: CliRunner,

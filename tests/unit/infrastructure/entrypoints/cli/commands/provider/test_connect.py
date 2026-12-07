@@ -200,6 +200,20 @@ class TestProviderConnectCommand:
         output = clean_typer_text(result.stderr)
         assert "Error: Boom" in output
 
+    def test__prompt__aborted(
+        self,
+        mock_provider_connect_complete_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        result = runner.invoke(app, ["provider", "connect", "--email", "test@example.com"], input="")
+        assert result.exit_code == 1
+
+        output = clean_typer_text(result.output)
+        assert "Aborted." in output
+        assert "Error:" not in output
+        mock_provider_connect_complete_logic.assert_not_called()
+
 
 @pytest.mark.usefixtures("mock_wiring")
 class TestProviderConnectLogic:

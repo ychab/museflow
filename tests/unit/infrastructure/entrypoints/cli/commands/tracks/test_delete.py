@@ -102,6 +102,21 @@ class TestTracksDeleteCommand:
         assert result.exit_code != 0
         assert "Error: Boom" in clean_typer_text(result.stderr)
 
+    def test__confirmation_declined(
+        self,
+        runner: CliRunner,
+        mock_tracks_delete_logic: mock.AsyncMock,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        mock_tracks_delete_logic.side_effect = typer.Abort()
+
+        result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com", "--artist", "X"])
+        assert result.exit_code == 1
+
+        output = clean_typer_text(result.output)
+        assert "Aborted." in output
+        assert "Error:" not in output
+
 
 @pytest.mark.usefixtures("mock_wiring", "mock_user_repository", "mock_track_repository")
 class TestTracksDeleteLogic:
