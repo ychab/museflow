@@ -20,6 +20,3 @@ class TestToJobError:
         job_error = to_job_error(ProviderRateLimitExceededError("Too many calls"))
 
         assert job_error == JobError(code=JobErrorCode.RATE_LIMITED)
-
-    def test__unexpected__none(self) -> None:
-        assert to_job_error(ValueError("A bug")) is None

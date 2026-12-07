@@ -24,7 +24,7 @@ from museflow.domain.value_objects.job import JobError
 
 # The errors a job may meet in a normal run, by the code the client reads: the job fails, the task ends normally. No
 # operator has anything to do with them, so no traceback and no dead letter, kept for the unexpected ones.
-JOB_ERROR_CODES: Final[dict[type[Exception], JobErrorCode]] = {
+_JOB_ERROR_CODES: Final[dict[type[Exception], JobErrorCode]] = {
     UserNotFoundError: JobErrorCode.USER_NOT_FOUND,
     LLMBudgetExceededError: JobErrorCode.LLM_BUDGET_EXCEEDED,
     RateLimitExceededError: JobErrorCode.RATE_LIMITED,
@@ -51,7 +51,7 @@ def to_job_error(exception: Exception) -> JobError | None:
 
     A subclass gets the code of its closest mapped parent.
     """
-    code = next((JOB_ERROR_CODES[cls] for cls in type(exception).__mro__ if cls in JOB_ERROR_CODES), None)
+    code = next((_JOB_ERROR_CODES[cls] for cls in type(exception).__mro__ if cls in _JOB_ERROR_CODES), None)
     if code is None:
         return None
 
