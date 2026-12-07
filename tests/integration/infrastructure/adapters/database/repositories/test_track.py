@@ -731,14 +731,14 @@ class TestTrackSQLRepository:
             last,
         )
 
-    async def test__bulk_upsert__same_fingerprint_different_provider_id__deduplicates(
+    async def test__bulk_upsert__same_fingerprint_different_provider_id__merges_links(
         self,
         user: User,
         track_repository: TrackRepository,
         async_session_db: AsyncSession,
     ) -> None:
-        """Importing the same song via two different Spotify IDs (e.g. single vs album) across
-        two separate import runs collapses into one DB row; provider_links are accumulated (both IDs kept)."""
+        """The same song under two Spotify IDs (single, album) across imports is one row holding both links, once each,
+        in the order they came."""
         first = TrackFactory.build(
             user_id=user.id,
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="single_version")],
@@ -750,9 +750,9 @@ class TestTrackSQLRepository:
 
         _, created_first = await track_repository.bulk_upsert([first], batch_size=10)
         _, created_second = await track_repository.bulk_upsert([second], batch_size=10)
+        _, created_again = await track_repository.bulk_upsert([first], batch_size=10)
 
-        assert created_first == 1
-        assert created_second == 0
+        assert (created_first, created_second, created_again) == (1, 0, 0)
 
         stmt = select(TrackModel).where(
             TrackModel.user_id == user.id,
@@ -760,9 +760,10 @@ class TestTrackSQLRepository:
         )
         rows = (await async_session_db.execute(stmt)).scalars().all()
         assert len(rows) == 1
-        provider_ids = {link["provider_id"] for link in rows[0].provider_links}
-        assert "single_version" in provider_ids
-        assert "album_version" in provider_ids
+        assert rows[0].provider_links == [
+            {"provider": MusicProvider.SPOTIFY.value, "provider_id": "single_version"},
+            {"provider": MusicProvider.SPOTIFY.value, "provider_id": "album_version"},
+        ]
 
     async def test__bulk_upsert__does_not_overwrite_score_skipped(
         self,
