@@ -380,7 +380,7 @@ class TestOpenRouterAdvisorAdapter:
         artist = ArtistSuggestedFactory.build()
         kept, omitted = TrackFactory.batch(2)
 
-        with caplog.at_level(logging.WARNING):
+        with caplog.at_level(logging.INFO):
             tracks_picked = await openrouter_advisor.pick_discovery_tracks(
                 strategy=DiscoveryArtistStrategyFactory.build(artists=[artist]),
                 candidates={artist.name: [kept, omitted]},

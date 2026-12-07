@@ -262,7 +262,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
         tracks_picked = [tp for tp in tracks_mapped if tp.score >= self._PICK_SCORE_MIN]
 
         if len(tracks_picked) < len(tracks_mapped):
-            logger.warning(
+            logger.info(
                 f"Picks dropped, scored below {self._PICK_SCORE_MIN}: {len(tracks_mapped) - len(tracks_picked)}",
                 extra={"returned": len(tracks_mapped), "kept": len(tracks_picked)},
             )

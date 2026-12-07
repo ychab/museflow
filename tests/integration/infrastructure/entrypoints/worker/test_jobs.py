@@ -43,6 +43,25 @@ class TestRunJob:
         job_db = await wait_for_job(job_db.id, JobStatus.FAILED)
         assert job_db.error == "ValueError"
 
+    async def test__expected_error__failed__task_succeeded(
+        self,
+        worker: CeleryWorker,
+        async_session_trans: AsyncSession,
+        wait_for_job: JobWaiter,
+    ) -> None:
+        job_db = await JobModelFactory.create_async(input={"fail_expected": True})
+
+        job_task.apply_async(args=(str(job_db.id), str(job_db.user_id)), task_id=str(job_db.id))
+
+        job_db = await wait_for_job(job_db.id, JobStatus.FAILED)
+        assert job_db.error == "PlaylistNoTracksError"
+        # Acknowledged as a success, so never dead-lettered
+        with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
+            while f"Task tests.job[{job_db.id}] succeeded" not in worker.logs:
+                await anyio.sleep(0.2)
+        assert f"Job {job_db.id} failed: PlaylistNoTracksError: No track to add" in worker.logs
+        assert "Traceback" not in worker.logs
+
     async def test__running__duplicate__dropped(self, worker: CeleryWorker, async_session_trans: AsyncSession) -> None:
         # Running elsewhere: a fresh message for it is a duplicate of the relay's
         job_db = await JobModelFactory.create_async(status=JobStatus.RUNNING)
