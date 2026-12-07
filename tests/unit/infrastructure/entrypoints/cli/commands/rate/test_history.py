@@ -103,7 +103,7 @@ class TestRateHistoryCommand:
         mock_rate_history_reset_logic.assert_awaited_once_with(email="test@example.com")
         mock_rate_history_logic.assert_awaited_once()
         output = clean_typer_text(result.output)
-        assert output.index("Reset 5 score(s).") < output.index("No unrated history tracks.")
+        assert output.index("Reset 5 track(s).") < output.index("No unrated history tracks.")
 
     def test__reset__declined(
         self,

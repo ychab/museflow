@@ -441,8 +441,9 @@ class TrackSQLRepository(TrackRepository):
         stmt = (
             update(TrackModel)
             .where(TrackModel.user_id == user_id)
-            .where(TrackModel.source.op("&")(int(source)) != 0)
-            .values(score=None)
+            .where(self._filter_by_source(source))
+            .where(or_(TrackModel.score.is_not(None), TrackModel.score_skipped))
+            .values(score=None, score_skipped=False)
             .returning(TrackModel.id)
         )
 

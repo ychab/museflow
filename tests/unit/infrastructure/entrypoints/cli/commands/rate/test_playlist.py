@@ -129,7 +129,7 @@ class TestRatePlaylistCommand:
         mock_rate_playlist_reset_logic.assert_awaited_once_with(email="test@example.com")
         mock_rate_playlist_logic.assert_awaited_once()
         output = clean_typer_text(result.output)
-        assert output.index("Reset 5 score(s).") < output.index("No unrated discovery tracks.")
+        assert output.index("Reset 5 track(s).") < output.index("No unrated discovery tracks.")
 
     def test__reset__declined(
         self,

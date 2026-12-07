@@ -37,7 +37,7 @@ def rate_history_command(
     email: EmailOption,
     limit: Annotated[int, typer.Option(help="Maximum number of tracks to rate", min=1)] = 10,
     reset: Annotated[
-        bool, typer.Option("--reset", help="Clear all existing history track scores before rating")
+        bool, typer.Option("--reset", help="Clear all existing history track scores and skips before rating")
     ] = False,
     play: Annotated[bool, typer.Option("--play", help="Play each track before rating")] = False,
     play_provider: Annotated[
@@ -50,14 +50,14 @@ def rate_history_command(
         raise typer.BadParameter("--play-provider requires --play")
 
     if reset:
-        typer.confirm("This will clear all history track scores. Continue?", abort=True)
+        typer.confirm("This will clear all history track scores and skips. Continue?", abort=True)
 
     try:
         # One runner for both steps: the reset count prints before the rating loop starts.
         with init_logic_runner() as runner:
             if reset:
                 count = runner.run(rate_history_reset_logic(email=email))
-                typer.secho(f"Reset {count} score(s).", fg=typer.colors.YELLOW)
+                typer.secho(f"Reset {count} track(s).", fg=typer.colors.YELLOW)
 
             result = runner.run(
                 rate_history_logic(
