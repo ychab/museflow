@@ -13,8 +13,8 @@ from museflow.domain.enums import JobKind
 # How long RabbitMQ lets a consumer hold a message unacknowledged before it closes its channel (30 minutes by default).
 # A task acknowledges its message once it ends (acks late): the timeout of a queue must outlast its longest task, and
 # the shorter it is, the sooner a consumer that hangs for good is caught.
-# A first enrichment, the longest job, took 8 minutes for 10,000 tracks (51 LLM batches of 200): 2 hours leave room for
-# a library several times larger and for the LLM retries.
+# A first enrichment, the longest job, took 35 minutes for 10,000 tracks (51 LLM batches of 200, one at a time): 2
+# hours leave room for a larger library and for the LLM retries.
 BATCH_CONSUMER_TIMEOUT: Final[timedelta] = timedelta(hours=2)
 # A playlist takes a minute or two (estimated, not measured): several times that, LLM retries included.
 INTERACTIVE_CONSUMER_TIMEOUT: Final[timedelta] = timedelta(minutes=15)

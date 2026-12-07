@@ -136,7 +136,7 @@ flowchart TB
         {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time, stores each"},
         {"note": "worker", "text": "The import use case, on the files extracted, as on the CLI", "detail": "A block per chunk of tracks; a play already saved is skipped, so a second run creates none"},
         {"from": "worker", "to": "db", "text": "Block: <code>done</code>, the report as the result"},
-        {"from": "worker", "to": "db", "text": "Or, after the retries: <code>failed</code>, with the name of the error", "style": "fail", "detail": "Transient errors only are retried, with backoff; then the dead-letter queue"},
+        {"from": "worker", "to": "db", "text": "Or, after the retries: <code>failed</code>, with the name of the error", "style": "fail", "detail": "Transient errors only are retried, with backoff; an unexpected error then goes to the dead-letter queue"},
         {"from": "worker", "to": "fs", "text": "Deletes the archive and the files extracted", "detail": "Kept after a transient error, for the next try"},
         {"from": "worker", "to": "mq", "text": "Acknowledges the message"},
         {"phase": "Poll"},
@@ -155,9 +155,12 @@ flowchart TB
   use cases resume from their checkpoints.
 - **Transient errors only are retried** (database or network unreachable), 5 times with backoff. A domain error would
   fail the same way again.
-- **Failed messages go to a dead-letter queue**, `museflow.dead_letter`, read with `make broker-dead-letters`.
-- **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue (a first enrichment takes
-  8 minutes), 15 minutes for the interactive one.
+- **An expected failure ends the task normally** (no history file, budget spent, no seed track): the job is `failed`,
+  the worker logs one warning line, and the message is acknowledged.
+- **Unexpected failures go to a dead-letter queue**, `museflow.dead_letter`, read with `make broker-dead-letters`: only
+  what needs an operator lands there.
+- **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue (a first enrichment of 10,000
+  tracks takes 35 minutes), 15 minutes for the interactive one.
 
 ### Two queues, by who waits
 

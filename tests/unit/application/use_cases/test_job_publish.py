@@ -33,7 +33,8 @@ class TestPublishJobsUseCase:
         assert published == 1
         assert mock_job_publisher.publish.await_count == 2
         mock_job_repository.mark_published.assert_awaited_once_with([jobs[0].id])
-        assert f"Job {jobs[1].id} not published" in caplog.text
+        assert f"Job {jobs[1].id} not published, retried next time: Broker down" in caplog.text
+        assert caplog.records[-1].exc_info is None
 
     async def test__none(
         self,

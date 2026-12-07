@@ -9,6 +9,7 @@ from celery import Task
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.use_cases.user_create import create_user
 from museflow.domain.entities.job import Job
+from museflow.domain.exceptions import PlaylistNoTracksError
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
@@ -66,7 +67,8 @@ def create_user_once_killed_task(email: str, started_file: str) -> None:
 
 @celery_app.task(name="tests.job", bind=True)
 def job_task(task: Task[[str, str], None], job_id: str, user_id: str) -> None:
-    """A job task, as a real one: its work returns the job's result, or fails it when the job's input says so."""
+    """A job task, as a real one: its work returns the job's result, or fails it, on an expected error or not, when the
+    job's input says so."""
     run_job(task, job_id, user_id, _work)
 
 
@@ -78,6 +80,8 @@ def job_once_killed_task(task: Task[[str, str], None], job_id: str, user_id: str
 
 
 async def _work(job: Job) -> _StubReport:
+    if job.input.get("fail_expected"):
+        raise PlaylistNoTracksError("No track to add")
     if job.input.get("fail"):
         raise ValueError("Not worth a retry")
     return _StubReport(user_id=str(job.user_id))

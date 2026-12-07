@@ -63,6 +63,9 @@ celery_app.conf.update(
     # A process lost mid-task (the worker itself stays up): retried like a transient error, up to the same limit, then
     # dead-lettered. A requeue instead would loop forever on a task that kills its process every time.
     task_retry_on_worker_lost=True,
+    # A task running when the broker connection drops is cancelled: its message, unacknowledged, is redelivered anyway,
+    # and would otherwise run twice
+    worker_cancel_long_running_tasks_on_connection_loss=True,
     # One message at a time per process: a long task never holds others back in its prefetch.
     worker_prefetch_multiplier=1,
     worker_concurrency=app_settings.WORKER_CONCURRENCY,

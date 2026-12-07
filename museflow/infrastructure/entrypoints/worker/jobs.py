@@ -17,6 +17,7 @@ from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
+from museflow.infrastructure.entrypoints.worker.errors import EXPECTED_JOB_ERRORS
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,11 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         logger.warning(
             f"Job {job_id} stopped: no longer running, failed by the sweeper", extra={"job_id": str(job_id)}
         )
+        return
+    except EXPECTED_JOB_ERRORS as e:
+        await use_case.fail(type(e).__name__)
+        # Not raised again: the task ends normally, acknowledged, so Celery logs no traceback and dead-letters nothing
+        logger.warning(f"Job {job_id} failed: {type(e).__name__}: {e}", extra={"job_id": str(job_id)})
         return
     except Exception as e:
         if isinstance(e, TRANSIENT_ERRORS) and not last_try:
