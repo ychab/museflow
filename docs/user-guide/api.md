@@ -18,14 +18,14 @@ flowchart TB
 
 ## Start the stack
 
-The operator's step, or yours in development:
+In development, `make up` starts the stack with its tools: the emails land in Mailpit (<http://127.0.0.1:8025>), the
+traces in Jaeger (<http://127.0.0.1:16686>). An operator starts the stack alone, which reads the whole `.env`:
 
 ```bash
-make up
+docker compose up -d
 ```
 
-The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs>. In development the emails
-land in Mailpit: <http://127.0.0.1:8025>.
+The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs>.
 
 ## Create an account
 

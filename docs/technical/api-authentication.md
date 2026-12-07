@@ -68,7 +68,7 @@ flowchart TB
   audience is a few people, as Spotify caps a development app at a handful of accounts. A product open to the public
   would send an HTML version along with the text.
 - **A deployment needs an SMTP relay** (a mailbox's, or a sending service's): with an address of its own domain, its
-  SPF, DKIM and DMARC records keep the emails out of spam. Development sends them to Mailpit (`make up-mailpit`).
+  SPF, DKIM and DMARC records keep the emails out of spam. Development sends them to Mailpit (`make up`).
 - **The CLI creates accounts straight away** (`users create`): the admin vouches for the address.
 
 | Failure | Answer |

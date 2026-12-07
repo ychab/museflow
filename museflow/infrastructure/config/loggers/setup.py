@@ -5,6 +5,7 @@ from typing import Final
 
 from rich.console import Console
 
+from museflow.infrastructure.config.loggers.filters import HealthCheckAccessFilter
 from museflow.infrastructure.config.loggers.formatters import JsonFormatter
 from museflow.infrastructure.types import LogHandler
 from museflow.infrastructure.types import LogLevel
@@ -131,5 +132,11 @@ def configure_loggers(
     conf["loggers"]["uvicorn.access"]["level"] = third_party_level
 
     logging.config.dictConfig(conf)
+
+    # dictConfig adds a logger's filters at each call, never removing the former ones: added once, here
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(log_filter, HealthCheckAccessFilter) for log_filter in access_logger.filters):
+        access_logger.addFilter(HealthCheckAccessFilter())
+
     # stderr then carries JSON lines only: the progress display sharing the console stays silent
     console_stderr.quiet = "json" in handlers

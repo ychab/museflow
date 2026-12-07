@@ -35,6 +35,12 @@ x-app-env: &app-env
   SMTP_PASSWORD:
   SMTP_FROM:
 
+# The whole .env, to the processes of the app: every setting of .env.example reaches them. The `environment` of a
+# service wins over it, for what the stack sets itself (its addresses, the pool sizes of the workers).
+x-app-env-file: &app-env-file
+  - path: .env
+    required: false
+
 x-app-build: &app-build
   context: .
   dockerfile: Dockerfile
@@ -45,6 +51,7 @@ x-app-build: &app-build
 # What the workers share: one per task queue (`worker-batch` and `worker-interactive` below), each with processes of its own
 x-worker: &worker
   build: *app-build
+  env_file: *app-env-file
   environment: &worker-env
     <<: *app-env
     # Per process, which runs one task at a time: one connection for the use case, one for a provider token
@@ -94,6 +101,7 @@ services:
       start_period: 10s
     networks:
       - museflow-network
+    restart: unless-stopped
 
   rabbitmq:
     # The management plugin: its UI on 15672, and its HTTP API, which the tests use to create their virtual hosts
@@ -115,6 +123,7 @@ services:
       start_period: 20s
     networks:
       - museflow-network
+    restart: unless-stopped
 
   redis:
     # The state the processes share: rate limits and locks
@@ -129,6 +138,7 @@ services:
       retries: 5
     networks:
       - museflow-network
+    restart: unless-stopped
 
   migration:
     build: *app-build
@@ -146,6 +156,7 @@ services:
   app:
     build: *app-build
     container_name: museflow-app
+    env_file: *app-env-file
     environment:
       <<: *app-env
       # Trust the X-Forwarded-* headers of any address: only the proxy reaches the API, which publishes no port
@@ -211,6 +222,7 @@ services:
     build: *app-build
     container_name: museflow-relay
     command: ["python", "-m", "museflow.infrastructure.entrypoints.worker.relay"]
+    env_file: *app-env-file
     environment:
       <<: *app-env
       # One connection for its rounds, plus the one it listens on, out of the pool
@@ -240,6 +252,7 @@ services:
     command: ["celery", "--app", "museflow.infrastructure.entrypoints.worker.main", "beat", "--schedule", "/tmp/celerybeat-schedule"]
     # Accepted risk: it gets every secret of the app, though it only talks to the broker, since loading the Celery app
     # loads the settings, which require the keys; a settings class of its own would spare them
+    env_file: *app-env-file
     environment:
       <<: *app-env
     healthcheck:
@@ -277,8 +290,8 @@ services:
     command: ["--verbose", "--https-port", "8443", "--global-response-templating"]
 
   mailpit:
-    # Catches the emails, for development and the integration tests: `make up` leaves it out, `make up-mailpit` names
-    # it. Its page lists them: http://127.0.0.1:8025
+    # Catches the emails, for development and the integration tests: `make up` and `make up-test` start it, a bare
+    # `docker compose up` leaves it out. Its page lists them: http://127.0.0.1:8025
     profiles: [test]
     image: axllent/mailpit:v1.34.1
     container_name: museflow-mailpit
@@ -287,10 +300,11 @@ services:
       - "127.0.0.1:8025:8025"
     networks:
       - museflow-network
+    restart: unless-stopped
 
   jaeger:
-    # Receives the traces of the API, the workers and the relay, for development: `make up` leaves it out,
-    # `make up-jaeger` names it. Its page shows them: http://127.0.0.1:16686
+    # Receives the traces of the API, the workers and the relay, for development: `make up` starts it, a bare
+    # `docker compose up` leaves it out. Its page shows them: http://127.0.0.1:16686
     profiles: [tracing]
     image: jaegertracing/jaeger:2.23.0
     container_name: museflow-jaeger
