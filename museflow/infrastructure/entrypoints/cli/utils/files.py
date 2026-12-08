@@ -1,15 +1,23 @@
 from pathlib import Path
 from typing import Any
+from typing import Final
 
 import typer
 import yaml
 
+# Far above any export (a library of 20k rated tracks takes a few MB): the file is read whole before it is validated
+_YAML_FILE_MAX_SIZE_MB: Final[int] = 50
+
 
 def read_yaml(path: Path) -> Any:
-    """Loads a YAML file, exiting the command with an error message when it is missing or invalid."""
+    """Loads a YAML file, exiting the command with an error message when it is missing, too large or invalid."""
     try:
+        if path.stat().st_size > _YAML_FILE_MAX_SIZE_MB * 1024 * 1024:
+            typer.secho(f"Error: File over {_YAML_FILE_MAX_SIZE_MB} MB: {path}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+
         with path.open("r", encoding="utf-8") as file:
-            data = yaml.safe_load(file)
+            data = yaml.load(file, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader
     except FileNotFoundError:
         typer.secho(f"Error: File not found: {path}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from None
@@ -22,4 +30,19 @@ def read_yaml(path: Path) -> Any:
 
 def write_yaml(path: Path, data: Any) -> None:
     with path.open("w", encoding="utf-8") as file:
-        yaml.safe_dump(data, file, allow_unicode=True, sort_keys=False)
+        yaml.dump(data, file, Dumper=_NoAliasDumper, allow_unicode=True, sort_keys=False)
+
+
+class _NoAliasLoader(yaml.SafeLoader):
+    # An alias repeats a node without repeating its text: nested ones make a small file a huge object to validate
+    def compose_node(self, parent: yaml.Node | None, index: int) -> yaml.Node | None:
+        if self.check_event(yaml.AliasEvent):
+            mark = self.peek_event().start_mark  # type: ignore[no-untyped-call]
+            raise yaml.composer.ComposerError(None, None, "aliases are not allowed", mark)
+        return super().compose_node(parent, index)
+
+
+class _NoAliasDumper(yaml.SafeDumper):
+    # An object written twice is written out each time, so that the file reads back
+    def ignore_aliases(self, data: Any) -> bool:
+        return True

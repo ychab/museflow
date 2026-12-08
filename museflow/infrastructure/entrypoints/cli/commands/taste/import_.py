@@ -43,5 +43,6 @@ async def taste_import_logic(email: EmailStr, data: list[dict[str, Any]] | dict[
 
     # A file exported before the multi-profile export holds a single profile, not a list.
     entries = data if isinstance(data, list) else [data]
+    # No bound on a profile's data, stored as JSON: the size cap of the file is its only guard
     taste_profiles = TypeAdapter(list[TasteProfile]).validate_python(entries)
     return await import_taste_profiles(user_id=user.id, taste_profiles=taste_profiles, uow=uow)
