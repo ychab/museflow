@@ -86,8 +86,11 @@ class TestProviderConnect:
 
     async def test__provider__unknown(self, access_token: str, async_client: AsyncClient) -> None:
         url = app.url_path_for("provider_connect", provider="foo")
+
         response = await async_client.post(url, params={"redirect_uri": WEB_REDIRECT_URI})
+
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert [error["loc"] for error in response.json()["errors"]] == [["path", "provider"]]
 
 
 @pytest.mark.wiremock("spotify")
