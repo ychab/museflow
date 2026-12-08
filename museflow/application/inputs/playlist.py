@@ -11,6 +11,8 @@ from pydantic import Field
 from pydantic import model_validator
 
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
+from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import GenreTag
@@ -59,11 +61,19 @@ class CreateHistoryPlaylistJobInput(BaseModel):
     )
     score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
-    artist_name: str | None = Field(default=None, min_length=1, description="The primary artist of the tracks")
-    genres: list[GenreTag] = Field(default_factory=list, description="Tracks of any of these genres")
-    moods: list[MoodTag] = Field(default_factory=list, description="Tracks of any of these moods")
+    artist_name: str | None = Field(
+        default=None, min_length=1, max_length=TRACK_NAME_MAX_LENGTH, description="The primary artist of the tracks"
+    )
+    genres: list[GenreTag] = Field(
+        default_factory=list, max_length=len(GenreTag), description="Tracks of any of these genres"
+    )
+    moods: list[MoodTag] = Field(
+        default_factory=list, max_length=len(MoodTag), description="Tracks of any of these moods"
+    )
     locales: list[Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]] = Field(
-        default_factory=list, description="Tracks sung in any of these languages, ISO 639-1 codes"
+        default_factory=list,
+        max_length=HISTORY_PLAYLIST_LOCALES_MAX,
+        description="Tracks sung in any of these languages, ISO 639-1 codes",
     )
     played_first_min: date | None = Field(default=None, description="Tracks first played on or after this day")
     played_first_max: date | None = Field(default=None, description="Tracks first played on or before this day")

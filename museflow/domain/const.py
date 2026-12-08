@@ -29,6 +29,8 @@ DISCOVERY_PLAYLIST_LIMIT_MAX: Final[int] = 30
 DISCOVERY_PROMPT_MAX_LENGTH: Final[int] = 500
 # The tracks of a history playlist, sent to the provider in one creation
 HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 200
+# The languages a history playlist filters on: a few, as a track is sung in three at most
+HISTORY_PLAYLIST_LOCALES_MAX: Final[int] = 10
 
 # Default tracks per listening period, the period count it aims at past that: each period should hold about one era of
 # the timeline, so a large library is not folded into a few eras by many forced merges. Measured on a library of
