@@ -11,8 +11,8 @@ from museflow.domain.entities.blacklist import BlacklistedTrack as BlacklistedTr
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
-from museflow.infrastructure.adapters.database.models.track import FINGERPRINT_MAX_LENGTH
-from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
+from museflow.infrastructure.const import FINGERPRINT_MAX_LENGTH
+from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 
 
 class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
