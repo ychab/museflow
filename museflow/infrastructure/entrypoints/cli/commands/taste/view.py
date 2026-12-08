@@ -6,6 +6,7 @@ from html import escape
 from pathlib import Path
 from typing import Annotated
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
 from pydantic import TypeAdapter
@@ -23,6 +24,8 @@ from museflow.infrastructure.entrypoints.cli.commands.taste import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+
+TasteProfileAdapter: Final[TypeAdapter[TasteProfile]] = TypeAdapter(TasteProfile)
 
 
 class ViewFormat(StrEnum):
@@ -50,7 +53,7 @@ def taste_view_command(
         raise typer.Exit(code=1) from e
 
     if output_format == ViewFormat.json:
-        json_bytes = TypeAdapter(TasteProfile).dump_json(taste_profile, indent=2)
+        json_bytes = TasteProfileAdapter.dump_json(taste_profile, indent=2)
         console.print_json(json_bytes.decode())
     elif output_format == ViewFormat.python:
         console.print(Pretty(dataclasses.asdict(taste_profile)))

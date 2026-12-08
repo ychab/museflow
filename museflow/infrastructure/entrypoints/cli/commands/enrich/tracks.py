@@ -4,11 +4,9 @@ from typing import Annotated
 from typing import Any
 
 from pydantic import EmailStr
-from pydantic import TypeAdapter
 
 import typer
 
-from museflow.application.inputs.enrich import EnrichmentEntryInput
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.use_cases.track_enrich import EnrichTracksReport
@@ -21,6 +19,7 @@ from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.config.loggers.setup import console_stderr
 from museflow.infrastructure.entrypoints.cli.commands.enrich import app
+from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import EnrichmentEntryInputsAdapter
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
@@ -148,7 +147,7 @@ async def enrich_tracks_logic(
 
     fingerprints = None
     if data is not None:
-        entries = TypeAdapter(list[EnrichmentEntryInput]).validate_python(data)
+        entries = EnrichmentEntryInputsAdapter.validate_python(data)
         fingerprints = list(dict.fromkeys(entry.fingerprint for entry in entries))
 
     config = EnrichTracksConfigInput(

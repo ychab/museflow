@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
 from pydantic import TypeAdapter
@@ -17,6 +18,8 @@ from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
+
+EnrichmentEntryInputsAdapter: Final[TypeAdapter[list[EnrichmentEntryInput]]] = TypeAdapter(list[EnrichmentEntryInput])
 
 
 @app.command("import", help="Import track enrichment data (genres, moods and sung languages) from a YAML file.")
@@ -42,7 +45,7 @@ def enrich_import_command(
 
 
 async def enrich_import_logic(email: EmailStr, data: list[Any]) -> ImportEnrichmentResult:
-    entries = TypeAdapter(list[EnrichmentEntryInput]).validate_python(data)
+    entries = EnrichmentEntryInputsAdapter.validate_python(data)
 
     uow = get_wiring().build_unit_of_work()
     user = await get_user(email=email, uow=uow)
