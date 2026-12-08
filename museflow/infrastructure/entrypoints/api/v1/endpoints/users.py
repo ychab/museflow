@@ -213,6 +213,8 @@ async def password_reset_confirm(
     },
 )
 async def login(
+    # An accepted risk: FastAPI's form bounds neither field. Starlette caps each at 1 MB, Argon2 hashes such a password
+    # for little more than a short one, and the attempt is counted before
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     client_ip: ClientIpDep,
     limits: AuthRateLimitsDep,

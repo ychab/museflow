@@ -4628,6 +4628,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "maxLength": 512,
                 "minLength": 1
               },
               {
@@ -4642,6 +4643,7 @@
               "$ref": "#/components/schemas/GenreTag"
             },
             "type": "array",
+            "maxItems": 166,
             "title": "Genres",
             "description": "Tracks of any of these genres"
           },
@@ -4650,6 +4652,7 @@
               "$ref": "#/components/schemas/MoodTag"
             },
             "type": "array",
+            "maxItems": 12,
             "title": "Moods",
             "description": "Tracks of any of these moods"
           },
@@ -4658,6 +4661,7 @@
               "$ref": "#/components/schemas/LocaleCode_a-z__2____"
             },
             "type": "array",
+            "maxItems": 10,
             "title": "Locales",
             "description": "Tracks sung in any of these languages, ISO 639-1 codes"
           },
@@ -6162,10 +6166,12 @@
         "properties": {
           "code": {
             "type": "string",
+            "maxLength": 2048,
             "title": "Code"
           },
           "state": {
             "type": "string",
+            "maxLength": 128,
             "title": "State"
           }
         },

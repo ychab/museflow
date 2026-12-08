@@ -258,9 +258,22 @@ class TestProviderConnectComplete:
         # Refused before the state is read: the flow can still end with the right redirect URI.
         assert await auth_state_repository.get(user_id=user.id, provider=MusicProvider.SPOTIFY) is not None
 
-    async def test__payload__invalid(self, access_token: str, async_client: AsyncClient) -> None:
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            pytest.param({"state": "dummy"}, id="code_missing"),
+            pytest.param({"code": "x" * 2_049, "state": "dummy"}, id="code_too_long"),
+            pytest.param({"code": "my_secret_code", "state": "x" * 129}, id="state_too_long"),
+        ],
+    )
+    async def test__payload__invalid(
+        self,
+        access_token: str,
+        async_client: AsyncClient,
+        payload: dict[str, str],
+    ) -> None:
         url = app.url_path_for("provider_connect_complete", provider=MusicProvider.SPOTIFY)
-        response = await async_client.post(url, params={"redirect_uri": WEB_REDIRECT_URI}, json={"state": "dummy"})
+        response = await async_client.post(url, params={"redirect_uri": WEB_REDIRECT_URI}, json=payload)
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     async def test__provider__unknown(self, access_token: str, async_client: AsyncClient) -> None:

@@ -14,8 +14,10 @@ import pytest
 
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.enums import TrackSource
@@ -317,9 +319,23 @@ class TestPlaylistHistoryCreate:
             ({"played_first_min": "2024-01-01", "played_first_max": "2020-01-01"}, "played_first_min cannot be after"),
             ({"played_last_min": "2024-01-01", "played_last_max": "2020-01-01"}, "played_last_min cannot be after"),
             ({"locales": ["french"]}, "String should match pattern"),
+            ({"locales": ["fr"] * 11}, "List should have at most 10 items"),
+            ({"genres": ["rock"] * (len(GenreTag) + 1)}, f"List should have at most {len(GenreTag)} items"),
+            ({"moods": ["chill"] * (len(MoodTag) + 1)}, f"List should have at most {len(MoodTag)} items"),
+            ({"artist_name": "x" * 513}, "String should have at most 512 characters"),
             ({"limit": 201}, "less than or equal to 200"),
         ],
-        ids=["score", "played_first", "played_last", "locale", "limit"],
+        ids=[
+            "score",
+            "played_first",
+            "played_last",
+            "locale",
+            "locales_count",
+            "genres_count",
+            "moods_count",
+            "artist_name_length",
+            "limit",
+        ],
     )
     async def test__body__invalid(
         self,
