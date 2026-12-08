@@ -2,12 +2,14 @@ import uuid
 
 from fastapi import APIRouter
 from fastapi import Response
+from fastapi import status
 
 from museflow.application.use_cases.job_get import get_job
 from museflow.application.use_cases.job_list import get_jobs
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
@@ -28,7 +30,11 @@ async def list_jobs(
     return PageResponse[JobResponse].model_validate(page)
 
 
-@router.get("/{job_id}", name="job_get")
+@router.get(
+    "/{job_id}",
+    name="job_get",
+    responses={status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such job"}},
+)
 async def view_job(
     job_id: uuid.UUID,
     response: Response,

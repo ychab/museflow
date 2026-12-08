@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import status
 
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.use_cases.provider_oauth_code_exchange import exchange_oauth_code
@@ -12,6 +13,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import ProviderOAuthDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import get_state_token_generator
+from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.provider import ProviderConnectCompleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.provider import ProviderConnectResponse
@@ -19,7 +21,16 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.provider import Provider
 router = APIRouter()
 
 
-@router.post("/connect", name="provider_connect")
+@router.post(
+    "/connect",
+    name="provider_connect",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ProblemDetails,
+            "description": "`redirect_uri` is not one registered with the provider",
+        }
+    },
+)
 async def connect(
     provider: MusicProvider,
     current_user: CurrentUserDep,
@@ -42,7 +53,19 @@ async def connect(
     return ProviderConnectResponse(authorization_url=authorization_url)
 
 
-@router.post("/connect/complete", name="provider_connect_complete")
+@router.post(
+    "/connect/complete",
+    name="provider_connect_complete",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ProblemDetails,
+            "description": (
+                "The state is unknown, used or expired, the provider refused the code, or `redirect_uri` is not "
+                "registered"
+            ),
+        }
+    },
+)
 async def connect_complete(
     provider: MusicProvider,
     payload: ProviderConnectCompleteRequest,

@@ -32,6 +32,15 @@ from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
 from museflow.infrastructure.entrypoints.api.dependencies import check_email_rate_limit
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
+from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
+from museflow.infrastructure.entrypoints.api.errors import EMAIL_TAKEN_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import EMAIL_UNAVAILABLE_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import INACTIVE_ACCOUNT_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import INVALID_LINK_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import RATE_LIMITER_UNAVAILABLE_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import TOO_MANY_ATTEMPTS_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import WRONG_PASSWORD_RESPONSE
+from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
@@ -55,6 +64,10 @@ router = APIRouter()
     name="user_register",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(check_email_rate_limit)],
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: EMAIL_UNAVAILABLE_RESPONSE,
+    },
 )
 async def register(
     register_in: UserRegisterRequest,
@@ -85,6 +98,10 @@ async def register(
     name="user_register_confirm",
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_400_BAD_REQUEST: INVALID_LINK_RESPONSE,
+        status.HTTP_409_CONFLICT: EMAIL_TAKEN_RESPONSE,
+    },
 )
 async def register_confirm(
     confirm_in: UserRegisterConfirmRequest,
@@ -117,6 +134,10 @@ async def register_confirm(
     name="user_password_reset",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(check_email_rate_limit)],
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: EMAIL_UNAVAILABLE_RESPONSE,
+    },
 )
 async def password_reset(
     reset_in: UserPasswordResetRequest,
@@ -146,6 +167,10 @@ async def password_reset(
     "/password/reset/confirm",
     name="user_password_reset_confirm",
     dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_400_BAD_REQUEST: INVALID_LINK_RESPONSE,
+        status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+    },
 )
 async def password_reset_confirm(
     confirm_in: UserPasswordResetConfirmRequest,
@@ -176,7 +201,17 @@ async def password_reset_confirm(
     return UserWithToken.from_user_tokens(UserResponse.model_validate(user), tokens)
 
 
-@router.post("/login", name="user_login", dependencies=[Depends(forbid_caching)])
+@router.post(
+    "/login",
+    name="user_login",
+    dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": ProblemDetails, "description": "The email or the password is wrong"},
+        status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: RATE_LIMITER_UNAVAILABLE_RESPONSE,
+    },
+)
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     client_ip: ClientIpDep,
@@ -208,7 +243,17 @@ async def login(
 
 # Accepted risk: no rate limit. A secret of 256 random bits can't be guessed and a wrong one ends no session: an
 # attempt only costs two indexed queries
-@router.post("/token/refresh", name="user_token_refresh", dependencies=[Depends(forbid_caching)])
+@router.post(
+    "/token/refresh",
+    name="user_token_refresh",
+    dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "model": ProblemDetails,
+            "description": "The refresh token is unknown, already used or expired: log in again",
+        }
+    },
+)
 async def refresh_token(
     token_in: TokenRefreshRequest,
     uow: UnitOfWorkDep,
@@ -233,13 +278,14 @@ async def refresh_token(
     name="user_logout",
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(get_current_user)],
+    responses=AUTHENTICATION_RESPONSES,
 )
 async def logout(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
     await delete_user_session(session_id=claims.session_id, uow=uow)
     return None
 
 
-@router.get("/me", name="user_me")
+@router.get("/me", name="user_me", responses=AUTHENTICATION_RESPONSES)
 async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
     return UserResponse.model_validate(current_user)
 
@@ -249,6 +295,16 @@ async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
     name="user_me_email",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(check_email_rate_limit)],
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_403_FORBIDDEN: WRONG_PASSWORD_RESPONSE,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the address is already the account's",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: EMAIL_UNAVAILABLE_RESPONSE,
+    },
 )
 async def change_current_user_email(
     email_in: UserEmailChangeRequest,
@@ -284,7 +340,16 @@ async def change_current_user_email(
 
 # No login: the link often opens on another device. Accepted risk: no rate limit. A secret of 256 random bits can't be
 # guessed, and a wrong one costs an indexed query
-@router.post("/me/email/confirm", name="user_me_email_confirm", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/me/email/confirm",
+    name="user_me_email_confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_400_BAD_REQUEST: INVALID_LINK_RESPONSE,
+        status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+        status.HTTP_409_CONFLICT: EMAIL_TAKEN_RESPONSE,
+    },
+)
 async def confirm_current_user_email(
     confirm_in: UserEmailChangeConfirmRequest,
     uow: UnitOfWorkDep,
@@ -301,7 +366,21 @@ async def confirm_current_user_email(
     return None
 
 
-@router.put("/me/password", name="user_me_password", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(
+    "/me/password",
+    name="user_me_password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_403_FORBIDDEN: WRONG_PASSWORD_RESPONSE,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the new password is the current one",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: RATE_LIMITER_UNAVAILABLE_RESPONSE,
+    },
+)
 async def update_current_user_password(
     password_in: UserPasswordUpdateRequest,
     current_user: CurrentUserDep,
@@ -333,7 +412,17 @@ async def update_current_user_password(
 
 # The password goes in a body: RFC 9110 gives a DELETE body no meaning, but nginx and the clients pass it, and a query
 # string would land in the access logs
-@router.delete("/me", name="user", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/me",
+    name="user",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_403_FORBIDDEN: WRONG_PASSWORD_RESPONSE,
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: RATE_LIMITER_UNAVAILABLE_RESPONSE,
+    },
+)
 async def delete_current_user(
     user_in: UserDeleteRequest,
     current_user: CurrentUserDep,

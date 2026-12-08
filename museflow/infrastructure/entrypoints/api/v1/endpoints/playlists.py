@@ -158,7 +158,11 @@ async def create_history_playlist(
     return JobResponseAdapter.validate_python(job, from_attributes=True)
 
 
-@router.get("/{playlist_id}", name="playlist_get")
+@router.get(
+    "/{playlist_id}",
+    name="playlist_get",
+    responses={status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such playlist"}},
+)
 async def view_playlist(
     playlist_id: uuid.UUID,
     current_user: CurrentUserDep,
@@ -174,6 +178,7 @@ async def view_playlist(
     name="playlist_delete",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such playlist"},
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
             "description": "Unless `include_remote` is false: the provider is not connected",
