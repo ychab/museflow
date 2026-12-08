@@ -94,6 +94,7 @@ museflow enrich import [--email <email>] --input <path>
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--input` | required | Path to the input YAML file. |
 
-Tracks must already exist in the library.
+Tracks must already exist in the library. A file holding a value over its bound is refused whole:
+[Imported files](../index.md#imported-files).
 
 **Output.** `Imported enrichment for N track(s) (K fingerprints not found in DB).`.
