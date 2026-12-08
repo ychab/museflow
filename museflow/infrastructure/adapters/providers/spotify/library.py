@@ -291,8 +291,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
     def _extract_search_tracks(self, page: SpotifyPage[SpotifyTrack], *_: Any) -> list[Track]:
         tracks: list[Track] = []
         for item in filter(None, page.items):
-            album_name = item.album.name if item.album else None
-            if is_track_name_too_long(item.name, album_name, *(artist.name for artist in item.artists)):
+            if is_track_name_too_long(item.name, *(artist.name for artist in item.artists[:1])):
                 logger.warning(
                     f"Spotify track {item.id} skipped: a name over {TRACK_NAME_MAX_LENGTH} characters",
                     extra={"provider_id": item.id},

@@ -103,6 +103,20 @@ class TestSpotifyStreamingHistoryAdapter:
         assert stats.items_read == 2
         assert caplog.messages == ["Streaming history entry of track def456 skipped: a name over 512 characters"]
 
+    async def test__parse_file__album_too_long__left_out(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
+        item = {
+            "ts": "2024-01-01T00:00:00Z",
+            "ms_played": 60_000,
+            "spotify_track_uri": "spotify:track:abc123",
+            "master_metadata_track_name": "Song Name",
+            "master_metadata_album_artist_name": "Artist Name",
+            "master_metadata_album_album_name": "a" * 513,
+        }
+
+        entries, _ = await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0)
+
+        assert [(entry.provider_id, entry.album_name) for entry in entries] == [("abc123", None)]
+
     async def test__parse_file__duplicate_tracks_all_kept(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_duplicate_track_ids.json").read_bytes(),
