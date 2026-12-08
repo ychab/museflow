@@ -3,9 +3,9 @@ from typing import Annotated
 from pydantic import BaseModel
 from pydantic import Field
 
-from museflow.domain.const import FINGERPRINT_MAX_LENGTH
 from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.const import TRACK_ARTISTS_MAX
+from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
@@ -19,7 +19,7 @@ class ProviderLinkEntryInput(BaseModel):
 
 
 class RatingEntryInput(BaseModel):
-    fingerprint: str = Field(max_length=FINGERPRINT_MAX_LENGTH)
+    fingerprint: str = Field(max_length=TRACK_FINGERPRINT_MAX_LENGTH)
     score: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     score_skipped: bool = False
 
@@ -28,9 +28,9 @@ class RatingEntryInput(BaseModel):
     name: str | None = Field(default=None, max_length=TRACK_NAME_MAX_LENGTH)
     # Stored as JSON, which no column bounds: this check is their only guard, as for the provider links
     artists: list[Annotated[str, Field(max_length=TRACK_NAME_MAX_LENGTH)]] = Field(
-        default=[], max_length=TRACK_ARTISTS_MAX
+        default_factory=list, max_length=TRACK_ARTISTS_MAX
     )
     album_name: str | None = Field(default=None, max_length=TRACK_NAME_MAX_LENGTH)
     source: TrackSource = TrackSource.HISTORY
     # One link a provider at most, stored as JSON too
-    provider_links: list[ProviderLinkEntryInput] = Field(default=[], max_length=len(MusicProvider))
+    provider_links: list[ProviderLinkEntryInput] = Field(default_factory=list, max_length=len(MusicProvider))

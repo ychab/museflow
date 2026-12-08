@@ -6,7 +6,7 @@ from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
-from museflow.domain.const import FINGERPRINT_MAX_LENGTH
+from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.blacklist import BlacklistedArtist as BlacklistedArtistEntity
 from museflow.domain.entities.blacklist import BlacklistedTrack as BlacklistedTrackEntity
@@ -25,7 +25,7 @@ class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True
         sort_order=-50,
     )
     artist_name: Mapped[str] = mapped_column(String(TRACK_NAME_MAX_LENGTH), nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String(FINGERPRINT_MAX_LENGTH), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(TRACK_FINGERPRINT_MAX_LENGTH), nullable=False)
 
     def to_entity(self) -> BlacklistedArtistEntity:
         return BlacklistedArtistEntity(
@@ -48,7 +48,7 @@ class BlacklistedTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True)
     )
     name: Mapped[str] = mapped_column(String(TRACK_NAME_MAX_LENGTH), nullable=False)
     artist_name: Mapped[str] = mapped_column(String(TRACK_NAME_MAX_LENGTH), nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String(FINGERPRINT_MAX_LENGTH), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(TRACK_FINGERPRINT_MAX_LENGTH), nullable=False)
 
     def to_entity(self) -> BlacklistedTrackEntity:
         return BlacklistedTrackEntity(

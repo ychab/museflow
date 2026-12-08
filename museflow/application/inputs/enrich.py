@@ -6,7 +6,7 @@ from pydantic import Field
 from pydantic import field_serializer
 from pydantic import field_validator
 
-from museflow.domain.const import FINGERPRINT_MAX_LENGTH
+from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
@@ -61,7 +61,7 @@ class EnrichTracksJobInput(BaseModel):
 
 
 class EnrichmentEntryInput(BaseModel):
-    fingerprint: str = Field(max_length=FINGERPRINT_MAX_LENGTH)
+    fingerprint: str = Field(max_length=TRACK_FINGERPRINT_MAX_LENGTH)
 
     genres: list[GenreTag] = []
     moods: list[MoodTag] = []

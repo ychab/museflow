@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
-from museflow.domain.const import FINGERPRINT_MAX_LENGTH
+from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track as TrackEntity
@@ -81,7 +81,7 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     album_name: Mapped[str | None] = mapped_column(String(TRACK_NAME_MAX_LENGTH), nullable=True, default=None)
 
     # No index of its own: every lookup is by user, served by the unique constraint (user_id, fingerprint)
-    fingerprint: Mapped[str] = mapped_column(String(FINGERPRINT_MAX_LENGTH), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(TRACK_FINGERPRINT_MAX_LENGTH), nullable=False)
 
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
