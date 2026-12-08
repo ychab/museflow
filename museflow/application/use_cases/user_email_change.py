@@ -10,6 +10,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import TooManyAttemptsError
+from museflow.domain.exceptions import UserEmailUnchangedError
 from museflow.domain.types import RateLimits
 
 logger = logging.getLogger(__name__)
@@ -27,16 +28,21 @@ async def change_user_email(
     """Starts a change of email: the account takes the new address only once the link sent to it is opened.
 
     Whether the new address has an account or not, it gets one email, a link if free, a notice if taken: the caller
-    sees the same work and the same answer, so a change reveals no account. Its own address counts as taken.
+    sees the same work and the same answer, so a change reveals no account. Its own address is refused: it reveals
+    nothing the user doesn't know, and a notice would tell them someone else tried it.
 
     Args:
         user: The account whose email changes, whose current password was checked.
 
     Raises:
+        UserEmailUnchangedError: If the new address is already the account's.
         TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the change is refused rather than unlimited.
         EmailSendError: If the email could not be sent: the user asks again, a new link replacing this one.
     """
+    if new_email == user.email:
+        raise UserEmailUnchangedError()
+
     # Every request sends an email: without this limit, a few accounts could flood a mailbox
     scope = RateLimitScope.EMAIL_RECIPIENT
     retry_at = await rate_limiter.hit(scope, new_email, limits[scope])

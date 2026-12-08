@@ -44,6 +44,7 @@ from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
+from museflow.domain.exceptions import UserEmailUnchangedError
 from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
 from museflow.domain.exceptions import UserPasswordInvalidError
@@ -158,6 +159,10 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     UserAlreadyExistsError: Problem(status=status.HTTP_409_CONFLICT, detail="Email already registered"),
     # Raised by the confirmation of an email change only, to the owner of the new address: it reveals nothing
     UserEmailAlreadyExistsError: Problem(status=status.HTTP_409_CONFLICT, detail="Email already registered"),
+    UserEmailUnchangedError: Problem(
+        status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail="This is already the email of the account",
+    ),
     EmailTokenInvalidError: Problem(status=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired link"),
     UserInvalidCredentialsError: Problem(
         status=status.HTTP_401_UNAUTHORIZED,

@@ -14,6 +14,10 @@ class UserAlreadyExistsError(Exception): ...
 class UserEmailAlreadyExistsError(Exception): ...
 
 
+class UserEmailUnchangedError(Exception):
+    """The new email asked for is already the account's own."""
+
+
 class UserInactiveError(Exception): ...
 
 
