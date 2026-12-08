@@ -59,6 +59,7 @@ museflow/
     ├── adapters/    # database (models, repositories, unit of work), providers, advisors, enrichers, profilers, progress,
     │                # storage, archive, queue, rate limiter
     ├── config/settings/
+    ├── const.py     # constants several packages of the layer share (the bounds of outside values)
     ├── entrypoints/ # api (FastAPI), cli (Typer), worker (Celery, and the relay publishing the jobs), wiring.py (the
     │                # adapters, built for all of them)
     ├── resources/   # the clients of the process, one module per server: postgresql (engine, session factory), redis

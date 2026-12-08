@@ -9,7 +9,7 @@ from museflow.application.inputs.history import StreamingHistoryEntryInput
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
-from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
+from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)

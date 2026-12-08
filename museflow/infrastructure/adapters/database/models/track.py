@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from typing import Final
 from typing import TypedDict
 
 from sqlalchemy import Boolean
@@ -26,10 +25,8 @@ from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import NumericIdMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
-from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
-
-# Two normalized texts and a separator, in ASCII: one byte a character, so it fits in the unique key's entry (~2.7 kB)
-FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
+from museflow.infrastructure.const import FINGERPRINT_MAX_LENGTH
+from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 
 
 class ProviderLinkDict(TypedDict):

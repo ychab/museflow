@@ -33,7 +33,7 @@ from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.value_objects.track import TrackPlay
 from museflow.infrastructure.adapters.database.models import TrackModel
-from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
+from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
