@@ -148,6 +148,9 @@ class TestBlacklistImportLogic:
             pytest.param([{"artist_name": "Some Artist"}], id="list"),
             pytest.param({"artists": [{"artist_name": ""}]}, id="empty_name"),
             pytest.param({"tracks": [{"name": "Some Track"}]}, id="missing_artist"),
+            pytest.param({"artists": [{"artist_name": "x" * 513}]}, id="artist_too_long"),
+            pytest.param({"tracks": [{"name": "x" * 513, "artist_name": "Some Artist"}]}, id="track_too_long"),
+            pytest.param({"tracks": [{"name": "Some Track", "artist_name": "x" * 513}]}, id="track_artist_too_long"),
         ],
     )
     async def test__invalid_data(self, mock_user_repository: mock.AsyncMock, data: object) -> None:

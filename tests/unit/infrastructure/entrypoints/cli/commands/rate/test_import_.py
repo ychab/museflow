@@ -13,7 +13,6 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.rate.import_ import rate_import_logic
 from museflow.infrastructure.entrypoints.cli.main import app
 
-from tests.unit.factories.entities.user import UserFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 
@@ -171,17 +170,26 @@ class TestRateImportCommand:
 class TestRateImportLogic:
     TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.rate.import_"
 
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            pytest.param({"fingerprint": "abc", "score": 99}, id="score"),
+            pytest.param({"fingerprint": "abc", "score": 7, "name": "x" * 513}, id="name_too_long"),
+            pytest.param({"fingerprint": "abc", "score": 7, "artists": ["x" * 513]}, id="artist_too_long"),
+            pytest.param({"fingerprint": "abc", "score": 7, "album_name": "x" * 513}, id="album_too_long"),
+            pytest.param({"fingerprint": "x" * 2_049, "score": 7}, id="fingerprint_too_long"),
+        ],
+    )
     async def test__invalid_data(
         self,
-        mock_user_repository: mock.AsyncMock,
+        entry: dict[str, object],
+        mock_track_repository: mock.AsyncMock,
     ) -> None:
-        mock_user_repository.get_by_email.return_value = UserFactory.build()
-
         with pytest.raises(ValidationError):
-            await rate_import_logic(
-                email="test@example.com",
-                data=[{"fingerprint": "abc", "score": 99}],
-            )
+            await rate_import_logic(email="test@example.com", data=[{"fingerprint": "def", "score": 5}, entry])
+
+        # The whole file is refused: not even its valid entries are written
+        assert mock_track_repository.mock_calls == []
 
     async def test__user__not_found(self, mock_user_repository: mock.AsyncMock) -> None:
         mock_user_repository.get_by_email.return_value = None
