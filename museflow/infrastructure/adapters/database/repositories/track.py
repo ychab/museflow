@@ -121,7 +121,7 @@ class TrackSQLRepository(TrackRepository):
         if score_skipped_only:
             stmt = stmt.where(TrackModel.score_skipped.is_(True))
         if artist_name is not None:
-            stmt = stmt.where(func.lower(TrackModel.artists[0].as_string()) == artist_name.lower())
+            stmt = stmt.where(self._filter_by_primary_artist(artist_name))
         if played_first_min is not None:
             stmt = stmt.where(func.date(plays.c.played_at_first) >= played_first_min)
         if played_first_max is not None:
@@ -184,6 +184,27 @@ class TrackSQLRepository(TrackRepository):
             track_db.to_entity(played_count=played_count, played_at_first=first, played_at_last=last)
             for track_db, played_count, first, last in rows
         ]
+
+    async def count(
+        self,
+        user_id: uuid.UUID,
+        source: TrackSource | None = None,
+        unrated_only: bool = False,
+        exclude_skipped: bool = False,
+        artist_name: str | None = None,
+    ) -> int:
+        stmt = select(func.count()).select_from(TrackModel).where(TrackModel.user_id == user_id)
+
+        if source is not None:
+            stmt = stmt.where(self._filter_by_source(source))
+        if unrated_only:
+            stmt = stmt.where(TrackModel.score.is_(None))
+        if exclude_skipped:
+            stmt = stmt.where(TrackModel.score_skipped.is_(False))
+        if artist_name is not None:
+            stmt = stmt.where(self._filter_by_primary_artist(artist_name))
+
+        return (await self.session.execute(stmt)).scalar_one()
 
     async def search(
         self,
@@ -437,15 +458,17 @@ class TrackSQLRepository(TrackRepository):
         if result.scalar_one_or_none() is None:
             raise TrackNotFoundError()
 
-    async def reset_score(self, user_id: uuid.UUID, source: TrackSource) -> int:
+    async def reset_score(self, user_id: uuid.UUID, source: TrackSource | None) -> int:
         stmt = (
             update(TrackModel)
             .where(TrackModel.user_id == user_id)
-            .where(self._filter_by_source(source))
             .where(or_(TrackModel.score.is_not(None), TrackModel.score_skipped))
             .values(score=None, score_skipped=False)
             .returning(TrackModel.id)
         )
+
+        if source is not None:
+            stmt = stmt.where(self._filter_by_source(source))
 
         result = await self.session.execute(stmt)
 
@@ -510,6 +533,10 @@ class TrackSQLRepository(TrackRepository):
             "EXISTS (SELECT 1 FROM jsonb_array_elements(museflow_track.provider_links) AS elem "
             "WHERE elem->>'provider' = :provider)"
         ).bindparams(provider=provider.value)
+
+    @staticmethod
+    def _filter_by_primary_artist(artist_name: str) -> ColumnElement[bool]:
+        return func.lower(TrackModel.artists[0].as_string()) == artist_name.lower()
 
     @staticmethod
     def _filter_by_source(source: TrackSource) -> ColumnElement[bool]:
