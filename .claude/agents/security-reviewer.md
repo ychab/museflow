@@ -29,6 +29,16 @@ documents as accepted (a comment, `docs/technical/privacy-and-data.md`) is not a
 
 ## Checklist
 
+### Untrusted input, first
+Never trust a value from outside: a request, an uploaded or imported file, a provider's answer, a setting. The
+database is the heart of the project, and no such value may corrupt it or fail a save.
+- Every outside value is checked where it enters, before any write: type, format, and a maximum for every size (a
+  text, a list, a file, a number). A missing maximum is a finding, even on a value only the operator supplies.
+- The column holds the same bound (`String(n)`, a `CHECK`, `NOT NULL`, a unique key), from the same constant: the
+  entry check gives a clean refusal, the column is the last guard.
+- What the code derives from an outside value (a normalized text, a fingerprint, a key) stays within its column and
+  its index entry (~2.7 kB), whatever the input.
+
 ### Secrets
 - No hardcoded credentials, API keys, tokens or passwords; secrets come from settings only.
 - No secrets in logs (`user_id`, `status_code`, `provider` are fine) or in API responses (raw OAuth tokens, hashes).
@@ -45,7 +55,6 @@ documents as accepted (a comment, `docs/technical/privacy-and-data.md`) is not a
 - API input goes through Pydantic models (no raw `request.body()` or dict parsing); CLI input through typed Typer
   parameters and input schemas.
 - User-supplied file paths go through `pathlib.Path`; no `open(str_from_user)`, no shell interpolation.
-- Numeric options (`--batch-size`, `--limit`) have explicit `min` / `max` bounds.
 
 ### SQL
 - No raw SQL built from user values (f-strings, `.format()`, `%`); ORM constructs or `text()` with bound parameters.
