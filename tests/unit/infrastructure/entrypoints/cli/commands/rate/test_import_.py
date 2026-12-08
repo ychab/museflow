@@ -178,6 +178,23 @@ class TestRateImportLogic:
             pytest.param({"fingerprint": "abc", "score": 7, "artists": ["x" * 513]}, id="artist_too_long"),
             pytest.param({"fingerprint": "abc", "score": 7, "album_name": "x" * 513}, id="album_too_long"),
             pytest.param({"fingerprint": "x" * 2_049, "score": 7}, id="fingerprint_too_long"),
+            pytest.param({"fingerprint": "abc", "score": 7, "artists": ["Some Artist"] * 21}, id="too_many_artists"),
+            pytest.param(
+                {
+                    "fingerprint": "abc",
+                    "score": 7,
+                    "provider_links": [{"provider": "spotify", "provider_id": "x" * 513}],
+                },
+                id="provider_id_too_long",
+            ),
+            pytest.param(
+                {
+                    "fingerprint": "abc",
+                    "score": 7,
+                    "provider_links": [{"provider": "spotify", "provider_id": "abc"}] * 2,
+                },
+                id="too_many_provider_links",
+            ),
         ],
     )
     async def test__invalid_data(

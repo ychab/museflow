@@ -1,10 +1,10 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from museflow.application.inputs.rate import ProviderLinkEntryInput
 from museflow.application.inputs.rate import RatingEntryInput
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.track_ratings_import import import_ratings
-from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
@@ -49,14 +49,14 @@ class TestImportRatingsUseCase:
                 artists=["Fictional Artist"],
                 album_name="Fictional Album",
                 source=TrackSource.DISCOVERY,
-                provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="spotify-id")],
+                provider_links=[ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="spotify-id")],
             ),
             RatingEntryInput(
                 fingerprint="skipped-fp",
                 score_skipped=True,
                 name="Other Song",
                 artists=["Other Artist"],
-                provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="other-id")],
+                provider_links=[ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="other-id")],
             ),
         ]
 
