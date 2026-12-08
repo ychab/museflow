@@ -116,7 +116,3 @@ async def _run_relay() -> None:
         await relay.run(stop)
 
     logger.info("Relay stopped")
-
-
-if __name__ == "__main__":
-    main()

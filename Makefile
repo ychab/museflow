@@ -118,7 +118,7 @@ run-worker: up-db up-broker ## Run a Celery worker on the host, which consumes t
 	uv run celery --app museflow.infrastructure.entrypoints.worker.main worker
 
 run-relay: up-db up-broker ## Run the relay on the host, which publishes the jobs the API commits
-	uv run python -m museflow.infrastructure.entrypoints.worker.relay
+	uv run museflow-relay
 
 run-beat: up-broker ## Run Celery beat on the host, which sends the periodic tasks (the job sweep)
 	uv run celery --app museflow.infrastructure.entrypoints.worker.main beat

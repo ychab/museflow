@@ -46,7 +46,7 @@ class TestRelay:
             "DATABASE_URI": database_uri,
             "MUSEFLOW_LOG_HANDLERS_WORKER": '["console"]',
         }
-        command = [sys.executable, "-m", "museflow.infrastructure.entrypoints.worker.relay"]
+        command = [Path(sys.executable).parent / "museflow-relay"]
 
         with log_file.open("ab") as log:
             process = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT)

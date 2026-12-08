@@ -221,7 +221,7 @@ services:
     # Publishes the jobs the API commits (the outbox): a single one, as two would publish the same jobs
     build: *app-build
     container_name: museflow-relay
-    command: ["python", "-m", "museflow.infrastructure.entrypoints.worker.relay"]
+    command: ["museflow-relay"]
     env_file: *app-env-file
     environment:
       <<: *app-env

@@ -46,6 +46,7 @@ dependencies = [
 
 [project.scripts]
 museflow = "museflow.infrastructure.entrypoints.cli.main:app"
+museflow-relay = "museflow.infrastructure.entrypoints.worker.relay:main"
 
 [dependency-groups]
 test = [
