@@ -38,17 +38,24 @@ holds a link to the web client (`MUSEFLOW_WEB_BASE_URL`) ending in `#token=…`:
 
 `POST /api/v1/users/login` takes the email as `username` and the password, as a form, and returns an access token and
 a refresh token. In Swagger, **Authorize** does the same with the email and the password, then sends the access token
-with every request. The refresh and the logout: [API authentication](../technical/api-authentication.md).
+with every request. It logs in on its own session: a logout from Swagger ends that one, not the session of tokens
+copied from a manual login. The refresh and the logout: [API authentication](../technical/api-authentication.md).
 
 ## Connect Spotify
 
 1. `POST /api/v1/spotify/connect?redirect_uri=…` returns the Spotify consent URL. The redirect URI must be one of
    `SPOTIFY_REDIRECT_URIS`, registered in the Spotify application.
 2. Open that URL and accept: Spotify sends the browser to the redirect URI, with `code` and `state` in its query.
-3. `POST /api/v1/spotify/connect/complete`, with the same `redirect_uri`, takes that `code` and `state`.
+3. `POST /api/v1/spotify/connect/complete`, with the same `redirect_uri` in its query, takes that `code` and `state`,
+   and only them: Spotify may add other parameters.
 
-Without a web client, the redirect page may not load: its URL in the address bar is enough. The flow:
-[OAuth flows](../technical/oauth-flows.md#web-client).
+In development, without a web client, use the CLI's loopback URI, already registered for
+[`provider connect`](cli/commands/provider.md#provider-connect): list
+`http://127.0.0.1:65535/cli/callback` in `SPOTIFY_REDIRECT_URIS`. Nothing listens there, so the page does not load:
+the address bar holds the `code` and the `state`.
+
+The state is single use, even when the exchange fails: after a failed `connect/complete`, start again from `connect`.
+The flow: [OAuth flows](../technical/oauth-flows.md#web-client).
 
 ## Import the history
 
@@ -68,3 +75,6 @@ resumes from what it saved when queued again:
 [A paid job resumes from its data](../technical/api-and-workers.md#a-paid-job-resumes-from-its-data).
 
 The reads (tracks, ratings, stats, the blacklist, the playlists, the taste profiles) answer at once: Swagger lists them.
+`GET /api/v1/tracks` needs the `provider` (`spotify`) and pages with a cursor: send its `next_cursor` back for the
+next page. `GET /api/v1/tracks/unrated` needs the `source` (`history` or `discovery`): rate the tracks of its page,
+then ask the first page again, as a rated track leaves the list.
