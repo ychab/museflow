@@ -264,6 +264,45 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ),
 }
 
+# The OpenAPI answers of the account routes
+INACTIVE_ACCOUNT_RESPONSE: Final[dict[str, Any]] = {"model": ProblemDetails, "description": "The account is inactive"}
+INVALID_LINK_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "The link is unknown, already used or expired",
+}
+EMAIL_TAKEN_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "The address got an account since the link was sent",
+}
+WRONG_PASSWORD_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "The current password is wrong, or the account is inactive",
+}
+RATE_LIMITER_UNAVAILABLE_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "The rate limiter is unavailable: the request is refused rather than unlimited",
+}
+EMAIL_UNAVAILABLE_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "The email could not be sent, or the rate limiter is unavailable",
+}
+
+# The OpenAPI answers of a route that needs a logged-in user
+AUTHENTICATION_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
+    status.HTTP_401_UNAUTHORIZED: {
+        "model": ProblemDetails,
+        "description": "The access token is missing, invalid or expired, or its session has ended",
+    },
+    status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+}
+
+# The OpenAPI answer of a route counted by a rate limit
+TOO_MANY_ATTEMPTS_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "Too many attempts lately",
+    "headers": {"Retry-After": {"description": "When to try again, as an HTTP date", "schema": {"type": "string"}}},
+}
+
 # The OpenAPI answer of a route that queues a paid job
 LLM_BUDGET_EXCEEDED_RESPONSE: Final[dict[str, Any]] = {
     "model": ProblemDetails,

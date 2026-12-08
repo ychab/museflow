@@ -24,6 +24,7 @@ from museflow.infrastructure.config.tracing import drop_server_url_query
 from museflow.infrastructure.config.tracing import shutdown_tracing
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.dependencies import get_session_factory
+from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
 from museflow.infrastructure.entrypoints.api.errors import PROBLEMS
 from museflow.infrastructure.entrypoints.api.errors import ProblemDetailsHandler
 from museflow.infrastructure.entrypoints.api.schemas import HealthCheckResponse
@@ -81,15 +82,19 @@ app.add_middleware(
 
 api_v1_router = APIRouter()
 # Static prefixes first: "/{provider}" would otherwise shadow any of their "/connect" routes.
+# Every route but the users' needs a login: those declare their own answers
+authenticated_router = APIRouter(responses=AUTHENTICATION_RESPONSES)
+authenticated_router.include_router(playlist_router, prefix="/playlists", tags=["playlists"])
+authenticated_router.include_router(job_router, prefix="/jobs", tags=["jobs"])
+authenticated_router.include_router(track_router, prefix="/tracks", tags=["tracks"])
+authenticated_router.include_router(rating_router, prefix="/tracks", tags=["track ratings"])
+authenticated_router.include_router(blacklist_router, prefix="/blacklist", tags=["blacklist"])
+authenticated_router.include_router(taste_profile_router, prefix="/taste-profiles", tags=["taste profiles"])
+authenticated_router.include_router(stats_router, prefix="/stats", tags=["stats"])
+authenticated_router.include_router(provider_router, prefix="/{provider}", tags=["provider"])
+
 api_v1_router.include_router(user_router, prefix="/users", tags=["users"])
-api_v1_router.include_router(playlist_router, prefix="/playlists", tags=["playlists"])
-api_v1_router.include_router(job_router, prefix="/jobs", tags=["jobs"])
-api_v1_router.include_router(track_router, prefix="/tracks", tags=["tracks"])
-api_v1_router.include_router(rating_router, prefix="/tracks", tags=["track ratings"])
-api_v1_router.include_router(blacklist_router, prefix="/blacklist", tags=["blacklist"])
-api_v1_router.include_router(taste_profile_router, prefix="/taste-profiles", tags=["taste profiles"])
-api_v1_router.include_router(stats_router, prefix="/stats", tags=["stats"])
-api_v1_router.include_router(provider_router, prefix="/{provider}", tags=["provider"])
+api_v1_router.include_router(authenticated_router)
 
 app.include_router(api_v1_router, prefix=API_V1_PREFIX)
 

@@ -82,7 +82,13 @@ async def list_taste_profiles(
     return PageResponse[TasteProfileSummaryResponse].model_validate(page)
 
 
-@router.get("/{name}", name="taste_profile_get")
+@router.get(
+    "/{name}",
+    name="taste_profile_get",
+    responses={
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no profile of this name"}
+    },
+)
 async def view_taste_profile(
     name: TasteProfileNamePath,
     current_user: CurrentUserDep,
@@ -98,7 +104,8 @@ async def view_taste_profile(
     name="taste_profile_delete",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "A build of the profile is running"}
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no profile of this name"},
+        status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "A build of the profile is running"},
     },
 )
 async def remove_taste_profile(
