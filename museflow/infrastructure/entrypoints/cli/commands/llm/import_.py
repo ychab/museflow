@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
 from pydantic import TypeAdapter
@@ -17,6 +18,8 @@ from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
+
+LLMUsageEntryInputsAdapter: Final[TypeAdapter[list[LLMUsageEntryInput]]] = TypeAdapter(list[LLMUsageEntryInput])
 
 
 @app.command(
@@ -44,7 +47,7 @@ def llm_import_command(
 
 
 async def llm_import_logic(email: EmailStr, data: Any) -> ImportLLMUsageResult:
-    entries = TypeAdapter(list[LLMUsageEntryInput]).validate_python(data)
+    entries = LLMUsageEntryInputsAdapter.validate_python(data)
 
     uow = get_wiring().build_unit_of_work()
     user = await get_user(email=email, uow=uow)

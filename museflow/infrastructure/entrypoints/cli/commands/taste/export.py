@@ -2,7 +2,6 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import EmailStr
-from pydantic import TypeAdapter
 
 import typer
 
@@ -13,6 +12,7 @@ from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.taste import app
+from museflow.infrastructure.entrypoints.cli.commands.taste.import_ import TasteProfilesAdapter
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
@@ -38,7 +38,7 @@ def taste_export_command(
         typer.secho(f"Error: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from e
 
-    write_yaml(output, TypeAdapter(list[TasteProfile]).dump_python(taste_profiles, mode="json"))
+    write_yaml(output, TasteProfilesAdapter.dump_python(taste_profiles, mode="json"))
 
     names = ", ".join(f"'{profile.name}'" for profile in taste_profiles)
     typer.secho(f"Exported {len(taste_profiles)} taste profile(s) to {output}: {names}", fg=typer.colors.GREEN)
