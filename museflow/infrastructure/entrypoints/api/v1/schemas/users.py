@@ -6,6 +6,8 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
+from pydantic import ValidationInfo
+from pydantic import field_validator
 
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
@@ -82,6 +84,15 @@ class UserEmailChangeConfirmRequest(BaseModel):
 class UserPasswordUpdateRequest(BaseModel):
     current_password: CurrentPassword
     new_password: Password
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_changed(cls, value: str, info: ValidationInfo) -> str:
+        # On the field rather than the model, so that a client shows the error under it. The current one is checked
+        # against the account next: comparing the two needs no hash.
+        if value == info.data.get("current_password"):
+            raise ValueError("The new password is the current one")
+        return value
 
 
 class UserPasswordResetRequest(BaseModel):

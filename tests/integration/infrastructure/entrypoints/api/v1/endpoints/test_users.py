@@ -1422,6 +1422,26 @@ class TestUserCurrentPasswordUpdate:
         assert user_db is not None
         assert user_db.hashed_password == user.hashed_password
 
+    async def test__new_password__unchanged(
+        self,
+        url: str,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.put(url, json={"current_password": "testtest", "new_password": "testtest"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        errors = response.json()["errors"]
+        assert [(error["loc"], error["msg"]) for error in errors] == [
+            (["body", "new_password"], "Value error, The new password is the current one")
+        ]
+        assert "testtest" not in response.text
+        user_db = await async_session_db.get(UserModel, user.id)
+        assert user_db is not None
+        assert user_db.hashed_password == user.hashed_password
+
     async def test__invalid__passwords_not_echoed(
         self, url: str, access_token: str, async_client: AsyncClient
     ) -> None:
