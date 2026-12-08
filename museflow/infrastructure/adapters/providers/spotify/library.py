@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from museflow import __project_name__
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.track import Track
@@ -32,7 +33,6 @@ from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOA
 from museflow.infrastructure.adapters.providers.spotify.types import SPOTIFY_PLAYLIST_ITEMS_LIMIT
 from museflow.infrastructure.adapters.providers.spotify.types import LocalUnsupported
 from museflow.infrastructure.config.settings.spotify import spotify_settings
-from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)

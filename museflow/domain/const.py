@@ -11,6 +11,12 @@ HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 # times longer (a chess symbol gives a dozen letters), and a fingerprint, stored and indexed, needs a bounded size
 NORMALIZED_TEXT_MAX_LENGTH: Final[int] = 512
 
+# The name of a track, of its album or of one of its artists. Under its index entry (~2.7 kB) at 4 bytes a character,
+# past which PostgreSQL fails the whole save
+TRACK_NAME_MAX_LENGTH: Final[int] = 512
+# Two normalized texts and a separator, in ASCII: one byte a character, so it fits in the unique key's entry (~2.7 kB)
+FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
+
 TRACK_SCORE_MIN: Final[int] = 0
 TRACK_SCORE_MAX: Final[int] = 10
 

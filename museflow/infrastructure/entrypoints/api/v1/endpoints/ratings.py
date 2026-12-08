@@ -8,9 +8,9 @@ from fastapi import Query
 from fastapi import status
 
 from museflow.application.use_cases.track_rate import RateTrackUseCase
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.enums import SourceFilter
 from museflow.domain.mappers.track import to_track_source
-from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep

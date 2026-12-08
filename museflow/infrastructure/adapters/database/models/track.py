@@ -14,6 +14,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import FINGERPRINT_MAX_LENGTH
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track as TrackEntity
 from museflow.domain.enums import GenreTag
@@ -25,8 +27,6 @@ from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import NumericIdMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
-from museflow.infrastructure.const import FINGERPRINT_MAX_LENGTH
-from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 
 
 class ProviderLinkDict(TypedDict):

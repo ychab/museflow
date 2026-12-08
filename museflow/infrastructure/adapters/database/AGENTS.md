@@ -13,8 +13,9 @@ Rules for the models and repositories under `museflow/infrastructure/adapters/da
   - `from_entity(cls, entity)` and `to_entity(self)`, each only when the application calls it: no dead code to keep
     the pair. Repositories build rows with `from_entity` when the port takes an entity, never field by field; a port
     that takes an input schema (`users.create`) builds the row from it, with no `from_entity`.
-  - A column filled from outside is bounded (`String(n)` for a text), and its entry points check the same constant:
-    the check refuses cleanly, the column is the last guard against a value that would corrupt the data or fail a save.
+  - A column filled from outside is bounded (`String(n)` for a text) by the constant its entry points check, the
+    domain's for a word of the domain (`TRACK_NAME_MAX_LENGTH`): the check refuses cleanly, the column is the last
+    guard against a value that would corrupt the data or fail a save.
   - `JSONB` and `ARRAY(String)` from `sqlalchemy.dialects.postgresql`; `@declared_attr` for dynamic `__table_args__`.
 - **Repositories** (canonical: `database/repositories/users.py`):
   - Take an `AsyncSession`; SQLAlchemy 2.0 `select/update/delete`; `.scalar_one_or_none()` / `.scalar_one()`.

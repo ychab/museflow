@@ -1,4 +1,4 @@
-from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 
 
 def is_track_name_too_long(*names: str | None) -> bool:

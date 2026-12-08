@@ -6,13 +6,13 @@ from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import FINGERPRINT_MAX_LENGTH
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.blacklist import BlacklistedArtist as BlacklistedArtistEntity
 from museflow.domain.entities.blacklist import BlacklistedTrack as BlacklistedTrackEntity
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
-from museflow.infrastructure.const import FINGERPRINT_MAX_LENGTH
-from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 
 
 class BlacklistedArtistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
