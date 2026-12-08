@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "museflow"
-version = "3.0.0"
+version = "4.0.0"
 description = "MuseFlow helps you discover new music by offering recommendations based on your listening history."
 readme = "README.md"
 requires-python = ">=3.14"
@@ -84,7 +84,7 @@ packages = ["museflow"]
 exclude = ["**/AGENTS.md"]
 
 [tool.bumpversion]
-current_version = "3.0.0"
+current_version = "4.0.0"
 # X.Y.Z or X.Y.Z.devN. Open a cycle with `bump major --no-tag` (3.0.0 -> 4.0.0.dev0), release it with
 # `bump pre_l` (-> 4.0.0, tagged v4.0.0). `pre_n` only makes sense on a dev version.
 parse = """(?x)
