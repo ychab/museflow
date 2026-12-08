@@ -34,7 +34,7 @@ def stats_tags_command(
         int | None,
         typer.Option(
             "--score-min",
-            help="Minimum score filter (0-10)",
+            help="Lowest rating counted (0-10)",
             min=TRACK_SCORE_MIN,
             max=TRACK_SCORE_MAX,
         ),
@@ -43,7 +43,7 @@ def stats_tags_command(
         int | None,
         typer.Option(
             "--score-max",
-            help="Maximum score filter (0-10)",
+            help="Highest rating counted (0-10)",
             min=TRACK_SCORE_MIN,
             max=TRACK_SCORE_MAX,
         ),

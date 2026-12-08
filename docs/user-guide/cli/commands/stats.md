@@ -16,8 +16,8 @@ museflow stats artists [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--source` | `all` | Track source to include: `all`, `history` or `discovery`. |
-| `--score-min` | none | Minimum score filter (0-10). |
-| `--score-max` | none | Maximum score filter (0-10). |
+| `--score-min` | none | Lowest rating counted (0-10): a rating below it is left out of the scores, every artist stays listed. |
+| `--score-max` | none | Highest rating counted (0-10). |
 | `--confidence` | `5` | Bayesian confidence constant: artists with fewer rated tracks than this are pulled toward the mean. |
 | `--sort` | `overall` | Ranking strategy: `track_count`, `plays_count`, `rate_avg`, `quality` or `overall`. |
 | `--limit` | `20` | Max rows in the table. |
@@ -80,8 +80,8 @@ museflow stats tags [--email <email>] [OPTIONS]
 | `--by` | `genre` | Tags to rank: `genre`, `mood` or `locale`. |
 | `--tier` | none | Genre tier to rank: `macro`, `meso` or `micro`. With `--by genre` only. |
 | `--source` | `all` | Track source to include: `all`, `history` or `discovery`. |
-| `--score-min` | none | Minimum score filter (0-10). |
-| `--score-max` | none | Maximum score filter (0-10). |
+| `--score-min` | none | Lowest rating counted (0-10): a rating below it is left out of the scores, every tag stays listed. |
+| `--score-max` | none | Highest rating counted (0-10). |
 | `--confidence` | `5` | Bayesian confidence constant: tags with fewer rated tracks than this are pulled toward the mean. |
 | `--sort` | `overall` | Ranking strategy, as for `stats artists`: `track_count`, `plays_count`, `rate_avg`, `quality` or `overall`. |
 | `--limit` | `20` | Max rows in the table. |
