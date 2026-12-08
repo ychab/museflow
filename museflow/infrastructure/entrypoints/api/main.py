@@ -110,12 +110,8 @@ FastAPIInstrumentor.instrument_app(
 )
 
 
-@app.get(
-    "/health",
-    name="health_check",
-    tags=["health"],
-    responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": HealthCheckResponse, "description": "Unhealthy"}},
-)
+# For the probes of the stack (compose, the proxy), not a route of the API's clients: out of its contract
+@app.get("/health", name="health_check", include_in_schema=False)
 async def health_check(
     response: Response,
     session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],

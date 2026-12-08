@@ -4083,38 +4083,6 @@
           }
         }
       }
-    },
-    "/health": {
-      "get": {
-        "tags": [
-          "health"
-        ],
-        "summary": "Health Check",
-        "description": "Whether the API is up and reaches its database.",
-        "operationId": "health_check_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthCheckResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unhealthy",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthCheckResponse"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -5013,24 +4981,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "HealthCheckResponse": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "database": {
-            "type": "string",
-            "title": "Database"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status",
-          "database"
-        ],
-        "title": "HealthCheckResponse"
       },
       "JobErrorCode": {
         "type": "string",
