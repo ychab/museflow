@@ -15,3 +15,8 @@ STATS_CONFIDENCE_MAX: Final[int] = 100
 
 # Bounds the body of a batch delete: a client deleting more sends several requests
 TRACK_BATCH_DELETE_MAX: Final[int] = 500
+
+# OAuth sets no length to a code: far above the few hundred characters a provider sends
+OAUTH_CODE_MAX_LENGTH: Final[int] = 2_048
+# Longer than any state the API sends
+OAUTH_STATE_MAX_LENGTH: Final[int] = 128

@@ -19,7 +19,7 @@ PROVIDER_ID_MAX_LENGTH: Final[int] = 512
 # The artists a track credits, the primary one and its featurings: rarely more than a handful
 TRACK_ARTISTS_MAX: Final[int] = 20
 # Two normalized texts and a separator, in ASCII: one byte a character, so it fits in the unique key's entry (~2.7 kB)
-FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
+TRACK_FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
 
 TRACK_SCORE_MIN: Final[int] = 0
 TRACK_SCORE_MAX: Final[int] = 10
