@@ -103,6 +103,20 @@ class TestSpotifyStreamingHistoryAdapter:
         assert stats.items_read == 2
         assert caplog.messages == ["Streaming history entry of track def456 skipped: a name over 512 characters"]
 
+    async def test__parse_file__filter__track_id_too_long(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
+        item = {
+            "ts": "2024-01-01T00:00:00Z",
+            "ms_played": 60_000,
+            "spotify_track_uri": "spotify:track:" + "a" * 513,
+            "master_metadata_track_name": "Song Name",
+            "master_metadata_album_artist_name": "Artist Name",
+        }
+
+        entries, stats = await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0)
+
+        assert entries == []
+        assert stats.items_skipped_no_track_id == 1
+
     async def test__parse_file__album_too_long__left_out(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         item = {
             "ts": "2024-01-01T00:00:00Z",

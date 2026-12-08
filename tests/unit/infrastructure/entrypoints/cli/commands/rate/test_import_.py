@@ -9,6 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from museflow.application.use_cases.track_ratings_import import ImportRatingsResult
+from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.rate.import_ import rate_import_logic
 from museflow.infrastructure.entrypoints.cli.main import app
@@ -191,7 +192,7 @@ class TestRateImportLogic:
                 {
                     "fingerprint": "abc",
                     "score": 7,
-                    "provider_links": [{"provider": "spotify", "provider_id": "abc"}] * 2,
+                    "provider_links": [{"provider": "spotify", "provider_id": "abc"}] * (len(MusicProvider) + 1),
                 },
                 id="too_many_provider_links",
             ),

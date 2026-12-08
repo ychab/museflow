@@ -15,7 +15,8 @@ Rules for the models and repositories under `museflow/infrastructure/adapters/da
     that takes an input schema (`users.create`) builds the row from it, with no `from_entity`.
   - A column filled from outside is bounded (`String(n)` for a text) by the constant its entry points check, the
     domain's for a word of the domain (`TRACK_NAME_MAX_LENGTH`): the check refuses cleanly, the column is the last
-    guard against a value that would corrupt the data or fail a save.
+    guard against a value that would corrupt the data or fail a save. A `JSONB` column takes no bound: the entry check
+    is its only guard, which a comment says where it is checked.
   - `JSONB` and `ARRAY(String)` from `sqlalchemy.dialects.postgresql`; `@declared_attr` for dynamic `__table_args__`.
 - **Repositories** (canonical: `database/repositories/users.py`):
   - Take an `AsyncSession`; SQLAlchemy 2.0 `select/update/delete`; `.scalar_one_or_none()` / `.scalar_one()`.

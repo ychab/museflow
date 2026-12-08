@@ -73,9 +73,10 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
 - Permanent computed fields (fingerprint, normalized genres): set in `__post_init__` with `object.__setattr__`.
   Dynamic fields: `@property`.
 - External IDs and slugs are passed in by the mapper, never generated in the entity.
-- A bound on a word of the domain (a track name, a fingerprint) is a domain constant whatever its number comes from, as
-  the rule would hold with another storage: the application inputs check it, the column reuses it, the entity checks
-  nothing; a bound of one technology alone (a cursor, a provider's format) stays in its adapter or entrypoint.
+- A bound on a word of the domain (a track name, a fingerprint) is a domain constant whatever its number comes from,
+  the test being that the rule would hold with another storage: the application inputs check it, the column reuses it,
+  the entity checks nothing; a bound of one technology alone (a cursor, a provider's format) stays in its adapter or
+  entrypoint.
 
 ## Application
 - **Ports** are `abc.ABC` + `@abstractmethod`. They accept input schemas and return domain entities or outputs.
