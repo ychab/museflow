@@ -86,13 +86,13 @@ class TestSpotifyLibrary:
         spotify_wiremock: WireMockContext,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """A name at the maximum is kept; one beyond leaves its track out, not the page."""
+        """A name at the maximum is kept; a primary artist beyond leaves its track out, not the page."""
         search_page = json.loads(
             (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
         )
         items = search_page["tracks"]["items"]
         items[0]["name"] = "a" * 512
-        items[1]["album"]["name"] = "a" * 513
+        items[1]["artists"][0]["name"] = "a" * 513
         spotify_wiremock.create_mapping(
             method="GET",
             url_path="/search",

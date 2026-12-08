@@ -45,3 +45,35 @@ class TestToDomainTrack:
         )
 
         assert to_domain_track(spotify_track, user_id=uuid.uuid4()).album_year == expected
+
+    def test__artists__featuring_too_long__left_out(self) -> None:
+        spotify_track = SpotifyTrack.model_validate(
+            {
+                "id": "30xocklvViCtxktihAEZM8",
+                "name": "A Song",
+                "href": "https://api.spotify.com/v1/tracks/30xocklvViCtxktihAEZM8",
+                "is_local": False,
+                "artists": [{"name": "A Band"}, {"name": "a" * 513}, {"name": "A Guest"}],
+                "album": {"name": "a" * 513},
+            }
+        )
+
+        track = to_domain_track(spotify_track, user_id=uuid.uuid4())
+
+        assert track.artists == ["A Band", "A Guest"]
+        assert track.album_name is None
+
+    def test__artists__over_max__first_kept(self) -> None:
+        spotify_track = SpotifyTrack.model_validate(
+            {
+                "id": "30xocklvViCtxktihAEZM8",
+                "name": "A Song",
+                "href": "https://api.spotify.com/v1/tracks/30xocklvViCtxktihAEZM8",
+                "is_local": False,
+                "artists": [{"name": f"Artist {i}"} for i in range(21)],
+            }
+        )
+
+        track = to_domain_track(spotify_track, user_id=uuid.uuid4())
+
+        assert track.artists == [f"Artist {i}" for i in range(20)]

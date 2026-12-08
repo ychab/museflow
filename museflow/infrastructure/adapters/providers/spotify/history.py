@@ -72,8 +72,13 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                 track_id = parts[2]
                 artist = item.get("master_metadata_album_artist_name") or ""
                 album_name = item.get("master_metadata_album_album_name") or None
+                # Left out rather than the track, as an album keys no track: a risk accepted for a live recording,
+                # spotted by its album too
+                if is_track_name_too_long(album_name):
+                    album_name = None
+
                 # Logged, not counted: no real track has such a name, a stats field would always read 0
-                if is_track_name_too_long(name, artist, album_name):
+                if is_track_name_too_long(name, artist):
                     logger.warning(
                         f"Streaming history entry of track {track_id} skipped: a name over {TRACK_NAME_MAX_LENGTH} characters",
                         extra={"provider_id": track_id},
