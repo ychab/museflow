@@ -219,8 +219,9 @@ The cost is false merges (two different songs with the same normalised title and
 
 A name has no natural length, but a row has one: each word of the domain gets its bound, a constant of the domain
 ([`domain/const.py`](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)) because the rule would
-hold with another storage. Every entry checks it and the column reuses it, never one without the other: an outside
-value is never trusted, and the database keeps its integrity whatever entry a bug lets through.
+hold with another storage. Every entry checks it, as an outside value is never trusted. The columns of the names and
+the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
+provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard.
 
 | Word | Bound |
 |---|---|

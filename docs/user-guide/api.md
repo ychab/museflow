@@ -51,7 +51,8 @@ copied from a manual login. The refresh and the logout: [API authentication](../
 
 In development, without a web client, use the CLI's loopback URI, already registered for
 [`provider connect`](cli/commands/provider.md#provider-connect): list
-`http://127.0.0.1:65535/cli/callback` in `SPOTIFY_REDIRECT_URIS`. Nothing listens there, so the page does not load:
+`http://127.0.0.1:<port>/cli/callback` in `SPOTIFY_REDIRECT_URIS`, its port that of
+`MUSEFLOW_CLI_OAUTH_REDIRECT_PORT`. Nothing listens there, so the page does not load:
 the address bar holds the `code` and the `state`.
 
 The state is single use, even when the exchange fails: after a failed `connect/complete`, start again from `connect`.
@@ -62,10 +63,12 @@ The flow: [OAuth flows](../technical/oauth-flows.md#web-client).
 `POST /api/v1/tracks/streaming-history` takes the export archive as it came from Spotify (see
 [Spotify data export](spotify-data-export.md)) and answers `202` with a job. Every long flow does the same: the
 enrichment (`POST /tracks/enrichment`), the taste build (`POST /taste-profiles`) and the playlists
-(`POST /playlists/discovery`, `/exploration`, `/history`). A job sure to fail is refused before it is queued, with
-what to do in the message: an archive with no streaming history file (`422`), nothing to enrich, no played track to
-build a taste profile from, no track for a history or exploration playlist (`409`). A flow that calls an LLM is refused with `429` once the
-user's budget is spent, `Retry-After` telling when it resets:
+(`POST /playlists/discovery`, `/exploration`, `/history`).
+
+A job sure to fail is refused before it is queued, with what to do in the message: an archive with no streaming
+history file (`422`), nothing to enrich, no played track to build a taste profile from, no track for a history or
+exploration playlist (`409`). A flow that calls an LLM is refused with `429` once the user's budget is spent,
+`Retry-After` telling when it resets:
 [LLM budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
 ## Follow a job

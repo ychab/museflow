@@ -18,7 +18,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 
 | Status | When |
 |---|---|
-| `400` / `422` | A malformed request: `errors` lists where and why, one error per invalid parameter, never the value sent, which may be a password |
+| `400` / `422` | A malformed request: `errors` lists where and why, each error once, never the value sent, which may be a password |
 | `401` | No valid access token |
 | `403` | An inactive account, or a wrong current password on an account change or deletion: the access token is fine |
 | `404` | Not found, **or another user's**: a client never learns that an ID exists |
