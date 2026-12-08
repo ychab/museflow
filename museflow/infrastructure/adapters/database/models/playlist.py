@@ -8,6 +8,7 @@ from sqlalchemy import Text
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.entities.playlist import Playlist as PlaylistEntity
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
@@ -30,7 +31,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
     # Provider
     provider: Mapped[MusicProvider] = mapped_column(Enum(MusicProvider), nullable=False, sort_order=-48)
-    provider_id: Mapped[str] = mapped_column(String(512), nullable=False, sort_order=-47)
+    provider_id: Mapped[str] = mapped_column(String(PROVIDER_ID_MAX_LENGTH), nullable=False, sort_order=-47)
     snapshot_id: Mapped[str | None] = mapped_column(String(512), nullable=True, default=None, sort_order=-46)
 
     # Content

@@ -6,6 +6,7 @@ from pydantic import Field
 from pydantic import field_serializer
 from pydantic import field_validator
 
+from museflow.domain.const import FINGERPRINT_MAX_LENGTH
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
@@ -60,7 +61,7 @@ class EnrichTracksJobInput(BaseModel):
 
 
 class EnrichmentEntryInput(BaseModel):
-    fingerprint: str
+    fingerprint: str = Field(max_length=FINGERPRINT_MAX_LENGTH)
 
     genres: list[GenreTag] = []
     moods: list[MoodTag] = []
@@ -76,11 +77,12 @@ class EnrichmentEntryInput(BaseModel):
     def _filter_genres(cls, value: object) -> list[str]:
         if not isinstance(value, list):
             return []
-        return [g for g in value if isinstance(g, str) and g in GenreTag]
+        # Deduplicated, as the locales: a list no longer than the vocabulary
+        return list(dict.fromkeys(g for g in value if isinstance(g, str) and g in GenreTag))
 
     @field_validator("moods", mode="before")
     @classmethod
     def _filter_moods(cls, value: object) -> list[str]:
         if not isinstance(value, list):
             return []
-        return [m for m in value if isinstance(m, str) and m in MoodTag]
+        return list(dict.fromkeys(m for m in value if isinstance(m, str) and m in MoodTag))
