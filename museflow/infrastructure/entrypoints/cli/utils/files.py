@@ -11,13 +11,17 @@ _YAML_FILE_MAX_SIZE_MB: Final[int] = 50
 
 def read_yaml(path: Path) -> Any:
     """Loads a YAML file, exiting the command with an error message when it is missing, too large or invalid."""
+    max_size = _YAML_FILE_MAX_SIZE_MB * 1024 * 1024
     try:
-        if path.stat().st_size > _YAML_FILE_MAX_SIZE_MB * 1024 * 1024:
+        # Read up to the cap rather than trusting the size on disk, which a pipe or a device reports as 0
+        with path.open("rb") as file:
+            content = file.read(max_size + 1)
+
+        if len(content) > max_size:
             typer.secho(f"Error: File over {_YAML_FILE_MAX_SIZE_MB} MB: {path}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
 
-        with path.open("r", encoding="utf-8") as file:
-            data = yaml.load(file, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader
+        data = yaml.load(content, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader
     except FileNotFoundError:
         typer.secho(f"Error: File not found: {path}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from None

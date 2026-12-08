@@ -35,10 +35,7 @@ def to_domain_track(
     spotify_track: SpotifyTrack,
     user_id: uuid.UUID,
 ) -> Track:
-    """Leaves out a featuring or an album whose name is too long, rather than the track: neither keys it.
-
-    The caller checks the name and the primary artist, which make the fingerprint.
-    """
+    """Leaves out a featuring or an album whose name is too long, rather than the track: neither keys it."""
     names = [artist.name for artist in spotify_track.artists]
     artists = names[:1] + [name for name in names[1:] if not is_track_name_too_long(name)]
     album_name = spotify_track.album.name if spotify_track.album else None
