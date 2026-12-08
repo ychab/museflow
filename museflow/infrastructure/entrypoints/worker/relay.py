@@ -1,7 +1,7 @@
 """The relay: publishes the task messages of the jobs the API commits, the transactional outbox of the jobs table.
 
 The API never publishes: it commits the job, unpublished, and a notification wakes the relay up. The relay runs as a
-process of its own (`python -m museflow.infrastructure.entrypoints.worker.relay`), a single one: several would publish
+process of its own (the `museflow-relay` script), a single one: several would publish
 the same jobs, which the workers would drop as duplicates. It sits with the worker, whose Celery app it publishes
 through.
 """
