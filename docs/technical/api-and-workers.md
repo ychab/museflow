@@ -67,6 +67,9 @@ A long flow can't run inside an HTTP request: the API records the job, answers a
   user's jobs.
 - **One job of a kind at a time per user**: a partial unique index refuses a second one (`409 Conflict`). Two
   enrichments at once would pay the LLM twice.
+- **A job sure to fail is refused before it is queued** (`409`, `422` for the archive): nothing to enrich, no track
+  to start from, no history file in the archive. The worker checks again: the data may change once the job is
+  queued, and the CLI, which queues nothing, relies on those checks.
 - **A task message carries IDs only** (`job_id`, `user_id`): the task reloads what it needs, never stale data nor a
   token.
 - **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
@@ -412,11 +415,11 @@ share, and the job's input says where. The streaming history export (#265) is a 
 
 ```mermaid
 flowchart TB
-    UP["The upload"] --> API{"API: size,<br/>signature, directory"}
-    API -- "refused" --> R1["415, 413:<br/>nothing stored"]:::fail
+    UP["The upload"] --> API{"API: size, signature,<br/>directory, history files"}
+    API -- "refused" --> R1["415, 413, 422:<br/>nothing stored"]:::fail
     API -- "looks right" --> ZIP[["history/{job_id}/archive.zip<br/>as is"]]
     ZIP --> WK{"Worker: extracts,<br/>counting the bytes"}
-    WK -- "over a cap" --> R2["Job failed:<br/>ArchiveTooLargeError"]:::fail
+    WK -- "over a cap" --> R2["Job failed:<br/>archive_invalid"]:::fail
     WK -- "history files only" --> FILES[["history/{job_id}/files/{rank}/{name}"]]
     FILES --> IMP["The import use case"]
     IMP --> DEL["Job ended:<br/>history/{job_id}/ deleted"]
@@ -444,9 +447,9 @@ flowchart TB
 | A body over 100 MB | Proxy, before reading it | `413` |
 | Over 1,000 entries | API | `413` |
 | An import already pending or running | The unique index | `409`; the archive is deleted |
-| A zip bomb | Worker | The job `failed`, `ArchiveTooLargeError` |
+| A zip bomb | Worker | The job `failed`, `archive_invalid` |
 | A path climbing out (`../`, absolute) | Worker | Nothing: the file is kept under its name |
-| No streaming history file in it | Worker | The job `failed`, `StreamingHistoryFilesNotFoundError` |
+| No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 
 **Left behind, then swept.** The API dying between storing the archive and committing its job leaves the archive
 behind, and a job failed after its last try keeps its files: [the sweep](#the-sweep-what-no-attempt-is-left-to-do-299)
@@ -493,7 +496,7 @@ flowchart LR
   [budget](#a-paid-job-is-capped-by-the-users-budget) leaves the tracks it did not reach empty until a job after the
   period; the route asks to queue a reset with budget ahead.
 - **Neither the model nor the batch size**: they set the cost, the owner's call, in the settings.
-- **A job with nothing to enrich** is done at once, with nothing enriched: queuing reads no track.
+- **A job with nothing to enrich** is refused (`409`): no track lacks the fields asked, short of a `reset`.
 
 | What fails | What happens | Paid again |
 |---|---|---|

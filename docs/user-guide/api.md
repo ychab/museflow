@@ -62,7 +62,9 @@ The flow: [OAuth flows](../technical/oauth-flows.md#web-client).
 `POST /api/v1/tracks/streaming-history` takes the export archive as it came from Spotify (see
 [Spotify data export](spotify-data-export.md)) and answers `202` with a job. Every long flow does the same: the
 enrichment (`POST /tracks/enrichment`), the taste build (`POST /taste-profiles`) and the playlists
-(`POST /playlists/discovery`, `/exploration`, `/history`). A flow that calls an LLM is refused with `429` once the
+(`POST /playlists/discovery`, `/exploration`, `/history`). A job sure to fail is refused before it is queued, with
+what to do in the message: an archive with no streaming history file (`422`), nothing to enrich, no played track to
+build a taste profile from, no track for a history or exploration playlist (`409`). A flow that calls an LLM is refused with `429` once the
 user's budget is spent, `Retry-After` telling when it resets:
 [LLM budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
