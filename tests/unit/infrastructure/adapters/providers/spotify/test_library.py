@@ -2,7 +2,6 @@ import json
 from typing import Any
 from unittest import mock
 
-import httpx
 from httpx import codes
 
 import pytest
@@ -13,6 +12,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import PlaylistType
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
 from museflow.domain.exceptions import ProviderPremiumRequiredError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
@@ -106,7 +106,7 @@ class TestSpotifyLibrary:
         with pytest.raises(ProviderPremiumRequiredError):
             await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6")
 
-    async def test__unhandled_http_error__reraises(
+    async def test__unhandled_http_error__provider_request_error(
         self,
         spotify_library: SpotifyLibraryAdapter,
         spotify_oauth: SpotifyOAuthAdapter,
@@ -117,7 +117,7 @@ class TestSpotifyLibrary:
             method="PUT",
             status_code=408,  # 4xx ≠ 429 → not retried by tenacity
         )
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(ProviderRequestError):
             await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6")
 
     async def test__create_playlist__empty_tracks(
@@ -201,14 +201,8 @@ class TestSpotifyLibrary:
         playlist_id: str,
     ) -> None:
         httpx_mock.add_response(
-            url=f"{spotify_oauth.base_url}/me/library/items",
+            url=f"{spotify_oauth.base_url}/me/library?uris=spotify%3Aplaylist%3A{playlist_id}",
             method="DELETE",
-            json={},
         )
 
         await spotify_library.delete_playlist(playlist_id)
-
-        delete_requests = [r for r in httpx_mock.get_requests() if "/me/library/items" in str(r.url)]
-        assert len(delete_requests) == 1
-        body = json.loads(delete_requests[0].content)
-        assert body == {"ids": [playlist_id], "type": "playlist"}

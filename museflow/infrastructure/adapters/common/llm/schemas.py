@@ -66,6 +66,7 @@ class ErrorMetadata(BaseModel):
     provider_name: str | None = None
     raw: JsonValue = None  # the upstream provider's own error, as it sent it
     reasons: list[str] | None = None  # set by moderation only, next to `flagged_input` (never surfaced: user content)
+    limit_source: str | None = None  # the budget that refused the request (402, 403)
 
 
 class ChatCompletionError(BaseModel):

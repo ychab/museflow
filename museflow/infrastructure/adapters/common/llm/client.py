@@ -1,4 +1,3 @@
-import asyncio
 import difflib
 import json
 import logging
@@ -24,6 +23,7 @@ from tenacity import stop_after_attempt
 from tenacity import wait_exponential
 
 from museflow.domain.value_objects.llm import LLMUsage
+from museflow.infrastructure.adapters.common.llm.exceptions import LLMCreditsExhaustedError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMModelError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRateLimitError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRequestError
@@ -46,6 +46,7 @@ from museflow.infrastructure.adapters.common.llm.utils import parse_retry_after
 from museflow.infrastructure.adapters.common.llm.validation import parse_completion
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
+from museflow.infrastructure.adapters.http import WaitRetryAfter
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
 
@@ -53,6 +54,8 @@ logger = logging.getLogger(__name__)
 
 # The upstream provider's error can be a long JSON document: enough to read the cause
 _RAW_ERROR_MAX_LENGTH: Final[int] = 300
+# A 402 from this budget lasts only until the requests in flight are billed: OpenRouter sends a Retry-After with it
+_IN_FLIGHT_LIMIT_SOURCE: Final[str] = "openrouter_in_flight_budget"
 
 
 def _is_retryable_error(exception: BaseException) -> bool:
@@ -65,7 +68,7 @@ def _is_retryable_error(exception: BaseException) -> bool:
             return False  # No provider matches the routing rules (model, ZDR, parameters): retrying won't help
         return status_code in (codes.REQUEST_TIMEOUT, codes.TOO_MANY_REQUESTS) or status_code >= 500
 
-    # Retry network error OR manual retry signal (used for 429 with Retry-After)
+    # Retry network error OR manual retry signal (a 429, or a 402 of the in-flight budget, with its Retry-After)
     if isinstance(exception, (httpx.RequestError, RateLimitRetry)):
         return True
 
@@ -96,13 +99,12 @@ class OpenRouterClient(HttpClientMixin):
         # The caller passes its own meter to read it even after the adapter is gone.
         self._meter = meter or LLMUsageMeter()
 
-    @property
-    def usages(self) -> list[LLMUsage]:
-        return self._meter.usages
+    def pop_usages(self) -> list[LLMUsage]:
+        return self._meter.pop_usages()
 
     @retry(
         retry=retry_if_exception(_is_retryable_error),
-        wait=wait_exponential(multiplier=1, min=2, max=60),
+        wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),
         stop=stop_after_attempt(openrouter_settings.HTTP_MAX_RETRIES),
         before_sleep=before_sleep_log(logger, logging.WARNING),
         reraise=True,
@@ -127,21 +129,24 @@ class OpenRouterClient(HttpClientMixin):
             response.raise_for_status()
 
         except httpx.HTTPStatusError as e:
-            if e.response.status_code == codes.TOO_MANY_REQUESTS:
-                retry_delay = parse_retry_after(e.response)
-                if retry_delay is not None:
-                    if retry_delay > self._max_retry_wait:
-                        logger.warning(
-                            f"OpenRouter rate limit wait {retry_delay}s exceeds max {self._max_retry_wait}s, aborting",
-                            extra={"retry_delay": retry_delay, "max_retry_wait": self._max_retry_wait},
-                        )
-                        raise LLMRateLimitError(
-                            f"OpenRouter rate limit {retry_delay}s exceeds max wait {self._max_retry_wait}s"
-                        ) from e
+            # Without its Retry-After, an in-flight budget 402 is no wait-and-retry case (OpenRouter's errors doc)
+            retry_delay = parse_retry_after(e.response) if _is_rate_limited(e.response) else None
+            if retry_delay is not None:
+                if retry_delay > self._max_retry_wait:
+                    logger.warning(
+                        f"OpenRouter rate limit wait {retry_delay}s exceeds max {self._max_retry_wait}s, aborting",
+                        extra={"retry_delay": retry_delay, "max_retry_wait": self._max_retry_wait},
+                    )
+                    raise LLMRateLimitError(
+                        f"OpenRouter rate limit {retry_delay}s exceeds max wait {self._max_retry_wait}s"
+                    ) from e
 
-                    logger.debug(f"OpenRouter rate limit exceeded, retrying in {retry_delay} seconds")
-                    await asyncio.sleep(retry_delay + 1)
-                    raise RateLimitRetry() from e
+                logger.debug(
+                    f"OpenRouter rate limit ({e.response.status_code}), retrying in {retry_delay} seconds",
+                    extra={"status_code": e.response.status_code, "retry_delay": retry_delay},
+                )
+                # A second more: the header counts whole seconds, rounded down
+                raise RateLimitRetry(delay=retry_delay + 1) from e
 
             raise
 
@@ -242,12 +247,29 @@ class OpenRouterClient(HttpClientMixin):
             if status_code == codes.TOO_MANY_REQUESTS:
                 raise LLMRateLimitError(f"OpenRouter rate limit exceeded after max retries ({adapter})") from e
 
+            error = _parse_error(e.response)
+            limit_source = error.metadata.limit_source if error and error.metadata else None
+            if status_code in (codes.PAYMENT_REQUIRED, codes.FORBIDDEN) and limit_source not in (
+                None,
+                _IN_FLIGHT_LIMIT_SOURCE,
+            ):
+                # Every user's paid calls fail alike from now on: the operator must act, not the user
+                logger.error(
+                    f"OpenRouter credits spent ({limit_source}) on {adapter}: top up the key or raise its cap",
+                    extra={"status_code": status_code, "adapter": adapter, "limit_source": limit_source},
+                )
+                raise LLMCreditsExhaustedError(
+                    f"OpenRouter credits spent ({limit_source}): {_error_message(e.response, error)}",
+                    adapter=adapter,
+                    model=llm.MODEL,
+                    status_code=status_code,
+                ) from e
+
             # The message travels in the exception: no traceback for a rejection OpenRouter explains
             logger.warning(
                 f"OpenRouter API error {status_code} on {adapter} ({llm.MODEL})",
                 extra={"status_code": status_code, "adapter": adapter, "model": llm.MODEL},
             )
-            error = _parse_error(e.response)
             raise LLMRequestError(
                 f"OpenRouter rejected the {adapter} request for model '{llm.MODEL}' "
                 f"({status_code}): {_error_message(e.response, error)}",
@@ -311,6 +333,17 @@ def _required_parameters(llm: LLMSettings) -> list[str]:
         "max_tokens": llm.MAX_TOKENS is not None,
     }
     return ["structured_outputs", "reasoning", *(name for name, sent in optional.items() if sent)]
+
+
+def _is_rate_limited(response: httpx.Response) -> bool:
+    if response.status_code == codes.TOO_MANY_REQUESTS:
+        return True
+
+    if response.status_code != codes.PAYMENT_REQUIRED:
+        return False
+
+    error = _parse_error(response)
+    return error is not None and error.metadata is not None and error.metadata.limit_source == _IN_FLIGHT_LIMIT_SOURCE
 
 
 def _parse_error(response: httpx.Response) -> ChatCompletionError | None:

@@ -1,4 +1,5 @@
 import uuid
+from typing import Annotated
 
 from pydantic import ValidationError
 
@@ -16,11 +17,11 @@ from museflow.infrastructure.entrypoints.cli.parsers import parse_password
 
 @app.command("update", help="Update the email and/or password of a user.")
 def users_update_command(
-    user_id: uuid.UUID = typer.Argument(..., help="User ID to update"),
-    email: str | None = typer.Option(None, help="User email address to change", parser=parse_email),
-    password: str | None = typer.Option(None, help="User password to change", parser=parse_password),
+    user_id: Annotated[uuid.UUID, typer.Argument(help="User ID to update")],
+    email: Annotated[str | None, typer.Option(help="User email address to change", parser=parse_email)] = None,
+    password: Annotated[str | None, typer.Option(help="User password to change", parser=parse_password)] = None,
 ) -> None:
-    # Set only explicit values to update.
+    # Only the options given: a field set to None is refused, one left unset is kept as it is
     attributes = {k: v for k, v in {"email": email, "password": password}.items() if v is not None}
 
     try:
@@ -46,6 +47,7 @@ async def users_update_logic(
 ) -> None:
     wiring = get_wiring()
     password_hasher = wiring.build_password_hasher()
+    notifier = wiring.build_user_notifier()
     uow = wiring.build_unit_of_work()
 
     async with uow:
@@ -57,6 +59,9 @@ async def users_update_logic(
     await update_user(
         user=user,
         user_in=user_in,
+        # An admin's change: a new password ends every session of the user
+        keep_session_id=None,
         uow=uow,
         password_hasher=password_hasher,
+        notifier=notifier,
     )

@@ -1,3 +1,5 @@
+from typing import Annotated
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -10,15 +12,15 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.playlist import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 
 console = Console()
 
 
 @app.command("list")
 def playlist_list_command(
-    email: str = EMAIL_OPTION,
-    type: PlaylistType | None = typer.Option(None, "--type", help="Filter by playlist type"),
+    email: EmailOption,
+    type: Annotated[PlaylistType | None, typer.Option("--type", help="Filter by playlist type")] = None,
 ) -> None:
     """List all playlists for a user."""
     try:
@@ -40,7 +42,7 @@ def playlist_list_command(
         return
 
     table = Table(title="Playlists")
-    table.add_column("ID")
+    table.add_column("ID", no_wrap=True)
     table.add_column("Name")
     table.add_column("Type")
     table.add_column("Prompt", max_width=40, overflow="ellipsis", no_wrap=True)
@@ -65,4 +67,5 @@ async def playlist_list_logic(email: str, type: PlaylistType | None = None) -> l
 
     user = await get_user(email=email, uow=uow)
 
-    return await get_playlists(user=user, uow=uow, type=type)
+    page = await get_playlists(user=user, uow=uow, type=type)
+    return page.items

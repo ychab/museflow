@@ -68,9 +68,34 @@ Measured on the current `HEAD` of the branch this documentation was written on:
 
     ---
 
-    stdout for results, stderr for diagnostics; the console, Rich and JSON handlers; `--verbose` versus `DEBUG`.
+    stdout for results, stderr for diagnostics; the console, Rich and JSON handlers; `--verbose` versus `DEBUG`; the
+    traces from the API to the workers.
 
     [:octicons-arrow-right-24: Logging & output](logging.md)
+
+-   **API and workers**
+
+    ---
+
+    The multi-user API and its background jobs: Celery on RabbitMQ, a jobs table clients poll, the worker's event loop.
+
+    [:octicons-arrow-right-24: API and workers](api-and-workers.md)
+
+-   **Rate limits**
+
+    ---
+
+    One limiter in Redis for the API and the workers: GCRA, the authentication routes, the Spotify calls.
+
+    [:octicons-arrow-right-24: Rate limits](rate-limits.md)
+
+-   **API conventions**
+
+    ---
+
+    Errors as problem details, offset then cursor pagination, and `openapi.json` as the web client's contract.
+
+    [:octicons-arrow-right-24: API conventions](api-conventions.md)
 
 -   **Privacy & data**
 

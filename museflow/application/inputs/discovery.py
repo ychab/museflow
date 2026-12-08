@@ -1,6 +1,15 @@
+import uuid
 from dataclasses import dataclass
 
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+
+from museflow.domain.const import DISCOVERY_PLAYLIST_LIMIT_MAX
+from museflow.domain.const import DISCOVERY_PROMPT_MAX_LENGTH
+from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import MusicProvider
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -20,16 +29,14 @@ class CreateDiscoveryPlaylistConfigInput:
             user.
         artist_tracks_concurrency: Artists whose catalogue tracks are searched at the same time, few enough for the
             provider not to rate limit the run.
-        playlist_limit: Target number of tracks in the generated playlist.
-        max_attempts: Maximum number of advisor rounds before stopping.
         max_tracks_per_artist: Maximum tracks per credited artist in the final playlist, except an artist whose own
             tracks the request asks for.
         liked_tracks_score_threshold: Minimum user score for a track to be sent to the advisor as a positive example.
         liked_tracks_limit: Maximum number of liked tracks to send (top-scored first).
-        disliked_tracks_score_threshold: Maximum user score for a track to be sent to the advisor as a negative example.
+        disliked_tracks_score_threshold: Highest user score of a track sent to the advisor as a negative example.
         disliked_tracks_limit: Maximum number of disliked tracks to send (lowest-scored first).
         covered_artists_limit: Maximum number of artists the user owns the most tracks of to send (0 sends none).
-        dry_run: If True, skip playlist creation.
+        job_id: The job creating the playlist, saved with it: a retry of the job finds it instead of creating another.
     """
 
     prompt: str | None = None
@@ -55,6 +62,7 @@ class CreateDiscoveryPlaylistConfigInput:
     covered_artists_limit: int = 100
 
     dry_run: bool = False
+    job_id: uuid.UUID | None = None
 
     def __post_init__(self) -> None:
         if self.max_attempts < 1:
@@ -63,3 +71,44 @@ class CreateDiscoveryPlaylistConfigInput:
             raise ValueError("artist_tracks_concurrency must be at least 1")
         if self.focus is None and not self.prompt:
             object.__setattr__(self, "focus", DiscoveryFocus.EXPANSION)
+
+
+class CreateDiscoveryPlaylistJobInput(BaseModel):
+    """What a discovery playlist job runs on, kept as its input.
+
+    A Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with
+    `model_validate`. The user's choices only: the tuning comes from the settings. No dry run: its outcome is a list of
+    tracks, not a playlist a job can return.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    provider: MusicProvider = Field(
+        default=MusicProvider.SPOTIFY, description="The music provider searched and holding the playlist"
+    )
+    prompt: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=DISCOVERY_PROMPT_MAX_LENGTH,
+        description='A request for the advisor, in the user\'s words (e.g. "lo-fi jazz and soul for focus")',
+    )
+    focus: DiscoveryFocus | None = Field(
+        default=None, description="The discovery strategy. Default: `expansion` without a prompt, none with one"
+    )
+    profile_name: str | None = Field(
+        default=None,
+        pattern=TASTE_PROFILE_NAME_PATTERN,
+        description="The taste profile guiding the advisor. Default: the latest one",
+    )
+    title: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=255,
+        description="The playlist name, used as is. Default: the advisor's suggestion with a timestamp",
+    )
+    playlist_limit: int = Field(
+        default=CreateDiscoveryPlaylistConfigInput.playlist_limit,
+        ge=1,
+        le=DISCOVERY_PLAYLIST_LIMIT_MAX,
+        description="The tracks the playlist aims at",
+    )

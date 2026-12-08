@@ -18,17 +18,20 @@ class DeleteTracksUseCase:
         self._uow = uow
 
     async def find(self, artist: str | None, name: str | None, source: TrackSource | None) -> list[Track]:
-        """Lists the tracks matching the filters, so the caller can confirm before passing them to `delete`."""
-        async with self._uow as uow:
-            tracks = await uow.tracks.get_list(
-                user_id=self._user_id,
-                artist_name=artist,
-                source=source,
-                provider=self._provider,
-            )
+        """Lists the tracks matching the filters, sorted by name, so the caller can confirm before passing them to
+        `delete`.
 
-        if name is not None:
-            tracks = [t for t in tracks if t.name.lower() == name.lower()]
+        The artist and the name match a part of the primary artist and of the name, ignoring case: show the tracks
+        found before deleting them.
+        """
+        async with self._uow as uow:
+            tracks = await uow.tracks.search(
+                user_id=self._user_id,
+                provider=self._provider,
+                artist=artist,
+                name=name,
+                source=source,
+            )
 
         return tracks
 

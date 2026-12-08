@@ -16,21 +16,24 @@ The logging handlers and the progress display share one Rich console on stderr (
 
 ## Handlers
 
-Chosen with `--log-handlers` on the CLI (repeatable) or the settings `MUSEFLOW_LOG_HANDLERS_CLI` and
-`MUSEFLOW_LOG_HANDLERS_API`:
+Chosen with `--log-handlers` on the CLI (repeatable) or the settings `MUSEFLOW_LOG_HANDLERS_CLI`,
+`MUSEFLOW_LOG_HANDLERS_API` and `MUSEFLOW_LOG_HANDLERS_WORKER`:
 
 | Handler | Output | For |
 |---|---|---|
 | `console` (default) | Plain text with the time, level and code location: `[2026-11-16 15:40:53] DEBUG [museflow.application.services.discovery.get_unknown_artist_tracks:101] Artist tracks: 12 found, …` | Servers and CI logs: the location points at the code |
 | `rich` | Colours and the time, no location; enables the animated progress line (spinner, bar, time left) | The terminal |
-| `json` | One JSON object per line, `extra` included (see below); the progress display is silenced | A log aggregator (API in production, CLI run by cron) |
+| `json` | One JSON object per line, `extra` included (see below); the progress display is silenced | A log aggregator (API and workers in production, CLI run by cron) |
 | `null` | Nothing | Tests |
 
-The levels come from `--log-level` / `-l` (CLI) and the settings `MUSEFLOW_LOG_LEVEL_CLI`, `MUSEFLOW_LOG_LEVEL_API`
-for the `museflow` loggers, `MUSEFLOW_LOG_LEVEL_THIRD_PARTY` for the libraries. Two libraries stay at `WARNING`
+The levels come from `--log-level` / `-l` (CLI) and the settings `MUSEFLOW_LOG_LEVEL_CLI`, `MUSEFLOW_LOG_LEVEL_API`,
+`MUSEFLOW_LOG_LEVEL_WORKER` (`INFO` by default: a job's progress goes there) for the `museflow` loggers, `MUSEFLOW_LOG_LEVEL_THIRD_PARTY` for the libraries. Two libraries stay at `WARNING`
 whatever the setting: from `INFO`, `sqlalchemy.engine` logs the SQL with its parameters (tokens, password hashes) and
 `httpx` every URL with its query string. The uvicorn access logs, one line per request, follow
-`MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too: the `museflow-app` container gets it from the shell or `.env`, `INFO` shows them.
+`MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too, `INFO` shows them, except the container checks' calls of `/health`, every few
+seconds from the loopback (nginx leaves them out of its log too). The containers of `make up` get the levels of the API, the
+workers and the libraries from the shell or `.env`, as `make run` does; `.envrc` sets the workers to `DEBUG` in
+development.
 
 ### The JSON line
 
@@ -43,6 +46,8 @@ whatever the setting: from `INFO`, `sqlalchemy.engine` logs the SQL with its par
   field of the line; it is absent when there is none. A value JSON cannot hold (a UUID, a `Decimal`) is written as
   its string.
 - `exception` holds the traceback of a `logger.exception(...)`.
+- `trace_id` and `span_id` name the span the line was written in, when [tracing](#traces) is on: a backend joins the
+  logs of a request to its trace on them.
 
 With `json` on the CLI, stderr carries JSON lines only: the progress display stays silent, and the results still go
 to stdout. One known limit: the error messages the commands print themselves (`Error: …`, `User not found …`) stay
@@ -74,3 +79,35 @@ A detail the user needs never hides in a `DEBUG` line, and a `--verbose` detail 
 
 The terminal output reads in blocks: a step with its details, a panel, a table, the cost line. One blank line sets a
 block apart from the next, never inside one, never two in a row. Log lines print between the blocks as they come.
+
+## Traces
+
+A request to the API that queues a job runs in three of our processes, RabbitMQ between them: the API, the relay and
+a worker. A trace follows it through all three, one span per step, so that a failed job leads back to the request that queued it
+(#269).
+
+```mermaid
+flowchart TB
+    R["POST: span of the API"] --> J["museflow_job row<br/>its traceparent saved"]
+    J --> P["relay: span of the publish<br/>under the job's traceparent"]
+    P --> M["task message<br/>traceparent in its headers"]
+    M --> W["worker: span of the task"]
+    W --> C["spans of its SQL<br/>and HTTP calls"]
+```
+
+- **The outbox would break the trace.** The API never publishes: the relay, another process, reads the job from the
+  database. The W3C `traceparent` of the request is saved with the job, and the relay publishes the task under it;
+  Celery carries it on in the message headers.
+- **Instrumented, not written.** OpenTelemetry's instrumentations of FastAPI, SQLAlchemy, httpx and Celery make the
+  spans: no use case knows a trace. The CLI has none: an admin tool, run by hand, whose logs suffice.
+- **Off by default** (`MUSEFLOW_TRACING_ENABLED`): the tests and a host process pay nothing. Where the spans go comes
+  from the standard `OTEL_*` variables, which every backend speaks: the code never names one.
+- **Nothing private leaves in a span.** The SQL is recorded without its parameters, the URLs of the API and of the
+  providers without their query (a search names artists), and Redis, whose keys hold emails and addresses, is not
+  traced. Accepted risk until #411: a task failing on a provider call records its exception, whose chained error
+  names the URL with its query; the collector of production will scrub it.
+- **A trace starts at the proxy**, which drops the trace headers a client sends: a client would otherwise choose the
+  trace ID of the logs, whether its request is sampled, and the baggage sent on to the providers.
+
+In development, `make up` turns them on and its Jaeger receives them: its page shows each trace on a timeline,
+http://127.0.0.1:16686. A backend for production is #411.

@@ -12,17 +12,6 @@ async def create_user(
 ) -> User:
     """Creates a new user.
 
-    This use case orchestrates the creation of a new user, including checking for
-    existing users with the same email, hashing the password, and persisting the user.
-
-    Args:
-        user_in: The data for the new user.
-        uow: The unit of work giving access to the user repository.
-        password_hasher: The password hasher.
-
-    Returns:
-        The newly created user.
-
     Raises:
         UserAlreadyExistsError: If a user with the same email already exists.
     """
@@ -33,7 +22,7 @@ async def create_user(
         raise UserAlreadyExistsError("Email already registered")
 
     # Hashing is slow on purpose: keep it out of the block.
-    hashed_password = password_hasher.hash(user_in.password)
+    hashed_password = await password_hasher.hash(user_in.password)
 
     async with uow:
         return await uow.users.create(user_in, hashed_password=hashed_password)

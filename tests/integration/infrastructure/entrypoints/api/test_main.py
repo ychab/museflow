@@ -4,6 +4,7 @@ from unittest import mock
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import pytest
+from redis.asyncio import Redis
 
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
@@ -18,6 +19,16 @@ def mock_engine() -> Iterator[mock.AsyncMock]:
         yield engine
 
 
+@pytest.fixture
+def mock_redis_client() -> Iterator[mock.AsyncMock]:
+    redis_client = mock.AsyncMock(spec=Redis)
+    with mock.patch(
+        "museflow.infrastructure.entrypoints.wiring.create_redis_client_from_settings",
+        return_value=redis_client,
+    ):
+        yield redis_client
+
+
 async def test__lifespan_configures_loggers(mock_api_logger: mock.Mock, mock_engine: mock.AsyncMock) -> None:
     async with lifespan(app):
         pass
@@ -29,10 +40,16 @@ async def test__lifespan_configures_loggers(mock_api_logger: mock.Mock, mock_eng
     )
 
 
-async def test__lifespan_opens_the_wiring(mock_api_logger: mock.Mock, mock_engine: mock.AsyncMock) -> None:
+async def test__lifespan_opens_the_wiring(
+    mock_api_logger: mock.Mock,
+    mock_engine: mock.AsyncMock,
+    mock_redis_client: mock.AsyncMock,
+) -> None:
     async with lifespan(app):
         assert isinstance(app.state.wiring, Wiring)
         assert app.state.wiring.session_factory.kw["bind"] is mock_engine
         mock_engine.dispose.assert_not_awaited()
+        mock_redis_client.aclose.assert_not_awaited()
 
     mock_engine.dispose.assert_awaited_once()
+    mock_redis_client.aclose.assert_awaited_once()

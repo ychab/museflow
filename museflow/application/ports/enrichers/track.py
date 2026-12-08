@@ -10,10 +10,12 @@ from museflow.domain.value_objects.track import TrackEnrichment
 class TrackEnricherPort(ABC):
     """Abstract port for a service that infers genre and mood metadata for tracks."""
 
-    @property
     @abstractmethod
-    def usages(self) -> list[LLMUsage]:
-        """Tokens and cost of the calls made since the adapter was created, per step and model."""
+    def pop_usages(self) -> list[LLMUsage]:
+        """Tokens and cost of the calls made since the last pop, per step and model; the next pop starts afresh.
+
+        A use case saves what it pops: what it popped is never handed over again, so a run never counts a call twice.
+        """
         ...
 
     @abstractmethod

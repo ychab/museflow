@@ -21,7 +21,7 @@ stored with that user, and the code is accepted only from them.
 
 `museflow provider connect` sends the browser back to a loopback address where nothing listens: the page doesn't load,
 and the user pastes its URL into the terminal. Neither the API nor a local server sees the code. Usage:
-[`provider connect`](../user-guide/commands/provider.md#provider-connect).
+[`provider connect`](../user-guide/cli/commands/provider.md#provider-connect).
 
 <div class="seq">
 <script type="application/json">
@@ -101,7 +101,7 @@ redirect URI is listed in `SPOTIFY_REDIRECT_URIS` and registered in the Spotify 
 </div>
 
 The API stores no Bearer token: the client keeps its own JWT and sends it with each request, and the API reads the user
-from its signed `sub` (see [API authentication](api-authentication.md)). The redirect to Spotify reloads the page, so a web client keeps the JWT in a storage that
+from its signed `sub`, once its session is checked (see [API authentication](api-authentication.md)). The redirect to Spotify reloads the page, so a web client keeps the JWT in a storage that
 survives it (`sessionStorage`, for instance) to send it again to `connect/complete`.
 
 ## Mobile client

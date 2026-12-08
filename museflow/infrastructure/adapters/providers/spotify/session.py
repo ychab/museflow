@@ -3,6 +3,8 @@ import logging
 from typing import Any
 from typing import Final
 
+import httpx
+
 from museflow.application.mappers.auth import to_auth_token_create_input
 from museflow.application.mappers.auth import to_auth_token_update_input
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -11,6 +13,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.mappers.auth import to_token_payload
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
@@ -22,13 +25,10 @@ logger = logging.getLogger(__name__)
 
 
 class SpotifyOAuthSessionClient:
-    """A stateful client for managing a user's Spotify session.
+    """A user's Spotify session, which refreshes the token before it expires, and again on a 401.
 
-    This client handles the complexities of the user's session lifecycle, including:
-    - Proactive token refresh: Refreshes the token if it's close to expiring.
-    - Reactive token refresh: Refreshes the token upon receiving a 401 Unauthorized error.
-    - Concurrent refreshes: a lock keeps this session's coroutines to one refresh, and a compare-and-swap in the
-      database keeps a token refreshed or reconnected by another session meanwhile.
+    A lock keeps this session's coroutines to one refresh, and a compare-and-swap in the database keeps a token
+    refreshed or reconnected by another session meanwhile.
     """
 
     _RECONNECT_MESSAGE: Final[str] = "Spotify refresh token is no longer valid: reconnect the provider."
@@ -57,30 +57,19 @@ class SpotifyOAuthSessionClient:
         json_data: dict[str, Any] | None = None,
         ignored_status_codes: frozenset[int] | None = None,
     ) -> dict[str, Any]:
-        """Executes an authenticated API call, handling token refreshes automatically.
-
-        This method first checks if the token needs a proactive refresh. If the API
-        call fails with a token expiration error, it performs a reactive refresh
-        and retries the call once.
+        """Calls the API, after a refresh when the token is about to expire; on a 401, refreshes and calls once more.
 
         Args:
-            method: The HTTP method for the API call.
-            endpoint: The API endpoint to call.
-            params: Optional query parameters.
-            json_data: Optional JSON body for the request.
-            ignored_status_codes: HTTP status codes that should not be logged as errors.
-                Callers are responsible for handling these codes themselves.
-
-        Returns:
-            The JSON response from the API.
+            ignored_status_codes: Not logged as errors: the caller handles them.
 
         Raises:
             SpotifyTokenExpiredError: If the token is still expired after a refresh attempt.
             ProviderAuthTokenNotFoundError: If the refresh token has expired or been revoked by
                 Spotify (`invalid_grant`). The stored token is discarded and the user must
                 reconnect via the OAuth sign-in flow.
+            ProviderRateLimitExceededError: If Spotify still rate limits the call past the retries.
+            ProviderRequestError: If Spotify still refuses or fails the call past the retries.
         """
-        # Proactive refresh check: prevents unnecessary 401s if we already know it's expired
         if self.auth_token.is_expired(buffer_seconds=self.token_buffer_seconds):
             await self._refresh_token_safely()
 
@@ -97,10 +86,9 @@ class SpotifyOAuthSessionClient:
             )
 
         except SpotifyTokenExpiredError:
-            # Reactive refresh as we got a 401 from the provider
             await self._refresh_token_safely(stale_access_token=current_access_token)
 
-            # Retry only ONCE with new token and if it fails again with 401, bubble up the error (session invalid)
+            # A second 401 means the session is no longer valid: it propagates
             try:
                 return await self.oauth_client.make_api_call(
                     method=method,
@@ -112,9 +100,13 @@ class SpotifyOAuthSessionClient:
                 )
             except RateLimitRetry as e:
                 raise ProviderRateLimitExceededError("Spotify rate limit exceeded after max retries") from e
+            except httpx.HTTPError as e:
+                raise ProviderRequestError(f"Spotify {method} {endpoint} failed") from e
 
         except RateLimitRetry as e:
             raise ProviderRateLimitExceededError("Spotify rate limit exceeded after max retries") from e
+        except httpx.HTTPError as e:
+            raise ProviderRequestError(f"Spotify {method} {endpoint} failed") from e
 
         return response
 
@@ -124,21 +116,19 @@ class SpotifyOAuthSessionClient:
         When another session replaced the stored token meanwhile, its token is taken over instead.
 
         Args:
-            stale_access_token: The access token that was found to be expired.
-                                This is used to ensure the token hasn't already
-                                been refreshed by another coroutine.
+            stale_access_token: The token a 401 refused: no refresh when the token held is another one already.
+                None for a refresh before expiry.
 
         Raises:
             ProviderAuthTokenNotFoundError: If Spotify rejects the refresh token (`invalid_grant`) and no other
                 session replaced it: the stored token is discarded so the user must reconnect via the OAuth sign-in
                 flow.
         """
-        # Fast check (outside lock)
         if self._should_skip_refresh(stale_access_token):
             return
 
         async with self._refresh_lock:
-            # Double check (inside lock)
+            # Again: another coroutine may have refreshed while this one waited for the lock
             if self._should_skip_refresh(stale_access_token):
                 return
 
@@ -195,8 +185,6 @@ class SpotifyOAuthSessionClient:
 
     def _should_skip_refresh(self, stale_access_token: str | None) -> bool:
         if stale_access_token is None:
-            # Proactive case: Skip if token is NOT expired
             return not self.auth_token.is_expired(buffer_seconds=self.token_buffer_seconds)
 
-        # Reactive case: Skip if token has already changed from the stale one
         return self.auth_token.token_access != stale_access_token

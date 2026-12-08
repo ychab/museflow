@@ -15,9 +15,14 @@ from pydantic import HttpUrl
 
 import pytest
 from pytest_httpx import HTTPXMock
+from time_machine import TimeMachineFixture
 
+from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.domain.value_objects.rate_limit import RateLimitSlot
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyApiError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
@@ -26,12 +31,12 @@ from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAut
 
 class TestSpotifyOAuthAdapter:
     @pytest.fixture
-    def mock_tenacity_sleep(self) -> Iterable[None]:
+    def mock_tenacity_sleep(self) -> Iterable[mock.AsyncMock]:
         retry_controller = SpotifyOAuthAdapter.make_api_call.retry
         original_sleep = retry_controller.sleep
 
         retry_controller.sleep = mock.AsyncMock(return_value=None)
-        yield
+        yield retry_controller.sleep
         retry_controller.sleep = original_sleep
 
     @pytest.fixture
@@ -59,9 +64,14 @@ class TestSpotifyOAuthAdapter:
         ]
         assert query_params["state"] == [spotify_token_payload]
 
-    async def test__authorization_flow__no_redirect_uri(self) -> None:
+    async def test__authorization_flow__no_redirect_uri(self, mock_rate_limiter: mock.AsyncMock) -> None:
         # The adapter of a library only refreshes tokens: it has no redirect URI to start or end a flow with.
-        async with SpotifyOAuthAdapter(client_id="dummy-client-id", client_secret="dummy-client-secret") as client:
+        async with SpotifyOAuthAdapter(
+            client_id="dummy-client-id",
+            client_secret="dummy-client-secret",
+            rate_limiter=mock_rate_limiter,
+            rate_limit=RateLimit(hits=20, period=timedelta(seconds=30)),
+        ) as client:
             with pytest.raises(ValueError, match="A redirect URI is required for the authorisation flow"):
                 client.get_authorization_url(state="dummy-state")
             with pytest.raises(ValueError, match="A redirect URI is required for the authorisation flow"):
@@ -328,7 +338,7 @@ class TestSpotifyOAuthAdapter:
         spotify_oauth: SpotifyOAuthAdapter,
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_response(
             url=f"{spotify_oauth.base_url}/foo/bar",
@@ -360,7 +370,7 @@ class TestSpotifyOAuthAdapter:
         spotify_oauth: SpotifyOAuthAdapter,
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_exception(httpx.ConnectError("Network down"))
         httpx_mock.add_response(
@@ -383,7 +393,7 @@ class TestSpotifyOAuthAdapter:
         spotify_oauth: SpotifyOAuthAdapter,
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         for _ in range(5):
             httpx_mock.add_response(
@@ -407,12 +417,12 @@ class TestSpotifyOAuthAdapter:
         spotify_oauth: SpotifyOAuthAdapter,
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
+        mock_tenacity_sleep: mock.AsyncMock,
         mock_sleep: mock.AsyncMock,
     ) -> None:
         retry_after: int = 1
         expected_attempt: int = 2  # One 429 then one 200
-        expected_wait: int = retry_after + 1  # Slept for 1 + 1 = 2 seconds
+        expected_wait: int = retry_after + 1  # Waits 1 + 1 = 2 seconds, once
 
         httpx_mock.add_response(
             url=f"{spotify_oauth.base_url}/foo/bar",
@@ -432,7 +442,8 @@ class TestSpotifyOAuthAdapter:
             endpoint="/foo/bar",
             token_payload=token_payload,
         )
-        mock_sleep.assert_any_call(expected_wait)
+        mock_tenacity_sleep.assert_awaited_once_with(expected_wait)
+        mock_sleep.assert_not_awaited()
 
         assert response == {"success": True}
         assert len(httpx_mock.get_requests()) == expected_attempt
@@ -440,6 +451,7 @@ class TestSpotifyOAuthAdapter:
     async def test__make_api_call__retry__rate_limit__with_header__exceeds_max_wait(
         self,
         token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
         httpx_mock: HTTPXMock,
     ) -> None:
         retry_after: int = 100
@@ -448,6 +460,8 @@ class TestSpotifyOAuthAdapter:
         async with SpotifyOAuthAdapter(
             client_id="dummy-client-id",
             client_secret="dummy-client-secret",
+            rate_limiter=mock_rate_limiter,
+            rate_limit=RateLimit(hits=20, period=timedelta(seconds=30)),
             redirect_uri=HttpUrl("https://app.example.com/spotify/callback"),
             max_retry_wait=max_retry_wait,
         ) as client:
@@ -472,7 +486,7 @@ class TestSpotifyOAuthAdapter:
         spotify_oauth: SpotifyOAuthAdapter,
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_response(
             url=f"{spotify_oauth.base_url}/foo/bar",
@@ -540,3 +554,152 @@ class TestSpotifyOAuthAdapter:
 
         assert len(caplog.records) == 1
         assert caplog.records[0].levelno == logging.ERROR
+
+    async def test__make_api_call__rate_limit__waits_for_its_slot(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+        mock_sleep: mock.AsyncMock,
+    ) -> None:
+        mock_rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(seconds=2), reserved=True)
+        httpx_mock.add_response(url=f"{spotify_oauth.base_url}/foo/bar", method="GET", json={})
+
+        await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        mock_rate_limiter.reserve.assert_awaited_once_with(
+            RateLimitScope.PROVIDER_SPOTIFY,
+            "dummy-client-id",
+            RateLimit(hits=20, period=timedelta(seconds=30)),
+            timedelta(seconds=5),
+        )
+        mock_sleep.assert_awaited_once_with(2.0)
+
+    async def test__make_api_call__rate_limit__slot_too_late(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(seconds=90), reserved=False)
+
+        with (
+            caplog.at_level(logging.WARNING),
+            pytest.raises(
+                ProviderRateLimitExceededError, match="Spotify shared rate limit wait 90s exceeds max wait 5"
+            ),
+        ):
+            await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        assert "Spotify shared rate limit wait 90s exceeds max 5s, aborting" in caplog.text
+        assert httpx_mock.get_requests() == []
+
+    async def test__make_api_call__rate_limiter_unavailable__skipped_for_a_while(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+        frozen_time: datetime,
+        time_machine: TimeMachineFixture,
+    ) -> None:
+        mock_rate_limiter.reserve.side_effect = RateLimiterUnavailableError("The rate limiter cannot answer")
+        httpx_mock.add_response(url=f"{spotify_oauth.base_url}/foo/bar", method="GET", json={}, is_reusable=True)
+
+        await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+        time_machine.shift(timedelta(seconds=29))
+        await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        # The calls went on without the limiter, asked again only once the delay is over
+        assert mock_rate_limiter.reserve.await_count == 1
+        assert len(httpx_mock.get_requests()) == 2
+
+        time_machine.shift(timedelta(seconds=1))
+        await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        assert mock_rate_limiter.reserve.await_count == 2
+
+    async def test__make_api_call__rate_limiter_unavailable__retry_after_not_shared(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+        mock_tenacity_sleep: mock.AsyncMock,
+        mock_sleep: mock.AsyncMock,
+    ) -> None:
+        mock_rate_limiter.reserve.side_effect = RateLimiterUnavailableError("The rate limiter cannot answer")
+        httpx_mock.add_response(
+            url=f"{spotify_oauth.base_url}/foo/bar",
+            method="GET",
+            status_code=codes.TOO_MANY_REQUESTS,
+            headers={"Retry-After": "1"},
+        )
+        httpx_mock.add_response(url=f"{spotify_oauth.base_url}/foo/bar", method="GET", json={"success": True})
+
+        response = await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        # The process still honours the Retry-After itself
+        assert response == {"success": True}
+        mock_tenacity_sleep.assert_awaited_once_with(2)
+        mock_sleep.assert_not_awaited()
+        mock_rate_limiter.postpone.assert_not_awaited()
+
+    async def test__make_api_call__retry__rate_limit__postpone_unavailable(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+        mock_tenacity_sleep: mock.AsyncMock,
+        mock_sleep: mock.AsyncMock,
+    ) -> None:
+        mock_rate_limiter.postpone.side_effect = RateLimiterUnavailableError("The rate limiter cannot answer")
+        httpx_mock.add_response(
+            url=f"{spotify_oauth.base_url}/foo/bar",
+            method="GET",
+            status_code=codes.TOO_MANY_REQUESTS,
+            headers={"Retry-After": "1"},
+        )
+        httpx_mock.add_response(url=f"{spotify_oauth.base_url}/foo/bar", method="GET", json={"success": True})
+
+        response = await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        assert response == {"success": True}
+        mock_tenacity_sleep.assert_awaited_once_with(2)
+        mock_sleep.assert_not_awaited()
+        mock_rate_limiter.postpone.assert_awaited_once_with(
+            RateLimitScope.PROVIDER_SPOTIFY,
+            "dummy-client-id",
+            RateLimit(hits=20, period=timedelta(seconds=30)),
+            timedelta(seconds=2),
+        )
+        # The retry no longer asks the limiter that just failed
+        assert mock_rate_limiter.reserve.await_count == 1
+
+    async def test__make_api_call__retry__rate_limit__with_header__shared_wait_capped(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+    ) -> None:
+        httpx_mock.add_response(
+            url=f"{spotify_oauth.base_url}/foo/bar",
+            method="GET",
+            status_code=codes.TOO_MANY_REQUESTS,
+            headers={"Retry-After": f"{10**15}"},
+        )
+
+        with pytest.raises(ProviderRateLimitExceededError):
+            await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        mock_rate_limiter.postpone.assert_awaited_once_with(
+            RateLimitScope.PROVIDER_SPOTIFY,
+            "dummy-client-id",
+            RateLimit(hits=20, period=timedelta(seconds=30)),
+            timedelta(hours=1),
+        )

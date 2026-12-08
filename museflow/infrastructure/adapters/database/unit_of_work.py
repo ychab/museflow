@@ -9,12 +9,16 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderStateSQLRepository
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderTokenSQLRepository
 from museflow.infrastructure.adapters.database.repositories.blacklist import BlacklistSQLRepository
+from museflow.infrastructure.adapters.database.repositories.job import JobSQLRepository
+from museflow.infrastructure.adapters.database.repositories.llm import LLMBudgetSQLRepository
 from museflow.infrastructure.adapters.database.repositories.llm import LLMUsageSQLRepository
 from museflow.infrastructure.adapters.database.repositories.playlist import PlaylistSQLRepository
 from museflow.infrastructure.adapters.database.repositories.taste import TasteProfileSQLRepository
 from museflow.infrastructure.adapters.database.repositories.taste_build import TasteProfileBuildSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import EmailTokenSQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
 
 
@@ -36,6 +40,8 @@ class SQLUnitOfWork(UnitOfWorkPort):
         self.rolled_back = False
 
         self.users = UserSQLRepository(session)
+        self.user_sessions = UserSessionSQLRepository(session)
+        self.email_tokens = EmailTokenSQLRepository(session)
         self.auth_states = OAuthProviderStateSQLRepository(session)
         self.auth_tokens = OAuthProviderTokenSQLRepository(session, self.token_cipher)
         self.tracks = TrackSQLRepository(session)
@@ -45,6 +51,8 @@ class SQLUnitOfWork(UnitOfWorkPort):
         self.blacklist = BlacklistSQLRepository(session)
         self.playlists = PlaylistSQLRepository(session)
         self.llm_usage = LLMUsageSQLRepository(session)
+        self.llm_budgets = LLMBudgetSQLRepository(session)
+        self.jobs = JobSQLRepository(session)
 
         return self
 

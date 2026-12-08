@@ -1,7 +1,10 @@
 from pathlib import Path
+from typing import Annotated
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
+from pydantic import TypeAdapter
 
 import typer
 
@@ -13,14 +16,16 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.blacklist import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
+
+BlacklistImportInputAdapter: Final[TypeAdapter[BlacklistImportInput]] = TypeAdapter(BlacklistImportInput)
 
 
 @app.command("import", help="Import a blacklist from a YAML file; entries already blacklisted are skipped.")
 def blacklist_import_command(
-    email: str = EMAIL_OPTION,
-    input_path: Path = typer.Option(..., "--input", help="Path to the input YAML file"),
+    email: EmailOption,
+    input_path: Annotated[Path, typer.Option("--input", help="Path to the input YAML file")],
 ) -> None:
     data = read_yaml(input_path)
 
@@ -40,7 +45,7 @@ def blacklist_import_command(
 
 
 async def blacklist_import_logic(email: EmailStr, data: Any) -> ImportBlacklistResult:
-    blacklist_in = BlacklistImportInput.model_validate(data)
+    blacklist_in = BlacklistImportInputAdapter.validate_python(data)
 
     uow = get_wiring().build_unit_of_work()
     user = await get_user(email=email, uow=uow)

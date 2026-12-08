@@ -1,6 +1,6 @@
 # Contributing
 
-MuseFlow is a personal project and showcase, but it is set up so that a change can be made, checked and reviewed the same way each time. This page is the short version; the rules themselves live in [`AGENTS.md`](https://github.com/ychab/museflow/blob/main/AGENTS.md), with the testing rules in [`tests/AGENTS.md`](https://github.com/ychab/museflow/blob/main/tests/AGENTS.md).
+MuseFlow is a personal project and showcase, but it is set up so that a change can be made, checked and reviewed the same way each time. This page is the short version; the rules themselves live in [`AGENTS.md`](https://github.com/ychab/museflow/blob/main/AGENTS.md), with the testing rules in [`tests/AGENTS.md`](https://github.com/ychab/museflow/blob/main/tests/AGENTS.md) and the rules of a layer in the `AGENTS.md` next to its code.
 
 ## Setup
 
@@ -18,17 +18,20 @@ make db-upgrade     # apply the schema
 | Target | What it does |
 |---|---|
 | `make install` | Install dependencies and the pre-commit hooks |
-| `make lint` | Ruff check and format, mypy, deptry (mutating: applies fixes) |
+| `make lint` | Ruff check and format, mypy, deptry, import-linter (mutating: applies fixes) |
 | `make lint-check` | The same checks without modifying files; what CI runs |
-| `make test` | The full suite with the 100% branch gate (starts PostgreSQL and both WireMock containers, stops them afterwards) |
+| `make test` | The full suite with the 100% branch gate (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, stops them afterwards) |
 | `make test-unit` | Unit tests only; needs no containers |
-| `make test-integration` | Integration tests (real PostgreSQL, WireMock) |
-| `make up`, `make up-db`, `make up-wiremock`, `make down` | Docker Compose services: `make up` starts the app and the database, WireMock (profile `test`) starts only for the integration tests |
+| `make test-integration` | Integration tests (real PostgreSQL, RabbitMQ, Redis, WireMock, Mailpit) |
+| `make up`, `make up-db`, `make up-broker`, `make up-redis`, `make up-wiremock`, `make up-mailpit`, `make up-jaeger`, `make down` | Docker Compose services: `make up` starts the app behind its nginx proxy (8000, the only port open to the network: the others listen on the loopback, for the host's tools and tests), two Celery workers (one per task queue), the relay, beat, the database, RabbitMQ and Redis, plus the development tools: Mailpit for the emails (http://127.0.0.1:8025) and Jaeger for the traces (http://127.0.0.1:16686), tracing on. WireMock (profile `test`) starts only for the integration tests. The processes of the app read the whole `.env`. The app takes `MUSEFLOW_JWT_SIGNING_KEY` and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` from `.env` (`openssl rand -hex 32` each, see `.env.example`), with no default: without them it refuses to start |
 | `make db-revision` | Create an Alembic migration |
 | `make db-upgrade` / `make db-downgrade` | Apply or roll back migrations |
-| `make docs-serve` | Serve this documentation locally with live reload |
+| `make docs-serve` | Serve this documentation locally with live reload, on port 8000: while the stack runs, `uv run zensical serve -a 127.0.0.1:8765` |
 | `make docs-build` | Build the documentation in strict mode, as CI does |
 | `make run` | Start the FastAPI dev server |
+| `make run-worker` | Start a Celery worker on the host, consuming both task queues (starts the database and RabbitMQ first) |
+| `make run-relay` | Start the relay on the host, which publishes the jobs the API records to the task queues |
+| `make broker-queues`, `make broker-dead-letters`, `make worker-inspect` | Inspect the queues and their counters, read the dead-lettered messages (left in their queue), list the tasks the workers of `make up` run, hold and wait to retry |
 
 Run `make help` for the full list.
 
@@ -48,7 +51,7 @@ Run `make help` for the full list.
 - [ ] A test file mirrors its source file under `tests/unit` and `tests/integration`, never consolidated; test code is fully typed and uses factories, not helper functions.
 - [ ] Schema changes follow [`migrations/AGENTS.md`](https://github.com/ychab/museflow/blob/main/migrations/AGENTS.md) while in development: `initial.py` is regenerated, never a new revision, and the PR names the data a reset loses.
 - [ ] Logs carry no secrets; user-facing output stays in the CLI callback, not in the `*_logic` function, except what an interactive prompt shows.
-- [ ] An architecture review has been run (`/arch-review`), and a security review (`/security-review`) when auth, endpoints or external adapters changed.
+- [ ] `/pre-pr` has run: the gates, then the reviewers the diff calls for (conventions, tests, docs, security, performance).
 - [ ] User-visible behaviour changes update the [user guide](../user-guide/index.md); structural changes update these technical pages.
 
 ## Working with Claude Code
@@ -57,8 +60,10 @@ The repository is configured for [Claude Code](https://claude.ai/claude-code), w
 
 | Need | Use |
 |---|---|
-| Review a diff before opening a PR | `/arch-review`, and `/security-review` when auth, endpoints or external adapters changed |
-| Fix failing tests or coverage gaps | the `test` agent (stops after 3 failed attempts and reports options A / B / C) |
+| Check a change and open its PR | `/pre-pr`: the gates, the reviewer subagents in parallel, the fixes, then the PR; a hook blocks a PR it did not validate |
+| Change the database schema | `/schema-change`: `initial.py` regenerated, the upgrade SQL checked against a fresh schema |
+| Clean up after a merge | `/post-merge`: back on the base, the branch deleted, the issues it closes closed |
+| Review a diff on demand | ask for a reviewer by name: `code-reviewer`, `test-reviewer`, `docs-reviewer`, `security-reviewer`, `perf-reviewer` |
 
 The human contributor stays responsible for every change: review the diff, run the checks, and decide. The full story and the reasoning are in [AI-assisted development](ai-assisted-development.md).
 

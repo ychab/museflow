@@ -8,6 +8,7 @@ from sqlalchemy import Text
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.entities.playlist import Playlist as PlaylistEntity
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
@@ -30,7 +31,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
     # Provider
     provider: Mapped[MusicProvider] = mapped_column(Enum(MusicProvider), nullable=False, sort_order=-48)
-    provider_id: Mapped[str] = mapped_column(String(512), nullable=False, sort_order=-47)
+    provider_id: Mapped[str] = mapped_column(String(PROVIDER_ID_MAX_LENGTH), nullable=False, sort_order=-47)
     snapshot_id: Mapped[str | None] = mapped_column(String(512), nullable=True, default=None, sort_order=-46)
 
     # Content
@@ -38,15 +39,23 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     name: Mapped[str] = mapped_column(String(512), nullable=False)
 
     # Advisor playlists only (discovery, explore) — nullable
-    # (profile_id is set to NULL when the taste profile is deleted)
+    # (profile_id is set to NULL when the taste profile is deleted: indexed, as Postgres indexes no foreign key)
     profile_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("museflow_taste_profile.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
         default=None,
     )
     reasoning: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     prompt: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     focus: Mapped[DiscoveryFocus | None] = mapped_column(Enum(DiscoveryFocus), nullable=True, default=None)
+    # Unique: one job creates one playlist, which a retry of the job looks up
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("museflow_job.id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+        default=None,
+    )
 
     @classmethod
     def from_entity(cls, entity: PlaylistEntity) -> PlaylistModel:
@@ -62,6 +71,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             reasoning=entity.reasoning,
             prompt=entity.prompt,
             focus=entity.focus,
+            job_id=entity.job_id,
         )
 
     def to_entity(self) -> PlaylistEntity:
@@ -77,6 +87,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             reasoning=self.reasoning,
             prompt=self.prompt,
             focus=self.focus,
+            job_id=self.job_id,
             created_at=self.created_at,
             updated_at=self.updated_at,
         )
@@ -93,9 +104,11 @@ class PlaylistTrackModel(UUIDIdMixin, Base, kw_only=True):
         index=True,
         sort_order=-50,
     )
+    # Indexed: Postgres indexes no foreign key, and each track deleted (a batch takes hundreds) looks up its rows here
     track_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_track.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
         sort_order=-49,
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False, sort_order=-48)

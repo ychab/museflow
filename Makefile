@@ -59,24 +59,36 @@ $(BUMP_TARGETS): bump-%:
 # Docker
 ########
 
-.PHONY: ps logs up up-db up-wiremock up-test down restart reload reset
+.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-jaeger up-test down restart reload reset
 
 ps:  ## List containers
 	docker compose ps --all
 
-logs:  ## Follow the container logs: all, or some services (make logs s=api, make logs s="api redis")
+logs:  ## Follow the container logs: all, or some services (make logs s=app, make logs s="app redis")
 	docker compose logs -f $(s)
 
-up: ## Start containers
-	docker compose up --detach --build --wait
+up: up-mailpit up-jaeger ## Start the development stack, traces on: Mailpit http://127.0.0.1:8025, Jaeger http://127.0.0.1:16686, RabbitMQ http://127.0.0.1:15672
+	MUSEFLOW_TRACING_ENABLED=true docker compose up --detach --build --wait
 
 up-db:  ## Start database container only
 	docker compose up --detach --wait db
 
+up-broker:  ## Start the RabbitMQ container only
+	docker compose up --detach --wait rabbitmq
+
+up-redis:  ## Start the Redis container only
+	docker compose up --detach --wait redis
+
 up-wiremock:  ## Start wiremock containers only
 	docker compose up --detach --wait wiremock-spotify wiremock-openrouter
 
-up-test: up-db up-wiremock  ## Start DB and Wiremock containers
+up-mailpit:  ## Start the Mailpit container only, which catches the emails: http://127.0.0.1:8025
+	docker compose up --detach --wait mailpit
+
+up-jaeger:  ## Start the Jaeger container only, which receives the traces (MUSEFLOW_TRACING_ENABLED=true): http://127.0.0.1:16686
+	docker compose up --detach --wait jaeger
+
+up-test: up-db up-broker up-redis up-wiremock up-mailpit  ## Start the DB, RabbitMQ, Redis, Wiremock and Mailpit containers
 
 down: ## Stop containers
 	docker compose --profile "*" down --remove-orphans
@@ -94,13 +106,45 @@ reset:  ## Remove volumes and images
 # App
 #####
 
-.PHONY: run app-shell
+.PHONY: run run-worker run-relay run-beat app-shell openapi
 
 run: ## Run the application
 	uv run fastapi dev museflow/infrastructure/entrypoints/api/main.py
 
+openapi: ## Write the API contract the web client is built against (openapi.json); a test fails when it is stale
+	uv run python -m museflow.infrastructure.entrypoints.api.openapi
+
+run-worker: up-db up-broker ## Run a Celery worker on the host, which consumes the tasks waiting in both queues
+	uv run celery --app museflow.infrastructure.entrypoints.worker.main worker
+
+run-relay: up-db up-broker ## Run the relay on the host, which publishes the jobs the API commits
+	uv run museflow-relay
+
+run-beat: up-broker ## Run Celery beat on the host, which sends the periodic tasks (the job sweep)
+	uv run celery --app museflow.infrastructure.entrypoints.worker.main beat
+
 app-shell: up ## Connect to the application shell
 	docker compose exec app /bin/bash
+
+
+########
+# Broker
+########
+
+.PHONY: broker-queues broker-dead-letters worker-inspect
+
+broker-queues: up-broker ## List the queues, with their messages waiting, delivered but not acknowledged, and consumers
+	docker compose exec rabbitmq rabbitmqctl list_queues --quiet name messages_ready messages_unacknowledged consumers
+
+broker-dead-letters: up-broker ## Show the first 10 dead-lettered messages, left in their queue
+	docker compose exec rabbitmq sh -c 'rabbitmqadmin --username "$$RABBITMQ_DEFAULT_USER" --password "$$RABBITMQ_DEFAULT_PASS" \
+		get messages --queue museflow.dead_letter --count 10 --ack-mode ack_requeue_true'
+
+worker-inspect: ## Show the tasks the workers of `make up` run, hold in their prefetch, and wait to retry
+	@# Through one worker: the control commands reach every worker, of both queues
+	docker compose exec worker-batch celery --app museflow.infrastructure.entrypoints.worker.main inspect active
+	docker compose exec worker-batch celery --app museflow.infrastructure.entrypoints.worker.main inspect reserved
+	docker compose exec worker-batch celery --app museflow.infrastructure.entrypoints.worker.main inspect scheduled
 
 
 ##########
@@ -177,7 +221,7 @@ backup-import: db-upgrade  ## Migrate, import the streaming history (HISTORY_DIR
 
 .PHONY: test test-unit test-integration
 
-test: up-db up-wiremock ## Run all the testsuite
+test: up-test ## Run all the testsuite
 	uv run pytest ./tests -n auto --dist=loadgroup || ($(MAKE) down && exit 1)
 	@$(MAKE) down
 
@@ -199,7 +243,7 @@ lint-format:  ## Lint and format code
 	uv run ruff format museflow tests
 	uv run mypy
 	uv run deptry .
-	uv run lint-imports
+	uv run lint-imports --no-logo
 
 lint: lint-format
 
@@ -208,7 +252,7 @@ lint-check: ## Lint and check code
 	uv run ruff format --check museflow tests
 	uv run mypy
 	uv run deptry .
-	uv run lint-imports
+	uv run lint-imports --no-logo
 
 precommit: ## Run pre-commit hooks
 	uv run pre-commit run --all-files

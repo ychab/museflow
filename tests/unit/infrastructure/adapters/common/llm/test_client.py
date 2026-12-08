@@ -113,18 +113,13 @@ class TestOpenRouterClient:
         return [ChatMessage(role="user", content="prompt")]
 
     @pytest.fixture
-    def mock_tenacity_sleep(self) -> Iterable[None]:
+    def mock_tenacity_sleep(self) -> Iterable[mock.AsyncMock]:
         retry_controller = OpenRouterClient.make_api_call.retry
         original_sleep = retry_controller.sleep
 
         retry_controller.sleep = mock.AsyncMock(return_value=None)
-        yield
+        yield retry_controller.sleep
         retry_controller.sleep = original_sleep
-
-    @pytest.fixture
-    def mock_asyncio_sleep(self) -> Iterable[mock.AsyncMock]:
-        with mock.patch("asyncio.sleep", new_callable=mock.AsyncMock) as mock_sleep:
-            yield mock_sleep
 
     async def test__complete__nominal(
         self,
@@ -229,7 +224,7 @@ class TestOpenRouterClient:
         with caplog.at_level(logging.DEBUG):
             await metered_client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
-        [recorded] = meter.usages
+        [recorded] = meter.run_usages
         assert recorded.duration > timedelta(0)
         assert dataclasses.replace(recorded, duration=timedelta(0)) == LLMUsage(
             step="test",
@@ -256,7 +251,7 @@ class TestOpenRouterClient:
 
         await metered_client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
-        [recorded] = meter.usages
+        [recorded] = meter.run_usages
         assert dataclasses.replace(recorded, duration=timedelta(0)) == LLMUsage(
             step="test", model="google/gemini-2.5-flash", reasoning_effort=ReasoningEffort.LOW, calls=1
         )
@@ -279,7 +274,7 @@ class TestOpenRouterClient:
             adapter="test",
         )
 
-        [recorded] = meter.usages
+        [recorded] = meter.run_usages
         assert recorded.reasoning_effort == ReasoningEffort.HIGH
 
     async def test__complete__rejected__records_nothing(
@@ -300,16 +295,15 @@ class TestOpenRouterClient:
         with pytest.raises(LLMRequestError):
             await metered_client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
-        assert meter.usages == []
+        assert meter.run_usages == []
 
-    async def test__complete__429_with_retry_after__sleeps_and_retries(
+    async def test__complete__429_with_retry_after__waits_it_once_and_retries(
         self,
         client: OpenRouterClient,
         llm: LLMSettings,
         messages: list[ChatMessage],
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
-        mock_asyncio_sleep: mock.AsyncMock,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_response(
             url=URL, method="POST", status_code=codes.TOO_MANY_REQUESTS, headers={"Retry-After": "3"}
@@ -319,7 +313,7 @@ class TestOpenRouterClient:
         result = await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
         assert result == Answer(value=42)
-        mock_asyncio_sleep.assert_awaited_once_with(4)
+        mock_tenacity_sleep.assert_awaited_once_with(4)
 
     async def test__complete__429_with_retry_after_above_max__raises_rate_limit(
         self,
@@ -327,7 +321,7 @@ class TestOpenRouterClient:
         llm: LLMSettings,
         messages: list[ChatMessage],
         httpx_mock: HTTPXMock,
-        mock_asyncio_sleep: mock.AsyncMock,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_response(
             url=URL, method="POST", status_code=codes.TOO_MANY_REQUESTS, headers={"Retry-After": "10"}
@@ -337,7 +331,7 @@ class TestOpenRouterClient:
             await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
         assert len(httpx_mock.get_requests()) == 1
-        mock_asyncio_sleep.assert_not_awaited()
+        mock_tenacity_sleep.assert_not_awaited()
 
     @pytest.mark.parametrize("headers", [{"Retry-After": "1"}, {}], ids=["with_retry_after", "without_retry_after"])
     async def test__complete__429_exhausted__raises_rate_limit(
@@ -347,8 +341,7 @@ class TestOpenRouterClient:
         messages: list[ChatMessage],
         headers: dict[str, str],
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
-        mock_asyncio_sleep: mock.AsyncMock,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_response(
             url=URL, method="POST", status_code=codes.TOO_MANY_REQUESTS, headers=headers, is_reusable=True
@@ -551,7 +544,7 @@ class TestOpenRouterClient:
         llm: LLMSettings,
         messages: list[ChatMessage],
         httpx_mock: HTTPXMock,
-        mock_tenacity_sleep: None,
+        mock_tenacity_sleep: mock.AsyncMock,
     ) -> None:
         httpx_mock.add_response(url=URL, method="POST", status_code=codes.BAD_GATEWAY)
         httpx_mock.add_response(url=URL, method="POST", json=VALID_RESPONSE)
@@ -710,7 +703,7 @@ class TestOpenRouterClient:
         ("exception", "expected"),
         [
             pytest.param(LLMRateLimitError(), False, id="rate_limit_exhausted"),
-            pytest.param(RateLimitRetry(), True, id="rate_limit_retry"),
+            pytest.param(RateLimitRetry(delay=1), True, id="rate_limit_retry"),
             pytest.param(httpx.ConnectError("boom"), True, id="network"),
             pytest.param(ValueError(), False, id="other"),
         ],

@@ -8,8 +8,6 @@ from museflow.domain.enums import PlaylistType
 
 
 class PlaylistRepository(ABC):
-    """Port for persisting and querying playlists."""
-
     @abstractmethod
     async def create(self, playlist: Playlist) -> Playlist: ...
 
@@ -19,16 +17,33 @@ class PlaylistRepository(ABC):
         user_id: uuid.UUID,
         type: PlaylistType | None = None,
         provider: MusicProvider | None = None,
+        limit: int | None = None,
+        offset: int = 0,
     ) -> list[Playlist]:
         """Return playlists for the user, of the given type and provider if any, ordered by creation date descending.
 
-        tracks=[] in all results.
+        tracks=[] in all results. `limit` and `offset` page them; no limit returns them all.
         """
+        ...
+
+    @abstractmethod
+    async def count(
+        self,
+        user_id: uuid.UUID,
+        type: PlaylistType | None = None,
+        provider: MusicProvider | None = None,
+    ) -> int:
+        """Return how many playlists `get_list` finds with the same filters, all pages together."""
         ...
 
     @abstractmethod
     async def get(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> Playlist | None:
         """Return a single playlist with its tracks, or None if not found."""
+        ...
+
+    @abstractmethod
+    async def get_by_job_id(self, user_id: uuid.UUID, job_id: uuid.UUID) -> Playlist | None:
+        """Return the playlist the job created, with its tracks, or None if it created none."""
         ...
 
     @abstractmethod

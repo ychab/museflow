@@ -4,7 +4,9 @@ import webbrowser
 from enum import StrEnum
 from html import escape
 from pathlib import Path
+from typing import Annotated
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
 from pydantic import TypeAdapter
@@ -21,7 +23,9 @@ from museflow.infrastructure.entrypoints.cli.commands.taste import app
 from museflow.infrastructure.entrypoints.cli.commands.taste import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
+
+TasteProfileAdapter: Final[TypeAdapter[TasteProfile]] = TypeAdapter(TasteProfile)
 
 
 class ViewFormat(StrEnum):
@@ -32,11 +36,11 @@ class ViewFormat(StrEnum):
 
 @app.command("view", help="View a taste profile.")
 def taste_view_command(
-    email: str = EMAIL_OPTION,
-    name: str = typer.Option(..., help="Profile name (unique per user)"),
-    output_format: ViewFormat = typer.Option(
-        ViewFormat.json, "--format", help="Output format: json, python, or html (browser)"
-    ),
+    email: EmailOption,
+    name: Annotated[str, typer.Option(help="Profile name (unique per user)")],
+    output_format: Annotated[
+        ViewFormat, typer.Option("--format", help="Output format: json, python, or html (browser)")
+    ] = ViewFormat.json,
 ) -> None:
     try:
         taste_profile = run_logic(taste_view_logic(email=email, name=name))
@@ -49,7 +53,7 @@ def taste_view_command(
         raise typer.Exit(code=1) from e
 
     if output_format == ViewFormat.json:
-        json_bytes = TypeAdapter(TasteProfile).dump_json(taste_profile, indent=2)
+        json_bytes = TasteProfileAdapter.dump_json(taste_profile, indent=2)
         console.print_json(json_bytes.decode())
     elif output_format == ViewFormat.python:
         console.print(Pretty(dataclasses.asdict(taste_profile)))
@@ -72,7 +76,7 @@ async def taste_view_logic(email: EmailStr, name: str) -> TasteProfile:
 def generate_profile_html_content(taste_profile: TasteProfile) -> str:
     taste_profile = dataclasses.replace(
         taste_profile,
-        name=escape(taste_profile.name),
+        title=escape(taste_profile.title),
         profile=_escape_html(taste_profile.profile),
         profiler_metadata=_escape_html(taste_profile.profiler_metadata),
     )
@@ -82,7 +86,7 @@ def generate_profile_html_content(taste_profile: TasteProfile) -> str:
     <html lang="en">
     <head>
         <meta charset="UTF-8">
-        <title>MuseFlow | {taste_profile.name}</title>
+        <title>MuseFlow | {taste_profile.title}</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <style>
             @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;700;800&display=swap');

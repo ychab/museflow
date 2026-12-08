@@ -45,8 +45,6 @@ class CreateDiscoveryPlaylistResult:
 
 
 class CreateDiscoveryPlaylistUseCase:
-    """Use case for discovering new tracks guided by the user's AI taste profile."""
-
     def __init__(
         self,
         uow: UnitOfWorkPort,
@@ -57,7 +55,6 @@ class CreateDiscoveryPlaylistUseCase:
         self._uow = uow
         self._advisor = advisor
         self._progress = progress
-        # Application services built from the ports above, not ports: never injected
         self._discovery = DiscoveryService(uow=uow, provider_library=provider_library)
         self._llm_usage = LLMUsageService(uow=uow)
 
@@ -74,19 +71,13 @@ class CreateDiscoveryPlaylistUseCase:
         per-artist cap, or once no other artist is wanted: an attempt suggests none, or only artists whose own tracks
         the request asks for. Those are searched deeper and not capped.
 
-        Args:
-            user: The user for whom to create the playlist.
-            config: The configuration for the discovery process.
-
         Returns:
-            A CreateDiscoveryPlaylistResult with the playlist (or None if dry-run), the last strategy, and the final list of
-            tracks. Each step is published to the progress port as it runs.
+            The playlist is None on a dry run.
 
         Raises:
             TasteProfileNotFoundError: If no matching taste profile is found.
             DiscoveryTrackNoNewError: If no new tracks are found after all attempts.
         """
-        # Load everything the attempts need once, before the loop
         async with self._uow as uow:
             if config.profile_name is not None:
                 profile = await uow.taste_profiles.get(user_id=user.id, name=config.profile_name)
@@ -112,7 +103,7 @@ class CreateDiscoveryPlaylistUseCase:
                 limit=config.disliked_tracks_limit,
             )
 
-            # Told from the first attempt on, so that it suggests fewer known tracks (#154). It mirrors the
+            # Told from the first attempt on, so that it suggests fewer known tracks. It mirrors the
             # known-tracks filter, which drops any track of the library: if that filter changes, this count must
             # follow. The most played tracks were measured too: no gain, as 100 tracks barely cover a library of
             # thousands.
@@ -122,21 +113,21 @@ class CreateDiscoveryPlaylistUseCase:
                     user_id=user.id, limit=config.covered_artists_limit
                 )
 
-        # What the advisor spent is saved whatever the outcome: a failed discovery was billed too.
-        playlist_id: uuid.UUID | None = None
+        # Each attempt saves what the advisor spent; an attempt cut short is saved here, its calls were billed too.
+        run_id = uuid.uuid4()
         try:
             result = await self._discover(
-                user, config, profile, blacklist, liked_tracks, disliked_tracks, covered_artists
+                user, config, run_id, profile, blacklist, liked_tracks, disliked_tracks, covered_artists
             )
-            playlist_id = result.playlist.id if result.playlist else None
         finally:
-            await self._llm_usage.record(
-                user_id=user.id,
-                operation=LLMOperation.DISCOVER,
-                usages=self._advisor.usages,
-                profile_name=profile.name,
-                playlist_id=playlist_id,
-            )
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id,
+                    run_id=run_id,
+                    operation=LLMOperation.DISCOVER,
+                    usages=usages,
+                    profile_name=profile.name,
+                )
 
         return result
 
@@ -144,6 +135,7 @@ class CreateDiscoveryPlaylistUseCase:
         self,
         user: User,
         config: CreateDiscoveryPlaylistConfigInput,
+        run_id: uuid.UUID,
         profile: TasteProfile,
         blacklist: UserBlacklist,
         liked_tracks: list[Track],
@@ -151,7 +143,7 @@ class CreateDiscoveryPlaylistUseCase:
         covered_artists: dict[str, int],
     ) -> CreateDiscoveryPlaylistResult:
         tracks_picked: list[TrackPicked] = []
-        # What the playlist would hold now: the loop stops on it, so an attempt cut by the per-artist cap needs another.
+        # What the playlist would hold now, where the loop stops: an attempt cut by the per-artist cap needs another.
         tracks: list[Track] = []
         strategy: DiscoveryArtistStrategy | None = None
         # The artists asked in earlier attempts, not to be suggested again.
@@ -219,6 +211,16 @@ class CreateDiscoveryPlaylistUseCase:
                     focus=config.focus,
                 )
 
+            # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id,
+                    run_id=run_id,
+                    operation=LLMOperation.DISCOVER,
+                    usages=usages,
+                    profile_name=profile.name,
+                )
+
             attempts_run = attempt
             tracks_picked.extend(tracks_picked_now)
             # The artists the request asks for are the playlist itself: no cap.
@@ -247,7 +249,7 @@ class CreateDiscoveryPlaylistUseCase:
                 logger.debug(f"Attempt {attempt}/{config.max_attempts}: only requested artists, stopping")
                 break
 
-        # strategy can only be None if no attempt ran, which CreateDiscoveryPlaylistConfigInput forbids (max_attempts >= 1)
+        # strategy is None only if no attempt ran, which CreateDiscoveryPlaylistConfigInput forbids (max_attempts >= 1)
         if strategy is None or not tracks:
             raise DiscoveryTrackNoNewError()
 
@@ -270,10 +272,12 @@ class CreateDiscoveryPlaylistUseCase:
             name=name,
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
+            run_id=run_id,
             profile_id=profile.id,
             reasoning=strategy.reasoning,
             prompt=config.prompt,
             focus=config.focus,
+            job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateDiscoveryPlaylistResult(playlist=playlist, strategy=strategy, tracks=playlist.tracks)

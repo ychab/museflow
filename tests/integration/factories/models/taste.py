@@ -19,10 +19,17 @@ class TasteProfileDataFactory(TypedDictFactory[TasteProfileData]):
 class TasteProfileModelFactory(BaseModelFactory[TasteProfileModel]):
     __model__ = TasteProfileModel
 
-    # Never empty: String(n) gives polyfactory no min length, and LLMUsageService.record reads an empty name as no profile.
+    # Never empty: String(n) gives polyfactory no min length; LLMUsageService.record reads an empty name as no profile.
     name = Use(BaseModelFactory.__faker__.sha256)
+    # Never empty either: the entity shows the name for an empty title, which the row would not hold
+    title = Use(BaseModelFactory.__faker__.sentence, nb_words=3)
     profile = Use(TasteProfileDataFactory.build)
+    rated_only = False
     status = TasteProfileStatus.FINISHED
+    # No checkpoint: random values are no state a resume could read back, and its fields go together
+    checkpoint_profile = None
+    checkpoint_batch_index = None
+    checkpoint_periods = None
 
     @classmethod
     async def create_async(cls, **kwargs: Any) -> TasteProfileModel:
@@ -37,6 +44,8 @@ class TasteProfileBuildModelFactory(BaseModelFactory[TasteProfileBuildModel]):
     __model__ = TasteProfileBuildModel
 
     name = Use(BaseModelFactory.__faker__.sha256)
+    # A CLI build by default: a random job would break the foreign key
+    job_id = None
 
     @classmethod
     async def create_async(cls, **kwargs: Any) -> TasteProfileBuildModel:

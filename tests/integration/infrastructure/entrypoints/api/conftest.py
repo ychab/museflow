@@ -1,20 +1,21 @@
 from collections.abc import AsyncGenerator
 from collections.abc import Iterator
+from concurrent.futures import Executor
 from unittest import mock
 
 from httpx import ASGITransport
 from httpx import AsyncClient
 
-from sqlalchemy import make_url
+from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import pytest
+from redis.asyncio import Redis
 
 from museflow.application.ports.security import AccessTokenManagerPort
-from museflow.domain.entities.user import User
-from museflow.infrastructure.config.settings.database import database_settings
+from museflow.domain.entities.user import UserSession
 from museflow.infrastructure.entrypoints.api.dependencies import get_access_token_manager
 from museflow.infrastructure.entrypoints.api.dependencies import get_password_hasher
 from museflow.infrastructure.entrypoints.api.dependencies import get_provider_oauth
@@ -31,23 +32,27 @@ def block_api_logging_reconfiguration() -> Iterator[mock.Mock]:
 
 
 @pytest.fixture
-async def unavailable_session_factory(test_db_name: str) -> AsyncGenerator[async_sessionmaker[AsyncSession]]:
+async def unavailable_session_factory(
+    admin_database_url: URL,
+    test_db_name: str,
+) -> AsyncGenerator[async_sessionmaker[AsyncSession]]:
     """Sessions on a database that doesn't exist: their first query fails with PostgreSQL's real error."""
-    url = make_url(str(database_settings.URI)).set(database=f"{test_db_name}_missing")
-    engine = create_async_engine(url)
+    engine = create_async_engine(admin_database_url.set(database=f"{test_db_name}_missing"))
     yield async_sessionmaker(engine)
     await engine.dispose()
 
 
 @pytest.fixture
-def access_token(access_token_manager: AccessTokenManagerPort, user: User) -> str:
-    return access_token_manager.create({"sub": str(user.id)})
+def access_token(access_token_manager: AccessTokenManagerPort, user_session: UserSession) -> str:
+    return access_token_manager.create(user_id=user_session.user_id, session_id=user_session.id)
 
 
 @pytest.fixture
 async def async_client(
     mock_api_logger: None,
     uow_session_factory: async_sessionmaker[AsyncSession],
+    redis_client: Redis,
+    password_hashing_executor: Executor,
     request: pytest.FixtureRequest,
 ) -> AsyncGenerator[AsyncClient]:
     """
@@ -78,7 +83,13 @@ async def async_client(
     else:
         session_factory = uow_session_factory
 
-    wiring = Wiring(session_factory)
+    # The rate limits count in the Redis of the test process, unless the test asks for the unavailable one
+    if "unavailable_redis_client" in request.fixturenames:
+        redis = request.getfixturevalue("unavailable_redis_client")
+    else:
+        redis = redis_client
+
+    wiring = Wiring(session_factory, redis, password_hashing_executor)
     app.dependency_overrides[get_wiring] = lambda: wiring
 
     # Override Spotify client if fixture is used

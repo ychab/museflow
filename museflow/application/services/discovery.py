@@ -41,7 +41,7 @@ class DiscoveryService:
         catalogue_tracks_pages: int,
         concurrency: int,
     ) -> list[ArtistSearch]:
-        """Returns the search of each artist, in the artists' order, with their catalogue tracks the user does not know.
+        """Returns the search of each artist, in the artists' order, with the catalogue tracks the user does not know.
 
         The `artists_deep` get the catalogue search, `catalogue_tracks_pages` per query; the others the plain search,
         `artist_tracks_pages` deep. A track is kept only when it credits the artist, and is neither blacklisted nor in
@@ -66,7 +66,7 @@ class DiscoveryService:
         try:
             results = await asyncio.gather(*searches)
         finally:
-            # A failed search leaves the others running: cancel them (a no-op on those already done).
+            # A failed search leaves the others running: cancel them.
             for search in searches:
                 search.cancel()
 
@@ -115,12 +115,17 @@ class DiscoveryService:
         name: str,
         type: PlaylistType,
         tracks: list[Track],
+        run_id: uuid.UUID,
         profile_id: uuid.UUID | None = None,
         reasoning: str | None = None,
         prompt: str | None = None,
         focus: DiscoveryFocus | None = None,
+        job_id: uuid.UUID | None = None,
     ) -> Playlist:
-        """Creates the playlist on the provider, then saves it with its tracks, as discoveries the next runs exclude."""
+        """Creates the playlist on the provider, then saves it with its tracks, as discoveries the next runs exclude.
+
+        The LLM usage the run (`run_id`) saved attempt by attempt is linked to the playlist in the same transaction.
+        """
         # Remote first: if the provider call fails, nothing has been written locally.
         playlist = await self._provider_library.create_playlist(name=name, type=type, tracks=tracks)
 
@@ -139,10 +144,14 @@ class DiscoveryService:
                 reasoning=reasoning,
                 prompt=prompt,
                 focus=focus,
+                job_id=job_id,
                 tracks=tracks_with_ids,
             )
 
-            return await uow.playlists.create(playlist)
+            playlist = await uow.playlists.create(playlist)
+            await uow.llm_usage.link_playlist(user_id=playlist.user_id, run_id=run_id, playlist_id=playlist.id)
+
+        return playlist
 
     async def _search_artist_tracks(
         self,

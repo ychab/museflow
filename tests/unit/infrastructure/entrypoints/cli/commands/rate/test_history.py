@@ -103,7 +103,7 @@ class TestRateHistoryCommand:
         mock_rate_history_reset_logic.assert_awaited_once_with(email="test@example.com")
         mock_rate_history_logic.assert_awaited_once()
         output = clean_typer_text(result.output)
-        assert output.index("Reset 5 score(s).") < output.index("No unrated history tracks.")
+        assert output.index("Reset 5 track(s).") < output.index("No unrated history tracks.")
 
     def test__reset__declined(
         self,
@@ -197,6 +197,20 @@ class TestRateHistoryCommand:
         assert result.exit_code != 0
         output = clean_typer_text(result.stderr)
         assert "Error: Boom" in output
+
+    def test__aborted(
+        self,
+        mock_rate_history_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        mock_rate_history_logic.side_effect = typer.Abort()
+
+        result = runner.invoke(app, ["rate", "history", "--email", "test@example.com"])
+        assert result.exit_code == 1
+        output = clean_typer_text(result.output)
+        assert "Aborted." in output
+        assert "Error:" not in output
 
 
 @pytest.mark.usefixtures("mock_wiring")
@@ -455,6 +469,7 @@ class TestRateHistoryLogic:
             unrated_only=True,
             exclude_skipped=True,
             order=mock.ANY,
+            offset=0,
             limit=10,
             artist_name="Radiohead",
         )

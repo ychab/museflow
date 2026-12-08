@@ -8,6 +8,7 @@ from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTier
 from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
+from museflow.domain.mappers.track import to_track_source
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,7 +34,7 @@ async def get_top_tags(
             user_id=user_id,
             field=field,
             tier=tier,
-            source=source.to_track_source(),
+            source=to_track_source(source),
             score_min=score_min,
             score_max=score_max,
         )
@@ -41,7 +42,7 @@ async def get_top_tags(
         library_stats = await uow.tracks.get_library_stats(
             user_id=user_id,
             field=field,
-            source=source.to_track_source(),
+            source=to_track_source(source),
             score_min=score_min,
             score_max=score_max,
         )

@@ -6,6 +6,7 @@ The testing rules are written in [`tests/AGENTS.md`](https://github.com/ychab/mu
 
 | Principle | In practice |
 |---|---|
+| **Plain over DRY (DAMP)** | A test reads top to bottom on its own: *descriptive and meaningful phrases* over *don't repeat yourself*. The arrange is shared through factories and fixtures named after what they give; the act and the asserts are written out in each test, even when repeated, so no helper hides what is checked. The source code is DRY, a rule living in one place; a test is factored last, as an indirection costs the reader more than the repetition costs the writer |
 | **Integration tests are the primary focus** | Full flows run against a real PostgreSQL and WireMock stand-ins for Spotify and OpenRouter, so SQL (including the `ON CONFLICT` merge rules), HTTP mapping and use-case orchestration are exercised together |
 | **Unit tests fill gaps** | Error branches and edge cases that are awkward to reach end to end: rate-limit exhaustion, invalid LLM replies, empty inputs. Ports are replaced with `mock.AsyncMock` / `mock.Mock(spec=Port)` |
 | **No fake in-memory repositories** | A fake repository is a second implementation that can disagree with the real one. The real one runs against a real database; the mock only asserts calls |
@@ -16,7 +17,7 @@ The testing rules are written in [`tests/AGENTS.md`](https://github.com/ychab/mu
 | **Fixtures as close to use as possible** | Class, then module, then `conftest.py`; no `with mock.patch(...)` inside a test body, a fixture instead |
 | **Factories, not helpers** | `polyfactory` factories (`DataclassFactory` for entities, `ModelFactory` for Pydantic, `SQLAlchemyFactory` for DB models, `TypedDictFactory` for TypedDicts). Module-level `_make_*` builders are banned |
 
-Honest reading of the numbers: by count, unit tests outnumber integration tests (721 to 279 test functions). "Integration-first" describes where flows are proven and where effort goes, not the ratio of functions; the unit tests are many because every CLI command carries three small unit classes (parser, command, logic) beside one integration test of the logic.
+Honest reading of the numbers: by count, unit tests outnumber integration tests (1,100 to 836 test functions). "Integration-first" describes where flows are proven and where effort goes, not the ratio of functions; the unit tests are many because every CLI command carries three small unit classes (parser, command, logic) beside one integration test of the logic.
 
 ## Numbers
 
@@ -24,11 +25,11 @@ Measured on the current tree:
 
 | Metric | Value |
 |---|---|
-| Test functions (`def test_`) | 1,000 (parametrisation expands this at run time) |
-| Test files | 146 (77 unit, 69 integration) |
-| Unit / integration functions | 721 / 279 |
-| Source lines (`museflow/`) | ~12,100 |
-| Test lines (`tests/`) | ~21,300 |
+| Test functions (`def test_`) | 1,936 (parametrisation expands this at run time) |
+| Test files | 316 (157 unit, 159 integration) |
+| Unit / integration functions | 1,100 / 836 |
+| Source lines (`museflow/`) | ~26,500 |
+| Test lines (`tests/`) | ~41,900 |
 | Coverage gate | 100% branch |
 
 ## Test infrastructure
@@ -40,6 +41,191 @@ Measured on the current tree:
 **WireMock for both external APIs.** `docker-compose.yml` starts one WireMock container for Spotify and one for OpenRouter, with stub assets under `tests/assets/wiremock/`. A small `WireMockContext` creates per-test mappings and deletes them on exit, and resets scenario state when scenarios were used. Adapter tests therefore exercise real HTTP, retries and header handling.
 
 **Parallelism without WireMock races.** WireMock is a shared mutable resource: a one-off stub created by one test can match a request from another test running on a different worker. Tests that use it are marked `@pytest.mark.wiremock("spotify")` or `("openrouter")` (or both). A collection hook in [`tests/conftest.py`](https://github.com/ychab/museflow/blob/main/tests/conftest.py) groups tests by server using union-find: if any test uses both servers, the two servers merge into one group transitively. Each group becomes one `xdist_group`, which `--dist=loadgroup` pins to a single worker so its tests run serially. The rest of the suite still runs fully parallel (`-n auto`). The history of this fix (a per-ID cleanup first, then the union-find grouping) is in the git log; the mechanism is documented in the hook's docstring.
+
+**A real Celery worker.** The worker tests start the application's own worker, `celery --app
+museflow.infrastructure.entrypoints.worker.main worker`, in a process of its own, as Docker Compose does: its
+configuration, its signals and the opening of its `Wiring` run for real. Only the tasks are stubs
+([`stub_tasks.py`](https://github.com/ychab/museflow/blob/main/tests/integration/infrastructure/entrypoints/worker/stub_tasks.py)),
+made to succeed, fail, or wait to be killed, so that the delivery settings are proven apart from the real tasks.
+`CeleryWorker` is the harness that starts, pings, stops, kills it and reads its logs. Each test process gets a
+RabbitMQ virtual host of its own, as it gets a database: parallel tests never take each other's messages, and the
+worker of `make up` (on the default virtual host) never sees them, so the worker tests need no xdist group. Coverage
+follows the worker into its processes (`patch = ["subprocess", "fork", "_exit"]`).
+
+**A worker only where Celery is what the test proves.** A worker costs a few seconds per test to start and stop, the
+test itself a fraction of a second. So a test of a task starts one for its happy path and for what only Celery shows
+(routing, retries, dead letters, a lost process); the rest of what the task does (a resume, a guard, its files) calls
+its `*_work` coroutine in the test, through the `worker_wiring` fixture, on the test database.
+
+<div class="seq">
+<script type="application/json">
+{
+  "lanes": [
+    {
+      "id": "py",
+      "name": "pytest",
+      "sub": "test process (gw0)",
+      "color": "indigo"
+    },
+    {
+      "id": "mq",
+      "name": "RabbitMQ",
+      "sub": "vhost test_museflow_gw0",
+      "color": "amber"
+    },
+    {
+      "id": "main",
+      "name": "Celery worker",
+      "sub": "main process, started by CeleryWorker",
+      "color": "teal"
+    },
+    {
+      "id": "child",
+      "name": "Child process",
+      "sub": "prefork: runs the task",
+      "color": "green"
+    },
+    {
+      "id": "db",
+      "name": "PostgreSQL",
+      "sub": "database test_museflow_gw0",
+      "color": "grey"
+    }
+  ],
+  "steps": [
+    {
+      "phase": "Once per test process (session start)"
+    },
+    {
+      "from": "py",
+      "to": "mq",
+      "text": "Creates the virtual host <code>test_museflow_gw0</code> through RabbitMQ's HTTP API: deletes a leftover, creates it, grants the permissions",
+      "detail": "fixture <code>broker_url</code>"
+    },
+    {
+      "note": "py",
+      "text": "Points <code>celery_app</code> at it: the test's <code>.delay()</code> calls publish there",
+      "detail": "monkeypatched <code>celery_app.conf.broker_url</code>"
+    },
+    {
+      "from": "py",
+      "to": "db",
+      "text": "Creates the test database and its tables",
+      "detail": "fixtures <code>async_engine</code>, <code>database_uri</code>"
+    },
+    {
+      "phase": "Before each test: the worker fixture"
+    },
+    {
+      "from": "py",
+      "to": "main",
+      "text": "Starts <code>python -m celery --app …worker.main worker</code> in a process of its own, as Docker Compose does, on the virtual host and the test database",
+      "detail": "<code>CeleryWorker.start()</code>: <code>--include stub_tasks</code>, <code>--concurrency 1</code>, logs to a file of <code>tmp_path</code>"
+    },
+    {
+      "from": "main",
+      "to": "mq",
+      "text": "Connects, declares the dead-letter queue and both task queues, consumes",
+      "detail": "signal <code>worker_init</code>, <code>task_queues</code>"
+    },
+    {
+      "from": "main",
+      "to": "child",
+      "text": "Forks a child process"
+    },
+    {
+      "from": "child",
+      "to": "db",
+      "text": "Opens its event loop and its <code>Wiring</code>: a pool of connections to the test database",
+      "detail": "signal <code>worker_process_init</code> → <code>open_process()</code>"
+    },
+    {
+      "from": "py",
+      "to": "main",
+      "text": "Pings the worker through RabbitMQ until it answers: it is ready",
+      "detail": "<code>celery_app.control.ping</code>, retried by tenacity, 30 s at most"
+    },
+    {
+      "phase": "The test: test__task__nominal"
+    },
+    {
+      "from": "py",
+      "to": "mq",
+      "text": "<code>create_user_task.delay(email)</code> publishes a message to <code>museflow.batch</code>"
+    },
+    {
+      "from": "mq",
+      "to": "main",
+      "text": "Delivers the message"
+    },
+    {
+      "from": "main",
+      "to": "child",
+      "text": "Hands the task to the child"
+    },
+    {
+      "from": "child",
+      "to": "db",
+      "text": "<code>run_task</code> → use case <code>create_user</code> → commit"
+    },
+    {
+      "from": "main",
+      "to": "mq",
+      "text": "Acknowledges the message, the task over",
+      "detail": "<code>acks_late</code>"
+    },
+    {
+      "from": "py",
+      "to": "db",
+      "text": "Reads the database every 0.2 s until the user shows up (30 s at most)",
+      "detail": "<code>async_session_trans</code>: the task committed for real, which no end-of-test rollback undoes; this session truncates the tables instead"
+    },
+    {
+      "note": "py",
+      "text": "The user exists: the test passes",
+      "style": "done"
+    },
+    {
+      "phase": "After each test"
+    },
+    {
+      "from": "py",
+      "to": "main",
+      "text": "SIGQUIT: a cold shutdown, the test being over (the warm one waits on billiard's pauses)",
+      "detail": "<code>CeleryWorker.stop()</code>"
+    },
+    {
+      "from": "child",
+      "to": "db",
+      "text": "Closes its <code>Wiring</code> and its pool",
+      "detail": "signal <code>worker_process_shutdown</code> → <code>close_process()</code>"
+    },
+    {
+      "note": "py",
+      "text": "Prints the worker's logs, which pytest shows for a failed test only; truncates the tables"
+    },
+    {
+      "phase": "Session end"
+    },
+    {
+      "from": "py",
+      "to": "mq",
+      "text": "Deletes the virtual host, its queues with it"
+    }
+  ]
+}
+</script>
+</div>
+
+The other tests change the middle only:
+
+| Test | What happens | What it proves |
+|---|---|---|
+| `transient_error__retried` | The task raises `ConnectionError` on its first run | Retried after a backoff, then succeeds |
+| `error__dead_lettered` | The task raises `ValueError` | Rejected without a retry, moved to `museflow.dead_letter`, read there with kombu |
+| `worker_killed__redelivered` | The test kills the whole worker (`killpg`, SIGKILL) mid-task, then starts a second one | The unacknowledged message is redelivered to the second worker |
+| `process_killed__retried` | The test kills the child process only, as the out-of-memory killer would | The worker forks another child and retries the task (`WorkerLostError`) |
+| `default__batch_queue`, `playlist__interactive_queue` | A worker of one queue only (`--queues`) | The task is routed to its queue |
 
 **Markers for what must not run by default.**
 
@@ -61,7 +247,7 @@ The live tests are a deliberate manual step, never part of `make test` or CI.
 | Ruff | Lint and format, line length 119 | Rule sets `E F I UP B PERF FURB` plus `S101` (no `assert` outside tests); isort with one import per line and custom sections (FastAPI, Pydantic, SQLAlchemy grouped separately) |
 | mypy | Static typing over `museflow` and `tests` | `strict = true`, Pydantic plugin on, Python 3.14 target |
 | deptry | Unused, missing and transitive dependency detection | `asyncpg` allow-listed as a driver loaded by SQLAlchemy |
-| import-linter | Architecture contracts over the import graph, transitive imports included | Five contracts in `pyproject.toml`: the hexagonal layers (infrastructure → application → domain), no framework in `domain`, no infrastructure framework in `application` (Pydantic allowed for input schemas), adapters independent of entrypoints, API and CLI independent of each other |
+| import-linter | Architecture contracts over the import graph, transitive imports included | Seven contracts in `pyproject.toml`: the hexagonal layers (infrastructure → application → domain), no framework in `domain`, no infrastructure framework in `application` (Pydantic allowed for input schemas, no `pathlib`), adapters independent of entrypoints, resources free of adapters and entrypoints, the wiring free of entrypoints, API, CLI and worker independent of each other |
 | pre-commit | Runs the above plus hygiene hooks (merge-conflict markers, YAML / TOML / JSON validity, trailing whitespace, debug statements) | `.pre-commit-config.yaml` |
 
 `make lint` formats and checks locally; `make lint-check` is the non-mutating variant used in CI.
@@ -72,7 +258,7 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main` | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL and both WireMock containers, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
+| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main` | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
 | [`dependabot-auto-merge.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/dependabot-auto-merge.yml) | Pull requests from Dependabot | Enables auto-merge for patch and minor updates; major bumps stay manual |
 

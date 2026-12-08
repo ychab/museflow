@@ -40,6 +40,7 @@ class TestOpenRouterSettings:
         assert settings.ADVISOR == LLMSettings(
             MODEL="anthropic/claude-sonnet-5.5",
             REASONING_EFFORT=ReasoningEffort.LOW,
+            MAX_TOKENS=16_384,
             FALLBACK_MODELS=["openai/gpt-5-mini"],
         )
         assert settings.ENRICHER.REASONING_EFFORT == ReasoningEffort.MINIMAL

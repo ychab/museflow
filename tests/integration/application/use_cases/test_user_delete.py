@@ -7,6 +7,7 @@ import pytest
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.user_delete import delete_user
 from museflow.domain.entities.user import User
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models.base import Base
@@ -17,12 +18,16 @@ from tests.integration.factories.models.auth import AuthProviderStateModelFactor
 from tests.integration.factories.models.auth import AuthProviderTokenFactory
 from tests.integration.factories.models.blacklist import BlacklistedArtistModelFactory
 from tests.integration.factories.models.blacklist import BlacklistedTrackModelFactory
+from tests.integration.factories.models.job import JobModelFactory
+from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserSessionModelFactory
 
 
 class TestDeleteUserUseCase:
@@ -49,6 +54,10 @@ class TestDeleteUserUseCase:
             await LLMUsageModelFactory.create_async(
                 user_id=user_id, profile_id=profile_db.id, playlist_id=playlist_db.id
             )
+            await LLMBudgetModelFactory.create_async(user_id=user_id)
+            await JobModelFactory.create_async(user_id=user_id)
+            await UserSessionModelFactory.create_async(user_id=user_id)
+            await EmailTokenModelFactory.create_async(purpose=EmailTokenPurpose.EMAIL_CHANGE, user_id=user_id)
 
         return other_user_db
 

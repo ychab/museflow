@@ -13,6 +13,7 @@ from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.entrypoints.cli.commands.rate.playlist import rate_playlist_logic
+from museflow.infrastructure.entrypoints.cli.commands.rate.playlist import rate_playlist_reset_logic
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
@@ -80,3 +81,20 @@ class TestRatePlaylistLogic:
         stmt = select(TrackModel).where(TrackModel.id == track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
         assert updated.score == 8
+
+
+class TestRatePlaylistResetLogic:
+    async def test__nominal(self, async_session_db: AsyncSession, user: User) -> None:
+        discovery_dbs = [
+            await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=score)
+            for score in (4, 9)
+        ]
+        history_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
+
+        count = await rate_playlist_reset_logic(email=user.email)
+
+        assert count == 2
+        stmt = select(TrackModel.id, TrackModel.score).where(TrackModel.user_id == user.id)
+        scores = {track_id: score for track_id, score in (await async_session_db.execute(stmt)).all()}
+        assert all(scores[track_db.id] is None for track_db in discovery_dbs)
+        assert scores[history_db.id] == 7

@@ -1,5 +1,6 @@
 import uuid
 
+from museflow.domain.const import TRACK_ARTISTS_MAX
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
@@ -10,17 +11,14 @@ from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyPlaylist
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyTrack
+from museflow.infrastructure.utils.text import is_track_name_too_long
 
 
 def to_domain_token_payload(
     spotify_token: SpotifyToken,
     existing_refresh_token: str | None = None,
 ) -> OAuthProviderTokenPayload:
-    """Converts a SpotifyToken schema object to a domain OAuthProviderTokenPayload.
-
-    This function maps the raw token data received from Spotify into the application's
-    domain representation, ensuring that a refresh token is always present.
-    """
+    """Keeps `existing_refresh_token` when Spotify sends no refresh token, as on a refresh."""
     refresh_token = spotify_token.refresh_token or existing_refresh_token
     if not refresh_token:
         raise ValueError("Refresh token is missing from both response and existing state.")
@@ -37,13 +35,18 @@ def to_domain_track(
     spotify_track: SpotifyTrack,
     user_id: uuid.UUID,
 ) -> Track:
-    """Converts a SpotifyTrack schema object to a domain Track entity."""
+    """Leaves out a featuring or an album whose name is too long, rather than the track: neither keys it."""
+    names = [artist.name for artist in spotify_track.artists]
+    artists = names[:1] + [name for name in names[1:] if not is_track_name_too_long(name)]
+    album_name = spotify_track.album.name if spotify_track.album else None
+
     return Track(
         user_id=user_id,
         name=spotify_track.name,
         provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=spotify_track.id)],
-        artists=[artist.name for artist in spotify_track.artists],
-        album_name=spotify_track.album.name if spotify_track.album else None,
+        artists=artists[:TRACK_ARTISTS_MAX],
+        # An accepted risk: the album also spots a live recording, missed for a name no real album has
+        album_name=None if is_track_name_too_long(album_name) else album_name,
         album_year=_to_year(spotify_track.album.release_date) if spotify_track.album else None,
         source=TrackSource.HISTORY,
     )

@@ -8,12 +8,6 @@ from museflow.application.inputs.base import BaseInput
 
 
 class OAuthProviderUserTokenCreateInput(BaseInput):
-    """Schema for creating a new `OAuthProviderUserTokenCreateInput` entity.
-
-    Defines the required fields for creating a persistent record of a user's OAuth
-    token for a music provider.
-    """
-
     token_type: str = Field(..., max_length=512)
     token_access: str
     token_refresh: str
@@ -21,12 +15,6 @@ class OAuthProviderUserTokenCreateInput(BaseInput):
 
 
 class OAuthProviderUserTokenUpdateInput(BaseInput):
-    """Schema for updating an existing `OAuthProviderUserToken` entity.
-
-    Allows for partial updates of a user's OAuth token, such as refreshing the
-    access token or extending its expiration.
-    """
-
     token_type: str | None = Field(None, max_length=512)
     token_access: str | None = None
     token_refresh: str | None = None

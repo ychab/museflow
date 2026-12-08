@@ -1,8 +1,8 @@
-"""empty message
+"""initial
 
-Revision ID: 07c10dc3210b
+Revision ID: 39a5ae8e19d7
 Revises:
-Create Date: 2026-11-21 05:53:10.124445
+Create Date: 2026-12-07 23:30:15.382892
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '07c10dc3210b'
+revision: str = '39a5ae8e19d7'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -31,7 +31,63 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_museflow_user_email'), 'museflow_user', ['email'], unique=True)
-    op.create_table('museflow_auth_state',
+    op.create_table('museflow_blacklist_artist',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('artist_name', sa.String(length=512), nullable=False),
+    sa.Column('fingerprint', sa.String(length=2048), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklist_artist_user_fp')
+    )
+    op.create_table('museflow_blacklist_track',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('name', sa.String(length=512), nullable=False),
+    sa.Column('artist_name', sa.String(length=512), nullable=False),
+    sa.Column('fingerprint', sa.String(length=2048), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklist_track_user_fp')
+    )
+    op.create_table('museflow_job',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('kind', sa.Enum('TRACK_HISTORY_IMPORT', 'TRACK_ENRICH', 'TASTE_BUILD', 'PLAYLIST_DISCOVERY_CREATE', 'PLAYLIST_EXPLORATION_CREATE', 'PLAYLIST_HISTORY_CREATE', name='jobkind'), nullable=False),
+    sa.Column('status', sa.Enum('PENDING', 'RUNNING', 'DONE', 'FAILED', name='jobstatus'), nullable=False),
+    sa.Column('input', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('result', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+    sa.Column('error_code', sa.Enum('USER_NOT_FOUND', 'LLM_BUDGET_EXCEEDED', 'RATE_LIMITED', 'PROVIDER_NOT_CONNECTED', 'ARCHIVE_INVALID', 'HISTORY_FILES_NOT_FOUND', 'HISTORY_INVALID_FORMAT', 'ENRICHMENT_ABORTED', 'TASTE_BUILD_PAUSED', 'TASTE_BUILD_FAILED', 'TASTE_BUILD_IN_PROGRESS', 'TASTE_PROFILE_NOT_FOUND', 'TASTE_PROFILE_NOT_READY', 'TASTE_PROFILE_RATED_ONLY_MISMATCH', 'TASTE_NO_SEED', 'DISCOVERY_NO_NEW_TRACKS', 'DISCOVERY_STRATEGY_FAILED', 'PLAYLIST_NO_TRACKS', 'STALLED', 'UNAVAILABLE', 'UNEXPECTED', name='joberrorcode'), nullable=True),
+    sa.Column('error_retry_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('trace_context', sa.String(length=55), nullable=True),
+    sa.Column('published_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('started_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('finished_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('heartbeat_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_index('ix_museflow_job_unpublished', 'museflow_job', ['created_at'], unique=False, postgresql_where=sa.text('published_at IS NULL'))
+    op.create_index(op.f('ix_museflow_job_user_id'), 'museflow_job', ['user_id'], unique=False)
+    op.create_index('uq_museflow_job_user_kind_active', 'museflow_job', ['user_id', 'kind'], unique=True, postgresql_where=sa.text("status IN ('PENDING', 'RUNNING')"))
+    op.create_table('museflow_llm_budget',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('period', sa.Enum('DAY', 'WEEK', name='llmbudgetperiod'), nullable=False),
+    sa.Column('amount', sa.Numeric(precision=12, scale=6), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'period', name='uq_museflow_llm_budget_user_period')
+    )
+    op.create_table('museflow_provider_auth_state',
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
     sa.Column('provider', sa.Enum('SPOTIFY', name='musicprovider'), nullable=False),
@@ -40,10 +96,10 @@ def upgrade() -> None:
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'provider', name='uq_user_provider_auth_state')
+    sa.UniqueConstraint('user_id', 'provider', name='uq_museflow_provider_auth_state_user_provider')
     )
-    op.create_index(op.f('ix_museflow_auth_state_state'), 'museflow_auth_state', ['state'], unique=True)
-    op.create_table('museflow_auth_token',
+    op.create_index(op.f('ix_museflow_provider_auth_state_state'), 'museflow_provider_auth_state', ['state'], unique=True)
+    op.create_table('museflow_provider_auth_token',
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
     sa.Column('provider', sa.Enum('SPOTIFY', name='musicprovider'), nullable=False),
@@ -53,42 +109,22 @@ def upgrade() -> None:
     sa.Column('token_expires_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'provider', name='uq_user_provider_auth_token')
-    )
-    op.create_table('museflow_blacklisted_artist',
-    sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('artist_name', sa.String(length=512), nullable=False),
-    sa.Column('fingerprint', sa.String(length=512), nullable=False),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklisted_artist_user_fp')
-    )
-    op.create_table('museflow_blacklisted_track',
-    sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('name', sa.String(length=512), nullable=False),
-    sa.Column('artist_name', sa.String(length=512), nullable=False),
-    sa.Column('fingerprint', sa.String(length=512), nullable=False),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_blacklisted_track_user_fp')
+    sa.UniqueConstraint('user_id', 'provider', name='uq_museflow_provider_auth_token_user_provider')
     )
     op.create_table('museflow_taste_profile',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('name', sa.String(length=255), nullable=False),
+    sa.Column('title', sa.String(length=255), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
     sa.Column('profile', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('profiler_metadata', postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text("'{}'::jsonb"), nullable=False),
     sa.Column('tracks_count', sa.Integer(), nullable=False),
     sa.Column('logic_version', sa.String(length=32), nullable=False),
+    sa.Column('rated_only', sa.Boolean(), server_default=sa.text('false'), nullable=False),
     sa.Column('status', sa.Enum('BUILDING', 'FINISHED', name='tasteprofilestatus'), server_default='FINISHED', nullable=False),
     sa.Column('checkpoint_profile', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
     sa.Column('checkpoint_batch_index', sa.Integer(), nullable=True),
+    sa.Column('checkpoint_periods', postgresql.JSONB(none_as_null=True, astext_type=sa.Text()), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
@@ -96,24 +132,14 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'name', name='uq_museflow_taste_profile_user_name')
     )
     op.create_index(op.f('ix_museflow_taste_profile_user_id'), 'museflow_taste_profile', ['user_id'], unique=False)
-    op.create_table('museflow_taste_profile_build',
-    sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('name', sa.String(length=255), nullable=False),
-    sa.Column('build_id', sa.Uuid(), nullable=False),
-    sa.Column('lease_until', sa.DateTime(timezone=True), nullable=False),
-    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'name', name='uq_museflow_taste_profile_build_user_name')
-    )
     op.create_table('museflow_track',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('name', sa.String(length=255), nullable=False),
+    sa.Column('name', sa.String(length=512), nullable=False),
     sa.Column('provider_links', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('artists', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('album_name', sa.String(length=512), nullable=True),
-    sa.Column('fingerprint', sa.String(length=512), nullable=False),
+    sa.Column('fingerprint', sa.String(length=2048), nullable=False),
     sa.Column('source', sa.Integer(), nullable=False),
     sa.Column('score', sa.Integer(), nullable=True),
     sa.Column('score_skipped', sa.Boolean(), server_default='false', nullable=False),
@@ -126,8 +152,35 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'fingerprint', name='uq_museflow_track_user_fingerprint')
     )
-    op.create_index(op.f('ix_museflow_track_fingerprint'), 'museflow_track', ['fingerprint'], unique=False)
-    op.create_index(op.f('ix_museflow_track_user_id'), 'museflow_track', ['user_id'], unique=False)
+    op.create_index('ix_museflow_track_user_id_name_id', 'museflow_track', ['user_id', 'name', 'id'], unique=False)
+    op.create_table('museflow_user_email_token',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('purpose', sa.Enum('REGISTRATION', 'PASSWORD_RESET', 'EMAIL_CHANGE', name='emailtokenpurpose'), nullable=False),
+    sa.Column('email', sa.String(length=255), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=True),
+    sa.Column('token_hash', sa.String(length=64), nullable=False),
+    sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('token_hash')
+    )
+    op.create_index(op.f('ix_museflow_user_email_token_expires_at'), 'museflow_user_email_token', ['expires_at'], unique=False)
+    op.create_index('uq_museflow_user_email_token_purpose_email', 'museflow_user_email_token', ['purpose', 'email'], unique=True, postgresql_where=sa.text('user_id IS NULL'))
+    op.create_index('uq_museflow_user_email_token_user_id_purpose', 'museflow_user_email_token', ['user_id', 'purpose'], unique=True, postgresql_where=sa.text('user_id IS NOT NULL'))
+    op.create_table('museflow_user_session',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('refresh_token_hash', sa.String(length=64), nullable=False),
+    sa.Column('previous_refresh_token_hash', sa.String(length=64), nullable=True),
+    sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_index(op.f('ix_museflow_user_session_user_id'), 'museflow_user_session', ['user_id'], unique=False)
     op.create_table('museflow_playlist',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -140,13 +193,30 @@ def upgrade() -> None:
     sa.Column('reasoning', sa.Text(), nullable=True),
     sa.Column('prompt', sa.Text(), nullable=True),
     sa.Column('focus', sa.Enum('EXPANSION', 'ROOTS_REVIVAL', 'CULTURAL_BRIDGE', name='discoveryfocus'), nullable=True),
+    sa.Column('job_id', sa.UUID(), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['job_id'], ['museflow_job.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['profile_id'], ['museflow_taste_profile.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id')
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('job_id')
     )
+    op.create_index(op.f('ix_museflow_playlist_profile_id'), 'museflow_playlist', ['profile_id'], unique=False)
     op.create_index(op.f('ix_museflow_playlist_user_id'), 'museflow_playlist', ['user_id'], unique=False)
+    op.create_table('museflow_taste_profile_build',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('name', sa.String(length=255), nullable=False),
+    sa.Column('build_id', sa.Uuid(), nullable=False),
+    sa.Column('lease_until', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('job_id', sa.UUID(), nullable=True),
+    sa.ForeignKeyConstraint(['job_id'], ['museflow_job.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'name', name='uq_museflow_taste_profile_build_user_name')
+    )
+    op.create_index(op.f('ix_museflow_taste_profile_build_job_id'), 'museflow_taste_profile_build', ['job_id'], unique=False)
     op.create_table('museflow_track_play',
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('track_id', sa.UUID(), nullable=False),
@@ -179,6 +249,8 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'run_id', 'step', 'model', name='uq_museflow_llm_usage_user_run_step_model')
     )
+    op.create_index(op.f('ix_museflow_llm_usage_playlist_id'), 'museflow_llm_usage', ['playlist_id'], unique=False)
+    op.create_index(op.f('ix_museflow_llm_usage_profile_id'), 'museflow_llm_usage', ['profile_id'], unique=False)
     op.create_index('ix_museflow_llm_usage_user_id_created_at', 'museflow_llm_usage', ['user_id', 'created_at'], unique=False)
     op.create_table('museflow_playlist_track',
     sa.Column('id', sa.UUID(), nullable=False),
@@ -190,30 +262,46 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_museflow_playlist_track_playlist_id'), 'museflow_playlist_track', ['playlist_id'], unique=False)
+    op.create_index(op.f('ix_museflow_playlist_track_track_id'), 'museflow_playlist_track', ['track_id'], unique=False)
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
+    op.drop_index(op.f('ix_museflow_playlist_track_track_id'), table_name='museflow_playlist_track')
     op.drop_index(op.f('ix_museflow_playlist_track_playlist_id'), table_name='museflow_playlist_track')
     op.drop_table('museflow_playlist_track')
     op.drop_index('ix_museflow_llm_usage_user_id_created_at', table_name='museflow_llm_usage')
+    op.drop_index(op.f('ix_museflow_llm_usage_profile_id'), table_name='museflow_llm_usage')
+    op.drop_index(op.f('ix_museflow_llm_usage_playlist_id'), table_name='museflow_llm_usage')
     op.drop_table('museflow_llm_usage')
     op.drop_table('museflow_track_play')
-    op.drop_index(op.f('ix_museflow_playlist_user_id'), table_name='museflow_playlist')
-    op.drop_table('museflow_playlist')
-    op.drop_index(op.f('ix_museflow_track_user_id'), table_name='museflow_track')
-    op.drop_index(op.f('ix_museflow_track_fingerprint'), table_name='museflow_track')
-    op.drop_table('museflow_track')
+    op.drop_index(op.f('ix_museflow_taste_profile_build_job_id'), table_name='museflow_taste_profile_build')
     op.drop_table('museflow_taste_profile_build')
+    op.drop_index(op.f('ix_museflow_playlist_user_id'), table_name='museflow_playlist')
+    op.drop_index(op.f('ix_museflow_playlist_profile_id'), table_name='museflow_playlist')
+    op.drop_table('museflow_playlist')
+    op.drop_index(op.f('ix_museflow_user_session_user_id'), table_name='museflow_user_session')
+    op.drop_table('museflow_user_session')
+    op.drop_index('uq_museflow_user_email_token_user_id_purpose', table_name='museflow_user_email_token', postgresql_where=sa.text('user_id IS NOT NULL'))
+    op.drop_index('uq_museflow_user_email_token_purpose_email', table_name='museflow_user_email_token', postgresql_where=sa.text('user_id IS NULL'))
+    op.drop_index(op.f('ix_museflow_user_email_token_expires_at'), table_name='museflow_user_email_token')
+    op.drop_table('museflow_user_email_token')
+    op.drop_index('ix_museflow_track_user_id_name_id', table_name='museflow_track')
+    op.drop_table('museflow_track')
     op.drop_index(op.f('ix_museflow_taste_profile_user_id'), table_name='museflow_taste_profile')
     op.drop_table('museflow_taste_profile')
-    op.drop_table('museflow_blacklisted_track')
-    op.drop_table('museflow_blacklisted_artist')
-    op.drop_table('museflow_auth_token')
-    op.drop_index(op.f('ix_museflow_auth_state_state'), table_name='museflow_auth_state')
-    op.drop_table('museflow_auth_state')
+    op.drop_table('museflow_provider_auth_token')
+    op.drop_index(op.f('ix_museflow_provider_auth_state_state'), table_name='museflow_provider_auth_state')
+    op.drop_table('museflow_provider_auth_state')
+    op.drop_table('museflow_llm_budget')
+    op.drop_index('uq_museflow_job_user_kind_active', table_name='museflow_job', postgresql_where=sa.text("status IN ('PENDING', 'RUNNING')"))
+    op.drop_index(op.f('ix_museflow_job_user_id'), table_name='museflow_job')
+    op.drop_index('ix_museflow_job_unpublished', table_name='museflow_job', postgresql_where=sa.text('published_at IS NULL'))
+    op.drop_table('museflow_job')
+    op.drop_table('museflow_blacklist_track')
+    op.drop_table('museflow_blacklist_artist')
     op.drop_index(op.f('ix_museflow_user_email'), table_name='museflow_user')
     op.drop_table('museflow_user')
     # ### end Alembic commands ###

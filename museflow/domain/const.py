@@ -4,16 +4,49 @@ from museflow.domain.enums import GenreTag
 
 OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 
-DISCOVERY_TRACK_SCORE_MIN: Final[int] = 0
-DISCOVERY_TRACK_SCORE_MAX: Final[int] = 10
+# Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
+HISTORY_UPLOAD_PREFIX: Final[str] = "history"
+
+# A fingerprint compares this many normalized characters of a name at most: the transliteration can make a name ten
+# times longer (a chess symbol gives a dozen letters), and a fingerprint, stored and indexed, needs a bounded size
+NORMALIZED_TEXT_MAX_LENGTH: Final[int] = 512
+
+# The name of a track, of its album or of one of its artists. Under its index entry (~2.7 kB) at 4 bytes a character,
+# past which PostgreSQL fails the whole save
+TRACK_NAME_MAX_LENGTH: Final[int] = 512
+# An ID at a provider (a track, a playlist): far above the few dozen characters a provider uses
+PROVIDER_ID_MAX_LENGTH: Final[int] = 512
+# The artists a track credits, the primary one and its featurings: rarely more than a handful
+TRACK_ARTISTS_MAX: Final[int] = 20
+# Two normalized texts and a separator, in ASCII: one byte a character, so it fits in the unique key's entry (~2.7 kB)
+TRACK_FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
+
+TRACK_SCORE_MIN: Final[int] = 0
+TRACK_SCORE_MAX: Final[int] = 10
+
+# An artist to explore: few tracks in the library, but well rated
+ARTIST_CANDIDATE_MAX_TRACKS: Final[int] = 5
+ARTIST_CANDIDATE_MIN_AVG: Final[float] = 7.0
+# The tracks an advisor playlist aims at: each one more is a pick to pay
+DISCOVERY_PLAYLIST_LIMIT_MAX: Final[int] = 30
+# A request sent to the advisor in every prompt of the run, paid by the token
+DISCOVERY_PROMPT_MAX_LENGTH: Final[int] = 500
+# The tracks of a history playlist, sent to the provider in one creation
+HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 200
+# The languages a history playlist filters on: a few, as a track is sung in three at most
+HISTORY_PLAYLIST_LOCALES_MAX: Final[int] = 10
 
 # Default tracks per listening period, the period count it aims at past that: each period should hold about one era of
-# the timeline, so a large library is not folded down to 15 eras by many forced merges (10,155 seeds: 50 merges in
-# batches of 200, 20 in batches of 500, for a cheaper build and a timeline spread over the whole history)
+# the timeline, so a large library is not folded into a few eras by many forced merges. Measured on a library of
+# about 10k seeds: 50 forced merges with small batches, 20 with this target, for a cheaper build and a timeline spread
+# over the whole history
 TASTE_BATCH_SIZE_MIN: Final[int] = 200
 TASTE_BATCH_COUNT_TARGET: Final[int] = 20
 # Past this many eras, the two oldest become one: a long library keeps a readable timeline
 TASTE_TIMELINE_MAX_ERAS: Final[int] = 15
+# A profile name keys the profile in the API's URLs: a slug, never a `/` nor a space to encode
+TASTE_PROFILE_NAME_MAX_LENGTH: Final[int] = 64
+TASTE_PROFILE_NAME_PATTERN: Final[str] = rf"^[A-Za-z0-9_-]{{1,{TASTE_PROFILE_NAME_MAX_LENGTH}}}$"
 # Models return weights with up to 16 decimals: noise that costs prompt tokens at each later step
 TASTE_WEIGHT_DECIMALS: Final[int] = 3
 

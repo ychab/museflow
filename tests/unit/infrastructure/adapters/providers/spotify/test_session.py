@@ -6,6 +6,8 @@ from datetime import timedelta
 from typing import Any
 from unittest import mock
 
+import httpx
+
 import pytest
 
 from museflow.application.inputs.auth import OAuthProviderUserTokenUpdateInput
@@ -13,6 +15,7 @@ from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
@@ -183,7 +186,7 @@ class TestSpotifyOAuthSessionClient:
         session_client: SpotifyOAuthSessionClient,
         mock_provider_oauth: mock.AsyncMock,
     ) -> None:
-        mock_provider_oauth.make_api_call.side_effect = RateLimitRetry()
+        mock_provider_oauth.make_api_call.side_effect = RateLimitRetry(delay=1)
 
         with pytest.raises(ProviderRateLimitExceededError):
             await session_client.execute("GET", "/test")
@@ -196,10 +199,32 @@ class TestSpotifyOAuthSessionClient:
         mock_provider_oauth: mock.AsyncMock,
         token_payload: OAuthProviderTokenPayload,
     ) -> None:
-        mock_provider_oauth.make_api_call.side_effect = [SpotifyTokenExpiredError(), RateLimitRetry()]
+        mock_provider_oauth.make_api_call.side_effect = [SpotifyTokenExpiredError(), RateLimitRetry(delay=1)]
         mock_provider_oauth.refresh_access_token.return_value = token_payload
 
         with pytest.raises(ProviderRateLimitExceededError):
             await session_client.execute("GET", "/test")
 
         assert mock_provider_oauth.make_api_call.call_count == 2
+
+    async def test__execute__http_error(
+        self,
+        session_client: SpotifyOAuthSessionClient,
+        mock_provider_oauth: mock.AsyncMock,
+    ) -> None:
+        mock_provider_oauth.make_api_call.side_effect = httpx.ConnectError("unreachable")
+
+        with pytest.raises(ProviderRequestError, match="Spotify GET /test failed"):
+            await session_client.execute("GET", "/test")
+
+    async def test__execute__http_error_after_token_refresh(
+        self,
+        session_client: SpotifyOAuthSessionClient,
+        mock_provider_oauth: mock.AsyncMock,
+        token_payload: OAuthProviderTokenPayload,
+    ) -> None:
+        mock_provider_oauth.make_api_call.side_effect = [SpotifyTokenExpiredError(), httpx.ConnectError("unreachable")]
+        mock_provider_oauth.refresh_access_token.return_value = token_payload
+
+        with pytest.raises(ProviderRequestError):
+            await session_client.execute("GET", "/test")

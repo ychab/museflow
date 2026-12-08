@@ -19,8 +19,9 @@ class BlacklistedArtist:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
-        if not self.artist_name:
-            raise ValueError("artist_name must not be empty")
+        # Blank, it would be saved under an empty fingerprint, matching nothing
+        if not self.artist_name.strip():
+            raise ValueError("artist_name must not be blank")
         if not self.fingerprint:
             object.__setattr__(self, "fingerprint", normalize_text(self.artist_name))
 
@@ -37,9 +38,10 @@ class BlacklistedTrack:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
-        if not self.name:
-            raise ValueError("name must not be empty")
-        if not self.artist_name:
-            raise ValueError("artist_name must not be empty")
+        # Blank, a name would be saved under an empty fingerprint part, matching nothing
+        if not self.name.strip():
+            raise ValueError("name must not be blank")
+        if not self.artist_name.strip():
+            raise ValueError("artist_name must not be blank")
         if not self.fingerprint:
             object.__setattr__(self, "fingerprint", generate_fingerprint(self.name, [self.artist_name]))

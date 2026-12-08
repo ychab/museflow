@@ -3,13 +3,20 @@ import os
 import re
 from collections.abc import AsyncGenerator
 from collections.abc import Iterable
+from collections.abc import Iterator
+from concurrent.futures import Executor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
 
 from pydantic import HttpUrl
 
+from sqlalchemy import URL
 from sqlalchemy import event
 from sqlalchemy import make_url
 from sqlalchemy import text
@@ -20,6 +27,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import ORMExecuteState
 
 import pytest
+from kombu import Connection
+from kombu import Queue
+from redis.asyncio import Redis
 from rich.console import Console
 from tenacity import stop_after_attempt
 
@@ -27,17 +37,24 @@ from museflow.application.inputs.auth import OAuthProviderUserTokenCreateInput
 from museflow.application.inputs.auth import OAuthProviderUserTokenUpdateInput
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.notifier import UserNotifierPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
+from museflow.application.ports.repositories.llm import LLMBudgetRepository
 from museflow.application.ports.repositories.llm import LLMUsageRepository
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.application.ports.repositories.users import UserRepository
+from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -45,9 +62,12 @@ from museflow.domain.entities.auth import OAuthProviderState
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
+from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
@@ -55,13 +75,14 @@ from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderStateSQLRepository
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderTokenSQLRepository
 from museflow.infrastructure.adapters.database.repositories.blacklist import BlacklistSQLRepository
+from museflow.infrastructure.adapters.database.repositories.llm import LLMBudgetSQLRepository
 from museflow.infrastructure.adapters.database.repositories.llm import LLMUsageSQLRepository
 from museflow.infrastructure.adapters.database.repositories.playlist import PlaylistSQLRepository
 from museflow.infrastructure.adapters.database.repositories.taste import TasteProfileSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
-from museflow.infrastructure.adapters.database.session import create_session_factory
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
@@ -73,16 +94,27 @@ from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOA
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
+from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.config.settings.broker import broker_settings
 from museflow.infrastructure.config.settings.database import database_settings
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
+from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.config.settings.redis import redis_settings
+from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.entrypoints.api.dependencies import get_auth_rate_limits
 from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
+from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.resources.postgresql import create_session_factory
+from museflow.infrastructure.resources.redis import create_redis_client_from_settings
 
 from tests.integration.factories.models.auth import AuthProviderStateModelFactory
 from tests.integration.factories.models.base import BaseModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserSessionModelFactory
 from tests.integration.utils.wiremock import WireMockContext
 from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.factories.inputs.auth import OAuthProviderUserTokenCreateInputFactory
@@ -99,16 +131,26 @@ def _populate_existing(orm_execute_state: ORMExecuteState) -> None:
 
 
 @pytest.fixture(scope="session")
-def test_db_name(worker_id: str) -> str:
-    if database_settings.URI is None or not database_settings.URI.path:
+def admin_database_url() -> URL:
+    """The URL of the database the settings name, where the test databases are created; its repr masks the password."""
+    if database_settings.URI is None or not database_settings.URI.get_secret_value().path:
         pytest.exit("Missing DATABASE_URI env var (or composites)", 1)
 
-    basename = re.sub(r"[^a-z0-9_]", "_", database_settings.URI.path[1:])
+    return make_url(str(database_settings.URI.get_secret_value()))
+
+
+@pytest.fixture(scope="session")
+def test_db_name(worker_id: str, admin_database_url: URL) -> str:
+    basename = re.sub(r"[^a-z0-9_]", "_", admin_database_url.database or "")
     return f"test_{basename}" if worker_id == "master" else f"test_{basename}_{worker_id}"
 
 
 @pytest.fixture(scope="session")
-async def create_test_database(anyio_backend: str, test_db_name: str) -> AsyncGenerator[None]:
+async def create_test_database(
+    anyio_backend: str,
+    admin_database_url: URL,
+    test_db_name: str,
+) -> AsyncGenerator[None]:
     """
     Creates a dedicated test database at the start of the session and drops it at the end.
 
@@ -117,10 +159,7 @@ async def create_test_database(anyio_backend: str, test_db_name: str) -> AsyncGe
     """
 
     # Establish a connection to the current DB with admin role.
-    async_engine_admin: AsyncEngine = create_async_engine(
-        url=str(database_settings.URI),
-        isolation_level="AUTOCOMMIT",
-    )
+    async_engine_admin: AsyncEngine = create_async_engine(url=admin_database_url, isolation_level="AUTOCOMMIT")
 
     # Then drop/create test database
     async with async_engine_admin.connect() as async_conn:
@@ -137,9 +176,12 @@ async def create_test_database(anyio_backend: str, test_db_name: str) -> AsyncGe
 
 
 @pytest.fixture(scope="session")
-async def async_engine(create_test_database: None, test_db_name: str) -> AsyncGenerator[AsyncEngine]:
-    url = make_url(str(database_settings.URI)).set(database=test_db_name)
-    async_engine = create_async_engine(url=url)
+async def async_engine(
+    create_test_database: None,
+    admin_database_url: URL,
+    test_db_name: str,
+) -> AsyncGenerator[AsyncEngine]:
+    async_engine = create_async_engine(url=admin_database_url.set(database=test_db_name))
 
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -150,6 +192,12 @@ async def async_engine(create_test_database: None, test_db_name: str) -> AsyncGe
         await conn.run_sync(Base.metadata.drop_all)
 
     await async_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def database_uri(async_engine: AsyncEngine) -> str:
+    """The URI of the test database, its password included: for a process of its own (a Celery worker)."""
+    return async_engine.url.render_as_string(hide_password=False)
 
 
 @pytest.fixture(scope="session")
@@ -237,17 +285,148 @@ async def async_session_db(
         await transaction.rollback()
 
 
+# --- Redis ---
+
+
+@pytest.fixture(scope="session")
+def redis_key_prefix(worker_id: str) -> Iterator[str]:
+    """The key prefix of the test process, for the session.
+
+    Its own keys: no other process (the stack of `make up`, another xdist process) reads or counts its hits.
+    """
+    prefix = f"test_museflow_{worker_id}"
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(redis_settings, "KEY_PREFIX", prefix)
+        yield prefix
+
+
+@pytest.fixture
+async def redis_client(redis_key_prefix: str) -> AsyncGenerator[Redis]:
+    """A Redis client whose keys are deleted after the test: a test never counts the hits of the one before.
+
+    A key left by an interrupted session expires on its own.
+    """
+    client = create_redis_client_from_settings()
+
+    yield client
+
+    async for key in client.scan_iter(match=f"{redis_key_prefix}:*"):
+        await client.delete(key)
+    await client.aclose()
+
+
+@pytest.fixture
+async def unavailable_redis_client() -> AsyncGenerator[Redis]:
+    """A client of a Redis that doesn't exist: nothing listens on port 1, the connection is refused at once."""
+    client = Redis(host="127.0.0.1", port=1, socket_connect_timeout=1)
+
+    yield client
+
+    await client.aclose()
+
+
+@pytest.fixture
+def rate_limiter(wiring: Wiring) -> RateLimiterPort:
+    return wiring.build_rate_limiter()
+
+
+@pytest.fixture
+def auth_rate_limits() -> RateLimits:
+    return get_auth_rate_limits()
+
+
+# --- Broker ---
+
+
+@pytest.fixture(scope="session")
+def broker_url(worker_id: str) -> Iterator[str]:
+    """The URL of a RabbitMQ virtual host of the test process, created for the session.
+
+    Its own queues: no other worker (the one of `make up`, the one of another xdist process) takes its tasks.
+    """
+    url = urlsplit(str(broker_settings.URL.get_secret_value()))  # type: ignore[union-attr]
+    vhost = f"test_museflow_{worker_id}"
+    test_url = url._replace(path=f"/{vhost}").geturl()
+
+    with httpx.Client(
+        base_url=os.environ["BROKER_MANAGEMENT_URL"],
+        auth=(url.username or "", url.password or ""),
+    ) as management:
+        # A virtual host left by an interrupted session would still hold its messages
+        management.delete(f"/api/vhosts/{vhost}")
+        management.put(f"/api/vhosts/{vhost}").raise_for_status()
+        management.put(
+            f"/api/permissions/{vhost}/{url.username}",
+            json={"configure": ".*", "write": ".*", "read": ".*"},
+        ).raise_for_status()
+
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(celery_app.conf, "broker_url", test_url)
+            yield test_url
+
+        management.delete(f"/api/vhosts/{vhost}").raise_for_status()
+
+
+@pytest.fixture
+def broker_connection(broker_url: str) -> Iterator[Connection]:
+    with celery_app.connection_for_write() as connection:
+        yield connection
+
+
+@pytest.fixture
+def batch_queue(broker_connection: Connection) -> Queue:
+    """The batch queue of the test virtual host, emptied: a test reads only the messages it published."""
+    queue = BATCH_QUEUE(broker_connection.default_channel)
+    queue.declare()
+    queue.purge()
+    return queue
+
+
+# --- Mailpit ---
+
+
+@pytest.fixture
+async def mailpit_client() -> AsyncGenerator[httpx.AsyncClient]:
+    """A client of the API of Mailpit, where the tests' emails land: each test sends to addresses of its own, as the
+    test processes share it."""
+    async with httpx.AsyncClient(base_url=os.environ["MAILPIT_API_URL"]) as client:
+        yield client
+
+
+@pytest.fixture
+def user_notifier(wiring: Wiring) -> UserNotifierPort:
+    return wiring.build_user_notifier()
+
+
 # --- Security impl ---
 
 
 @pytest.fixture
-def password_hasher() -> PasswordHasherPort:
-    return get_password_hasher()
+def password_hashing_executor() -> Iterator[Executor]:
+    executor = ThreadPoolExecutor(max_workers=app_settings.PASSWORD_HASHING_THREADS)
+    yield executor
+    executor.shutdown()
+
+
+@pytest.fixture
+def password_hasher(password_hashing_executor: Executor) -> PasswordHasherPort:
+    return Argon2PasswordHasher(password_hashing_executor)
 
 
 @pytest.fixture
 def access_token_manager() -> AccessTokenManagerPort:
     return get_access_token_manager()
+
+
+@pytest.fixture
+def refresh_token_manager() -> RefreshTokenManagerPort:
+    return Sha256RefreshTokenManager()
+
+
+@pytest.fixture
+def email_token_manager(wiring: Wiring) -> EmailTokenManagerPort:
+    return wiring.build_email_token_manager()
 
 
 @pytest.fixture
@@ -266,6 +445,11 @@ def token_cipher() -> TokenCipherPort:
 @pytest.fixture
 def user_repository(async_session_db: AsyncSession) -> UserRepository:
     return UserSQLRepository(async_session_db)
+
+
+@pytest.fixture
+def user_session_repository(async_session_db: AsyncSession) -> UserSessionRepository:
+    return UserSessionSQLRepository(async_session_db)
 
 
 @pytest.fixture
@@ -311,6 +495,11 @@ def llm_usage_repository(async_session_db: AsyncSession) -> LLMUsageRepository:
 
 
 @pytest.fixture
+def llm_budget_repository(async_session_db: AsyncSession) -> LLMBudgetRepository:
+    return LLMBudgetSQLRepository(async_session_db)
+
+
+@pytest.fixture
 def uow_session_factory(
     async_session_db: AsyncSession | None,
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -337,9 +526,13 @@ def uow(uow_session_factory: async_sessionmaker[AsyncSession], token_cipher: Tok
 
 
 @pytest.fixture
-def wiring(uow_session_factory: async_sessionmaker[AsyncSession]) -> Wiring:
-    """The wiring of the entrypoints, on the test database."""
-    return Wiring(uow_session_factory)
+def wiring(
+    uow_session_factory: async_sessionmaker[AsyncSession],
+    redis_client: Redis,
+    password_hashing_executor: Executor,
+) -> Wiring:
+    """The wiring of the entrypoints, on the test database and the Redis keys of the test process."""
+    return Wiring(uow_session_factory, redis_client, password_hashing_executor)
 
 
 # --- File storage impl ---
@@ -356,6 +549,15 @@ def file_storage_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def file_storage(file_storage_dir: Path) -> LocalFileStorage:
     return LocalFileStorage(root=file_storage_dir)
+
+
+# --- Archive impl ---
+
+
+@pytest.fixture
+def archive_reader(wiring: Wiring) -> ArchivePort:
+    """The zip adapter within the caps of the settings."""
+    return wiring.build_archive_reader()
 
 
 # --- Entity factories ---
@@ -409,6 +611,15 @@ async def user(request: pytest.FixtureRequest) -> User:
 
 
 @pytest.fixture
+async def user_session(request: pytest.FixtureRequest, user: User) -> UserSession:
+    params = getattr(request, "param", {})
+    params.setdefault("user_id", user.id)
+
+    user_session_db = await UserSessionModelFactory.create_async(**params)
+    return user_session_db.to_entity()
+
+
+@pytest.fixture
 async def auth_state(request: pytest.FixtureRequest, user: User) -> OAuthProviderState:
     params = getattr(request, "param", {})
     params.setdefault("user_id", user.id)
@@ -439,7 +650,10 @@ async def auth_token(request: pytest.FixtureRequest, user: User, uow: UnitOfWork
 
 
 @pytest.fixture
-async def spotify_oauth(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[SpotifyOAuthAdapter]:
+async def spotify_oauth(
+    monkeypatch: pytest.MonkeyPatch,
+    rate_limiter: RateLimiterPort,
+) -> AsyncGenerator[SpotifyOAuthAdapter]:
     base_url: str | None = os.getenv("WIREMOCK_SPOTIFY_BASE_URL")
 
     retry_method = SpotifyOAuthAdapter.make_api_call
@@ -448,6 +662,9 @@ async def spotify_oauth(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Spoti
     async with SpotifyOAuthAdapter(
         client_id="dummy-client-id",
         client_secret="dummy-client-secret",
+        rate_limiter=rate_limiter,
+        # Never reached by a test's calls, unless the test sets its own
+        rate_limit=RateLimit(hits=1000, period=timedelta(seconds=30)),
         redirect_uri=HttpUrl("https://app.example.com/spotify/callback"),
         base_url=HttpUrl(base_url) if base_url else None,
         # For simplicity, we are using the same WireMock server for these two dedicated endpoints
@@ -554,9 +771,6 @@ async def openrouter_profiler(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator
         yield profiler
 
 
-# --- Services ---
-
-
 # --- Wiremock ---
 
 
@@ -572,15 +786,29 @@ def openrouter_wiremock() -> Iterable[WireMockContext]:
         yield wiremock_context
 
 
+@pytest.fixture
+def openrouter_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Points the OpenRouter client built by the wiring at WireMock, which serves a self-signed certificate."""
+    monkeypatch.setattr(openrouter_settings, "BASE_URL", HttpUrl(os.environ["WIREMOCK_OPENROUTER_BASE_URL"]))
+    monkeypatch.setattr(openrouter_settings, "VERIFY_SSL", False)
+    monkeypatch.setattr(OpenRouterClient.make_api_call.retry, "stop", stop_after_attempt(1))
+
+
+@pytest.fixture
+def spotify_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Points the Spotify client built by the wiring at WireMock, which serves a self-signed certificate."""
+    base_url = os.environ["WIREMOCK_SPOTIFY_BASE_URL"]
+    monkeypatch.setattr(spotify_settings, "BASE_URL", HttpUrl(base_url))
+    monkeypatch.setattr(spotify_settings, "TOKEN_ENDPOINT", HttpUrl(f"{base_url}/api/token"))
+    monkeypatch.setattr(spotify_settings, "VERIFY_SSL", False)
+    monkeypatch.setattr(SpotifyOAuthAdapter.make_api_call.retry, "stop", stop_after_attempt(1))
+
+
 # --- Security impl helper ---
 
 
-def get_password_hasher() -> PasswordHasherPort:
-    return Argon2PasswordHasher()
-
-
 def get_access_token_manager() -> AccessTokenManagerPort:
-    return JwtAccessTokenManager()
+    return JwtAccessTokenManager(key=app_settings.JWT_SIGNING_KEY)
 
 
 def get_state_token_generator() -> StateTokenGeneratorPort:

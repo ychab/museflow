@@ -8,7 +8,10 @@ import ijson
 from museflow.application.inputs.history import StreamingHistoryEntryInput
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)
 
@@ -62,14 +65,28 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     items_skipped_no_track_id += 1
                     continue
 
+                # An ID too long is no Spotify ID, and the only guard of the provider links, stored as JSON
                 parts = uri.split(":")
-                if len(parts) != 3 or parts[1] != "track":
+                if len(parts) != 3 or parts[1] != "track" or len(parts[2]) > PROVIDER_ID_MAX_LENGTH:
                     items_skipped_no_track_id += 1
                     continue
 
                 track_id = parts[2]
                 artist = item.get("master_metadata_album_artist_name") or ""
+
                 album_name = item.get("master_metadata_album_album_name") or None
+                # Left out rather than the track, as an album keys no track: a risk accepted for a live recording,
+                # spotted by its album too
+                if is_track_name_too_long(album_name):
+                    album_name = None
+
+                # Logged, not counted: no real track has such a name, a stats field would always read 0
+                if is_track_name_too_long(name, artist):
+                    logger.warning(
+                        f"Streaming history entry of track {track_id} skipped: a name over {TRACK_NAME_MAX_LENGTH} characters",
+                        extra={"provider_id": track_id},
+                    )
+                    continue
 
                 track_entries.append(
                     StreamingHistoryEntryInput(

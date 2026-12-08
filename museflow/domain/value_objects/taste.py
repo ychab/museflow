@@ -24,7 +24,7 @@ class TasteEra(TypedDict):
 class TasteProfileData(TypedDict):
     taste_timeline: list[TasteEra]  # chronological map of taste eras
     core_identity: dict[str, float]  # stable DNA, e.g. {"progressive metal": 0.8}
-    current_vibe: dict[str, float]  # active trajectory (last ~400 tracks)
+    current_vibe: dict[str, float]  # the latest period's tags
 
     # Populated by final psychographic reflection only
     personality_archetype: str | None
@@ -89,3 +89,16 @@ class ListeningPeriod:
     end: datetime
     plays: int  # every play of the period, not only those of its tracks
     tracks: list[PeriodTrack]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TasteProfileCheckpoint:
+    """Where a paused build of a profile resumes: the profile merged so far, after its first `batch_index` periods.
+
+    The periods are those its first try cut, as they were then: a resume reads them back instead of cutting the history
+    again, which an import or a rating since would cut otherwise, mixing two cuts in one profile.
+    """
+
+    profile: TasteProfileData
+    batch_index: int
+    periods: list[ListeningPeriod]

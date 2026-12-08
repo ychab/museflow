@@ -5,7 +5,7 @@ hide:
 
 # Token encryption
 
-MuseFlow keeps each user's Spotify access and refresh token in `museflow_auth_token`, to call Spotify on their behalf.
+MuseFlow keeps each user's Spotify access and refresh token in `museflow_provider_auth_token`, to call Spotify on their behalf.
 Since #250 the database holds them encrypted: a dump, a backup or a `psql` session shows bytes, not a token. The
 repository encrypts them right before the SQL and decrypts them right after: the use cases, the Spotify session and
 `provider info --show-tokens` still see the token in clear.
@@ -21,7 +21,7 @@ Three different operations, each with its own key in MuseFlow:
 
 | | What it does | Reversible? | Used for |
 |---|---|---|---|
-| **Hash** | A fixed-size fingerprint | No: it can only be computed again and compared | Passwords (Argon2) |
+| **Hash** | A fixed-size fingerprint | No: it can only be computed again and compared | Passwords (Argon2), the API refresh tokens (SHA-256) |
 | **Sign** | Proves who issued a content and that nobody changed it; the content stays readable | Nothing to reverse | The API's JWT (`MUSEFLOW_JWT_SIGNING_KEY`, see [API authentication](api-authentication.md)) |
 | **Encrypt** | Makes a content unreadable without the key | Yes, with the key | The provider tokens (`MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`) |
 
@@ -52,7 +52,7 @@ salt); AES-SIV is, AES-GCM and Fernet are not (random nonce). Encryption here mu
     {"id": "cli", "name": "CLI / use case", "sub": "provider connect", "color": "teal"},
     {"id": "repo", "name": "Repository", "sub": "OAuthProviderTokenSQLRepository", "color": "indigo"},
     {"id": "cipher", "name": "Cipher", "sub": "TokenCipherPort (AES-SIV)", "color": "amber"},
-    {"id": "db", "name": "PostgreSQL", "sub": "museflow_auth_token", "color": "grey"},
+    {"id": "db", "name": "PostgreSQL", "sub": "museflow_provider_auth_token", "color": "grey"},
     {"id": "spotify", "name": "Spotify", "sub": "accounts.spotify.com", "color": "green"}
   ],
   "steps": [
@@ -85,7 +85,7 @@ wrong token.
     {"id": "cli", "name": "CLI / use case", "sub": "get_provider_token", "color": "teal"},
     {"id": "repo", "name": "Repository", "sub": "OAuthProviderTokenSQLRepository", "color": "indigo"},
     {"id": "cipher", "name": "Cipher", "sub": "TokenCipherPort (AES-SIV)", "color": "amber"},
-    {"id": "db", "name": "PostgreSQL", "sub": "museflow_auth_token", "color": "grey"}
+    {"id": "db", "name": "PostgreSQL", "sub": "museflow_provider_auth_token", "color": "grey"}
   ],
   "steps": [
     {"from": "cli", "to": "repo", "text": "<code>auth_tokens.get(user, spotify)</code>"},
@@ -118,7 +118,7 @@ becomes `token_access IN (…)`: still one statement. The port and the session a
     {"id": "session", "name": "Spotify session", "sub": "_refresh_token_safely", "color": "teal"},
     {"id": "repo", "name": "Repository", "sub": "OAuthProviderTokenSQLRepository", "color": "indigo"},
     {"id": "cipher", "name": "Cipher", "sub": "TokenCipherPort (AES-SIV)", "color": "amber"},
-    {"id": "db", "name": "PostgreSQL", "sub": "museflow_auth_token", "color": "grey"},
+    {"id": "db", "name": "PostgreSQL", "sub": "museflow_provider_auth_token", "color": "grey"},
     {"id": "spotify", "name": "Spotify", "sub": "accounts.spotify.com", "color": "green"}
   ],
   "steps": [
@@ -166,7 +166,7 @@ and Python's `MultiFernet` keeps several keys:
    ```
    New writes use the new key; every token still reads, and refreshes under concurrency still compare, whichever key
    wrote them.
-2. Run [`museflow provider reencrypt-tokens`](../user-guide/commands/provider.md#provider-reencrypt-tokens): it encrypts
+2. Run [`museflow provider reencrypt-tokens`](../user-guide/cli/commands/provider.md#provider-reencrypt-tokens): it encrypts
    every stored token again with the new key. A refresh is not enough on its own: Spotify doesn't always issue a new
    refresh token, and the stored one would stay under the former key.
 3. Drop the fallback and restart.
@@ -178,7 +178,7 @@ and Python's `MultiFernet` keeps several keys:
     {"id": "cli", "name": "CLI / use case", "sub": "provider reencrypt-tokens", "color": "teal"},
     {"id": "repo", "name": "Repository", "sub": "bulk_reencrypt", "color": "indigo"},
     {"id": "cipher", "name": "Cipher", "sub": "new key + fallbacks", "color": "amber"},
-    {"id": "db", "name": "PostgreSQL", "sub": "museflow_auth_token", "color": "grey"}
+    {"id": "db", "name": "PostgreSQL", "sub": "museflow_provider_auth_token", "color": "grey"}
   ],
   "steps": [
     {"phase": "One short transaction, no remote call"},

@@ -1,5 +1,7 @@
 from pathlib import Path
+from typing import Annotated
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
 from pydantic import TypeAdapter
@@ -13,14 +15,16 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.taste import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
+
+TasteProfilesAdapter: Final[TypeAdapter[list[TasteProfile]]] = TypeAdapter(list[TasteProfile])
 
 
 @app.command("import", help="Import taste profiles from a YAML file.")
 def taste_import_command(
-    email: str = EMAIL_OPTION,
-    input_path: Path = typer.Option(..., "--input", help="Path to the input YAML file"),
+    email: EmailOption,
+    input_path: Annotated[Path, typer.Option("--input", help="Path to the input YAML file")],
 ) -> None:
     data = read_yaml(input_path)
 
@@ -42,5 +46,6 @@ async def taste_import_logic(email: EmailStr, data: list[dict[str, Any]] | dict[
 
     # A file exported before the multi-profile export holds a single profile, not a list.
     entries = data if isinstance(data, list) else [data]
-    taste_profiles = TypeAdapter(list[TasteProfile]).validate_python(entries)
+    # No bound on a profile's data, stored as JSON: the size cap of the file is its only guard
+    taste_profiles = TasteProfilesAdapter.validate_python(entries)
     return await import_taste_profiles(user_id=user.id, taste_profiles=taste_profiles, uow=uow)

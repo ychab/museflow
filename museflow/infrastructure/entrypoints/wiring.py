@@ -1,4 +1,6 @@
 from collections.abc import AsyncGenerator
+from concurrent.futures import Executor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Self
 
@@ -7,14 +9,22 @@ from pydantic import AnyUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from redis.asyncio import Redis
+
 from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.application.ports.storage import FileStoragePort
@@ -24,37 +34,54 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
+from museflow.infrastructure.adapters.archive.zip import ArchiveLimits
+from museflow.infrastructure.adapters.archive.zip import ZipArchiveAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
-from museflow.infrastructure.adapters.database.session import create_engine_from_settings
-from museflow.infrastructure.adapters.database.session import create_session_factory
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
+from museflow.infrastructure.adapters.email.notifier import EmailUserNotifier
+from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
+from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
+from museflow.infrastructure.adapters.security import Sha256EmailTokenManager
+from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.config.settings.redis import redis_settings
+from museflow.infrastructure.config.settings.smtp import smtp_settings
 from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.resources.postgresql import create_engine_from_settings
+from museflow.infrastructure.resources.postgresql import create_session_factory
+from museflow.infrastructure.resources.redis import create_redis_client_from_settings
 
 
 class Wiring:
     """Builds the adapters of one process, for every entrypoint, from the settings and the resources it holds.
 
     The composition root of the process: it holds the process resources and builds the adapters (what other stacks
-    call a DI container). Framework-free: an entrypoint opens one per process (`open`) and hands it to its own code, the CLI logic or the
-    FastAPI dependencies. Each `build_*` returns a new instance the caller owns: an async context manager when the
-    adapter holds a client to close.
+    call a DI container). Framework-free: an entrypoint opens one per process (`open`) and hands it to its own code,
+    the CLI logic or the FastAPI dependencies. Each `build_*` returns a new instance the caller owns: an async context
+    manager when the adapter holds a client to close.
     """
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        redis_client: Redis,
+        password_hashing_executor: Executor,
+    ) -> None:
         self._session_factory = session_factory
+        self._redis_client = redis_client
+        self._password_hashing_executor = password_hashing_executor
 
     @classmethod
     @asynccontextmanager
@@ -65,9 +92,17 @@ class Wiring:
         on exit.
         """
         engine = create_engine_from_settings()
+        redis_client = create_redis_client_from_settings()
+        # Threads of their own: a flood of logins never makes the rest of the process wait for a thread
+        password_hashing_executor = ThreadPoolExecutor(
+            max_workers=app_settings.PASSWORD_HASHING_THREADS,
+            thread_name_prefix="password-hashing",
+        )
         try:
-            yield cls(create_session_factory(engine))
+            yield cls(create_session_factory(engine), redis_client, password_hashing_executor)
         finally:
+            password_hashing_executor.shutdown()
+            await redis_client.aclose()
             await engine.dispose()
 
     @property
@@ -83,10 +118,19 @@ class Wiring:
     # --- Security ---
 
     def build_password_hasher(self) -> PasswordHasherPort:
-        return Argon2PasswordHasher()
+        return Argon2PasswordHasher(self._password_hashing_executor)
 
     def build_access_token_manager(self) -> AccessTokenManagerPort:
-        return JwtAccessTokenManager()
+        return JwtAccessTokenManager(
+            key=app_settings.JWT_SIGNING_KEY,
+            fallback_keys=app_settings.JWT_SIGNING_KEY_FALLBACKS,
+        )
+
+    def build_refresh_token_manager(self) -> RefreshTokenManagerPort:
+        return Sha256RefreshTokenManager()
+
+    def build_email_token_manager(self) -> EmailTokenManagerPort:
+        return Sha256EmailTokenManager()
 
     def build_state_token_generator(self) -> StateTokenGeneratorPort:
         return SystemStateTokenGenerator()
@@ -97,10 +141,42 @@ class Wiring:
             fallback_keys=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS,
         )
 
+    def build_rate_limiter(self) -> RateLimiterPort:
+        return RedisRateLimiter(self._redis_client, key_prefix=f"{redis_settings.KEY_PREFIX}:rate_limit")
+
+    # --- Email ---
+
+    def build_email_sender(self) -> EmailSenderPort:
+        return SmtpEmailSender(
+            host=smtp_settings.HOST,
+            port=smtp_settings.PORT,
+            security=smtp_settings.SECURITY,
+            username=smtp_settings.USERNAME,
+            password=smtp_settings.PASSWORD,
+            sender=smtp_settings.FROM,
+            timeout=smtp_settings.TIMEOUT_SECONDS,
+        )
+
+    def build_user_notifier(self) -> UserNotifierPort:
+        return EmailUserNotifier(
+            self.build_email_sender(),
+            web_base_url=app_settings.WEB_BASE_URL,
+            decoy_recipient=smtp_settings.DECOY_RECIPIENT or smtp_settings.FROM.email,
+        )
+
     # --- Files ---
 
     def build_file_storage(self) -> FileStoragePort:
         return LocalFileStorage(root=app_settings.FILE_STORAGE_DIR)
+
+    def build_archive_reader(self) -> ArchivePort:
+        return ZipArchiveAdapter(
+            limits=ArchiveLimits(
+                max_file_size=app_settings.HISTORY_EXTRACTED_FILE_MAX_SIZE_MB * 1024 * 1024,
+                max_total_size=app_settings.HISTORY_EXTRACTED_TOTAL_MAX_SIZE_MB * 1024 * 1024,
+                max_entries=app_settings.HISTORY_UPLOAD_ARCHIVE_MAX_ENTRIES,
+            )
+        )
 
     # --- LLM ---
 
@@ -224,10 +300,13 @@ class Wiring:
         async with SpotifyOAuthAdapter(
             client_id=spotify_settings.CLIENT_ID,
             client_secret=spotify_settings.CLIENT_SECRET.get_secret_value(),
+            rate_limiter=self.build_rate_limiter(),
+            rate_limit=spotify_settings.RATE_LIMIT,
             redirect_uri=redirect_uri,
             base_url=spotify_settings.BASE_URL,
             auth_endpoint=spotify_settings.AUTH_ENDPOINT,
             token_endpoint=spotify_settings.TOKEN_ENDPOINT,
+            verify_ssl=spotify_settings.VERIFY_SSL,
             timeout=spotify_settings.HTTP_TIMEOUT,
             token_buffer_seconds=spotify_settings.TOKEN_BUFFER_SECONDS,
             max_retry_wait=spotify_settings.HTTP_MAX_RETRY_WAIT,

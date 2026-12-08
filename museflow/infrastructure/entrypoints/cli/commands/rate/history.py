@@ -1,5 +1,6 @@
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from typing import Annotated
 
 from pydantic import EmailStr
 
@@ -19,7 +20,7 @@ from museflow.infrastructure.entrypoints.cli.commands.rate.utils import play_tra
 from museflow.infrastructure.entrypoints.cli.commands.rate.utils import rate_track
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import init_logic_runner
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,27 +34,30 @@ class RateHistoryResult:
 
 @app.command("history", help="Interactively rate unrated history tracks ordered by play count.")
 def rate_history_command(
-    email: str = EMAIL_OPTION,
-    limit: int = typer.Option(10, help="Maximum number of tracks to rate", min=1),
-    reset: bool = typer.Option(False, "--reset", help="Clear all existing history track scores before rating"),
-    play: bool = typer.Option(False, "--play", help="Play each track before rating"),
-    play_provider: MusicProvider | None = typer.Option(
-        None, "--play-provider", help="Provider to use for playback (default: spotify). Requires --play."
-    ),
-    artist: str | None = typer.Option(None, "--artist", help="Filter by primary artist (case-insensitive)"),
+    email: EmailOption,
+    limit: Annotated[int, typer.Option(help="Maximum number of tracks to rate", min=1)] = 10,
+    reset: Annotated[
+        bool, typer.Option("--reset", help="Clear all existing history track scores and skips before rating")
+    ] = False,
+    play: Annotated[bool, typer.Option("--play", help="Play each track before rating")] = False,
+    play_provider: Annotated[
+        MusicProvider | None,
+        typer.Option("--play-provider", help="Provider to use for playback (default: spotify). Requires --play."),
+    ] = None,
+    artist: Annotated[str | None, typer.Option("--artist", help="Filter by primary artist (case-insensitive)")] = None,
 ) -> None:
     if play_provider is not None and not play:
         raise typer.BadParameter("--play-provider requires --play")
 
     if reset:
-        typer.confirm("This will clear all history track scores. Continue?", abort=True)
+        typer.confirm("This will clear all history track scores and skips. Continue?", abort=True)
 
     try:
         # One runner for both steps: the reset count prints before the rating loop starts.
         with init_logic_runner() as runner:
             if reset:
                 count = runner.run(rate_history_reset_logic(email=email))
-                typer.secho(f"Reset {count} score(s).", fg=typer.colors.YELLOW)
+                typer.secho(f"Reset {count} track(s).", fg=typer.colors.YELLOW)
 
             result = runner.run(
                 rate_history_logic(
@@ -71,6 +75,9 @@ def rate_history_command(
     except ProviderPremiumRequiredError as e:
         typer.secho(f"Error: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from e
+    # A declined prompt: Typer prints "Aborted.", where the catch-all below would print an empty error.
+    except typer.Abort:
+        raise
     except Exception as e:
         typer.secho(f"Error: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from e
@@ -116,7 +123,7 @@ async def rate_history_logic(
 
         use_case = RateTrackUseCase(user_id=user.id, provider=provider, uow=uow, provider_library=provider_library)
 
-        tracks = await use_case.find_history(limit=limit, artist=artist)
+        tracks = (await use_case.find_history_tracks(limit=limit, artist=artist)).items
         if not tracks:
             return RateHistoryResult(no_tracks=True)
 

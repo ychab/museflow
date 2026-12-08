@@ -1,8 +1,9 @@
 import uuid
-from typing import cast
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.track import Track
+from museflow.domain.enums import SortOrder
+from museflow.domain.enums import TrackOrderBy
 from museflow.domain.enums import TrackSortBy
 
 
@@ -19,12 +20,8 @@ async def get_top_tracks(
             user_id=user_id,
             min_score=score_min if score_min is not None else 0,
             max_score=score_max,
-            limit=None,
+            order=[(TrackOrderBy(sort.value), SortOrder.DESC), (TrackOrderBy.ARTIST, SortOrder.ASC)],
+            limit=limit,
         )
 
-    if sort == TrackSortBy.PLAYED_COUNT:
-        tracks.sort(key=lambda t: (-t.played_count, t.artists[0] if t.artists else ""))
-    else:
-        tracks.sort(key=lambda t: (-cast(int, t.score), t.artists[0] if t.artists else ""))
-
-    return tracks[:limit]
+    return tracks

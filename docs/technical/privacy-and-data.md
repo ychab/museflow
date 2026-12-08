@@ -1,11 +1,11 @@
 # Privacy & data
 
-MuseFlow handles a sensitive dataset: years of listening behaviour. This page states what is stored, what is discarded, what leaves the machine, and where the design falls short. It is a description of the code as it stands, not a compliance statement.
+MuseFlow handles a sensitive dataset: years of listening behaviour. This page states what is stored, what is discarded, what leaves the server, and where the design falls short. It is a description of the code as it stands, not a compliance statement.
 
 ```mermaid
 flowchart LR
-    EXP["Spotify export files<br/>(JSON on disk)"] -->|"parse: keep 5 fields"| IMP["Import"]
-    IMP --> DB[("Local PostgreSQL<br/>tracks, ratings, profiles,<br/>playlists, OAuth tokens (encrypted)")]
+    EXP["Spotify export<br/>(uploaded, or on the server's disk)"] -->|"parse: keep 5 fields"| IMP["Import"]
+    IMP --> DB[("PostgreSQL<br/>tracks, plays, ratings, profiles,<br/>playlists, jobs, OAuth tokens (encrypted)")]
     DB -->|"artist - title, dates, play counts,<br/>ratings, tags, profile, blacklist"| ORT["OpenRouter gateway"]
     ORT -->|"same prompt, ZDR endpoints only"| LLM["Model provider<br/>(Google, OpenAI, Anthropic...)"]
     LLM --> ORT
@@ -13,22 +13,28 @@ flowchart LR
     DB -->|"search queries, playlist writes,<br/>playback control"| SPO["Spotify Web API"]
     SPO -->|"catalogue matches,<br/>playlist id"| DB
     U["User"] -->|"email, password hash,<br/>OAuth consent"| DB
+    DB -->|"address, link"| SMTP["SMTP relay"]
 ```
 
-Everything runs on the user's own machine; the only outbound traffic is to OpenRouter (which forwards the prompts to one model provider) and to Spotify. There is no MuseFlow-operated server and no telemetry.
+MuseFlow runs on one server, its owner's, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, and to the SMTP relay that sends the emails (the address and a link). There is no telemetry. The [traces](logging.md#traces), off by default, go where the operator points them (the stack's Jaeger in development): they carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until #411: a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
 
-## What is stored locally
+## What is stored
 
 | Data | Where | Notes |
 |---|---|---|
-| Tracks: name, artists, album, provider id, aggregated play stats, rating, tags | `museflow_track` | One row per track, not per play ([Data model](data-model.md)) |
+| Tracks: name, artists, album, provider id, aggregated play stats, rating, tags | `museflow_track` | One row per track ([Data model](data-model.md#track-and-its-plays)) |
+| Plays | `museflow_track_play` | One row per play: the track and its timestamp |
 | Taste profiles | `museflow_taste_profile` | LLM-generated JSON, including a narrative summary of the listener |
 | Playlists and membership | `museflow_playlist`, `museflow_playlist_track` | Includes the reasoning and the prompt used |
-| Blacklist | `museflow_blacklisted_*` | Artists and tracks the user excluded |
-| LLM usage | `museflow_llm_usage` | Calls, tokens and cost per command run, step and model; no prompt or reply content |
+| Blacklist | `museflow_blacklist_*` | Artists and tracks the user excluded |
+| LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period |
+| Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted once past its retention, 30 days by default |
 | User | `museflow_user` | Email and Argon2 password hash |
-| Spotify OAuth tokens | `museflow_auth_token` | Access and refresh token, encrypted (see [Token encryption](token-encryption.md)) |
-| Raw export files | Wherever the user keeps them; a copy in the file storage (`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` by default) during an import | `tracks history` copies the history files under the user's own directory, imports them, then deletes the copy, also when the import fails. The originals are never modified |
+| API sessions | `museflow_user_session` | One row per login on a device: the SHA-256 of its refresh token, never the token, and its expiry |
+| Email links | `museflow_user_email_token` | The address and the SHA-256 of the link's secret, deleted once expired |
+| Rate limit counters | Redis | Keyed by the SHA-256 of an email or an address, never in clear; they expire with their window |
+| Spotify OAuth tokens | `museflow_provider_auth_token` | Access and refresh token, encrypted (see [Token encryption](token-encryption.md)) |
+| Raw export files | Wherever the user keeps them; a copy in the file storage (`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` by default) during an import | An upload to the API is kept there until its job ends. `tracks history` extracts the history files from the archive, or copies them from the directory, under the user's own directory, imports them, then deletes the copy, also when the import fails. The originals are never modified |
 
 ## What is dropped at import
 
@@ -43,9 +49,9 @@ A Spotify extended streaming-history export contains much more than listening da
 | `master_metadata_album_artist_name` | Artist |
 | `master_metadata_album_album_name` | Album |
 
-IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Individual play timestamps are reduced to a count plus first and last timestamp per track.
+IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Each play keeps its timestamp alone; a track also keeps their count and its first and last play.
 
-## What leaves the machine
+## What leaves the server
 
 ### To OpenRouter and the model provider
 
@@ -63,7 +69,7 @@ A model with no compliant endpoint is refused rather than routed to a retaining 
 | Advisor | Text summaries derived from the profile, up to 200 highly rated and 50 low-rated tracks (artist and title), the exclusion and already-known lists for the session, blacklisted artists and tracks, and the prompt the user typed, if any |
 | Enricher | A list of `{index, title, primary_artist}` |
 
-Two properties to be aware of. First, the listening history itself is sent (as artist-and-title lines with dates), because that is the input the profile is built from; a taste profile is also a behavioural summary of its owner. Second, the `playlist discover` prompt is free text forwarded verbatim, so what the user writes there leaves the machine too.
+Two properties to be aware of. First, the listening history itself is sent (as artist-and-title lines with dates), because that is the input the profile is built from; a taste profile is also a behavioural summary of its owner. Second, the `playlist discover` prompt is free text forwarded verbatim, so what the user writes there leaves the server too.
 
 ### To Spotify
 
@@ -78,7 +84,7 @@ The listening history is **not** read from Spotify's API; it comes only from the
 
 ## Secrets handling
 
-- Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history.
+- Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, as are the passwords and the connection URLs of the database, the broker and Redis (`DATABASE_URI`, `BROKER_URL`, `REDIS_URL`: a `Secret` of a URL type, which still checks the scheme at startup), and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history.
 - Passwords are hashed with Argon2. OAuth `state` values come from `random.SystemRandom`, are single-use and expire after 10 minutes.
 - An OAuth flow ends only for the user who started it (#101). The provider never calls the API: it sends the browser back to the client (a web page or a mobile app registered in `SPOTIFY_REDIRECT_URIS`), which hands the code and the state to `POST /api/v1/{provider}/connect/complete` with its own Bearer token, and the API accepts the code only when the state was issued to that user. Otherwise someone could start a flow on their own account and get another person to consent, which would store that person's Spotify tokens on the first account. `provider connect` gets the same check: the provider redirects to a loopback address (`127.0.0.1`), whose URL the user pastes into the terminal, so the code never leaves the machine that started the flow. Each flow, step by step: [OAuth flows](oauth-flows.md).
 - Logging policy forbids secrets (tokens, passwords, API keys); logs carry user ids, not emails. A grep of the logging calls finds no token or key being logged. This is enforced by convention and review, not by a redaction layer. The validation errors of a Spotify token response hide their input, as the OAuth code exchange logs them. When an LLM reply is unusable, the warning carries the failure kind only; the start of the reply, which may quote the user's taste, is logged at DEBUG.
@@ -87,12 +93,12 @@ The listening history is **not** read from Spotify's API; it comes only from the
 ## Known gaps
 
 !!! warning "Stated plainly"
-    These are real limitations of the current implementation. None is hidden by the design; each is a conscious scope decision for a single-user showcase project, and each would need work before a hosted, multi-user service.
+    These are real limitations of the current implementation. None is hidden by the design; each is a conscious scope decision for a showcase serving a few users, and each would need work before a public service.
 
-1. **Email is the user identifier.** The CLI selects a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL`, and email is stored in clear in `museflow_user`. It is never sent to OpenRouter or Spotify, but it is the key people type into shell history unless they use the setting. A random handle or the internal UUID would be a better key.
+1. **Email is the user identifier.** The operator's CLI selects a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL`, and email is stored in clear in `museflow_user`. It is never sent to OpenRouter or Spotify, but it is the key people type into shell history unless they use the setting. A random handle or the internal UUID would be a better key.
 2. **Data retention rests on declared policies.** ZDR and `data_collection: deny` are routing filters applied by OpenRouter to the policies providers declare; MuseFlow cannot verify them. OpenRouter's own prompt logging is an account setting, outside the code, and nothing in MuseFlow detects or warns about it. Setting `OPENROUTER_ZDR=false` widens the routing to endpoints without a ZDR policy; `data_collection: deny` still excludes those that declare collecting user data.
-3. **OAuth tokens are encrypted, the key rotated by hand.** `museflow_auth_token` holds the access and refresh tokens encrypted with AES-SIV (#250), decrypted only when read; the rest of the database has no application-level encryption. The key sits in the environment next to the database credentials, so the encryption protects against a leaked dump or backup, not against a compromised host. The key rotates without a reconnect (#286): the former key stays a fallback that still decrypts until `provider reencrypt-tokens` encrypts every token again with the new one; nothing checks that the command ran before the fallback is dropped. The `provider info` command masks the tokens unless `--show-tokens` is passed, which asks for a confirmation first. Details: [Token encryption](token-encryption.md).
-4. **No retention policy.** Data stays until deleted by hand. The CLI provides deletes (`tracks delete`, `playlist delete`, `blacklist remove` / `purge`), and `users delete` erases everything about a user in the database, as foreign keys cascade from the user row. Nothing expires data.
-5. **Commands commit step by step, not as one transaction.** Use cases open one short transaction (a unit of work block) per step, deliberately: most flows (profile build, enrichment, history import, rating import) produce a partial state that is incomplete but valid, and keeping that progress (often paid LLM work) beats rolling it back; a re-run completes it. Remote side effects run first: `playlist discover` creates the Spotify playlist before writing anything locally, so a provider failure leaves no trace. Where a partial state would be wrong, the local writes share one transaction: `discover` saves its tracks and its playlist together, or neither. What remains: a database failure right after a remote call leaves an orphan remote playlist (or, for `playlist delete --remote`, a local row whose remote playlist is gone). A purge of orphans is a possible follow-up.
+3. **OAuth tokens are encrypted, the key rotated by hand.** `museflow_provider_auth_token` holds the access and refresh tokens encrypted with AES-SIV (#250), decrypted only when read; the rest of the database has no application-level encryption. The key sits in the environment next to the database credentials, so the encryption protects against a leaked dump or backup, not against a compromised host. The key rotates without a reconnect (#286): the former key stays a fallback that still decrypts until `provider reencrypt-tokens` encrypts every token again with the new one; nothing checks that the command ran before the fallback is dropped. The `provider info` command masks the tokens unless `--show-tokens` is passed, which asks for a confirmation first. Details: [Token encryption](token-encryption.md).
+4. **No retention policy for the music data.** Tracks, plays, ratings, profiles and playlists stay until deleted by hand, through the API or the CLI; deleting the account (`DELETE /users/me`, `users delete`) erases everything about a user in the database, as foreign keys cascade from the user row. Only the technical records expire: the jobs, the uploads and the email links, deleted by [the sweep](api-and-workers.md#the-sweep-what-no-attempt-is-left-to-do-299), and the expired sessions, at their user's next login.
+5. **Flows commit step by step, not as one transaction.** Use cases open one short transaction (a unit of work block) per step, deliberately: most flows (profile build, enrichment, history import, rating import) produce a partial state that is incomplete but valid, and keeping that progress (often paid LLM work) beats rolling it back; a re-run completes it. Remote side effects run first: `playlist discover` creates the Spotify playlist before writing anything locally, so a provider failure leaves no trace. Where a partial state would be wrong, the local writes share one transaction: `discover` saves its tracks and its playlist together, or neither. What remains: a database failure right after a remote call leaves an orphan remote playlist (or, for `playlist delete --remote`, a local row whose remote playlist is gone). A purge of orphans is a possible follow-up.
 6. **Fixtures should be synthetic.** Sample export files under `tests/assets/history/` mirror the real export layout, including `ip_addr`. Some values in them are not obvious placeholders; test data in a public repository should be fully synthetic.
-7. **The API reveals which emails have an account (accepted risk).** `/users/login` answers the same way, in the same time, for an unknown email and a wrong password, but `/users/register` and `PATCH /users/me` still answer `Email already registered`. A neutral answer would need an email verification step: registration returns an access token straight away, and the application sends no email. This risk is accepted while MuseFlow is a local, single-user app in development: whoever can call the API already has the machine, and the priority is the recommendations, not a full user system. A hosted service would need that verification step, and rate limiting on these routes.
+7. **No route tells which emails have an account, within two accepted risks.** `/users/login` answers the same way, in the same time, for an unknown email and a wrong password; `/users/register`, `/users/password/reset` and `/users/me/email` answer `202` whatever the address, as one email is sent either way (#391, #392, #393, see [API authentication](api-authentication.md#email-change-through-a-link-393)). What remains: the free branch writes its link too, about a millisecond the time of an email send hides; and anyone can fill the `email:recipient` limit of an address, which then gets none of these emails for an hour. Rate limits bound the guessing (#264); see [the authentication routes](rate-limits.md#the-authentication-routes-264).

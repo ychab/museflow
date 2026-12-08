@@ -41,7 +41,7 @@ class TestRateTrackUseCase:
         mock_playlist_repository.get.return_value = None
 
         with pytest.raises(PlaylistNotFoundError):
-            await use_case.find_playlist(playlist_id=uuid.uuid4())
+            await use_case.find_playlist_tracks(playlist_id=uuid.uuid4())
 
     async def test__play(self, use_case: RateTrackUseCase, mock_provider_library: mock.AsyncMock) -> None:
         track = TrackFactory.build(

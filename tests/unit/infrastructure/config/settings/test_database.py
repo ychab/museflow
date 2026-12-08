@@ -15,7 +15,8 @@ class TestDatabaseSettings:
 
         monkeypatch.setenv("DATABASE_URI", "postgresql+asyncpg://user:pass@localhost:5432/testdb")
         settings = DatabaseSettings(_env_file=None)
-        assert str(settings.URI) == "postgresql+asyncpg://user:pass@localhost:5432/testdb"
+        assert settings.URI is not None
+        assert str(settings.URI.get_secret_value()) == "postgresql+asyncpg://user:pass@localhost:5432/testdb"
 
     def test__components_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("DATABASE_URI", raising=False)
@@ -27,7 +28,8 @@ class TestDatabaseSettings:
         monkeypatch.setenv("DATABASE_PATH", "testdb")
 
         settings = DatabaseSettings(_env_file=None)
-        assert str(settings.URI) == "postgresql+asyncpg://testuser:testpass@localhost:5432/testdb"
+        assert settings.URI is not None
+        assert str(settings.URI.get_secret_value()) == "postgresql+asyncpg://testuser:testpass@localhost:5432/testdb"
 
     def test__uri_takes_precedence(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("DATABASE_URI", "postgresql+asyncpg://uri_user:pass@uri-host:5432/uri_db")
@@ -35,7 +37,33 @@ class TestDatabaseSettings:
         monkeypatch.setenv("DATABASE_USER", "component_user")
 
         settings = DatabaseSettings(_env_file=None)
-        assert str(settings.URI) == "postgresql+asyncpg://uri_user:pass@uri-host:5432/uri_db"
+        assert settings.URI is not None
+        assert str(settings.URI.get_secret_value()) == "postgresql+asyncpg://uri_user:pass@uri-host:5432/uri_db"
+
+    def test__uri__wrong_scheme_raises_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("DATABASE_URI", "mysql://user:leaky-password@localhost:3306/testdb")
+
+        with pytest.raises(ValidationError, match="URL scheme should be") as exc_info:
+            DatabaseSettings(_env_file=None)
+
+        assert "leaky-password" not in str(exc_info.value)
+
+    def test__uri__repr_hides_password(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("DATABASE_URI", "postgresql+asyncpg://user:leaky-password@localhost:5432/testdb")
+
+        settings = DatabaseSettings(_env_file=None)
+        assert "leaky-password" not in repr(settings)
+
+    def test__components__repr_hides_password(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("DATABASE_URI", raising=False)
+        monkeypatch.setenv("DATABASE_HOST", "localhost")
+        monkeypatch.setenv("DATABASE_PORT", "5432")
+        monkeypatch.setenv("DATABASE_USER", "testuser")
+        monkeypatch.setenv("DATABASE_PASSWORD", "leaky-password")
+        monkeypatch.setenv("DATABASE_PATH", "testdb")
+
+        settings = DatabaseSettings(_env_file=None)
+        assert "leaky-password" not in repr(settings)
 
     def test__missing_components_raises_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("DATABASE_URI", raising=False)

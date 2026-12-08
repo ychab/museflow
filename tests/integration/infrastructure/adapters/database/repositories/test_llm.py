@@ -13,15 +13,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from museflow.application.outputs.llm import LLMUsageGroup
 from museflow.application.outputs.llm import LLMUsageSummary
 from museflow.application.outputs.llm import LLMUsageTotals
+from museflow.application.ports.repositories.llm import LLMBudgetRepository
 from museflow.application.ports.repositories.llm import LLMUsageRepository
+from museflow.domain.entities.llm import LLMBudget
 from museflow.domain.entities.user import User
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import LLMUsageGroupBy
 from museflow.domain.enums import ReasoningEffort
+from museflow.infrastructure.adapters.database.models.llm import LLMBudgetModel
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
 
+from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
@@ -82,6 +87,67 @@ class TestLLMUsageSQLRepository:
         assert created == 1
         assert await llm_usage_repository.get_list(user_id=other_user_db.id) == [record_other]
 
+    async def test__bulk_accumulate__same_run__summed(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        llm_usage_repository: LLMUsageRepository,
+    ) -> None:
+        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id)
+        run_id = uuid.uuid4()
+        # A build paused before its first checkpoint knows no profile: a later batch links it, and none unlinks it.
+        unlinked, linked = (
+            LLMUsageRecordFactory.build(user_id=user.id, run_id=run_id, profile_id=profile_id, playlist_id=None)
+            for profile_id in (None, profile_db.id)
+        )
+        await llm_usage_repository.bulk_accumulate([unlinked, linked])
+        unlinked_again = replace(unlinked, id=uuid.uuid4(), profile_id=profile_db.id, created_at=datetime.now(UTC))
+        linked_again = replace(linked, id=uuid.uuid4(), profile_id=None, created_at=datetime.now(UTC))
+
+        await llm_usage_repository.bulk_accumulate([unlinked_again, linked_again])
+
+        rows = (
+            await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))
+        ).scalars()
+        saved = {row.id: row.to_entity() for row in rows}
+        assert set(saved) == {unlinked.id, linked.id}
+        for record in (unlinked, linked):
+            usage = record.usage
+            assert saved[record.id] == replace(
+                record,
+                profile_id=profile_db.id,
+                usage=replace(
+                    usage,
+                    calls=2 * usage.calls,
+                    prompt_tokens=2 * usage.prompt_tokens,
+                    completion_tokens=2 * usage.completion_tokens,
+                    reasoning_tokens=2 * usage.reasoning_tokens,
+                    cost=2 * usage.cost,
+                    duration=2 * usage.duration,
+                ),
+            ), f"Record {record.id} not summed"
+
+    async def test__link_playlist__run_only(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        llm_usage_repository: LLMUsageRepository,
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        run_id = uuid.uuid4()
+        run_dbs = await LLMUsageModelFactory.create_batch_async(size=2, user_id=user.id, run_id=run_id)
+        other_run_db = await LLMUsageModelFactory.create_async(user_id=user.id)
+        other_user_db = await LLMUsageModelFactory.create_async(run_id=run_id)
+
+        await llm_usage_repository.link_playlist(user_id=user.id, run_id=run_id, playlist_id=playlist_db.id)
+
+        rows = (await async_session_db.execute(select(LLMUsageModel.id, LLMUsageModel.playlist_id))).all()
+        assert dict(rows) == {
+            **{run_db.id: playlist_db.id for run_db in run_dbs},
+            other_run_db.id: None,
+            other_user_db.id: None,
+        }
+
     async def test__get_list__nominal(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
         other_user_db = await UserModelFactory.create_async()
         newer = LLMUsageRecordFactory.build(user_id=user.id, created_at=datetime(2026, 2, 1, tzinfo=UTC))
@@ -126,6 +192,25 @@ class TestLLMUsageSQLRepository:
             await async_session_db.execute(select(LLMUsageModel.playlist_id).where(LLMUsageModel.id == record.id))
         ).scalar_one()
         assert playlist_id is None
+
+    async def test__sum_cost__since(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
+        other_user_db = await UserModelFactory.create_async()
+        since = datetime(2026, 11, 30, tzinfo=UTC)
+        await LLMUsageModelFactory.create_async(user_id=user.id, created_at=since, cost=Decimal("0.25"))
+        await LLMUsageModelFactory.create_async(user_id=user.id, created_at=since + timedelta(days=2), cost=Decimal(1))
+        await LLMUsageModelFactory.create_async(
+            user_id=user.id, created_at=since - timedelta(seconds=1), cost=Decimal(5)
+        )
+        await LLMUsageModelFactory.create_async(user_id=other_user_db.id, created_at=since, cost=Decimal(7))
+
+        cost = await llm_usage_repository.sum_cost(user.id, since=since)
+
+        assert cost == Decimal("1.25")
+
+    async def test__sum_cost__none(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
+        cost = await llm_usage_repository.sum_cost(user.id, since=datetime(2026, 11, 30, tzinfo=UTC))
+
+        assert cost == Decimal(0)
 
     async def test__summarize__empty(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
         summary = await llm_usage_repository.summarize(user_id=user.id, group_by=[LLMUsageGroupBy.OPERATION])
@@ -408,3 +493,63 @@ class TestLLMUsageSQLRepository:
             (["2026-11-03 10:00:00", "profiler merge"], Decimal(1)),
         ]
         assert summary.total.runs == 2
+
+
+class TestLLMBudgetSQLRepository:
+    async def test__get_list__nominal(self, user: User, llm_budget_repository: LLMBudgetRepository) -> None:
+        other_user_db = await UserModelFactory.create_async()
+        week_db = await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK)
+        day_db = await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.DAY)
+        await LLMBudgetModelFactory.create_async(user_id=other_user_db.id, period=LLMBudgetPeriod.WEEK)
+
+        budgets = await llm_budget_repository.get_list(user.id)
+
+        assert budgets == [day_db.to_entity(), week_db.to_entity()]
+
+    async def test__upsert__created(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        llm_budget_repository: LLMBudgetRepository,
+    ) -> None:
+        budget = LLMBudget(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal("1.5"))
+
+        saved = await llm_budget_repository.upsert(budget)
+
+        assert saved == budget
+        budget_db = (
+            await async_session_db.execute(select(LLMBudgetModel).where(LLMBudgetModel.user_id == user.id))
+        ).scalar_one()
+        assert budget_db.amount == Decimal("1.5")
+
+    async def test__upsert__same_period__amount_replaced(
+        self,
+        user: User,
+        llm_budget_repository: LLMBudgetRepository,
+    ) -> None:
+        budget_db = await LLMBudgetModelFactory.create_async(
+            user_id=user.id,
+            period=LLMBudgetPeriod.WEEK,
+            amount=Decimal(2),
+        )
+
+        saved = await llm_budget_repository.upsert(
+            LLMBudget(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(5))
+        )
+
+        assert saved == LLMBudget(id=budget_db.id, user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(5))
+        assert await llm_budget_repository.get_list(user.id) == [saved]
+
+    async def test__delete__nominal(self, user: User, llm_budget_repository: LLMBudgetRepository) -> None:
+        await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK)
+        day_db = await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.DAY)
+
+        deleted = await llm_budget_repository.delete(user.id, LLMBudgetPeriod.WEEK)
+
+        assert deleted is True
+        assert await llm_budget_repository.get_list(user.id) == [day_db.to_entity()]
+
+    async def test__delete__none(self, user: User, llm_budget_repository: LLMBudgetRepository) -> None:
+        deleted = await llm_budget_repository.delete(user.id, LLMBudgetPeriod.WEEK)
+
+        assert deleted is False

@@ -25,15 +25,16 @@ class TestRateTrackUseCase:
         await TrackModelFactory.create_async(source=TrackSource.HISTORY, score=None)
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        tracks = await use_case.find_history(limit=10, artist=None)
+        page = await use_case.find_history_tracks(limit=10, artist=None)
 
-        assert [track.id for track in tracks] == [most_played_db.id, less_played_db.id]
+        assert [track.id for track in page.items] == [most_played_db.id, less_played_db.id]
+        assert page.total == 2
 
-    async def test__find_history__artist_and_limit(self, uow: UnitOfWorkPort, user: User) -> None:
-        radiohead_db = await TrackModelFactory.create_async(
+    async def test__find_history__artist_and_page(self, uow: UnitOfWorkPort, user: User) -> None:
+        await TrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, artists=["Radiohead"], played_count=10
         )
-        await TrackModelFactory.create_async(
+        radiohead_db = await TrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, artists=["Radiohead"], played_count=1
         )
         await TrackModelFactory.create_async(
@@ -41,9 +42,10 @@ class TestRateTrackUseCase:
         )
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        tracks = await use_case.find_history(limit=1, artist="radiohead")
+        page = await use_case.find_history_tracks(limit=1, artist="radiohead", offset=1)
 
-        assert [track.id for track in tracks] == [radiohead_db.id]
+        assert [track.id for track in page.items] == [radiohead_db.id]
+        assert (page.total, page.limit, page.offset) == (2, 1, 1)
 
     async def test__find_discovery(self, uow: UnitOfWorkPort, user: User) -> None:
         unrated_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
@@ -52,9 +54,10 @@ class TestRateTrackUseCase:
         await TrackModelFactory.create_async(source=TrackSource.DISCOVERY, score=None)
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        tracks = await use_case.find_discovery(limit=10)
+        page = await use_case.find_discovery_tracks(limit=10)
 
-        assert [track.id for track in tracks] == [unrated_db.id]
+        assert [track.id for track in page.items] == [unrated_db.id]
+        assert page.total == 1
 
     async def test__find_playlist(self, uow: UnitOfWorkPort, user: User) -> None:
         rated_db = await TrackModelFactory.create_async(user_id=user.id, score=7)
@@ -62,7 +65,7 @@ class TestRateTrackUseCase:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[rated_db.id, unrated_db.id])
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        tracks = await use_case.find_playlist(playlist_id=playlist_db.id)
+        tracks = await use_case.find_playlist_tracks(playlist_id=playlist_db.id)
 
         assert [track.id for track in tracks] == [rated_db.id, unrated_db.id]
 
@@ -92,8 +95,8 @@ class TestRateTrackUseCase:
         count = await use_case.reset_scores(source=TrackSource.HISTORY)
 
         assert count == 1
-        assert len(await use_case.find_history(limit=10, artist=None)) == 1
-        assert await use_case.find_discovery(limit=10) == []
+        assert (await use_case.find_history_tracks(limit=10, artist=None)).total == 1
+        assert (await use_case.find_discovery_tracks(limit=10)).total == 0
 
     async def test__blacklist(self, uow: UnitOfWorkPort, user: User) -> None:
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)

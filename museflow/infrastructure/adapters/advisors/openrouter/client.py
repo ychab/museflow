@@ -31,10 +31,10 @@ logger = logging.getLogger(__name__)
 
 
 class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
-    """Adapter that asks an LLM, through OpenRouter, for artists matching a taste profile, then for picks among theirs."""
+    """Asks an LLM, through OpenRouter, for artists matching a taste profile, then for picks among theirs."""
 
     # The fit score below which the picks prompt says to omit a track: a pick under it is dropped, as the model
-    # returned some anyway (a live version scored 0.0, #208)
+    # returned some anyway (a live version scored 0.0)
     _PICK_SCORE_MIN: Final[float] = 0.7
 
     def __init__(self, client: OpenRouterClient, llm: LLMSettings) -> None:
@@ -71,10 +71,9 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
         exclusion_parts.extend(self._library_exclusion_parts(covered_artists, blacklisted_artists, blacklisted_tracks))
 
         # With a request, the profile still leads, except on what the request settles: the sound it implies, and the
-        # artists when it names a genre with its own sound (#177). Without a stated language, the profile's languages
-        # no longer break ties: they brought in artists of the user's usual scene, given a made-up genre sound (#184).
-        # An artist the request names is either the request itself, uncapped and searched deeper, or a sound reference
-        # kept out (#200).
+        # artists when it names a genre with its own sound. Without a stated language, the profile's languages no
+        # longer break ties: they brought in artists of the user's usual scene, given a made-up genre sound. An artist
+        # the request names is either the request itself, uncapped and searched deeper, or a sound reference kept out.
         request_block = ""
         if prompt:
             request_block = (
@@ -263,7 +262,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
         tracks_picked = [tp for tp in tracks_mapped if tp.score >= self._PICK_SCORE_MIN]
 
         if len(tracks_picked) < len(tracks_mapped):
-            logger.warning(
+            logger.info(
                 f"Picks dropped, scored below {self._PICK_SCORE_MIN}: {len(tracks_mapped) - len(tracks_picked)}",
                 extra={"returned": len(tracks_mapped), "kept": len(tracks_picked)},
             )
@@ -342,7 +341,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
         exclusion_block = ("\n\n".join(exclusion_parts) + "\n\n") if exclusion_parts else ""
 
         # The liked anchors are the global top, not filtered on the prompt: a free-text theme does not map to the
-        # enriched genres without interpreting it, so the advisor picks the relevant anchors itself (#146). If the
+        # enriched genres without interpreting it, so the advisor picks the relevant anchors itself. If the
         # playlists drift off theme, filter them here (see #137).
         liked_tracks_block = ""
         if liked_tracks:

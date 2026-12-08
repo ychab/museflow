@@ -20,7 +20,9 @@ if config.config_file_name is not None:
 
 # Programmatic callers (e.g. the migration test) may target another database.
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", str(database_settings.URI))
+    # The config is a ConfigParser, which reads a `%` as an interpolation: an encoded password (`%40`) doubles it
+    database_uri = str(database_settings.URI.get_secret_value())  # type: ignore[union-attr]
+    config.set_main_option("sqlalchemy.url", database_uri.replace("%", "%%"))
 
 from museflow.infrastructure.adapters.database.models import Base
 

@@ -6,12 +6,12 @@ from typing import cast
 from pydantic import BaseModel
 
 from museflow.application.ports.profilers.taste import TasteProfilerPort
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import GENRE_MESO_TAGS
 from museflow.domain.const import GENRE_MICRO_TAGS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import MoodTag
 from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfilerRateLimitExceededError
@@ -36,7 +36,7 @@ from museflow.infrastructure.config.settings.openrouter import LLMSettings
 
 
 class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
-    """Adapter that builds a taste profile through OpenRouter, each step (segment, merge, reflect) with its own model."""
+    """Builds a taste profile through OpenRouter, each step (segment, merge, reflect) with its own model."""
 
     # Without it, labels leak the processing ("2025 Current Batch") or keep dates a later merge makes stale
     _ERA_LABEL_RULE: Final[str] = (
@@ -104,7 +104,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             "- atmospheric: Ambient/Shoegaze/Post-rock → high (~0.8-0.9); Punk/Trap → low (~0.1-0.2)\n"
             "- instrumentalness: Instrumental/Classical/Jazz → high (~0.8-0.9); Rap/Pop with lyrics → low (~0.05-0.2)\n"
             f"\nTrack format: plays=play count during this period "
-            f"| score=explicit user rating ({DISCOVERY_TRACK_SCORE_MIN}=actively disliked, {DISCOVERY_TRACK_SCORE_MAX}=loved, absent=not yet rated). "
+            f"| score=explicit user rating ({TRACK_SCORE_MIN}=actively disliked, {TRACK_SCORE_MAX}=loved, absent=not yet rated). "
             "Treat high-scored tracks as confirmed taste anchors; treat min-score tracks as anti-preferences; "
             "infer preference from play count for unrated tracks.\n"
             "\nTracks:\n"
@@ -159,10 +159,6 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
     async def reflect_on_profile(self, profile: TasteProfileData) -> TasteProfileData:
         profile_json = _profile_json(profile)
 
-        # Filter Triad for future playlist engine:
-        # current_vibe + technical_fingerprint (from latest era) + behavioral_traits
-        # → when given Mood + Genre inputs, cross-reference all three to generate tailored playlists
-        # (e.g. "Focus" + "Electronic" → check atmospheric score + core urban roots → "Urban-Ambient")
         prompt = (
             "You have the complete Master Taste Profile of a listener across their entire library.\n\n"
             f"Profile:\n{profile_json}\n\n"

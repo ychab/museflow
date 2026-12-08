@@ -42,8 +42,6 @@ class CreateExplorationPlaylistResult:
 
 
 class CreateExplorationPlaylistUseCase:
-    """Use case for the tracks the user missed from the artists they already love."""
-
     _PLAYLIST_NAME: Final[str] = "Explore"
     # The user's best-rated tracks of an artist shown to the advisor: what they love in them
     _LIKED_TRACKS_PER_ARTIST: Final[int] = 5
@@ -58,7 +56,6 @@ class CreateExplorationPlaylistUseCase:
         self._uow = uow
         self._advisor = advisor
         self._progress = progress
-        # Application services built from the ports above, not ports: never injected
         self._discovery = DiscoveryService(uow=uow, provider_library=provider_library)
         self._llm_usage = LLMUsageService(uow=uow)
 
@@ -86,18 +83,15 @@ class CreateExplorationPlaylistUseCase:
 
         artists = self._draw_artists(artist_stats, blacklist, config)
 
-        # What the advisor spent is saved whatever the outcome: a failed run was billed too.
-        playlist_id: uuid.UUID | None = None
+        # Each attempt saves what the advisor spent; an attempt cut short is saved here, its calls were billed too.
+        run_id = uuid.uuid4()
         try:
-            result = await self._explore(user, config, artists, blacklist, liked_tracks)
-            playlist_id = result.playlist.id if result.playlist else None
+            result = await self._explore(user, config, run_id, artists, blacklist, liked_tracks)
         finally:
-            await self._llm_usage.record(
-                user_id=user.id,
-                operation=LLMOperation.EXPLORE,
-                usages=self._advisor.usages,
-                playlist_id=playlist_id,
-            )
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id, run_id=run_id, operation=LLMOperation.EXPLORE, usages=usages
+                )
 
         return result
 
@@ -105,6 +99,7 @@ class CreateExplorationPlaylistUseCase:
         self,
         user: User,
         config: CreateExplorationPlaylistConfigInput,
+        run_id: uuid.UUID,
         artists: list[str],
         blacklist: UserBlacklist,
         liked_tracks: list[Track],
@@ -149,6 +144,12 @@ class CreateExplorationPlaylistUseCase:
                     prompt=config.prompt,
                 )
 
+            # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
+            if usages := self._advisor.pop_usages():
+                await self._llm_usage.save(
+                    user_id=user.id, run_id=run_id, operation=LLMOperation.EXPLORE, usages=usages
+                )
+
             attempts_run = attempt
             tracks_picked.extend(tracks_picked_now)
             tracks = select_tracks(
@@ -190,7 +191,9 @@ class CreateExplorationPlaylistUseCase:
             name=name,
             type=PlaylistType.EXPLORE,
             tracks=tracks,
+            run_id=run_id,
             prompt=config.prompt,
+            job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
         return CreateExplorationPlaylistResult(playlist=playlist, tracks=playlist.tracks)

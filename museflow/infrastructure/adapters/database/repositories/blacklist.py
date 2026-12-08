@@ -1,6 +1,7 @@
 import uuid
 
 from sqlalchemy import delete
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,8 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
 from museflow.domain.entities.blacklist import BlacklistedArtist
 from museflow.domain.entities.blacklist import BlacklistedTrack
-from museflow.domain.utils.text import generate_fingerprint
-from museflow.domain.utils.text import normalize_text
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.infrastructure.adapters.database.models.blacklist import BlacklistedArtistModel
 from museflow.infrastructure.adapters.database.models.blacklist import BlacklistedTrackModel
@@ -20,11 +19,14 @@ class BlacklistSQLRepository(BlacklistRepository):
         self.session = session
 
     async def add_artist(self, user_id: uuid.UUID, artist_name: str) -> BlacklistedArtist:
+        # Built first, so that its rules refuse a bad name before any write, and the fingerprint is the entity's
+        artist = BlacklistedArtist(id=uuid.uuid4(), user_id=user_id, artist_name=artist_name)
+
         insert_stmt = pg_insert(BlacklistedArtistModel).values(
-            id=uuid.uuid4(),
-            user_id=user_id,
-            artist_name=artist_name,
-            fingerprint=normalize_text(artist_name),
+            id=artist.id,
+            user_id=artist.user_id,
+            artist_name=artist.artist_name,
+            fingerprint=artist.fingerprint,
         )
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=["user_id", "fingerprint"],
@@ -36,12 +38,15 @@ class BlacklistSQLRepository(BlacklistRepository):
         return row.to_entity()
 
     async def add_track(self, user_id: uuid.UUID, name: str, artist_name: str) -> BlacklistedTrack:
+        # Built first, so that its rules refuse a bad name before any write, and the fingerprint is the entity's
+        track = BlacklistedTrack(id=uuid.uuid4(), user_id=user_id, name=name, artist_name=artist_name)
+
         insert_stmt = pg_insert(BlacklistedTrackModel).values(
-            id=uuid.uuid4(),
-            user_id=user_id,
-            name=name,
-            artist_name=artist_name,
-            fingerprint=generate_fingerprint(name, [artist_name]),
+            id=track.id,
+            user_id=track.user_id,
+            name=track.name,
+            artist_name=track.artist_name,
+            fingerprint=track.fingerprint,
         )
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=["user_id", "fingerprint"],
@@ -89,3 +94,49 @@ class BlacklistSQLRepository(BlacklistRepository):
             artists=[row.to_entity() for row in artists_result.scalars().all()],
             tracks=[row.to_entity() for row in tracks_result.scalars().all()],
         )
+
+    async def get_artists(
+        self,
+        user_id: uuid.UUID,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[BlacklistedArtist]:
+        stmt = (
+            select(BlacklistedArtistModel)
+            .where(BlacklistedArtistModel.user_id == user_id)
+            # The ID breaks the ties: pages stay stable between two calls
+            .order_by(BlacklistedArtistModel.created_at.desc(), BlacklistedArtistModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+
+        result = await self.session.execute(stmt)
+        return [row.to_entity() for row in result.scalars()]
+
+    async def count_artists(self, user_id: uuid.UUID) -> int:
+        stmt = (
+            select(func.count()).select_from(BlacklistedArtistModel).where(BlacklistedArtistModel.user_id == user_id)
+        )
+        return (await self.session.execute(stmt)).scalar_one()
+
+    async def get_tracks(
+        self,
+        user_id: uuid.UUID,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[BlacklistedTrack]:
+        stmt = (
+            select(BlacklistedTrackModel)
+            .where(BlacklistedTrackModel.user_id == user_id)
+            # The ID breaks the ties: pages stay stable between two calls
+            .order_by(BlacklistedTrackModel.created_at.desc(), BlacklistedTrackModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+
+        result = await self.session.execute(stmt)
+        return [row.to_entity() for row in result.scalars()]
+
+    async def count_tracks(self, user_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(BlacklistedTrackModel).where(BlacklistedTrackModel.user_id == user_id)
+        return (await self.session.execute(stmt)).scalar_one()

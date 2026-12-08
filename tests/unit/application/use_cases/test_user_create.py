@@ -21,7 +21,7 @@ class TestCreateUserUseCase:
         user_create_data: UserCreateInput,
         mock_uow: mock.AsyncMock,
         mock_user_repository: mock.AsyncMock,
-        mock_password_hasher: mock.Mock,
+        mock_password_hasher: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = user
 

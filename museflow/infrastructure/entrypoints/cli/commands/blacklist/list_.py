@@ -11,14 +11,14 @@ from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.infrastructure.entrypoints.cli.commands.blacklist import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 
 console = Console()
 
 
 @app.command("list", help="List all your blacklisted artists and tracks.")
 def blacklist_list_command(
-    email: str = EMAIL_OPTION,
+    email: EmailOption,
 ) -> None:
     try:
         blacklist = run_logic(blacklist_list_logic(email=email))
@@ -33,7 +33,7 @@ def blacklist_list_command(
         return
 
     table = Table(title="Your Blacklist")
-    table.add_column("ID", style="dim")
+    table.add_column("ID", style="dim", no_wrap=True)
     table.add_column("Type")
     table.add_column("Artist Name")
     table.add_column("Track Name")

@@ -1,5 +1,6 @@
 from collections import defaultdict
 from dataclasses import dataclass
+from dataclasses import replace
 from datetime import UTC
 from datetime import datetime
 
@@ -88,6 +89,6 @@ async def create_history_playlist(
     )
 
     async with uow:
-        playlist = await uow.playlists.create(playlist)
+        playlist = await uow.playlists.create(replace(playlist, job_id=config.job_id))
 
     return CreateHistoryPlaylistResult(playlist=playlist, tracks=tracks)

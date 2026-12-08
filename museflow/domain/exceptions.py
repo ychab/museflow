@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from museflow.domain.types import ProviderPageErrorCodes
 
 # --- User exceptions ---
@@ -12,10 +14,25 @@ class UserAlreadyExistsError(Exception): ...
 class UserEmailAlreadyExistsError(Exception): ...
 
 
+class UserEmailUnchangedError(Exception):
+    """The new email asked for is already the account's own."""
+
+
 class UserInactiveError(Exception): ...
 
 
 class UserInvalidCredentialsError(Exception): ...
+
+
+class UserPasswordInvalidError(Exception):
+    """The current password, asked again before a change or the deletion of the account, is wrong."""
+
+
+class UserSessionInvalidError(Exception): ...
+
+
+class EmailTokenInvalidError(Exception):
+    """The link of an email is unknown, already used or expired: one answer for all, which tells nothing."""
 
 
 # --- Rate limit exceptions ---
@@ -24,10 +41,33 @@ class UserInvalidCredentialsError(Exception): ...
 class RateLimitExceededError(Exception): ...
 
 
+class RetryLaterError(Exception):
+    """A refusal that ends at a known time: the same request may succeed from `retry_at` on."""
+
+    def __init__(self, msg: str, retry_at: datetime) -> None:
+        super().__init__(msg)
+        self.retry_at = retry_at
+
+
+class TooManyAttemptsError(RetryLaterError):
+    """A rate limit of the authentication refuses the attempt until `retry_at`."""
+
+
+class RateLimiterUnavailableError(Exception):
+    """The shared rate limiter cannot answer: whether a hit is allowed is unknown."""
+
+
 # --- Security exceptions ---
 
 
 class TokenDecryptionError(Exception): ...
+
+
+# --- Email exceptions ---
+
+
+class EmailSendError(Exception):
+    """The email server did not take the email: the user asks for it again."""
 
 
 # --- Provider exceptions ---
@@ -52,6 +92,10 @@ class ProviderPageValidationError(Exception):
 
 
 class ProviderRateLimitExceededError(RateLimitExceededError): ...
+
+
+class ProviderRequestError(Exception):
+    """The provider still refuses or fails a call past its adapter's retries: the adapter logged why."""
 
 
 class ProviderNoActiveDeviceError(Exception): ...
@@ -90,6 +134,14 @@ class TasteProfileBuildInProgressError(Exception):
     """Another build holds the profile: it refused this one, or took the profile over from it."""
 
 
+class TasteProfileAlreadyExistsError(Exception):
+    """A finished profile holds the name: a new build would overwrite it from its first period."""
+
+
+class TasteProfileRatedOnlyMismatchError(Exception):
+    """A resume asks for another `rated_only` than the build it resumes: its saved periods hold the other's tracks."""
+
+
 class TasteProfileNoSeedError(Exception): ...
 
 
@@ -124,6 +176,10 @@ class TrackEnrichmentAbortedError(Exception):
         )
 
 
+class TrackEnrichmentNoTrackError(Exception):
+    """No track lacks the fields asked: an enrichment would have nothing to do."""
+
+
 # --- Blacklist exceptions ---
 
 
@@ -139,6 +195,10 @@ class TrackNotFoundError(Exception): ...
 class RateScoreInvalidError(Exception): ...
 
 
+class TrackLibraryEmptyError(Exception):
+    """The user has no track a job reads: it would end with nothing to work from."""
+
+
 # --- Playlist exceptions ---
 
 
@@ -146,6 +206,24 @@ class PlaylistNotFoundError(Exception): ...
 
 
 class PlaylistNoTracksError(Exception): ...
+
+
+# --- LLM budget exceptions ---
+
+
+class LLMBudgetExceededError(RetryLaterError): ...
+
+
+# --- Job exceptions ---
+
+
+class JobNotFoundError(Exception): ...
+
+
+class JobAlreadyActiveError(Exception): ...
+
+
+class JobPublishError(Exception): ...
 
 
 # --- Discovery exceptions ---
@@ -161,6 +239,24 @@ class DiscoveryTasteStrategyError(Exception): ...
 
 
 class FileStorageKeyNotFoundError(Exception): ...
+
+
+# --- Archive exceptions ---
+
+
+class ArchiveError(Exception): ...
+
+
+class ArchiveInvalidError(ArchiveError):
+    """The file is not a zip archive, or one that can't be read: damaged, encrypted."""
+
+
+class ArchiveTooLargeError(ArchiveError):
+    """The archive, or what it extracts to, goes beyond a cap."""
+
+
+class ArchiveEmptyError(ArchiveError):
+    """A valid zip archive with no entry."""
 
 
 # --- Streaming history exceptions ---

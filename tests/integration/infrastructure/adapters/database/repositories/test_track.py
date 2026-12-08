@@ -13,16 +13,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
+from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
@@ -377,6 +381,97 @@ class TestTrackSQLRepository:
         )
         assert set([t.user_id for t in track_list]) == {user.id}
 
+    async def test__count__nominal(self, user: User, track_repository: TrackRepository) -> None:
+        await TrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        other_user_db = await UserModelFactory.create_async()
+        await TrackModelFactory.create_async(user_id=other_user_db.id)
+
+        count = await track_repository.count(user_id=user.id)
+
+        assert count == 2
+
+    async def test__count__filtering(self, user: User, track_repository: TrackRepository) -> None:
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False, artists=["Nina Vale"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=True, artists=["Nina Vale"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=7, score_skipped=False, artists=["Nina Vale"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False, artists=["Otto Brune"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, score_skipped=False, artists=["Nina Vale"]
+        )
+
+        count = await track_repository.count(
+            user_id=user.id,
+            source=TrackSource.HISTORY,
+            unrated_only=True,
+            exclude_skipped=True,
+            artist_name="nina vale",
+        )
+
+        assert count == 1
+
+    async def test__search__sorted_by_name_then_id(self, user: User, track_repository: TrackRepository) -> None:
+        karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+        creep_dbs = [await TrackModelFactory.create_async(user_id=user.id, name="Creep") for _ in range(2)]
+        await TrackModelFactory.create_async(name="Airbag")
+
+        tracks = await track_repository.search(user.id)
+
+        assert [track.id for track in tracks] == [*sorted(t.id for t in creep_dbs), karma_db.id]
+
+    async def test__search__artist__part_of_primary_ignoring_case(
+        self,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        radiohead_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Radiohead", "Other Artist"])
+        await TrackModelFactory.create_async(user_id=user.id, artists=["Other Artist", "Radiohead"])
+
+        tracks = await track_repository.search(user.id, artist="DIOHE")
+
+        assert [track.id for track in tracks] == [radiohead_db.id]
+
+    async def test__search__name__part_ignoring_case(self, user: User, track_repository: TrackRepository) -> None:
+        karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+        await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+
+        tracks = await track_repository.search(user.id, name="police")
+
+        assert [track.id for track in tracks] == [karma_db.id]
+
+    async def test__search__name__wildcard_escaped(self, user: User, track_repository: TrackRepository) -> None:
+        percent_db = await TrackModelFactory.create_async(user_id=user.id, name="100% Pure Love")
+        await TrackModelFactory.create_async(user_id=user.id, name="100 Pure Love")
+
+        tracks = await track_repository.search(user.id, name="100%")
+
+        assert [track.id for track in tracks] == [percent_db.id]
+
+    async def test__search__provider_and_source(self, user: User, track_repository: TrackRepository) -> None:
+        linked_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
+        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, provider_links=[])
+        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY)
+
+        tracks = await track_repository.search(user.id, provider=MusicProvider.SPOTIFY, source=TrackSource.HISTORY)
+
+        assert [track.id for track in tracks] == [linked_db.id]
+
+    async def test__search__after_and_limit(self, user: User, track_repository: TrackRepository) -> None:
+        airbag_db = await TrackModelFactory.create_async(user_id=user.id, name="Airbag")
+        creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+        await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+
+        tracks = await track_repository.search(user.id, after=TrackPageKey(name="Airbag", id=airbag_db.id), limit=1)
+
+        assert [track.id for track in tracks] == [creep_db.id]
+
     async def test__get_known_identifiers__none(self, user: User, track_repository: TrackRepository) -> None:
         known_identifiers = await track_repository.get_known_identifiers(
             user_id=user.id,
@@ -673,14 +768,14 @@ class TestTrackSQLRepository:
             last,
         )
 
-    async def test__bulk_upsert__same_fingerprint_different_provider_id__deduplicates(
+    async def test__bulk_upsert__same_fingerprint_different_provider_id__merges_links(
         self,
         user: User,
         track_repository: TrackRepository,
         async_session_db: AsyncSession,
     ) -> None:
-        """Importing the same song via two different Spotify IDs (e.g. single vs album) across
-        two separate import runs collapses into one DB row; provider_links are accumulated (both IDs kept)."""
+        """The same song under two Spotify IDs (single, album) across imports is one row holding both links, once each,
+        in the order they came."""
         first = TrackFactory.build(
             user_id=user.id,
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="single_version")],
@@ -692,9 +787,9 @@ class TestTrackSQLRepository:
 
         _, created_first = await track_repository.bulk_upsert([first], batch_size=10)
         _, created_second = await track_repository.bulk_upsert([second], batch_size=10)
+        _, created_again = await track_repository.bulk_upsert([first], batch_size=10)
 
-        assert created_first == 1
-        assert created_second == 0
+        assert (created_first, created_second, created_again) == (1, 0, 0)
 
         stmt = select(TrackModel).where(
             TrackModel.user_id == user.id,
@@ -702,9 +797,25 @@ class TestTrackSQLRepository:
         )
         rows = (await async_session_db.execute(stmt)).scalars().all()
         assert len(rows) == 1
-        provider_ids = {link["provider_id"] for link in rows[0].provider_links}
-        assert "single_version" in provider_ids
-        assert "album_version" in provider_ids
+        assert rows[0].provider_links == [
+            {"provider": MusicProvider.SPOTIFY.value, "provider_id": "single_version"},
+            {"provider": MusicProvider.SPOTIFY.value, "provider_id": "album_version"},
+        ]
+
+    async def test__bulk_upsert__long_name(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        name = "𝔞" * TRACK_NAME_MAX_LENGTH  # 4 bytes in UTF-8, the most a character takes
+        track = TrackFactory.build(user_id=user.id, name=name, album_name=name)
+
+        await track_repository.bulk_upsert([track], batch_size=1)
+
+        stmt = select(TrackModel).where(TrackModel.id == track.id)
+        track_db = (await async_session_db.execute(stmt)).scalar_one()
+        assert (track_db.name, track_db.album_name) == (name, name)
 
     async def test__bulk_upsert__does_not_overwrite_score_skipped(
         self,
@@ -724,22 +835,19 @@ class TestTrackSQLRepository:
         track_db = (await async_session_db.execute(stmt)).scalar_one()
         assert track_db.score_skipped is True
 
-    async def test__bulk_update__empty_list__is_noop(self, track_repository: TrackRepository) -> None:
-        await track_repository.bulk_update([], frozenset({EnrichField.GENRE}))
-
-    async def test__rate__updates_score(
+    async def test__rate__updates_score_and_clears_skip(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=True)
 
         await track_repository.rate(user_id=user.id, track_id=track_db.id, score=7)
 
         stmt = select(TrackModel).where(TrackModel.id == track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert updated.score == 7
+        assert (updated.score, updated.score_skipped) == (7, False)
 
     async def test__rate__raises_when_track_not_found(
         self,
@@ -759,7 +867,60 @@ class TestTrackSQLRepository:
         with pytest.raises(TrackNotFoundError):
             await track_repository.rate(user_id=uuid.uuid4(), track_id=track_db.id, score=5)
 
-    async def test__reset_score__resets_matching_source(
+    async def test__reset_enrichment__clears_the_fields_asked(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(
+            user_id=user.id, genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL], locales=["fr"]
+        )
+        other_db = await TrackModelFactory.create_async(genres=[GenreTag.JAZZ], moods=[MoodTag.CHILL], locales=["fr"])
+
+        count = await track_repository.reset_enrichment(
+            user_id=user.id, fields=frozenset({EnrichField.GENRE, EnrichField.LOCALE})
+        )
+
+        assert count == 1
+        await async_session_db.refresh(track_db)
+        assert (track_db.genres, track_db.moods, track_db.locales) == ([], [MoodTag.CHILL], None)
+        await async_session_db.refresh(other_db)
+        assert (other_db.genres, other_db.moods, other_db.locales) == ([GenreTag.JAZZ], [MoodTag.CHILL], ["fr"])
+
+    async def test__reset_score__clears_rated_and_skipped_of_the_source(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        history_db = await TrackModelFactory.create_async(user_id=user.id, source=int(TrackSource.HISTORY), score=8)
+        skipped_db = await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=True
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False
+        )
+        discovery_db = await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=6
+        )
+
+        count = await track_repository.reset_score(user_id=user.id, source=TrackSource.HISTORY)
+        assert count == 2
+
+        stmt = select(TrackModel).where(TrackModel.id == history_db.id)
+        history_updated = (await async_session_db.execute(stmt)).scalar_one()
+        assert history_updated.score is None
+
+        stmt = select(TrackModel).where(TrackModel.id == skipped_db.id)
+        skipped_updated = (await async_session_db.execute(stmt)).scalar_one()
+        assert skipped_updated.score_skipped is False
+
+        stmt = select(TrackModel).where(TrackModel.id == discovery_db.id)
+        discovery_updated = (await async_session_db.execute(stmt)).scalar_one()
+        assert discovery_updated.score == 6
+
+    async def test__reset_score__every_source(
         self,
         async_session_db: AsyncSession,
         user: User,
@@ -767,19 +928,18 @@ class TestTrackSQLRepository:
     ) -> None:
         history_db = await TrackModelFactory.create_async(user_id=user.id, source=int(TrackSource.HISTORY), score=8)
         discovery_db = await TrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.DISCOVERY), score=6
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, score_skipped=True
         )
 
-        count = await track_repository.reset_score(user_id=user.id, source=TrackSource.HISTORY)
-        assert count == 1
+        count = await track_repository.reset_score(user_id=user.id, source=None)
+
+        assert count == 2
 
         stmt = select(TrackModel).where(TrackModel.id == history_db.id)
-        history_updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert history_updated.score is None
+        assert (await async_session_db.execute(stmt)).scalar_one().score is None
 
         stmt = select(TrackModel).where(TrackModel.id == discovery_db.id)
-        discovery_updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert discovery_updated.score == 6
+        assert (await async_session_db.execute(stmt)).scalar_one().score_skipped is False
 
     async def test__reset_score__scoped_to_user(
         self,

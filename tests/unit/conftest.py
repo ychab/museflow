@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from datetime import timedelta
 from unittest import mock
 
 from pydantic import HttpUrl
@@ -8,21 +9,29 @@ import pytest
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
+from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
 from museflow.application.ports.repositories.blacklist import BlacklistRepository
+from museflow.application.ports.repositories.job import JobRepository
+from museflow.application.ports.repositories.llm import LLMBudgetRepository
 from museflow.application.ports.repositories.llm import LLMUsageRepository
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.taste_build import TasteProfileBuildRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
+from museflow.application.ports.repositories.users import EmailTokenRepository
 from museflow.application.ports.repositories.users import UserRepository
+from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
+from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
+from museflow.application.ports.security import RefreshTokenManagerPort
 from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -32,6 +41,8 @@ from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.domain.value_objects.rate_limit import RateLimitSlot
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
@@ -53,13 +64,40 @@ from tests.unit.factories.value_objects.discovery import DiscoveryArtistStrategy
 
 
 @pytest.fixture
-def mock_password_hasher() -> mock.Mock:
-    return mock.Mock(spec=PasswordHasherPort)
+def mock_password_hasher() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=PasswordHasherPort)
+
+
+@pytest.fixture
+def mock_rate_limiter() -> mock.AsyncMock:
+    """A rate limiter that allows every hit and reserves a slot starting now, unless the test says otherwise."""
+    rate_limiter = mock.AsyncMock(spec=RateLimiterPort)
+    rate_limiter.hit.return_value = None
+    rate_limiter.hit_all.return_value = None
+    rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(0), reserved=True)
+    return rate_limiter
 
 
 @pytest.fixture
 def mock_access_token_manager() -> mock.Mock:
     return mock.Mock(spec=AccessTokenManagerPort)
+
+
+@pytest.fixture
+def mock_refresh_token_manager() -> mock.Mock:
+    return mock.Mock(spec=RefreshTokenManagerPort, lifetime=timedelta(days=30))
+
+
+@pytest.fixture
+def mock_email_token_manager() -> mock.Mock:
+    email_token_manager = mock.Mock(spec=EmailTokenManagerPort)
+    email_token_manager.lifetime.return_value = timedelta(hours=24)
+    return email_token_manager
+
+
+@pytest.fixture
+def mock_user_notifier() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=UserNotifierPort)
 
 
 @pytest.fixture
@@ -73,6 +111,16 @@ def mock_state_token_generator() -> mock.Mock:
 @pytest.fixture
 def mock_user_repository() -> mock.AsyncMock:
     return mock.AsyncMock(spec=UserRepository)
+
+
+@pytest.fixture
+def mock_user_session_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=UserSessionRepository)
+
+
+@pytest.fixture
+def mock_email_token_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=EmailTokenRepository)
 
 
 @pytest.fixture
@@ -121,8 +169,20 @@ def mock_llm_usage_repository() -> mock.AsyncMock:
 
 
 @pytest.fixture
+def mock_llm_budget_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=LLMBudgetRepository)
+
+
+@pytest.fixture
+def mock_job_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=JobRepository)
+
+
+@pytest.fixture
 def mock_uow(
     mock_user_repository: mock.AsyncMock,
+    mock_user_session_repository: mock.AsyncMock,
+    mock_email_token_repository: mock.AsyncMock,
     mock_auth_state_repository: mock.AsyncMock,
     mock_auth_token_repository: mock.AsyncMock,
     mock_track_repository: mock.AsyncMock,
@@ -132,6 +192,8 @@ def mock_uow(
     mock_blacklist_repository: mock.AsyncMock,
     mock_playlist_repository: mock.AsyncMock,
     mock_llm_usage_repository: mock.AsyncMock,
+    mock_llm_budget_repository: mock.AsyncMock,
+    mock_job_repository: mock.AsyncMock,
 ) -> mock.AsyncMock:
     """Unit of work whose repositories are the repository mocks above, so tests configure those directly.
 
@@ -154,6 +216,8 @@ def mock_uow(
     uow.__aexit__.side_effect = exit_
 
     uow.users = mock_user_repository
+    uow.user_sessions = mock_user_session_repository
+    uow.email_tokens = mock_email_token_repository
     uow.auth_states = mock_auth_state_repository
     uow.auth_tokens = mock_auth_token_repository
     uow.tracks = mock_track_repository
@@ -163,6 +227,8 @@ def mock_uow(
     uow.blacklist = mock_blacklist_repository
     uow.playlists = mock_playlist_repository
     uow.llm_usage = mock_llm_usage_repository
+    uow.llm_budgets = mock_llm_budget_repository
+    uow.jobs = mock_job_repository
     return uow
 
 
@@ -242,7 +308,7 @@ def mock_file_storage() -> mock.AsyncMock:
 
 @pytest.fixture
 def mock_advisor() -> mock.AsyncMock:
-    return mock.AsyncMock(spec=AdvisorPort, usages=[])
+    return mock.AsyncMock(spec=AdvisorPort, **{"pop_usages.return_value": []})
 
 
 @pytest.fixture
@@ -255,17 +321,19 @@ def mock_progress() -> mock.AsyncMock:
 
 @pytest.fixture
 def mock_enricher() -> mock.AsyncMock:
-    return mock.AsyncMock(spec=TrackEnricherPort, usages=[])
+    return mock.AsyncMock(spec=TrackEnricherPort, **{"pop_usages.return_value": []})
 
 
 # --- Adapters ---
 
 
 @pytest.fixture
-async def spotify_oauth() -> AsyncGenerator[SpotifyOAuthAdapter]:
+async def spotify_oauth(mock_rate_limiter: mock.AsyncMock) -> AsyncGenerator[SpotifyOAuthAdapter]:
     async with SpotifyOAuthAdapter(
         client_id="dummy-client-id",
         client_secret="dummy-client-secret",
+        rate_limiter=mock_rate_limiter,
+        rate_limit=RateLimit(hits=20, period=timedelta(seconds=30)),
         redirect_uri=HttpUrl("https://app.example.com/spotify/callback"),
         max_retry_wait=5,
     ) as client:

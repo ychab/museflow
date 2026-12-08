@@ -131,7 +131,7 @@ of the project and hands them out on a fresh session. The transaction is the pri
 ## Concrete cases
 
 **Reads before a remote call, writes per paid batch** (`EnrichTracksUseCase`). The read block closes before the first
-LLM call. Each batch gets its own block, so a paid batch survives a later failure:
+LLM call. Each batch gets its own block, so a paid batch survives a later failure, its cost saved with it:
 
 ```python
 async with self._uow as uow:
@@ -141,9 +141,12 @@ for i, batch in enumerate(batches, start=1):
     enrichments = await self._track_enricher.enrich_tracks(batch, fields=config.fields)  # no block open
     ...
 
-    # One block per batch: a paid batch survives a later failure.
+    usages = self._track_enricher.pop_usages()
+
+    # One block per batch: a paid batch survives a later failure, and commits with its cost.
     async with self._uow as uow:
         await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
+        await self._llm_usage.add_all(user.id, run_id, LLMOperation.ENRICH, usages, uow=uow)
 ```
 
 **Writes that form one fact share one block** (`CreateDiscoveryPlaylistUseCase`). The remote playlist is created first, outside
@@ -216,7 +219,7 @@ snapshot and the pool slot described above. Nobody notices until load grows: wit
 pool and `max_connections` run out, and a migration waiting for a lock makes every later query wait behind it.
 
 So the engine asks PostgreSQL to end any session that stays idle inside a transaction for too long
-([`session.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/session.py)):
+([`resources/postgresql.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/resources/postgresql.py)):
 
 ```python
 connect_args={
@@ -238,10 +241,11 @@ exception.
 - **One engine per entrypoint run.** No module creates an engine at import: a pooled engine is bound to the event loop
   of its first connection and must not cross a `fork()`. `Wiring.open()` creates it and disposes of it on exit, and
   each entrypoint opens one when it starts: the FastAPI lifespan for the API, `run_logic()` / `init_logic_runner()`
-  for each CLI command, and each worker process later. Missing database settings fail at that start, not on import.
+  for each CLI command, `worker_process_init` for each worker process. Missing database settings fail at that start, not on import.
 - **Pool.** Each process keeps `DATABASE_POOL_SIZE` connections (5) and opens up to `DATABASE_MAX_OVERFLOW` more (10)
   at a peak. Every process counts against PostgreSQL's `max_connections` (100 by default): API workers times
-  (pool size + overflow) must stay below it, with room for the CLI. Short blocks keep the need low: a connection
+  (pool size + overflow), plus each worker process's pool, must stay below it, with room for the CLI
+  ([connection budget](api-and-workers.md#the-worker-is-a-third-entrypoint)). Short blocks keep the need low: a connection
   returns to the pool as soon as its block exits.
 - **`pool_pre_ping`.** A pooled connection may have died since its last use (database restart, network cut, the
   idle-in-transaction timeout above). A cheap ping on checkout replaces it, instead of failing the first query.

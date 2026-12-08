@@ -51,12 +51,18 @@ class TrackOrderBy(StrEnum):
     PLAYED_AT_FIRST = "played_at_first"
     PLAYED_COUNT = "played_count"
     SCORE = "score"
+    ARTIST = "artist"  # the primary artist, first of the track's artists
     RANDOM = "random"
 
     @property
     def nullable(self) -> bool:
         """True for nullable columns — NULLs are sorted last in both ASC and DESC."""
-        return self in (TrackOrderBy.PLAYED_AT_LAST, TrackOrderBy.PLAYED_AT_FIRST, TrackOrderBy.SCORE)
+        return self in (
+            TrackOrderBy.PLAYED_AT_LAST,
+            TrackOrderBy.PLAYED_AT_FIRST,
+            TrackOrderBy.SCORE,
+            TrackOrderBy.ARTIST,  # a track may have no artist
+        )
 
 
 class TasteProfileStatus(StrEnum):
@@ -64,11 +70,81 @@ class TasteProfileStatus(StrEnum):
     FINISHED = "finished"
 
 
+class JobKind(StrEnum):
+    """What a background job runs: at most one job of each kind runs per user at a time."""
+
+    TRACK_HISTORY_IMPORT = "track_history_import"  # the streaming history import
+    TRACK_ENRICH = "track_enrich"  # the enrichment of the tracks missing a field: paid LLM batches
+    TASTE_BUILD = "taste_build"  # the build of a taste profile: paid LLM periods, then a reflection
+    PLAYLIST_DISCOVERY_CREATE = "playlist_discovery_create"  # a discovery playlist: paid advisor attempts
+    PLAYLIST_EXPLORATION_CREATE = "playlist_exploration_create"  # an exploration playlist: paid advisor attempts
+    PLAYLIST_HISTORY_CREATE = "playlist_history_create"  # a playlist of the history tracks: free
+
+
+class JobStatus(StrEnum):
+    PENDING = "pending"  # recorded, its task waits in the queue
+    RUNNING = "running"  # taken by a worker
+    DONE = "done"  # finished, with its result
+    FAILED = "failed"  # stopped for good, with its error
+
+
+class JobErrorCode(StrEnum):
+    """Why a job failed, stable for a client to switch on: one per expected error, then the catch-alls."""
+
+    USER_NOT_FOUND = "user_not_found"  # the user was deleted while the job waited
+    LLM_BUDGET_EXCEEDED = "llm_budget_exceeded"  # the LLM budget of a period is spent, until `retry_at`
+    RATE_LIMITED = "rate_limited"  # a provider or LLM rate limit refused a call, past its retries
+    PROVIDER_NOT_CONNECTED = "provider_not_connected"  # the user has no token for the provider
+    ARCHIVE_INVALID = "archive_invalid"  # the uploaded zip can't be read, or decompresses beyond the caps
+    HISTORY_FILES_NOT_FOUND = "history_files_not_found"  # the zip holds no streaming history file
+    HISTORY_INVALID_FORMAT = "history_invalid_format"  # a history file is not in Spotify's format
+    ENRICHMENT_ABORTED = "enrichment_aborted"  # the enricher failed: the batches done are kept
+    TASTE_BUILD_PAUSED = "taste_build_paused"  # the profiler failed: the periods done are kept
+    TASTE_BUILD_FAILED = "taste_build_failed"  # the profiler answered nothing usable
+    TASTE_BUILD_IN_PROGRESS = "taste_build_in_progress"  # another build of the profile runs
+    TASTE_PROFILE_NOT_FOUND = "taste_profile_not_found"  # the profile named was deleted
+    TASTE_PROFILE_NOT_READY = "taste_profile_not_ready"  # the profile named is not built yet
+    TASTE_PROFILE_RATED_ONLY_MISMATCH = "taste_profile_rated_only_mismatch"  # resumed with the other track scope
+    TASTE_NO_SEED = "taste_no_seed"  # no track to build the profile from
+    DISCOVERY_NO_NEW_TRACKS = "discovery_no_new_tracks"  # every track found is already known
+    DISCOVERY_STRATEGY_FAILED = "discovery_strategy_failed"  # the advisor gave no usable search strategy
+    PLAYLIST_NO_TRACKS = "playlist_no_tracks"  # no track matched the playlist's filters
+    STALLED = "stalled"  # its attempts stopped their heartbeat: failed by the sweeper
+    UNAVAILABLE = "unavailable"  # the database or the network stayed unreachable past the retries
+    UNEXPECTED = "unexpected"  # a bug: the logs hold the traceback
+
+
 class LLMOperation(StrEnum):
     TASTE_BUILD = "taste_build"  # `taste build`: segment, merge and reflect steps
     DISCOVER = "discover"  # `playlist discover`: advisor calls
     ENRICH = "enrich"  # `enrich tracks`: enricher batches
     EXPLORE = "explore"  # `playlist explore`: advisor calls
+
+
+class LLMBudgetPeriod(StrEnum):
+    # A calendar period over which a user's LLM spend is capped, in UTC
+    DAY = "day"  # from 00:00
+    WEEK = "week"  # the ISO week, from Monday 00:00
+
+
+class EmailTokenPurpose(StrEnum):
+    # What the link of an email proves, once its owner opens it
+    REGISTRATION = "registration"  # the address of an account to create is the registrant's
+    PASSWORD_RESET = "password_reset"  # the owner of an account's address may choose its new password
+    EMAIL_CHANGE = "email_change"  # the new address an account asked for is its owner's
+
+
+class RateLimitScope(StrEnum):
+    # What a shared rate limit counts, per subject; the value is part of the Redis key
+    LOGIN_EMAIL_IP = "login:email_ip"  # failed logins of one email from one address: the strict limit
+    LOGIN_EMAIL = "login:email"  # failed logins of one email from any address: a loose limit, against a botnet
+    LOGIN_IP = "login:ip"  # failed logins from one address, whatever the email
+    EMAIL_IP = "email:ip"  # emails asked from one client address, whatever the route (registration, reset)
+    EMAIL_RECIPIENT = "email:recipient"  # emails sent to one address, whatever the route and whoever asks
+    ACCOUNT_CHANGE_USER = (
+        "account_change:user"  # wrong current passwords of one user, to change or delete their account
+    )
+    PROVIDER_SPOTIFY = "provider:spotify"  # calls to the Spotify Web API, which limits the application (its client ID)
 
 
 class ProgressStep(StrEnum):
@@ -121,13 +197,6 @@ class SourceFilter(StrEnum):
     HISTORY = "history"  # tracks from the imported listening history
     DISCOVERY = "discovery"  # tracks suggested by a discovery playlist
 
-    def to_track_source(self) -> TrackSource | None:
-        if self == SourceFilter.HISTORY:
-            return TrackSource.HISTORY
-        if self == SourceFilter.DISCOVERY:
-            return TrackSource.DISCOVERY
-        return None
-
 
 class RankingSortBy(StrEnum):
     # A ranking groups tracks: by artist or by tag
@@ -155,7 +224,6 @@ class GenreTier(StrEnum):
 
 
 class GenreTag(StrEnum):
-    # Convention: genres list is ordered [macro, meso, micro?]
     # ── L1 Macro (broad umbrella) ────────────────────────────────────────────
     HIP_HOP = "hip-hop"  # umbrella for rap, trap, drill, lo-fi
     ELECTRONIC = "electronic"  # house, techno, dnb, trance, dubstep

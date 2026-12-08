@@ -226,3 +226,55 @@ class TestBlacklistSQLRepository:
         assert result.artists[0].id == artist_db.id
         assert len(result.tracks) == 1
         assert result.tracks[0].id == track_db.id
+
+    async def test__get_artists__page(
+        self,
+        user: User,
+        blacklist_repository: BlacklistRepository,
+    ) -> None:
+        artists_db = [await BlacklistedArtistModelFactory.create_async(user_id=user.id) for _ in range(3)]
+        await BlacklistedArtistModelFactory.create_async()  # another user
+
+        result = await blacklist_repository.get_artists(user_id=user.id, limit=1, offset=1)
+
+        # The newest first: the second page of one holds the middle artist
+        assert [artist.id for artist in result] == [artists_db[1].id]
+
+    async def test__count_artists(
+        self,
+        user: User,
+        blacklist_repository: BlacklistRepository,
+    ) -> None:
+        await BlacklistedArtistModelFactory.create_batch_async(size=2, user_id=user.id)
+        await BlacklistedTrackModelFactory.create_async(user_id=user.id)
+        await BlacklistedArtistModelFactory.create_async()  # another user
+
+        result = await blacklist_repository.count_artists(user_id=user.id)
+
+        assert result == 2
+
+    async def test__get_tracks__page(
+        self,
+        user: User,
+        blacklist_repository: BlacklistRepository,
+    ) -> None:
+        tracks_db = [await BlacklistedTrackModelFactory.create_async(user_id=user.id) for _ in range(3)]
+        await BlacklistedTrackModelFactory.create_async()  # another user
+
+        result = await blacklist_repository.get_tracks(user_id=user.id, limit=1, offset=1)
+
+        # The newest first: the second page of one holds the middle track
+        assert [track.id for track in result] == [tracks_db[1].id]
+
+    async def test__count_tracks(
+        self,
+        user: User,
+        blacklist_repository: BlacklistRepository,
+    ) -> None:
+        await BlacklistedTrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        await BlacklistedArtistModelFactory.create_async(user_id=user.id)
+        await BlacklistedTrackModelFactory.create_async()  # another user
+
+        result = await blacklist_repository.count_tracks(user_id=user.id)
+
+        assert result == 2

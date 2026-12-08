@@ -57,7 +57,14 @@ class TestTasteListCommand:
         assert result.exit_code == 0
         assert "No taste profiles found" in result.output
 
-    def test__with_profiles(self, runner: CliRunner, mock_taste_list_logic: mock.AsyncMock) -> None:
+    def test__with_profiles(
+        self,
+        runner: CliRunner,
+        mock_taste_list_logic: mock.AsyncMock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # The whole ID leaves the other columns too narrow below 120 columns: they would fold the name.
+        monkeypatch.setenv("COLUMNS", "160")
         profile = TasteProfileFactory.build(name="my-profile", tracks_count=42)
         mock_taste_list_logic.return_value = [profile]
 
@@ -65,6 +72,20 @@ class TestTasteListCommand:
         assert result.exit_code == 0
         assert "my-profile" in result.output
         assert "42" in result.output
+
+    def test__narrow_terminal__ids_kept_whole(
+        self,
+        runner: CliRunner,
+        mock_taste_list_logic: mock.AsyncMock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("COLUMNS", "80")
+        profile = TasteProfileFactory.build()
+        mock_taste_list_logic.return_value = [profile]
+
+        result = runner.invoke(app, ["taste", "list", "--email", "test@example.com"])
+        assert result.exit_code == 0
+        assert str(profile.id) in result.output
 
     def test__user_not_found(
         self,

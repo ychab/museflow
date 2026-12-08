@@ -18,6 +18,7 @@ nav = [
     { "The V1 → V2 pivot" = "product/pivot.md" },
     { "V3: any model" = "product/v3.md" },
     { "Discovery: from titles to artists" = "product/discovery-by-artists.md" },
+    { "V4: an API for a few users" = "product/v4.md" },
     { "Product principles" = "product/principles.md" },
     { "What my data taught me" = "product/insights.md" },
     { "Business model sketch" = "product/business-model.md" },
@@ -25,21 +26,25 @@ nav = [
     { "Example taste profiles" = "product/examples/index.md" }
   ] },
   { "User guide" = [
-    { "Getting started" = "user-guide/index.md" },
+    { "Overview" = "user-guide/index.md" },
     { "Spotify data export" = "user-guide/spotify-data-export.md" },
-    { "Commands" = [
-      { "`users`" = "user-guide/commands/users.md" },
-      { "`provider`" = "user-guide/commands/provider.md" },
-      { "`tracks`" = "user-guide/commands/tracks.md" },
-      { "`taste`" = "user-guide/commands/taste.md" },
-      { "`playlist`" = "user-guide/commands/playlist.md" },
-      { "`rate`" = "user-guide/commands/rate.md" },
-      { "`blacklist`" = "user-guide/commands/blacklist.md" },
-      { "`enrich`" = "user-guide/commands/enrich.md" },
-      { "`llm`" = "user-guide/commands/llm.md" },
-      { "`stats`" = "user-guide/commands/stats.md" }
+    { "CLI" = [
+      { "Getting started" = "user-guide/cli/index.md" },
+      { "Commands" = [
+        { "`users`" = "user-guide/cli/commands/users.md" },
+        { "`provider`" = "user-guide/cli/commands/provider.md" },
+        { "`tracks`" = "user-guide/cli/commands/tracks.md" },
+        { "`taste`" = "user-guide/cli/commands/taste.md" },
+        { "`playlist`" = "user-guide/cli/commands/playlist.md" },
+        { "`rate`" = "user-guide/cli/commands/rate.md" },
+        { "`blacklist`" = "user-guide/cli/commands/blacklist.md" },
+        { "`enrich`" = "user-guide/cli/commands/enrich.md" },
+        { "`llm`" = "user-guide/cli/commands/llm.md" },
+        { "`stats`" = "user-guide/cli/commands/stats.md" }
+      ] },
+      { "Recipes" = "user-guide/cli/recipes.md" }
     ] },
-    { "Recipes" = "user-guide/recipes.md" }
+    { "API" = "user-guide/api.md" }
   ] },
   { "Technical" = [
     { "Overview" = "technical/index.md" },
@@ -48,6 +53,9 @@ nav = [
     { "Data model" = "technical/data-model.md" },
     { "LLM pipeline" = "technical/llm-pipeline.md" },
     { "Logging & output" = "technical/logging.md" },
+    { "API and workers" = "technical/api-and-workers.md" },
+    { "Rate limits" = "technical/rate-limits.md" },
+    { "API conventions" = "technical/api-conventions.md" },
     { "API authentication" = "technical/api-authentication.md" },
     { "OAuth flows" = "technical/oauth-flows.md" },
     { "Token encryption" = "technical/token-encryption.md" },
@@ -57,6 +65,9 @@ nav = [
     { "Contributing" = "technical/contributing.md" }
   ] },
 ]
+
+# The rules for agents writing the docs, not a page
+exclude_docs = "AGENTS.md"
 
 extra_css = ["stylesheets/sequence.css"]
 extra_javascript = ["javascripts/sequence.js"]

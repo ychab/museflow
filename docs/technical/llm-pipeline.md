@@ -55,7 +55,7 @@ The CLI also overrides the model for one run: `enrich tracks --model`, `taste bu
 The principle is to spend model capability where one call has outsized influence on the result (the single reflection pass, the merge that every later step builds on) and use the cheapest tier where the work is high-volume and constrained. The defaults stay on Gemini, as before the gateway, but on 3.x models: the 2.5 Flash and Flash Lite models MuseFlow used have no Zero Data Retention endpoint, so ZDR routing refuses them. They were not benchmarked against other vendors, so treat the tiering as a reasoned default, not a measured optimum. Comparing models is now a `--model` flag away.
 
 !!! note "Reasoning tokens count against `MAX_TOKENS`"
-    On reasoning models, the hidden reasoning is billed and counted as output tokens. A low `MAX_TOKENS` can cut the JSON off (`finish_reason: length`), which fails the call as truncated. The defaults leave `MAX_TOKENS` unset for that reason.
+    On reasoning models, the hidden reasoning is billed and counted as output tokens. A low `MAX_TOKENS` can cut the JSON off (`finish_reason: length`), which fails the call as truncated, and the retry is paid again. Each step's default is a wide cap, about twice the longest output measured on that step (#263): it stops a runaway reply, nothing else. The enricher's output grows with its batch size: raise its cap with a larger `--batch-size`.
 
 ## Profiler: periods, merge, reflect
 
@@ -185,8 +185,8 @@ Three independent layers, each handling a different failure class:
 
 | Failure | Layer | Behaviour |
 |---|---|---|
-| Network error, HTTP 408, 429, 5xx | `tenacity` `@retry` on `OpenRouterClient.make_api_call` | Exponential backoff (2 s to 60 s), at most `OPENROUTER_HTTP_MAX_RETRIES` (10) attempts. A 429 with a `Retry-After` header within `OPENROUTER_HTTP_MAX_RETRY_WAIT` (120 s) sleeps that long; a longer wait aborts with `LLMRateLimitError`, which the advisor and profiler turn into their domain `RateLimitExceededError`. The cap prevents a command from silently sleeping for hours. A predicate, `_is_retryable_error`, explicitly returns `False` for everything else, so it propagates instead of looping |
-| Request rejected (400, 401, 402, 503 "no provider") | `LLMRequestError` | Not retried: a bad key, missing credits or routing rules no endpoint satisfies will not fix themselves. 503 is excluded from the retries for that reason. The error carries OpenRouter's own message |
+| Network error, HTTP 408, 429, 5xx | `tenacity` `@retry` on `OpenRouterClient.make_api_call` | Exponential backoff (2 s to 60 s), at most `OPENROUTER_HTTP_MAX_RETRIES` (10) attempts. A 429 with a `Retry-After` header within `OPENROUTER_HTTP_MAX_RETRY_WAIT` (120 s), or a 402 of the in-flight budget with one, waits that long instead of the backoff (`WaitRetryAfter`); a longer wait aborts with `LLMRateLimitError`, which the advisor and profiler turn into their domain `RateLimitExceededError`. The cap prevents a command from silently sleeping for hours. A predicate, `_is_retryable_error`, explicitly returns `False` for everything else, so it propagates instead of looping |
+| Request rejected (400, 401, 402, 503 "no provider") | `LLMRequestError` | Not retried: a bad key, missing credits or routing rules no endpoint satisfies will not fix themselves. 503 is excluded from the retries for that reason. The error carries OpenRouter's own message; a budget of the account (the key's cap, the balance, a guardrail) raises its subclass `LLMCreditsExhaustedError`, logged as an `ERROR` for the operator |
 | Structurally invalid reply (bad JSON, schema violation) | `@self_heal` | Re-sends the conversation extended with the model's bad answer and the validation error, asking for corrected JSON |
 | Unusable reply (no choices, provider error in a 200, refusal, truncated, empty) | `parse_completion` | Fails fast with a typed `LLMResponseError` (`no_choices`, `provider_error`, `refused`, `truncated`, `empty_response`); not retried, because showing the model its own error cannot fix them |
 
@@ -237,25 +237,47 @@ time the reply took. The meter sums the calls, tokens, cost and time per step an
 - **Time**: from sending the request to receiving the reply, transient retries and rate-limit waits included: the time
   the step actually waited, to weigh a cheaper model against a slower one.
 
-The CLI creates the meter and passes it down to the client through the dependency factories. `taste build`,
-`playlist discover` and `enrich tracks` print it as a last table: one row per step and model, then the total, followed
+The entrypoint, a CLI command or a worker task, creates the meter and passes it down to the client through the
+wiring. A worker task logs what its job spent. The CLI's `taste build`, `playlist discover`, `playlist explore` and
+`enrich tracks` print it as a last table: one row per step and model, then the total, followed
 by the elapsed time of the whole command. Being created when the command starts, the meter times it too: the LLM
 calls plus the database work and the throttling sleeps. That wall-clock time is printed only, never saved: a resumed
 build spans two runs, and the LLM time is the one worth comparing. They print it whatever the outcome, including after a paused build, an aborted enrichment or a failed discovery, because
 those calls were paid too. The table is skipped when no call was made.
 
 The same totals are saved to `museflow_llm_usage`, one row per step and model, under a `run_id` shared by the rows of
-the run ([Data model](data-model.md#llm-usage)). The advisor, profiler and enricher ports expose them as `usages`, and
-each use case saves them in a `finally:` block, through the application service `LLMUsageService`
-(`application/services/llm_usage.py`), in a transaction of its own:
+the run ([Data model](data-model.md#llm-usage)). They are saved batch by batch (#312), so a process killed mid-run
+(a worker out of memory, a redeploy) leaves what its batches were billed recorded, and the sums never undercount:
 
-- `BuildTasteProfileUseCase` links the rows to the profile, once a checkpoint or the finished profile exists;
-- `CreateDiscoveryPlaylistUseCase` links them to the profile it used, and to the playlist it created (none on a dry run or a
-  failure);
-- `EnrichTracksUseCase` links them to nothing.
+```mermaid
+flowchart TB
+    CALL["LLM call of a batch"] --> POP["pop_usages()"]
+    POP --> OK{"batch kept?"}
+    OK -- yes --> TX["one block: the batch's rows + its usage"]
+    OK -- no --> ALONE["its own block: the usage alone"]
+    REST["finally: the rest, e.g. an aborted batch"] --> REC["its own block, a failure logged"]
+```
 
-Saving them never hides the outcome: a failure is logged and the use case goes on with its own result or error.
+The meter keeps two sums: the whole run, which the CLI prints, and what was not popped yet. The advisor, profiler and
+enricher ports hand the latter over with `pop_usages()`, which empties it: what a use case popped never comes back, so
+no call counts twice. Each batch adds what it popped to the rows of its run (`bulk_accumulate`, an upsert that sums),
+through the application service `LLMUsageService` (`application/services/llm_usage.py`):
 
-`museflow llm usage` reads them back ([`llm`](../user-guide/commands/llm.md)): one `GROUP BY ROLLUP` per call, by
+- `EnrichTracksUseCase` saves a batch's cost with its tracks, in one block; a failed batch, paid all the same, alone;
+- `BuildTasteProfileUseCase` saves a period's cost (segment and merge) with its checkpoint, the reflection's with the
+  profile, and links the rows to the profile;
+- `CreateDiscoveryPlaylistUseCase` and `CreateExplorationPlaylistUseCase` save an attempt's cost once its advisor
+  calls are done, alone (#318): the playlist does not exist yet. The block that saves the playlist links the rows of
+  the run to it (`link_playlist`).
+
+What is left in a `finally:` block (an aborted batch or attempt) is saved in a transaction of its own, and saving
+it never hides the outcome: a failure is logged and the use case goes on with its own result or error. Accepted risk:
+a reply received but not yet committed is lost with its batch when the process dies or the block rolls back; one
+batch at most.
+
+Through the API, a paid job is refused once the user's spend reaches their budget:
+[A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+
+`museflow llm usage` reads them back ([`llm`](../user-guide/cli/commands/llm.md)): one `GROUP BY ROLLUP` per call, by
 operation, model, step, month, profile, user or run, for one user or all of them. The `ROLLUP` row gives the total, where a
 run spread over several groups counts once.

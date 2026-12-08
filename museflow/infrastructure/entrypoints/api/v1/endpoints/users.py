@@ -1,115 +1,445 @@
+from typing import Annotated
+
 from fastapi import APIRouter
 from fastapi import Depends
-from fastapi import HTTPException
 from fastapi import status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from museflow.application.inputs.user import UserCreateInput
-from museflow.application.inputs.user import UserUpdateInput
-from museflow.application.ports.security import AccessTokenManagerPort
-from museflow.application.ports.security import PasswordHasherPort
-from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.user_authenticate import authenticate_user
-from museflow.application.use_cases.user_create import create_user
 from museflow.application.use_cases.user_delete import delete_user
+from museflow.application.use_cases.user_email_change import change_user_email
+from museflow.application.use_cases.user_email_change_confirm import confirm_user_email_change
+from museflow.application.use_cases.user_password_reset import reset_user_password
+from museflow.application.use_cases.user_password_reset_confirm import confirm_user_password_reset
+from museflow.application.use_cases.user_password_verify import verify_user_password
+from museflow.application.use_cases.user_register import register_user
+from museflow.application.use_cases.user_registration_confirm import confirm_user_registration
+from museflow.application.use_cases.user_session_create import create_user_session
+from museflow.application.use_cases.user_session_delete import delete_user_session
+from museflow.application.use_cases.user_session_refresh import refresh_user_session
 from museflow.application.use_cases.user_update import update_user
-from museflow.domain.entities.user import User
-from museflow.domain.exceptions import UserAlreadyExistsError
-from museflow.domain.exceptions import UserEmailAlreadyExistsError
-from museflow.domain.exceptions import UserInactiveError
-from museflow.domain.exceptions import UserInvalidCredentialsError
-from museflow.domain.exceptions import UserNotFoundError
-from museflow.infrastructure.entrypoints.api.dependencies import get_access_token_manager
+from museflow.infrastructure.entrypoints.api.dependencies import AccessTokenClaimsDep
+from museflow.infrastructure.entrypoints.api.dependencies import AccessTokenManagerDep
+from museflow.infrastructure.entrypoints.api.dependencies import AuthRateLimitsDep
+from museflow.infrastructure.entrypoints.api.dependencies import ClientIpDep
+from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import EmailTokenManagerDep
+from museflow.infrastructure.entrypoints.api.dependencies import PasswordHasherDep
+from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
+from museflow.infrastructure.entrypoints.api.dependencies import RefreshTokenManagerDep
+from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
+from museflow.infrastructure.entrypoints.api.dependencies import check_email_rate_limit
+from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
-from museflow.infrastructure.entrypoints.api.dependencies import get_password_hasher
-from museflow.infrastructure.entrypoints.api.dependencies import get_unit_of_work
-from museflow.infrastructure.entrypoints.api.schemas import UserResponse
-from museflow.infrastructure.entrypoints.api.schemas import UserWithToken
+from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
+from museflow.infrastructure.entrypoints.api.errors import EMAIL_TAKEN_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import EMAIL_UNAVAILABLE_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import INACTIVE_ACCOUNT_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import INVALID_LINK_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import RATE_LIMITER_UNAVAILABLE_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import TOO_MANY_ATTEMPTS_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import WRONG_PASSWORD_RESPONSE
+from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
+from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeConfirmRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetConfirmRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordUpdateRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterConfirmRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
 
 router = APIRouter()
 
 
-@router.post("/register", name="user_register", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    name="user_register",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(check_email_rate_limit)],
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: EMAIL_UNAVAILABLE_RESPONSE,
+    },
+)
 async def register(
-    user_in: UserCreateInput,
-    uow: UnitOfWorkPort = Depends(get_unit_of_work),
-    password_hasher: PasswordHasherPort = Depends(get_password_hasher),
-    access_token_manager: AccessTokenManagerPort = Depends(get_access_token_manager),
+    register_in: UserRegisterRequest,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+    email_token_manager: EmailTokenManagerDep,
+) -> SuccessResponse:
+    """Sends the address a link that creates its account. The same answer whether the address has an account or not:
+    its owner gets a notice instead."""
+    await register_user(
+        email=register_in.email,
+        limits=limits,
+        uow=uow,
+        rate_limiter=rate_limiter,
+        notifier=notifier,
+        email_token_manager=email_token_manager,
+    )
+
+    return SuccessResponse(message="Check your mailbox to go on")
+
+
+# Accepted risk: no rate limit. A secret of 256 random bits can't be guessed, and a wrong one costs an indexed query:
+# the password is hashed only for a valid link
+@router.post(
+    "/register/confirm",
+    name="user_register_confirm",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_400_BAD_REQUEST: INVALID_LINK_RESPONSE,
+        status.HTTP_409_CONFLICT: EMAIL_TAKEN_RESPONSE,
+    },
+)
+async def register_confirm(
+    confirm_in: UserRegisterConfirmRequest,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    email_token_manager: EmailTokenManagerDep,
+    access_token_manager: AccessTokenManagerDep,
+    refresh_token_manager: RefreshTokenManagerDep,
 ) -> UserWithToken:
-    try:
-        user = await create_user(
-            user_in=user_in,
-            uow=uow,
-            password_hasher=password_hasher,
-        )
-    except UserAlreadyExistsError as e:
-        # Accepted risk (#102): this answer reveals that the email has an account. A neutral one needs a full user
-        # workflow with email verification, not worth building for a local, single-user app still in development.
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered") from e
+    """Creates the account of the link's address, with the password its owner chooses, and logs them in."""
+    user = await confirm_user_registration(
+        token=confirm_in.token,
+        password=confirm_in.password,
+        uow=uow,
+        password_hasher=password_hasher,
+        email_token_manager=email_token_manager,
+    )
+    tokens = await create_user_session(
+        user=user,
+        uow=uow,
+        access_token_manager=access_token_manager,
+        refresh_token_manager=refresh_token_manager,
+    )
 
-    access_token = access_token_manager.create(data={"sub": str(user.id)})
-
-    return UserWithToken(user=UserResponse.model_validate(user), access_token=access_token)
+    return UserWithToken.from_user_tokens(UserResponse.model_validate(user), tokens)
 
 
-@router.post("/login", name="user_login")
+@router.post(
+    "/password/reset",
+    name="user_password_reset",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(check_email_rate_limit)],
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: EMAIL_UNAVAILABLE_RESPONSE,
+    },
+)
+async def password_reset(
+    reset_in: UserPasswordResetRequest,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+    email_token_manager: EmailTokenManagerDep,
+) -> SuccessResponse:
+    """Sends the address a link that sets a new password. The same answer whether the address has an account or not:
+    its owner gets a notice instead."""
+    await reset_user_password(
+        email=reset_in.email,
+        limits=limits,
+        uow=uow,
+        rate_limiter=rate_limiter,
+        notifier=notifier,
+        email_token_manager=email_token_manager,
+    )
+
+    return SuccessResponse(message="Check your mailbox to go on")
+
+
+# Accepted risk: no rate limit. A secret of 256 random bits can't be guessed, and a wrong one costs an indexed query:
+# the password is hashed only for a valid link
+@router.post(
+    "/password/reset/confirm",
+    name="user_password_reset_confirm",
+    dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_400_BAD_REQUEST: INVALID_LINK_RESPONSE,
+        status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+    },
+)
+async def password_reset_confirm(
+    confirm_in: UserPasswordResetConfirmRequest,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    email_token_manager: EmailTokenManagerDep,
+    notifier: UserNotifierDep,
+    access_token_manager: AccessTokenManagerDep,
+    refresh_token_manager: RefreshTokenManagerDep,
+) -> UserWithToken:
+    """Sets the password the owner of the link's address chooses, ends every session of the account, and logs them in
+    again."""
+    user = await confirm_user_password_reset(
+        token=confirm_in.token,
+        password=confirm_in.new_password,
+        uow=uow,
+        password_hasher=password_hasher,
+        email_token_manager=email_token_manager,
+        notifier=notifier,
+    )
+    tokens = await create_user_session(
+        user=user,
+        uow=uow,
+        access_token_manager=access_token_manager,
+        refresh_token_manager=refresh_token_manager,
+    )
+
+    return UserWithToken.from_user_tokens(UserResponse.model_validate(user), tokens)
+
+
+@router.post(
+    "/login",
+    name="user_login",
+    dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": ProblemDetails, "description": "The email or the password is wrong"},
+        status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: RATE_LIMITER_UNAVAILABLE_RESPONSE,
+    },
+)
 async def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    uow: UnitOfWorkPort = Depends(get_unit_of_work),
-    password_hasher: PasswordHasherPort = Depends(get_password_hasher),
-    access_token_manager: AccessTokenManagerPort = Depends(get_access_token_manager),
+    # An accepted risk: FastAPI's form bounds neither field. Starlette caps each at 1 MB, Argon2 hashes such a password
+    # for little more than a short one, and the attempt is counted before
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    client_ip: ClientIpDep,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    access_token_manager: AccessTokenManagerDep,
+    refresh_token_manager: RefreshTokenManagerDep,
+    rate_limiter: RateLimiterDep,
 ) -> UserWithToken:
-    try:
-        user = await authenticate_user(
-            email=form_data.username,
-            password=form_data.password,
-            uow=uow,
-            password_hasher=password_hasher,
-        )
-    except (UserNotFoundError, UserInvalidCredentialsError) as e:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from e
-    except UserInactiveError as e:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive") from e
+    user = await authenticate_user(
+        email=form_data.username,
+        password=form_data.password,
+        client_ip=client_ip,
+        limits=limits,
+        uow=uow,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
+    tokens = await create_user_session(
+        user=user,
+        uow=uow,
+        access_token_manager=access_token_manager,
+        refresh_token_manager=refresh_token_manager,
+    )
 
-    access_token = access_token_manager.create(data={"sub": str(user.id)})
-
-    return UserWithToken(user=UserResponse.model_validate(user), access_token=access_token)
+    return UserWithToken.from_user_tokens(UserResponse.model_validate(user), tokens)
 
 
-@router.get("/me", name="user_me")
-async def get_current_user_info(current_user: User = Depends(get_current_user)) -> UserResponse:
+# Accepted risk: no rate limit. A secret of 256 random bits can't be guessed and a wrong one ends no session: an
+# attempt only costs two indexed queries
+@router.post(
+    "/token/refresh",
+    name="user_token_refresh",
+    dependencies=[Depends(forbid_caching)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "model": ProblemDetails,
+            "description": "The refresh token is unknown, already used or expired: log in again",
+        }
+    },
+)
+async def refresh_token(
+    token_in: TokenRefreshRequest,
+    uow: UnitOfWorkDep,
+    access_token_manager: AccessTokenManagerDep,
+    refresh_token_manager: RefreshTokenManagerDep,
+) -> TokenResponse:
+    """Swaps a refresh token for a new pair. Send each refresh token once, one refresh at a time: a token sent twice
+    ends its session."""
+    tokens = await refresh_user_session(
+        refresh_token=token_in.refresh_token,
+        uow=uow,
+        access_token_manager=access_token_manager,
+        refresh_token_manager=refresh_token_manager,
+    )
+
+    return TokenResponse.from_tokens(tokens)
+
+
+# The current user is only a guard: a session that already ended gets the same 401 as any other request
+@router.post(
+    "/logout",
+    name="user_logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_user)],
+    responses=AUTHENTICATION_RESPONSES,
+)
+async def logout(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
+    await delete_user_session(session_id=claims.session_id, uow=uow)
+    return None
+
+
+@router.get("/me", name="user_me", responses=AUTHENTICATION_RESPONSES)
+async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
     return UserResponse.model_validate(current_user)
 
 
-@router.patch("/me", name="user_me")
-async def update_current_user(
-    user_in: UserUpdateInput,
-    current_user: User = Depends(get_current_user),
-    uow: UnitOfWorkPort = Depends(get_unit_of_work),
-    password_hasher: PasswordHasherPort = Depends(get_password_hasher),
-) -> UserResponse:
-    try:
-        updated_user = await update_user(
-            user=current_user,
-            user_in=user_in,
-            uow=uow,
-            password_hasher=password_hasher,
-        )
-    except UserEmailAlreadyExistsError as e:
-        # Accepted risk (#102): see `register`.
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered") from e
+@router.post(
+    "/me/email",
+    name="user_me_email",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(check_email_rate_limit)],
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_403_FORBIDDEN: WRONG_PASSWORD_RESPONSE,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the address is already the account's",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: EMAIL_UNAVAILABLE_RESPONSE,
+    },
+)
+async def change_current_user_email(
+    email_in: UserEmailChangeRequest,
+    current_user: CurrentUserDep,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+    email_token_manager: EmailTokenManagerDep,
+) -> SuccessResponse:
+    """Sends the new address a link that makes it the account's email, given the current password. The same answer
+    whether the address has an account or not: its owner gets a notice instead."""
+    await verify_user_password(
+        user=current_user,
+        password=email_in.current_password,
+        limits=limits,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
+    await change_user_email(
+        user=current_user,
+        new_email=email_in.new_email,
+        limits=limits,
+        uow=uow,
+        rate_limiter=rate_limiter,
+        notifier=notifier,
+        email_token_manager=email_token_manager,
+    )
 
-    return UserResponse.model_validate(updated_user)
+    return SuccessResponse(message="Check your mailbox to go on")
 
 
-@router.delete("/me", name="user", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_current_user(
-    current_user: User = Depends(get_current_user),
-    uow: UnitOfWorkPort = Depends(get_unit_of_work),
+# No login: the link often opens on another device. Accepted risk: no rate limit. A secret of 256 random bits can't be
+# guessed, and a wrong one costs an indexed query
+@router.post(
+    "/me/email/confirm",
+    name="user_me_email_confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_400_BAD_REQUEST: INVALID_LINK_RESPONSE,
+        status.HTTP_403_FORBIDDEN: INACTIVE_ACCOUNT_RESPONSE,
+        status.HTTP_409_CONFLICT: EMAIL_TAKEN_RESPONSE,
+    },
+)
+async def confirm_current_user_email(
+    confirm_in: UserEmailChangeConfirmRequest,
+    uow: UnitOfWorkDep,
+    email_token_manager: EmailTokenManagerDep,
+    notifier: UserNotifierDep,
 ) -> None:
+    """Makes the link's address the email of the account that asked for it. The sessions go on."""
+    await confirm_user_email_change(
+        token=confirm_in.token,
+        uow=uow,
+        email_token_manager=email_token_manager,
+        notifier=notifier,
+    )
+    return None
+
+
+@router.put(
+    "/me/password",
+    name="user_me_password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_403_FORBIDDEN: WRONG_PASSWORD_RESPONSE,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the new password is the current one",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: RATE_LIMITER_UNAVAILABLE_RESPONSE,
+    },
+)
+async def update_current_user_password(
+    password_in: UserPasswordUpdateRequest,
+    current_user: CurrentUserDep,
+    claims: AccessTokenClaimsDep,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    rate_limiter: RateLimiterDep,
+    notifier: UserNotifierDep,
+) -> None:
+    """Changes the password, given the current one. The other sessions end: the one asking stays logged in."""
+    await verify_user_password(
+        user=current_user,
+        password=password_in.current_password,
+        limits=limits,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
+    await update_user(
+        user=current_user,
+        user_in=to_user_update_input(password_in),
+        keep_session_id=claims.session_id,
+        uow=uow,
+        password_hasher=password_hasher,
+        notifier=notifier,
+    )
+    return None
+
+
+# The password goes in a body: RFC 9110 gives a DELETE body no meaning, but nginx and the clients pass it, and a query
+# string would land in the access logs
+@router.delete(
+    "/me",
+    name="user",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_403_FORBIDDEN: WRONG_PASSWORD_RESPONSE,
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: RATE_LIMITER_UNAVAILABLE_RESPONSE,
+    },
+)
+async def delete_current_user(
+    user_in: UserDeleteRequest,
+    current_user: CurrentUserDep,
+    limits: AuthRateLimitsDep,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    rate_limiter: RateLimiterDep,
+) -> None:
+    """Deletes the account and all of its data, given the current password, in a JSON body."""
+    await verify_user_password(
+        user=current_user,
+        password=user_in.current_password,
+        limits=limits,
+        password_hasher=password_hasher,
+        rate_limiter=rate_limiter,
+    )
     await delete_user(user_id=current_user.id, uow=uow)
     return None

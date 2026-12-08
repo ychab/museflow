@@ -380,7 +380,7 @@ class TestOpenRouterAdvisorAdapter:
         artist = ArtistSuggestedFactory.build()
         kept, omitted = TrackFactory.batch(2)
 
-        with caplog.at_level(logging.WARNING):
+        with caplog.at_level(logging.INFO):
             tracks_picked = await openrouter_advisor.pick_discovery_tracks(
                 strategy=DiscoveryArtistStrategyFactory.build(artists=[artist]),
                 candidates={artist.name: [kept, omitted]},
@@ -439,6 +439,6 @@ class TestOpenRouterAdvisorAdapter:
         ) in system_message["content"]
         assert "#### Another Band\n- 2 | Glass Rain | Late Lights | 2021" in system_message["content"]
         assert "- Pick up to 5 tracks, at most 3 per artist" in system_message["content"]
-        # Hits are unknown to the library but likely heard: the picks went to them without this rule (#208).
+        # Hits are unknown to the library but likely heard: the picks went to them without this rule.
         assert "hits and best-known singles already" in system_message["content"]
         assert user_message["content"] == expected_user_message

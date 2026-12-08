@@ -20,13 +20,9 @@ from museflow.infrastructure.adapters.database.models.base import NumericIdMixin
 
 
 class AuthProviderStateModel(NumericIdMixin, DatetimeTrackMixin, Base, kw_only=True):
-    """SQLAlchemy model for storing OAuth provider state.
+    """The state of an OAuth flow, which ties the provider's callback to the user who started it."""
 
-    This model is used to persist the state token generated during the OAuth flow,
-    linking it to a user and a specific music provider.
-    """
-
-    __tablename__ = "museflow_auth_state"
+    __tablename__ = "museflow_provider_auth_state"
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
@@ -36,7 +32,7 @@ class AuthProviderStateModel(NumericIdMixin, DatetimeTrackMixin, Base, kw_only=T
 
     state: Mapped[str] = mapped_column(String(512), nullable=False, index=True, unique=True)
 
-    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_user_provider_auth_state"),)
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_museflow_provider_auth_state_user_provider"),)
 
     def to_entity(self) -> OAuthProviderState:
         return OAuthProviderState(
@@ -50,16 +46,9 @@ class AuthProviderStateModel(NumericIdMixin, DatetimeTrackMixin, Base, kw_only=T
 
 
 class AuthProviderTokenModel(NumericIdMixin, Base, kw_only=True):
-    """SQLAlchemy model for storing OAuth provider user tokens.
+    """No `DatetimeTrackMixin`: a token row is dated by its expiry (`token_expires_at`)."""
 
-    This model persists the access and refresh tokens for a user, allowing the
-    application to make authenticated API calls to the music provider on their behalf.
-
-    Note: DatetimeTrackMixin is intentionally omitted — token rows are identified
-    by their expiry (token_expires_at), not by generic created_at/updated_at timestamps.
-    """
-
-    __tablename__ = "museflow_auth_token"
+    __tablename__ = "museflow_provider_auth_token"
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
@@ -74,7 +63,7 @@ class AuthProviderTokenModel(NumericIdMixin, Base, kw_only=True):
     token_refresh: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     token_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_user_provider_auth_token"),)
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_museflow_provider_auth_token_user_provider"),)
 
     def to_entity(self, token_cipher: TokenCipherPort) -> OAuthProviderUserToken:
         """The entity, with its tokens decrypted.

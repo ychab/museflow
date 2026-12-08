@@ -1,9 +1,14 @@
 import re
+import string
 import unicodedata
+from typing import Final
 
 from unidecode import unidecode
 
+from museflow.domain.const import NORMALIZED_TEXT_MAX_LENGTH
 from museflow.domain.types import LocaleCode
+
+_ASCII_LOWERCASE: Final[dict[int, int]] = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 def validate_locale(value: object) -> LocaleCode | None:
@@ -26,8 +31,16 @@ def validate_locales(value: object) -> list[LocaleCode] | None:
 
 
 def unidecode_lower_text(text: str) -> str:
-    """Remove accents and convert to lowercase"""
     return unidecode(text).lower()
+
+
+def slugify(text: str, max_length: int) -> str:
+    """Lowercase ASCII words joined by hyphens ("Soirées d'hiver" → "soirees-d-hiver").
+
+    Empty when the text holds no letter or digit.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", unidecode_lower_text(text)).strip("-")
+    return slug[:max_length].rstrip("-")
 
 
 def normalize_text(text: str) -> str:
@@ -42,11 +55,19 @@ def normalize_text(text: str) -> str:
     # Remove purely non-alphanumeric noise and extra whitespace
     text = re.sub(r"[^\w\s]", "", text)
 
-    return " ".join(text.split())
+    return " ".join(text.split())[:NORMALIZED_TEXT_MAX_LENGTH].rstrip()
+
+
+def normalize_email(email: str) -> str:
+    # The standard lets the part before the @ depend on the case, no mail server does: one spelling is one account.
+    # NFC, as the email validation does: a character typed decomposed is the same address. Then the ASCII letters
+    # only: `lower()` turns some other capitals into another spelling (İ into i and a combining dot), which may be
+    # someone else's address.
+    return unicodedata.normalize("NFC", email.strip()).translate(_ASCII_LOWERCASE)
 
 
 def strip_control_chars(text: str) -> str:
-    """Removes the control characters (NUL, ESC, ...) an LLM may emit in place of a letter, then collapses whitespace."""
+    """Removes control characters (NUL, ESC, ...) an LLM may emit in place of a letter, then collapses whitespace."""
     text = "".join(" " if unicodedata.category(char) == "Cc" else char for char in text)
     return " ".join(text.split())
 

@@ -3,6 +3,7 @@ import uuid
 from museflow.application.outputs.stats import ArtistCandidate
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.enums import SourceFilter
+from museflow.domain.mappers.track import to_track_source
 
 
 async def get_artist_candidates(
@@ -14,7 +15,7 @@ async def get_artist_candidates(
     uow: UnitOfWorkPort,
 ) -> list[ArtistCandidate]:
     async with uow:
-        all_stats = await uow.tracks.get_artist_stats(user_id=user_id, source=source.to_track_source())
+        all_stats = await uow.tracks.get_artist_stats(user_id=user_id, source=to_track_source(source))
 
     rows: list[ArtistCandidate] = []
 

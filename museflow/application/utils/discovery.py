@@ -138,7 +138,7 @@ def drop_tracks_known_by_credits(tracks: list[Track], library_tracks: list[Track
 
     Catches what the fingerprint (title + first artist) misses: the same song credited in another order.
     """
-    # Accepted risk (#214): two different songs with one title and one artist in common (an "Intro" on two albums)
+    # Accepted risk: two different songs with one title and one artist in common (an "Intro" on two albums)
     # count as one, as the fingerprint already does when that artist is credited first.
     library_artists: dict[str, set[str]] = {}
 

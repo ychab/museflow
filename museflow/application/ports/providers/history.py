@@ -9,7 +9,7 @@ class StreamingHistoryPort(ABC):
     @property
     @abstractmethod
     def file_pattern(self) -> str:
-        """Shell-style pattern (`fnmatch`) matching the names of the provider's streaming history files in an export."""
+        """Shell-style pattern (`fnmatch`) of the names of the provider's streaming history files in an export."""
 
     @abstractmethod
     async def parse_file(

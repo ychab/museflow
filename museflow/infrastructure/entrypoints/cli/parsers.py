@@ -1,4 +1,7 @@
+import re
 from datetime import date
+from decimal import Decimal
+from decimal import InvalidOperation
 from typing import Annotated
 from typing import Final
 from typing import get_args
@@ -11,6 +14,7 @@ from pydantic.fields import FieldInfo
 import typer
 
 from museflow.application.inputs.user import UserCreateInput
+from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.types import LocaleCode
 from museflow.domain.utils.text import validate_locale
 from museflow.infrastructure.types import LogHandler
@@ -46,12 +50,31 @@ def parse_date(value: str) -> date:
         raise typer.BadParameter(f"Date must be in YYYY-MM-DD format, got '{value}'") from e
 
 
+def parse_amount(value: str) -> Decimal:
+    try:
+        amount = Decimal(value)
+    except InvalidOperation as e:
+        raise typer.BadParameter(f"Amount must be a number, got '{value}'") from e
+
+    if not amount.is_finite() or amount < 0:
+        raise typer.BadParameter(f"Amount must be 0 or more, got '{value}'")
+
+    return amount
+
+
 def parse_locale(value: str) -> LocaleCode:
     locale = validate_locale(value)
     if locale is None:
         raise typer.BadParameter(f"Locale must be a 2-letter ISO 639-1 code, got '{value}'")
 
     return locale
+
+
+def parse_taste_profile_name(value: str) -> str:
+    if not re.fullmatch(TASTE_PROFILE_NAME_PATTERN, value):
+        raise typer.BadParameter("letters, digits, '-' and '_' only, 64 at most")
+
+    return value
 
 
 def parse_log_handlers(values: list[str]) -> list[str]:

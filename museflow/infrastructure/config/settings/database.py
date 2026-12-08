@@ -2,6 +2,8 @@ from typing import Self
 
 from pydantic import Field
 from pydantic import PostgresDsn
+from pydantic import Secret
+from pydantic import SecretStr
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
@@ -10,13 +12,10 @@ from museflow import BASE_DIR
 
 
 class DatabaseSettings(BaseSettings):
-    """Database connection settings loaded from environment variables.
+    """The PostgreSQL database of the application.
 
-    This class supports two ways of configuring the database connection:
-    1. Providing a complete connection URI (`DATABASE_URI`).
-    2. Providing individual components (host, port, user, password, path).
-
-    If the URI is not provided, it is constructed from the individual components.
+    Either a complete URI (`DATABASE_URI`, as production and the CI get it), or its components (host, port, user,
+    password, path), from which the URI is built.
     """
 
     model_config = SettingsConfigDict(
@@ -25,16 +24,19 @@ class DatabaseSettings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
+        # A refused value stays out of the error, printed at startup: it may be a key or a password, and a model
+        # validator's error would hold every value of the class
+        hide_input_in_errors=True,
     )
 
-    # Option 1: Provide complete URI only (production/CI)
-    URI: PostgresDsn | None = None
+    # Option 1: the complete URI, its password included
+    URI: Secret[PostgresDsn] | None = None
 
-    # Option 2: Provide individual components (development)
+    # Option 2: its components (development)
     HOST: str | None = None
     PORT: int | None = None
     USER: str | None = None
-    PASSWORD: str | None = None
+    PASSWORD: SecretStr | None = None
     PATH: str | None = None
 
     # Seconds a session may stay idle inside a transaction before PostgreSQL terminates it; 0 disables it.
@@ -63,14 +65,15 @@ class DatabaseSettings(BaseSettings):
                 f"DATABASE_URI not provided. The following component fields are required: {', '.join(missing)}"
             )
 
-        self.URI = PostgresDsn.build(
+        uri = PostgresDsn.build(
             scheme="postgresql+asyncpg",
             host=self.HOST,
             port=self.PORT,
             username=self.USER,
-            password=self.PASSWORD,
+            password=self.PASSWORD.get_secret_value(),
             path=self.PATH,
         )
+        self.URI = Secret(uri)
 
         return self
 

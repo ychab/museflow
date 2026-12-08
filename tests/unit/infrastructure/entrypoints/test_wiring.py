@@ -1,9 +1,11 @@
+from concurrent.futures import Executor
 from unittest import mock
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import pytest
+from redis.asyncio import Redis
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
@@ -15,7 +17,7 @@ from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory
 
 @pytest.fixture
 def wiring() -> Wiring:
-    return Wiring(mock.Mock(spec=async_sessionmaker[AsyncSession]))
+    return Wiring(mock.Mock(spec=async_sessionmaker[AsyncSession]), mock.Mock(spec=Redis), mock.Mock(spec=Executor))
 
 
 class TestBuildProviderOAuth:

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from museflow.application.inputs.rate import RatingEntryInput
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.utils.tracks import match_fingerprints
+from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 
 
@@ -65,6 +66,8 @@ def _to_track(user_id: uuid.UUID, entry: RatingEntryInput) -> Track | None:
         artists=entry.artists,
         album_name=entry.album_name,
         fingerprint=entry.fingerprint,
-        provider_links=entry.provider_links,
+        provider_links=[
+            ProviderLink(provider=link.provider, provider_id=link.provider_id) for link in entry.provider_links
+        ],
         source=entry.source,
     )

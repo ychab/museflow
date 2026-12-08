@@ -1,7 +1,15 @@
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
+from typing import Any
+
+from argon2 import PasswordHasher as Argon2Hasher
 from polyfactory import Use
 from polyfactory.decorators import post_generated
 
+from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 from tests.integration.factories.models.base import BaseModelFactory
 
@@ -16,6 +24,29 @@ class UserModelFactory(BaseModelFactory[UserModel]):
     @post_generated
     @classmethod
     def hashed_password(cls, password: str = "testtest") -> str:
-        from tests.integration.conftest import get_password_hasher
+        # The library itself: a factory is synchronous, the port is not
+        return Argon2Hasher().hash(password)
 
-        return get_password_hasher().hash(password)
+
+class UserSessionModelFactory(BaseModelFactory[UserSessionModel]):
+    __model__ = UserSessionModel
+
+    expires_at = Use(lambda: datetime.now(UTC) + timedelta(days=30))
+
+    @classmethod
+    async def create_async(cls, **kwargs: Any) -> UserSessionModel:
+        if "user_id" not in kwargs:
+            user = await UserModelFactory.create_async()
+            kwargs["user_id"] = user.id
+
+        return await super().create_async(**kwargs)
+
+
+class EmailTokenModelFactory(BaseModelFactory[EmailTokenModel]):
+    __model__ = EmailTokenModel
+
+    email = Use(BaseModelFactory.__faker__.email)
+    # A link of no account, as a registration's or a reset's: a drawn UUID would break the foreign key
+    user_id = None
+
+    expires_at = Use(lambda: datetime.now(UTC) + timedelta(days=1))

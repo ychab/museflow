@@ -66,6 +66,20 @@ class TestPlaylistViewCommand:
         result = runner.invoke(app, ["playlist", "view", str(uuid.uuid4()), "--email", "test@example.com"])
         assert result.exit_code == 0
 
+    def test__narrow_terminal__ids_kept_whole(
+        self,
+        mock_playlist_view_logic: mock.AsyncMock,
+        runner: CliRunner,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("COLUMNS", "80")
+        track = TrackFactory.build()
+        mock_playlist_view_logic.return_value = PlaylistFactory.build(tracks=[track])
+
+        result = runner.invoke(app, ["playlist", "view", str(uuid.uuid4()), "--email", "test@example.com"])
+        assert result.exit_code == 0
+        assert str(track.id) in result.output
+
     def test__user_not_found(
         self,
         mock_playlist_view_logic: mock.AsyncMock,

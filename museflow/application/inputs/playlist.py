@@ -1,9 +1,23 @@
+import uuid
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import date
+from typing import Annotated
+from typing import Self
 
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import model_validator
+
+from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
+from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.types import LocaleCode
 
@@ -26,3 +40,58 @@ class CreateHistoryPlaylistConfigInput:
     dry_run: bool = False
     sort_by: PlaylistHistoryOrderBy = PlaylistHistoryOrderBy.PLAYED_COUNT
     limit: int = 20
+    # The job creating the playlist, saved with it: a retry of the job finds it instead of creating another
+    job_id: uuid.UUID | None = None
+
+
+class CreateHistoryPlaylistJobInput(BaseModel):
+    """What a history playlist job runs on, kept as its input: the filters and the order of the history tracks.
+
+    A Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with
+    `model_validate`. No dry run: its outcome is a list of tracks, not a playlist a job can return.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    provider: MusicProvider = Field(
+        default=MusicProvider.SPOTIFY, description="The music provider holding the playlist"
+    )
+    name_suffix: str | None = Field(
+        default=None, min_length=1, max_length=255, description="Ends the playlist name. Default: a timestamp"
+    )
+    score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
+    score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
+    artist_name: str | None = Field(
+        default=None, min_length=1, max_length=TRACK_NAME_MAX_LENGTH, description="The primary artist of the tracks"
+    )
+    genres: list[GenreTag] = Field(
+        default_factory=list, max_length=len(GenreTag), description="Tracks of any of these genres"
+    )
+    moods: list[MoodTag] = Field(
+        default_factory=list, max_length=len(MoodTag), description="Tracks of any of these moods"
+    )
+    locales: list[Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]] = Field(
+        default_factory=list,
+        max_length=HISTORY_PLAYLIST_LOCALES_MAX,
+        description="Tracks sung in any of these languages, ISO 639-1 codes",
+    )
+    played_first_min: date | None = Field(default=None, description="Tracks first played on or after this day")
+    played_first_max: date | None = Field(default=None, description="Tracks first played on or before this day")
+    played_last_min: date | None = Field(default=None, description="Tracks last played on or after this day")
+    played_last_max: date | None = Field(default=None, description="Tracks last played on or before this day")
+    allow_duplicate: bool = Field(default=False, description="Keep the tracks of the previous history playlists")
+    group_by_artists: bool = Field(default=False, description="Group the tracks by primary artist")
+    sort_by: PlaylistHistoryOrderBy = Field(default=CreateHistoryPlaylistConfigInput.sort_by)
+    limit: int = Field(default=CreateHistoryPlaylistConfigInput.limit, ge=1, le=HISTORY_PLAYLIST_LIMIT_MAX)
+
+    @model_validator(mode="after")
+    def _check_ranges(self) -> Self:
+        ranges = (
+            ("score", self.score_min, self.score_max),
+            ("played_first", self.played_first_min, self.played_first_max),
+            ("played_last", self.played_last_min, self.played_last_max),
+        )
+        for name, low, high in ranges:
+            if low is not None and high is not None and low > high:  # type: ignore[operator]
+                raise ValueError(f"{name}_min cannot be after {name}_max")
+        return self

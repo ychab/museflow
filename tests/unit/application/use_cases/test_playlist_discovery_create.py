@@ -20,6 +20,7 @@ from museflow.domain.enums import ProgressStep
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.enums import TrackOrderBy
+from museflow.domain.exceptions import AdvisorRateLimitExceededError
 from museflow.domain.exceptions import DiscoveryTrackNoNewError
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileStatusNotReadyError
@@ -147,8 +148,8 @@ class TestCreateDiscoveryPlaylistUseCase:
     ) -> None:
         """Nothing is offered to pick, and the advisor calls billed are saved."""
         mock_advisor.get_discovery_artists.return_value = discovery_artist_strategy
-        # The advisor calls billed before the failure.
-        mock_advisor.usages = [LLMUsageFactory.build()]
+        # The advisor calls billed before the failure, saved by their attempt: nothing is left for the end of the run.
+        mock_advisor.pop_usages.side_effect = [[LLMUsageFactory.build()], []]
         artist = discovery_artist_strategy.artists[0].name
         mock_provider_library.search_artist_tracks.return_value = (
             [TrackFactory.build(artists=[artist])] if found else []
@@ -163,8 +164,57 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert mock_track_repository.get_known_identifiers.await_count == int(found)
         profile = mock_taste_profile_repository.get_latest.return_value
         mock_taste_profile_repository.get.assert_awaited_once_with(user_id=user.id, name=profile.name)
-        (record,) = mock_llm_usage_repository.bulk_create.call_args.args[0]
+        (record,) = mock_llm_usage_repository.bulk_accumulate.call_args.args[0]
         assert (record.operation, record.playlist_id) == (LLMOperation.DISCOVER, None)
+
+    async def test__usage__saved_per_attempt__run_cut_short(
+        self,
+        user: User,
+        use_case: CreateDiscoveryPlaylistUseCase,
+        mock_llm_usage_repository: mock.AsyncMock,
+        mock_provider_library: mock.AsyncMock,
+        mock_advisor: mock.AsyncMock,
+    ) -> None:
+        """Each attempt saves its cost once its advisor calls end; what the attempt cut short spent is saved too."""
+        artist_1, artist_2 = ArtistSuggestedFactory.batch(2)
+        mock_advisor.get_discovery_artists.side_effect = [
+            DiscoveryArtistStrategyFactory.build(artists=[artist_1]),
+            AdvisorRateLimitExceededError("Rate limit"),
+        ]
+        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist_1.name])]
+        usage_1, usage_2 = LLMUsageFactory.batch(2)
+        mock_advisor.pop_usages.side_effect = [[usage_1], [usage_2]]
+
+        with pytest.raises(AdvisorRateLimitExceededError):
+            await use_case.create_playlist(user=user, config=CreateDiscoveryPlaylistConfigInput(max_attempts=2))
+
+        saves = [call.args[0] for call in mock_llm_usage_repository.bulk_accumulate.await_args_list]
+        assert [[record.usage for record in records] for records in saves] == [[usage_1], [usage_2]]
+        # One run
+        assert len({record.run_id for records in saves for record in records}) == 1
+
+    async def test__usage__linked_to_playlist(
+        self,
+        user: User,
+        use_case: CreateDiscoveryPlaylistUseCase,
+        mock_llm_usage_repository: mock.AsyncMock,
+        mock_provider_library: mock.AsyncMock,
+        mock_advisor: mock.AsyncMock,
+    ) -> None:
+        artist = ArtistSuggestedFactory.build()
+        mock_advisor.get_discovery_artists.return_value = DiscoveryArtistStrategyFactory.build(artists=[artist])
+        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist.name])]
+        mock_advisor.pop_usages.side_effect = [[LLMUsageFactory.build()], []]
+
+        result = await use_case.create_playlist(
+            user=user, config=CreateDiscoveryPlaylistConfigInput(playlist_limit=1, max_attempts=1)
+        )
+
+        assert result.playlist is not None
+        (record,) = mock_llm_usage_repository.bulk_accumulate.await_args.args[0]
+        mock_llm_usage_repository.link_playlist.assert_awaited_once_with(
+            user_id=user.id, run_id=record.run_id, playlist_id=result.playlist.id
+        )
 
     async def test__attempts__artists_and_tracks_not_offered_twice(
         self,

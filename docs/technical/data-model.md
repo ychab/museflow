@@ -11,19 +11,33 @@ erDiagram
     USER ||--o{ BLACKLISTED_TRACK : owns
     USER ||--o{ AUTH_TOKEN : owns
     USER ||--o{ AUTH_STATE : owns
+    USER ||--o{ USER_SESSION : logs_in
     USER ||--o{ LLM_USAGE : spent
+    USER ||--o{ LLM_BUDGET : capped_by
+    USER ||--o{ JOB : queues
+    USER ||--o{ TASTE_PROFILE_BUILD : leases
+    USER |o--o{ USER_EMAIL_TOKEN : confirms
     PLAYLIST ||--o{ PLAYLIST_TRACK : contains
     TRACK ||--o{ PLAYLIST_TRACK : appears_in
     TRACK ||--o{ TRACK_PLAY : played
     TASTE_PROFILE |o--o{ PLAYLIST : guided
     TASTE_PROFILE |o--o{ LLM_USAGE : cost
     PLAYLIST |o--o{ LLM_USAGE : cost
+    JOB |o--o| PLAYLIST : created
+    JOB |o--o| TASTE_PROFILE_BUILD : runs
 
     USER {
         uuid id PK
         string email UK
         string hashed_password
         bool is_active
+    }
+    USER_SESSION {
+        uuid id PK
+        uuid user_id FK
+        string refresh_token_hash
+        string previous_refresh_token_hash
+        timestamp expires_at
     }
     TRACK {
         uuid id PK
@@ -55,6 +69,7 @@ erDiagram
         uuid profile_id FK
         text reasoning
         string focus
+        uuid job_id FK
     }
     PLAYLIST_TRACK {
         uuid id PK
@@ -94,6 +109,39 @@ erDiagram
         string provider
         string state UK
     }
+    USER_EMAIL_TOKEN {
+        uuid id PK
+        uuid user_id FK
+        string purpose
+        string email
+        string token_hash UK
+        timestamp expires_at
+    }
+    JOB {
+        uuid id PK
+        uuid user_id FK
+        string kind
+        string status
+        jsonb input
+        jsonb result
+        text error
+        timestamp published_at
+        timestamp heartbeat_at
+    }
+    TASTE_PROFILE_BUILD {
+        uuid id PK
+        uuid user_id FK
+        string name
+        uuid build_id
+        timestamp lease_until
+        uuid job_id FK
+    }
+    LLM_BUDGET {
+        uuid id PK
+        uuid user_id FK
+        string period
+        numeric amount
+    }
     LLM_USAGE {
         uuid id PK
         uuid user_id FK
@@ -113,7 +161,7 @@ erDiagram
     }
 ```
 
-The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin) and a few Playlist columns (`snapshot_id`, `prompt`). Models live in [`museflow/infrastructure/adapters/database/models/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/database/models); the matching frozen-dataclass entities live in [`museflow/domain/entities/`](https://github.com/ychab/museflow/tree/main/museflow/domain/entities).
+The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin), a few Playlist columns (`snapshot_id`, `prompt`) and the Job's start and end timestamps and its `trace_context`. Models live in [`museflow/infrastructure/adapters/database/models/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/database/models); the matching frozen-dataclass entities live in [`museflow/domain/entities/`](https://github.com/ychab/museflow/tree/main/museflow/domain/entities).
 
 ## Track and its plays
 
@@ -167,12 +215,33 @@ The cost is false merges (two different songs with the same normalised title and
 !!! note "Uniqueness evolved"
     Commit `8b27c95` first made the constraint `(user_id, provider, fingerprint)`; `edb1fd9` ("splitting providers") replaced it with `(user_id, fingerprint)` plus the `provider_links` list. The provider is therefore not part of uniqueness today.
 
+### Bounds: one per word of the domain
+
+A name has no natural length, but a row has one: each word of the domain gets its bound, a constant of the domain
+([`domain/const.py`](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)) because the rule would
+hold with another storage. Every entry checks it, as an outside value is never trusted. The columns of the names and
+the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
+provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard.
+
+| Word | Bound |
+|---|---|
+| A track's name, its album, an artist | 512 characters |
+| The fingerprint | 2,048 characters |
+| A provider ID | 512 characters |
+| The artists of a track | 20 |
+
+| Entry | A value over its bound |
+|---|---|
+| API | `422` |
+| CLI import of a YAML file | The file refused whole, nothing written |
+| Spotify (history, searches) | The track left out, with a warning, when its name or primary artist is too long, as they make its fingerprint; otherwise a featuring too long is dropped, an album emptied, the artists cut at 20 |
+
 ### Source, score and skip flags
 
 | Field | Meaning |
 |---|---|
 | `source` | `TrackSource` is an `IntFlag` stored as an integer: `HISTORY = 1`, `DISCOVERY = 2`. A bit field rather than an enum so one track can be both (imported from history, or suggested then later heard) without a join table |
-| `score` | Optional rating, `0` to `10` (`DISCOVERY_TRACK_SCORE_MIN/MAX`). `0` means actively disliked; an interactive rating that is at or below `DISCOVERY_BLACKLIST_SCORE_THRESHOLD` (3) prompts the user to blacklist the track and its artist, tracks at or above `DISCOVERY_LIKED_SCORE_THRESHOLD` (7) feed the advisor as taste anchors, capped by `DISCOVERY_LIKED_TRACKS_LIMIT` (200), and tracks at or below `DISCOVERY_DISLIKED_SCORE_THRESHOLD` (2) as what to steer away from, capped by `DISCOVERY_DISLIKED_TRACKS_LIMIT` (50) |
+| `score` | Optional rating, `0` to `10` (`TRACK_SCORE_MIN/MAX`). `0` means actively disliked; an interactive rating that is at or below `DISCOVERY_BLACKLIST_SCORE_THRESHOLD` (3) prompts the user to blacklist the track and its artist, tracks at or above `DISCOVERY_LIKED_SCORE_THRESHOLD` (7) feed the advisor as taste anchors, capped by `DISCOVERY_LIKED_TRACKS_LIMIT` (200), and tracks at or below `DISCOVERY_DISLIKED_SCORE_THRESHOLD` (2) as what to steer away from, capped by `DISCOVERY_DISLIKED_TRACKS_LIMIT` (50) |
 | `score_skipped` | The user chose not to rate this track and not to be asked again |
 | `genres`, `moods`, `locales` | Enrichment output (below). Postgres `ARRAY(String)` for the lists; `locales` holds ISO 639-1 codes of every sung language. `locales` is nullable and the distinction matters: `NULL` means never enriched (or the call failed) so the track is eligible for enrichment, `[]` means the model answered that there is no sung language (instrumental, or no reliable signal) so the track is not re-sent unless `--force` |
 
@@ -196,6 +265,9 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 `museflow_playlist` stores both kinds of playlists in one table with a `type` column (`PlaylistType`): `DISCOVERY` and `EXPLORE` (picked by the advisor, among new artists or among the favourite ones) and `HISTORY` (a persisted "best of" from the user's own library). They were once two separate concepts (an ephemeral playlist and a persisted discovery playlist) and were merged (commit `467a4ce`) so a new type does not need a new table. Columns specific to the advisor playlists (`profile_id`, `reasoning`, `prompt`, `focus`) are nullable and set only for those types, recording *why* the playlist exists. Membership and order live in `museflow_playlist_track` (`position`).
 
 `profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational; no code reads it back.
+
+`job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
+retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created.
 
 ## Taste profile
 
@@ -221,11 +293,12 @@ No `SELECT … FOR UPDATE` or advisory lock held for the whole build: either wou
 
 ## LLM usage
 
-`museflow_llm_usage` keeps what the LLM calls cost: one row per command run, step and model, with the reasoning effort (`ReasoningEffort`,
+`museflow_llm_usage` keeps what the LLM calls cost: one row per run (a command or a job), step and model, with the reasoning effort (`ReasoningEffort`,
 always sent, see [Model choice per step](llm-pipeline.md#model-choice-per-step)), the calls, tokens,
 cost (`NUMERIC(12, 6)`, in USD) and the time spent waiting for the replies (`INTERVAL`). `run_id` groups the rows of one run and `operation` (`LLMOperation`) names the command:
-`taste_build`, `discover`, `explore` or `enrich`. Rows are written at the end of the command, whatever its outcome (see
-[Cost tracking](llm-pipeline.md#cost-tracking)).
+`taste_build`, `discover`, `explore` or `enrich`. Rows are written batch by batch, each batch adding its calls, tokens,
+cost and time to the rows of its run, whatever the outcome (see [Cost tracking](llm-pipeline.md#cost-tracking)): a
+row's `created_at` dates the first batch of its run.
 
 It is a table of its own rather than a `cost` column on the profile and the playlist, because some spending has no
 entity to carry it: an enrichment, a dry-run discovery, a failed one, a build paused before its first checkpoint.
@@ -234,10 +307,21 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 
 ## Blacklist and authentication
 
-- **Blacklist.** Two tables, `museflow_blacklisted_artist` and `museflow_blacklisted_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
-- **Users.** `email` (unique) and an Argon2 password hash. The API issues JWT access tokens (HS256, 30 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
-- **Provider tokens.** `museflow_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Token encryption](token-encryption.md)).
+- **Blacklist.** Two tables, `museflow_blacklist_artist` and `museflow_blacklist_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
+- **Users.** `email` (unique, stored lowercased: another case is the same account) and an Argon2 password hash. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
+- **Sessions.** `museflow_user_session` holds one row per login on a device: the SHA-256 of its current refresh token, of the one it replaced, and when it ends unless refreshed. Each access token names its session, checked at every request: deleting the row is a logout (see [API authentication](api-authentication.md)). An index on `user_id` serves the cleanup of a user's expired sessions at their next login.
+- **Email links.** `museflow_user_email_token` holds the links sent by email (a registration, a password reset, an email change): the SHA-256 of a random secret, the address, the purpose and the expiry. One live link per address and purpose, or per account and purpose for an email change, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. Only an email change's row names its user: a registration's address has no account yet.
+- **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Token encryption](token-encryption.md)).
+
+## Jobs and budgets
+
+- **Jobs.** `museflow_job` holds one row per flow queued through the API: its kind, its status, its input and its
+  result or error (`JSONB`). It is the source of truth of the workers and the outbox of the relay: [The jobs table is the source of truth](api-and-workers.md#the-jobs-table-is-the-source-of-truth).
+  The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
+- **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
+  without a row takes the default of the settings:
+  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during V2 development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). That is fine for a single-user project and would need to change before any multi-user deployment.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, enrichment, taste profiles, blacklist, LLM usage) carry a user's paid and hand-made data across a reset; the discovery playlists are not kept yet (#410).

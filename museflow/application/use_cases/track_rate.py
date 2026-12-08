@@ -1,9 +1,10 @@
 import uuid
 
+from museflow.application.outputs.pagination import Page
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MAX
-from museflow.domain.const import DISCOVERY_TRACK_SCORE_MIN
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
@@ -31,35 +32,50 @@ class RateTrackUseCase:
         self._uow = uow
         self._provider_library = provider_library
 
-    async def reset_scores(self, source: TrackSource) -> int:
+    async def reset_scores(self, source: TrackSource | None) -> int:
+        """Clears the ratings and the skips of the tracks of the source; None clears those of every source."""
         async with self._uow as uow:
             return await uow.tracks.reset_score(user_id=self._user_id, source=source)
 
-    async def find_history(self, limit: int, artist: str | None) -> list[Track]:
+    async def find_history_tracks(self, limit: int, artist: str | None, offset: int = 0) -> Page[Track]:
         """Lists the unrated history tracks not skipped for good, most played first."""
         async with self._uow as uow:
-            return await uow.tracks.get_list(
+            tracks = await uow.tracks.get_list(
                 user_id=self._user_id,
                 source=TrackSource.HISTORY,
                 unrated_only=True,
                 exclude_skipped=True,
                 order=[(TrackOrderBy.PLAYED_COUNT, SortOrder.DESC)],
+                offset=offset,
                 limit=limit,
                 artist_name=artist,
             )
+            total = await uow.tracks.count(
+                user_id=self._user_id,
+                source=TrackSource.HISTORY,
+                unrated_only=True,
+                exclude_skipped=True,
+                artist_name=artist,
+            )
 
-    async def find_discovery(self, limit: int) -> list[Track]:
+        return Page(items=tracks, total=total, limit=limit, offset=offset)
+
+    async def find_discovery_tracks(self, limit: int, offset: int = 0) -> Page[Track]:
         """Lists the unrated discovery tracks, newest first."""
         async with self._uow as uow:
-            return await uow.tracks.get_list(
+            tracks = await uow.tracks.get_list(
                 user_id=self._user_id,
                 source=TrackSource.DISCOVERY,
                 unrated_only=True,
                 order=[(TrackOrderBy.CREATED_AT, SortOrder.DESC)],
+                offset=offset,
                 limit=limit,
             )
+            total = await uow.tracks.count(user_id=self._user_id, source=TrackSource.DISCOVERY, unrated_only=True)
 
-    async def find_playlist(self, playlist_id: uuid.UUID) -> list[Track]:
+        return Page(items=tracks, total=total, limit=limit, offset=offset)
+
+    async def find_playlist_tracks(self, playlist_id: uuid.UUID) -> list[Track]:
         """Lists every track of the playlist, rated or not.
 
         Raises:
@@ -87,10 +103,8 @@ class RateTrackUseCase:
             await self._provider_library.play_track(track_provider_id)
 
     async def rate(self, track_id: uuid.UUID, score: int) -> None:
-        if not DISCOVERY_TRACK_SCORE_MIN <= score <= DISCOVERY_TRACK_SCORE_MAX:
-            raise RateScoreInvalidError(
-                f"Score must be between {DISCOVERY_TRACK_SCORE_MIN} and {DISCOVERY_TRACK_SCORE_MAX}, got {score}"
-            )
+        if not TRACK_SCORE_MIN <= score <= TRACK_SCORE_MAX:
+            raise RateScoreInvalidError(f"Score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}, got {score}")
         async with self._uow as uow:
             await uow.tracks.rate(user_id=self._user_id, track_id=track_id, score=score)
 

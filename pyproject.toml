@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "museflow"
-version = "3.0.0"
+version = "4.0.0"
 description = "MuseFlow helps you discover new music by offering recommendations based on your listening history."
 readme = "README.md"
 requires-python = ">=3.14"
@@ -32,10 +32,21 @@ dependencies = [
     "ijson>=3.6.0",
     "pyyaml>=6.0.4",
     "cryptography>=50.0.2",
+    "celery>=5.7",
+    "kombu>=5.7",
+    "redis>=8.2",
+    "aiosmtplib>=5.1.3",
+    "opentelemetry-sdk>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.1",
+    "opentelemetry-instrumentation-fastapi>=0.66b2",
+    "opentelemetry-instrumentation-httpx>=0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
+    "opentelemetry-instrumentation-celery>=0.66b2",
 ]
 
 [project.scripts]
 museflow = "museflow.infrastructure.entrypoints.cli.main:app"
+museflow-relay = "museflow.infrastructure.entrypoints.worker.relay:main"
 
 [dependency-groups]
 test = [
@@ -62,6 +73,7 @@ dev = [
     # Note: pydantic[dotenv] is usually redundant if you have python-dotenv or pydantic-settings,
     # but kept here to match your original request.
     # "pydantic[dotenv]>=2.14.0",
+    "celery-types>=0.26.0",
 ]
 docs = [
     "zensical>=0.1.3",
@@ -69,9 +81,11 @@ docs = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["museflow"]
+# The instructions of the coding agents sit next to the code they rule, but are no part of the app
+exclude = ["**/AGENTS.md"]
 
 [tool.bumpversion]
-current_version = "3.0.0"
+current_version = "4.0.0"
 # X.Y.Z or X.Y.Z.devN. Open a cycle with `bump major --no-tag` (3.0.0 -> 4.0.0.dev0), release it with
 # `bump pre_l` (-> 4.0.0, tagged v4.0.0). `pre_n` only makes sense on a dev version.
 parse = """(?x)
@@ -92,6 +106,11 @@ optional_value = "final"
 filename = "pyproject.toml"
 search = 'version = "{current_version}"'
 replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "openapi.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
 
 # Only museflow's own entry: `uv lock` would also pull unrelated dependency updates
 [[tool.bumpversion.files]]
@@ -125,11 +144,15 @@ select = [
     "PERF", # Perflint
     "FURB", # refurb
     "S101", # flake8-bandit: no assert in production code
+    "W505", # comment or docstring over max-doc-length: Ruff format wraps neither
 ]
 ignore = [
     "B008",  # Allow function calls in argument defaults (required for FastAPI Depends)
     "E501",  # Line too long will be formatted by Ruff format
 ]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 119
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -174,6 +197,11 @@ strict = true
 module = "ijson.*"
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# The driver under SQLAlchemy, used directly for LISTEN only
+module = "asyncpg.*"
+ignore_missing_imports = true
+
 [tool.deptry.per_rule_ignores]
 DEP002 = [
     # Used as a driver for SQLAlchemy.
@@ -198,10 +226,13 @@ name = "Domain imports no framework"
 type = "forbidden"
 source_modules = ["museflow.domain"]
 forbidden_modules = [
+    "aiosmtplib",
     "alembic",
     "asyncpg",
+    "celery",
     "fastapi",
     "httpx",
+    "kombu",
     "pydantic",
     "pydantic_settings",
     "sqlalchemy",
@@ -215,10 +246,13 @@ name = "Application imports no infrastructure framework"
 type = "forbidden"
 source_modules = ["museflow.application"]
 forbidden_modules = [
+    "aiosmtplib",
     "alembic",
     "asyncpg",
+    "celery",
     "fastapi",
     "httpx",
+    "kombu",
     "pathlib",
     "pydantic_settings",
     "sqlalchemy",
@@ -233,24 +267,37 @@ source_modules = ["museflow.infrastructure.adapters"]
 forbidden_modules = ["museflow.infrastructure.entrypoints"]
 
 [[tool.importlinter.contracts]]
-name = "API and CLI entrypoints are independent"
+# The wiring opens them and hands them to the adapters: a resource builds no adapter.
+name = "Resources import no adapter nor entrypoint"
+type = "forbidden"
+source_modules = ["museflow.infrastructure.resources"]
+forbidden_modules = [
+    "museflow.infrastructure.adapters",
+    "museflow.infrastructure.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "API, CLI and worker entrypoints are independent"
 type = "independence"
 modules = [
     "museflow.infrastructure.entrypoints.api",
     "museflow.infrastructure.entrypoints.cli",
+    "museflow.infrastructure.entrypoints.worker",
 ]
 
 [[tool.importlinter.contracts]]
-# Every entrypoint imports it, a future worker included: no entrypoint framework, no entrypoint module.
+# Every entrypoint imports it: no entrypoint framework, no entrypoint module.
 name = "Wiring imports no entrypoint"
 type = "forbidden"
 source_modules = ["museflow.infrastructure.entrypoints.wiring"]
 forbidden_modules = [
+    "celery",
     "fastapi",
     "starlette",
     "typer",
     "museflow.infrastructure.entrypoints.api",
     "museflow.infrastructure.entrypoints.cli",
+    "museflow.infrastructure.entrypoints.worker",
 ]
 
 
@@ -286,12 +333,23 @@ env = [
     'TTY_COMPATIBLE=0',
     # The CLI's redirect URI the tests expect, whatever a local .env says
     'MUSEFLOW_CLI_OAUTH_REDIRECT_PORT=65535',
+    # The web client the links of the emails open, whatever a local .env says
+    'MUSEFLOW_WEB_BASE_URL=https://app.example.com',
     # Database required settings (could be overriden)
     'D:DATABASE_HOST=127.0.0.1',
     'D:DATABASE_PORT=5432',
     'D:DATABASE_USER=museflow',
     'D:DATABASE_PASSWORD=museflow',
     'D:DATABASE_PATH=museflow',
+    # Broker required settings (could be overriden); each test process gets a virtual host of its own on it
+    'D:BROKER_HOST=127.0.0.1',
+    'D:BROKER_PORT=5672',
+    'D:BROKER_USER=museflow',
+    'D:BROKER_PASSWORD=museflow',
+    'D:BROKER_MANAGEMENT_URL=http://localhost:15672',
+    # Redis required settings (could be overriden); each test process gets a key prefix of its own on it
+    'D:REDIS_HOST=127.0.0.1',
+    'D:REDIS_PORT=6379',
     # Spotify client required settings (could be overriden for live tests)
     'D:SPOTIFY_CLIENT_ID=dummy-client-id',
     'D:SPOTIFY_CLIENT_SECRET=dummy-client-secret',
@@ -305,6 +363,14 @@ env = [
     # Wiremock openrouter settings
     'WIREMOCK_OPENROUTER_ADMIN_URL=http://localhost:8082',
     'WIREMOCK_OPENROUTER_BASE_URL=https://localhost:8445',
+    # Mailpit, whatever relay a local .env names: a test never sends a real email
+    'SMTP_HOST=127.0.0.1',
+    'SMTP_PORT=1025',
+    'SMTP_SECURITY=none',
+    'SMTP_USERNAME=',
+    'SMTP_PASSWORD=',
+    'SMTP_FROM=MuseFlow <noreply@example.com>',
+    'MAILPIT_API_URL=http://localhost:8025',
 ]
 filterwarnings = [
     "always",  # Equivalent to -W always
@@ -317,6 +383,9 @@ source = [
 ]
 branch = true
 concurrency = ["thread", "greenlet"]
+# Measures the worker processes the tests start too (a Celery worker and its forked children), which exit through
+# os._exit
+patch = ["subprocess", "fork", "_exit"]
 omit = [
     "*/__pycache__/*",
 ]
@@ -326,6 +395,7 @@ exclude_lines = [
     "pragma: no cover",
     "raise AssertionError",
     "raise NotImplementedError",
+    "assert_never\\(",
     "def __str__",
     "def __repr__",
     "@abstractmethod",

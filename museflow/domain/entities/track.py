@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from dataclasses import field
 from datetime import datetime
 
+from museflow.domain.const import TRACK_SCORE_MAX
+from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.base import BaseEntity
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
@@ -59,6 +61,10 @@ class Track(BaseEntity):
             raise ValueError("Track must have at least one provider link")
         if not self.artists:
             raise ValueError("Track must have at least one artist")
+        # A constant, not a setting: a new scale changes it along with a migration of the saved ratings, and a
+        # missed migration fails here rather than skewing the stats.
+        if self.score is not None and not TRACK_SCORE_MIN <= self.score <= TRACK_SCORE_MAX:
+            raise ValueError(f"Track.score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}")
 
         if not self.fingerprint:
             fingerprint_val = generate_fingerprint(

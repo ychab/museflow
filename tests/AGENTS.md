@@ -5,6 +5,11 @@ Tests are the **contract with our users**: clean, clear and easy to maintain, no
 ## Philosophy
 - **100% branch coverage** is mandatory.
 - **Integration tests** are the primary focus: full flows with a real DB and WireMock.
+- **Plain over DRY** (DAMP: descriptive and meaningful phrases): a test reads top to bottom on its own, arrange, act,
+  assert. Share the arrange only (factories, fixtures named after what they give); write the act and the asserts out
+  in each test, even when repeated. A helper never hides a condition, a branch or the value asserted. Unlike the
+  source code, where a rule lives in one place, a test is factored last: an indirection costs the reader more than
+  the repetition costs the writer.
 - **Unit tests** fill gaps: error branches and edge cases hard to reach via integration.
 - **Do not mirror happy paths**: if integration covers the nominal flow, no unit test for the same.
 - **Coverage is measured on the whole suite**: no dedicated test for a line another test already runs, nor to check a
@@ -43,11 +48,20 @@ museflow/application/use_cases/user_create.py
 
 ## Fixtures
 - Place a fixture as close to its use as possible: class, then module, then `conftest.py`.
+- What several tests set up (a row, a stored file) is a fixture, its variants through `request.param`: the
+  attributes it builds with, even many, read well indented in the `parametrize` (`[{"status": JobStatus.RUNNING}]`).
+  A read made after the act sits in each test; a wait for another process may be a private method of the class
+  (see [Factories](#factories)), never a module function: the reader stays in the test.
+- A fixture is named after what it returns, as in the [naming table](../AGENTS.md#naming): `job` the entity, whether
+  its row is stored (`create_async(...).to_entity()`) or only built (`build()`); `job_db` the SQLAlchemy model, when
+  the test reads it as a row (a column the entity lacks, a `refresh`); `job_in` an input.
 - `scope="session"` for expensive shared setup (DB engine, test DB, logging); `scope="function"` (default) for
   anything that touches state. `autouse=True` only when every test in scope needs it.
 - `request.param` for parametrized fixtures, never module-level `_make_*` helpers.
 - `async_session_db` (rolled back at the end) by default; `async_session_trans` (real commits, TRUNCATE cleanup) only
   to test commit behaviour.
+- A deleted row is checked with a `select`, never with `session.get`: the identity map answers the object the session
+  already holds, without asking the database.
 - Use cases get `uow` (integration: each block runs in a savepoint of the test transaction) or `mock_uow` (unit: its
   repositories are the `mock_*_repository` fixtures; `mock_uow.block_open` tells whether a remote call ran inside a
   block).
@@ -79,23 +93,80 @@ with no branch of its own gets no unit `TestXLogic`: the integration one covers 
 ## Factories
 - `DataclassFactory` → domain entities, `TypedDictFactory` → TypedDicts, `ModelFactory` → Pydantic,
   `SQLAlchemyFactory` → DB models.
-- Never module-level helpers (`_make_*`, `_build_*`): call the factory directly or use a fixture. A missing factory
-  is added to `tests/unit/factories/`.
+- Never a helper, at module level or as a method of the test class (`_make_*`, `_get_*`, `_run`): the arrange comes
+  from a factory or a fixture (`request.param` when it varies), the act and the read back of the asserts are written
+  in each test. The one exception waits for what another process does, a polling loop under a timeout
+  (`_wait_for_user`): it hides a loop, never a value. A missing factory is added to `tests/unit/factories/`.
 - `__set_relationships__ = False` on SQLAlchemy factories; `__use_defaults__ = True` on `DataclassFactory` subclasses
   (entity defaults such as `fingerprint = ""` are kept); `__set_as_default_factory_for_type__ = True` on
   `TypedDictFactory` subclasses, chained with `Use(ChildFactory.build)`; `__allow_none_optionals__ = False` on *Update*
   input factories.
 - Don't override what polyfactory generates (UUIDs, fields with defaults); set only realistic values (names, emails)
   or values the test depends on.
+- Polyfactory applies only the constraints of the class it builds: a Pydantic `Field` (`ge`, `max_length`), a column's
+  type, length and nullability. It reads no `__post_init__`, no `CHECK`, nothing of another layer: a nullable column
+  without a default gets `None` or any value of its type.
+- A rule lives in its layer first (the entity's `__post_init__`, the input or DTO `Field`), never in a factory to make
+  up for its absence. A factory sets a field its class can't constrain: a rule of another layer (a model's `score`,
+  ranged by the entity), fields that go together (a checkpoint), or `None` when that is the realistic value; a comment
+  says which rule. A test sets every value it asserts, never trusting a draw (#111).
 - Never bound a field to fit its column: `SQLAlchemyFactory` already reads the column limits (`String` length,
   `Numeric` precision). A `DataclassFactory` knows no column: bound only a field whose generated value breaks a save
   (an unbounded `Decimal`), with a comment saying why.
 
+## Worker
+The worker's integration tests start a real Celery worker in a process of its own, on a RabbitMQ virtual host per
+test process and on the test database: its tasks commit, so the test reads with `async_session_trans`. The virtual
+host keeps each xdist process apart, as the test database does: the worker tests need no xdist group. Next to them,
+in `tests/integration/infrastructure/entrypoints/worker/`:
+- `celery_worker.py`: `CeleryWorker`, the harness that runs the worker (`celery worker`, prefork), kills it, reads
+  its logs;
+- `stub_tasks.py`: stub tasks, loaded by the test workers only (`--include`), that prove the Celery setup itself
+  (retries, dead letters, a lost worker, routing): a real task is tested on what it does, never bent to fail on
+  demand;
+- `conftest.py`: the `worker` fixture, for a test that needs a worker, and `worker_wiring`, for a test that calls
+  a task's `*_work` coroutine itself; `broker_url` (the virtual host) and `broker_connection` sit in
+  `tests/integration/conftest.py`, for any test that publishes.
+
+A worker costs seconds per test, its work a fraction of one: each test of a task picks its level by what it proves.
+
+| Level | For |
+|---|---|
+| A real worker (`worker`), in `Test<Task>Task` | The happy path of each task, end to end, and what only Celery shows: routing, retries, dead letters, a lost worker or process |
+| The `*_work` coroutine called in the test (`worker_wiring`), in `Test<Task>Work` | The rest of what the task does: a resume, a guard, its files; on the real database, WireMock if the task calls it |
+| A unit test | The errors our code decides, as anywhere else |
+
+Coverage measures those processes too (`patch` in `[tool.coverage.run]`), except one that the test kills.
+
 ## Markers
 - `@pytest.mark.slow`: skipped by default, run with `--slow`.
 - `@pytest.mark.spotify_live`: requires `--spotify-refresh-token`, hits real Spotify.
-- `@pytest.mark.wiremock`: required on any integration class using WireMock (prevents xdist flakiness).
+- `@pytest.mark.wiremock`: required on any integration test using WireMock, on its class when all of them do (prevents
+  xdist flakiness): a marked test runs in the serial group, so a test that never calls WireMock goes unmarked.
 
 ## Dead End Protocol
-After 3 failed fix attempts on the same problem, stop and report structured options A/B/C. Full template in the
-`test` agent (`.claude/agents/test.md`).
+After 3 failed fix attempts on the same problem (one attempt: run, form a hypothesis, fix, run again), stop and report:
+
+```
+## Dead End — <test or file name>
+
+### Attempts (3/3)
+1. <what was changed> → <error>
+2. <what was changed> → <error>
+3. <what was changed> → <error>
+
+### Root cause
+<What blocks, and why another attempt would not get past it.>
+
+### Options
+**A — <most likely fix>**  <steps>
+**B — <alternative>**  <steps>
+**C — Skip for now**  `@pytest.mark.skip(reason="<short description>")`, with an issue
+```
+
+| Failure mode | Typical options |
+|---|---|
+| Assertion keeps failing | A) fix the source · B) update the expectation · C) skip, with an issue |
+| WireMock stub mismatch | A) update the stub · B) add `@pytest.mark.wiremock` · C) record it again from the live API (the user runs it: a paid call) |
+| DB or fixture error | A) fix the conftest chain · B) restart the containers (`make up-test`) · C) skip, with an issue |
+| External library break | A) pin the former version · B) adapt to the new API · C) skip, with an issue |

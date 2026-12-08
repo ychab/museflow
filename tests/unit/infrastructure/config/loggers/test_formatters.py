@@ -2,16 +2,17 @@ import json
 import logging
 import uuid
 from decimal import Decimal
-from types import TracebackType
+
+import pytest
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
 
 from museflow.infrastructure.config.loggers.formatters import JsonFormatter
 
-type ExcInfo = tuple[type[BaseException], BaseException, TracebackType | None]
-
 
 class TestJsonFormatter:
-    @staticmethod
-    def _record(extra: dict[str, object] | None = None, exc_info: ExcInfo | None = None) -> logging.LogRecord:
+    @pytest.fixture
+    def record(self) -> logging.LogRecord:
         logger = logging.getLogger("museflow.tests")
         return logger.makeRecord(
             name=logger.name,
@@ -20,13 +21,11 @@ class TestJsonFormatter:
             lno=42,
             msg="Tracks: %d found",
             args=(3,),
-            exc_info=exc_info,
+            exc_info=None,
             func="search",
-            extra=extra,
         )
 
-    def test__line__fields(self) -> None:
-        record = self._record()
+    def test__line__fields(self, record: logging.LogRecord) -> None:
         record.created = 1_700_000_000.123456
 
         line = json.loads(JsonFormatter().format(record))
@@ -40,26 +39,34 @@ class TestJsonFormatter:
             "message": "Tracks: 3 found",
         }
 
-    def test__extra__nested__serialized(self) -> None:
+    def test__trace__ids(self, record: logging.LogRecord) -> None:
+        with TracerProvider().get_tracer("tests").start_as_current_span("task") as span:
+            line = json.loads(JsonFormatter().format(record))
+
+        span_context = span.get_span_context()
+        assert line["trace_id"] == trace.format_trace_id(span_context.trace_id)
+        assert line["span_id"] == trace.format_span_id(span_context.span_id)
+
+    def test__extra__nested__serialized(self, record: logging.LogRecord) -> None:
         user_id = uuid.uuid4()
-        # A key named after a field of the line stays apart from it
-        record = self._record(extra={"user_id": user_id, "cost": Decimal("0.0123"), "found": 3, "level_name": "kept"})
+        # As `extra=` does; a key named after a field of the line stays apart from it
+        record.__dict__.update({"user_id": user_id, "cost": Decimal("0.0123"), "found": 3, "level_name": "kept"})
 
         line = json.loads(JsonFormatter().format(record))
 
         assert line["level"] == "INFO"
         assert line["extra"] == {"user_id": str(user_id), "cost": "0.0123", "found": 3, "level_name": "kept"}
 
-    def test__uvicorn_color_message__left_out(self) -> None:
-        record = self._record(extra={"color_message": "\x1b[32mINFO\x1b[0m"})
+    def test__uvicorn_color_message__left_out(self, record: logging.LogRecord) -> None:
+        record.__dict__.update({"color_message": "\x1b[32mINFO\x1b[0m"})
 
         assert "extra" not in json.loads(JsonFormatter().format(record))
 
-    def test__exception__traceback(self) -> None:
+    def test__exception__traceback(self, record: logging.LogRecord) -> None:
         try:
             raise ValueError("Malformed reply")
         except ValueError as e:
-            record = self._record(exc_info=(type(e), e, e.__traceback__))
+            record.exc_info = (type(e), e, e.__traceback__)
 
         line = json.loads(JsonFormatter().format(record))
 

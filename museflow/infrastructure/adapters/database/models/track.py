@@ -5,6 +5,7 @@ from typing import TypedDict
 from sqlalchemy import Boolean
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import UniqueConstraint
@@ -13,6 +14,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
+from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track as TrackEntity
 from museflow.domain.enums import GenreTag
@@ -57,23 +60,28 @@ class TrackPlayModel(NumericIdMixin, Base, kw_only=True):
 class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_track"
 
-    __table_args__ = (UniqueConstraint("user_id", "fingerprint", name="uq_museflow_track_user_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "fingerprint", name="uq_museflow_track_user_fingerprint"),
+        # The search's sort: a page starts at its key in the index, instead of sorting all of the user's tracks
+        # It starts with user_id: it also serves the reads by user and a user delete's cascade, no index of its own
+        Index("ix_museflow_track_user_id_name_id", "user_id", "name", "id"),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
-        index=True,
         nullable=False,
         sort_order=-50,
     )
 
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(TRACK_NAME_MAX_LENGTH), nullable=False)
 
     provider_links: Mapped[list[ProviderLinkDict]] = mapped_column(JSONB, nullable=False, default_factory=list)
 
     artists: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default_factory=list)
-    album_name: Mapped[str | None] = mapped_column(String(512), nullable=True, default=None)
+    album_name: Mapped[str | None] = mapped_column(String(TRACK_NAME_MAX_LENGTH), nullable=True, default=None)
 
-    fingerprint: Mapped[str] = mapped_column(String(512), nullable=False, index=True)
+    # No index of its own: every lookup is by user, served by the unique constraint (user_id, fingerprint)
+    fingerprint: Mapped[str] = mapped_column(String(TRACK_FINGERPRINT_MAX_LENGTH), nullable=False)
 
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -110,7 +118,7 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         played_at_first: datetime | None,
         played_at_last: datetime | None,
     ) -> TrackEntity:
-        """The play data is not on the track: the query that loads it computes it from the plays (`TrackPlaySQLRepository.plays_summary`)."""
+        """The play data is not on the track: the query that loads it computes it from the plays."""
         return TrackEntity(
             id=self.id,
             user_id=self.user_id,

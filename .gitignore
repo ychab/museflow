@@ -24,3 +24,6 @@ external_data
 
 # Docs build output
 /site
+
+# Celery beat's schedule state (`make run-beat`)
+/celerybeat-schedule*

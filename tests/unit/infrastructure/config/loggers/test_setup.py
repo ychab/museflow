@@ -5,6 +5,7 @@ from collections.abc import Iterable
 import pytest
 from rich.logging import RichHandler
 
+from museflow.infrastructure.config.loggers.filters import HealthCheckAccessFilter
 from museflow.infrastructure.config.loggers.formatters import JsonFormatter
 from museflow.infrastructure.config.loggers.setup import LOGGER_MUSEFLOW
 from museflow.infrastructure.config.loggers.setup import configure_loggers
@@ -47,3 +48,10 @@ class TestConfigureLoggers:
         # Another handler gives the progress display back
         configure_loggers(level="INFO", third_party_level="WARNING", handlers=["rich"])
         assert console_stderr.quiet is False
+
+    def test__uvicorn_access__health_check_filtered_once(self) -> None:
+        configure_loggers(level="INFO", third_party_level="INFO", handlers=["console"])
+        configure_loggers(level="INFO", third_party_level="INFO", handlers=["console"])
+
+        [access_filter] = logging.getLogger("uvicorn.access").filters
+        assert isinstance(access_filter, HealthCheckAccessFilter)

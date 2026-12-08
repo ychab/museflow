@@ -11,12 +11,12 @@ from museflow.infrastructure.entrypoints.cli.commands.taste import app
 from museflow.infrastructure.entrypoints.cli.commands.taste import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 
 
 @app.command("list", help="List all taste profiles for a user.")
 def taste_list_command(
-    email: str = EMAIL_OPTION,
+    email: EmailOption,
 ) -> None:
     try:
         profiles = run_logic(taste_list_logic(email=email))
@@ -31,8 +31,9 @@ def taste_list_command(
         return
 
     table = Table(title="Taste Profiles")
-    table.add_column("ID", style="dim")
+    table.add_column("ID", style="dim", no_wrap=True)
     table.add_column("Name")
+    table.add_column("Title")
     table.add_column("Logic")
     table.add_column("Status")
     table.add_column("Tracks")
@@ -42,6 +43,7 @@ def taste_list_command(
         table.add_row(
             str(profile.id),
             profile.name,
+            profile.title,
             profile.logic_version,
             profile.status.value,
             str(profile.tracks_count),
@@ -56,4 +58,4 @@ async def taste_list_logic(email: EmailStr) -> list[TasteProfile]:
 
     user = await get_user(email=email, uow=uow)
 
-    return await get_taste_profiles(user_id=user.id, uow=uow)
+    return (await get_taste_profiles(user_id=user.id, uow=uow)).items

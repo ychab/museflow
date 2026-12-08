@@ -1,4 +1,6 @@
 import uuid
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 
 from pydantic import EmailStr
@@ -6,16 +8,24 @@ from pydantic import EmailStr
 from sqlalchemy import delete
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.application.ports.repositories.users import EmailTokenRepository
 from museflow.application.ports.repositories.users import UserRepository
+from museflow.application.ports.repositories.users import UserSessionRepository
+from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserSession
+from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
+from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 
 class UserSQLRepository(UserRepository):
@@ -75,3 +85,159 @@ class UserSQLRepository(UserRepository):
         stmt = delete(UserModel).where(UserModel.id == user_id)
 
         await self.session.execute(stmt)
+
+
+class UserSessionSQLRepository(UserSessionRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create(self, user_id: uuid.UUID, refresh_token_hash: str, expires_at: datetime) -> UserSession:
+        user_session_db = UserSessionModel(
+            user_id=user_id,
+            refresh_token_hash=refresh_token_hash,
+            expires_at=expires_at,
+        )
+
+        self.session.add(user_session_db)
+        await self.session.flush()
+
+        return user_session_db.to_entity()
+
+    async def get(self, session_id: uuid.UUID) -> UserSession | None:
+        stmt = select(UserSessionModel).where(UserSessionModel.id == session_id)
+        result = await self.session.execute(stmt)
+        user_session_db = result.scalar_one_or_none()
+
+        return user_session_db.to_entity() if user_session_db else None
+
+    async def get_user(self, session_id: uuid.UUID, user_id: uuid.UUID) -> User | None:
+        stmt = (
+            select(UserModel)
+            .join(UserSessionModel, UserSessionModel.user_id == UserModel.id)
+            .where(
+                UserSessionModel.id == session_id,
+                UserSessionModel.user_id == user_id,
+                UserSessionModel.expires_at > datetime.now(UTC),
+            )
+        )
+        result = await self.session.execute(stmt)
+        user_db = result.scalar_one_or_none()
+
+        return user_db.to_entity() if user_db else None
+
+    async def rotate(
+        self,
+        session_id: uuid.UUID,
+        refresh_token_hash: str,
+        new_refresh_token_hash: str,
+        expires_at: datetime,
+    ) -> UserSession | None:
+        # The row lock of the UPDATE makes a concurrent one wait, then read the new hash: it updates no row
+        stmt = (
+            update(UserSessionModel)
+            .where(
+                UserSessionModel.id == session_id,
+                UserSessionModel.refresh_token_hash == refresh_token_hash,
+                UserSessionModel.expires_at > datetime.now(UTC),
+            )
+            .values(
+                refresh_token_hash=new_refresh_token_hash,
+                previous_refresh_token_hash=UserSessionModel.refresh_token_hash,
+                expires_at=expires_at,
+            )
+            .returning(UserSessionModel)
+        )
+        result = await self.session.execute(stmt)
+        user_session_db = result.scalar_one_or_none()
+
+        return user_session_db.to_entity() if user_session_db else None
+
+    async def delete(self, session_id: uuid.UUID) -> None:
+        stmt = delete(UserSessionModel).where(UserSessionModel.id == session_id)
+
+        await self.session.execute(stmt)
+
+    async def purge(self, user_id: uuid.UUID, keep_session_id: uuid.UUID | None = None) -> None:
+        stmt = delete(UserSessionModel).where(UserSessionModel.user_id == user_id)
+        if keep_session_id is not None:
+            stmt = stmt.where(UserSessionModel.id != keep_session_id)
+
+        await self.session.execute(stmt)
+
+    async def delete_expired(self, user_id: uuid.UUID) -> None:
+        stmt = delete(UserSessionModel).where(
+            UserSessionModel.user_id == user_id,
+            UserSessionModel.expires_at <= datetime.now(UTC),
+        )
+
+        await self.session.execute(stmt)
+
+
+class EmailTokenSQLRepository(EmailTokenRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def upsert(
+        self,
+        purpose: EmailTokenPurpose,
+        email: str,
+        token_hash: str,
+        expires_at: datetime,
+        user_id: uuid.UUID | None = None,
+    ) -> None:
+        # PostgreSQL infers a partial unique index only from its columns and its condition
+        if user_id is None:
+            index_elements = ["purpose", "email"]
+            index_where = EmailTokenModel.user_id.is_(None)
+        else:
+            index_elements = ["user_id", "purpose"]
+            index_where = EmailTokenModel.user_id.is_not(None)
+
+        stmt = (
+            pg_insert(EmailTokenModel)
+            .values(
+                id=uuid.uuid4(),
+                purpose=purpose,
+                email=email,
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+            )
+            .on_conflict_do_update(
+                index_elements=index_elements,
+                index_where=index_where,
+                set_={
+                    "email": email,
+                    "token_hash": token_hash,
+                    "expires_at": expires_at,
+                    "updated_at": datetime.now(UTC),
+                },
+            )
+        )
+
+        await self.session.execute(stmt)
+
+    async def consume(self, purpose: EmailTokenPurpose, token_hash: str) -> EmailToken | None:
+        stmt = (
+            delete(EmailTokenModel)
+            .where(EmailTokenModel.purpose == purpose, EmailTokenModel.token_hash == token_hash)
+            .returning(EmailTokenModel)
+        )
+        result = await self.session.execute(stmt)
+        email_token_db = result.scalar_one_or_none()
+
+        return email_token_db.to_entity() if email_token_db else None
+
+    async def delete(self, purpose: EmailTokenPurpose, email: str) -> None:
+        stmt = delete(EmailTokenModel).where(EmailTokenModel.purpose == purpose, EmailTokenModel.email == email)
+        await self.session.execute(stmt)
+
+    async def purge(self, user_id: uuid.UUID) -> None:
+        stmt = delete(EmailTokenModel).where(EmailTokenModel.user_id == user_id)
+        await self.session.execute(stmt)
+
+    async def purge_expired(self) -> int:
+        stmt = delete(EmailTokenModel).where(EmailTokenModel.expires_at <= datetime.now(UTC))
+        result = await self.session.execute(stmt)
+
+        return int(result.rowcount)  # type: ignore[attr-defined]

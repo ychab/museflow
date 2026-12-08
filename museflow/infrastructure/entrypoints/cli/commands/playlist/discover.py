@@ -1,5 +1,5 @@
-import math
 from contextlib import AsyncExitStack
+from typing import Annotated
 
 from pydantic import EmailStr
 
@@ -12,6 +12,7 @@ from museflow.application.ports.progress import ProgressPort
 from museflow.application.use_cases.playlist_discovery_create import CreateDiscoveryPlaylistResult
 from museflow.application.use_cases.playlist_discovery_create import CreateDiscoveryPlaylistUseCase
 from museflow.application.use_cases.user_get import get_user
+from museflow.domain.const import DISCOVERY_PLAYLIST_LIMIT_MAX
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import DiscoveryTrackNoNewError
@@ -22,56 +23,66 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.config.loggers.setup import console_stderr
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.playlist import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
-from museflow.infrastructure.entrypoints.cli.options import VERBOSE_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.options import VerboseOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.display import print_playlist_outcome
+from museflow.infrastructure.utils.playlist import build_discovery_playlist_config
 
 console = Console()
 
 
 @app.command("discover")
 def playlist_discover_command(
-    prompt: str | None = typer.Argument(
-        None,
-        help="Optional freeform request for the advisor: genres, moods, a theme (e.g. 'lo-fi jazz and soul for focus')",
-    ),
-    email: str = EMAIL_OPTION,
-    provider: MusicProvider = typer.Option(default=MusicProvider.SPOTIFY, help="The music provider to use"),
-    name: str | None = typer.Option(None, "--name", help="Taste profile name (defaults to latest)"),
-    focus: DiscoveryFocus | None = typer.Option(
-        None,
-        "--focus",
-        help="The discovery focus strategy (defaults to expansion without a prompt, none with one)",
-    ),
-    model: str | None = typer.Option(
-        None,
-        "--model",
-        help="OpenRouter model id overriding the configured advisor model (e.g. google/gemini-3.5-flash).",
-    ),
-    title: str | None = typer.Option(
-        None,
-        "--title",
-        help="Playlist name, used as is (defaults to the advisor's suggestion with a timestamp)",
-    ),
-    dry_run: bool = typer.Option(
-        False,
-        "--dry-run",
-        help="Discover tracks without creating a playlist (still searches the provider catalogue)",
-    ),
-    verbose: bool = VERBOSE_OPTION,
-    limit: int = typer.Option(
-        CreateDiscoveryPlaylistConfigInput.playlist_limit,
-        "--limit",
-        help="Target number of tracks in the generated playlist",
-        min=1,
-        max=30,
-    ),
+    *,
+    prompt: Annotated[
+        str | None,
+        typer.Argument(
+            help="Optional freeform request for the advisor: genres, moods, a theme (e.g. 'lo-fi jazz and soul for focus')"
+        ),
+    ] = None,
+    email: EmailOption,
+    provider: Annotated[MusicProvider, typer.Option(help="The music provider to use")] = MusicProvider.SPOTIFY,
+    name: Annotated[str | None, typer.Option("--name", help="Taste profile name (defaults to latest)")] = None,
+    focus: Annotated[
+        DiscoveryFocus | None,
+        typer.Option(
+            "--focus", help="The discovery focus strategy (defaults to expansion without a prompt, none with one)"
+        ),
+    ] = None,
+    model: Annotated[
+        str | None,
+        typer.Option(
+            "--model",
+            help="OpenRouter model id overriding the configured advisor model (e.g. google/gemini-3.5-flash).",
+        ),
+    ] = None,
+    title: Annotated[
+        str | None,
+        typer.Option(
+            "--title", help="Playlist name, used as is (defaults to the advisor's suggestion with a timestamp)"
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run", help="Discover tracks without creating a playlist (still searches the provider catalogue)"
+        ),
+    ] = False,
+    verbose: VerboseOption = False,
+    limit: Annotated[
+        int,
+        typer.Option(
+            "--limit",
+            help="Target number of tracks in the generated playlist",
+            min=1,
+            max=DISCOVERY_PLAYLIST_LIMIT_MAX,
+        ),
+    ] = CreateDiscoveryPlaylistConfigInput.playlist_limit,
 ) -> None:
     """Discover new tracks guided by your AI taste profile."""
     meter = LLMUsageMeter()
@@ -84,22 +95,12 @@ def playlist_discover_command(
                     email=email,
                     provider=provider,
                     model=model,
-                    config=CreateDiscoveryPlaylistConfigInput(
+                    config=build_discovery_playlist_config(
                         prompt=prompt,
                         focus=focus,
                         profile_name=name,
                         title=title,
-                        advisor_limit=math.ceil(limit * app_settings.DISCOVERY_ADVISOR_LIMIT_RATIO),
-                        artist_tracks_pages=app_settings.DISCOVERY_ARTIST_TRACKS_PAGES,
-                        requested_artist_tracks_pages=app_settings.DISCOVERY_REQUESTED_ARTIST_TRACKS_PAGES,
-                        liked_tracks_score_threshold=app_settings.DISCOVERY_LIKED_SCORE_THRESHOLD,
-                        liked_tracks_limit=app_settings.DISCOVERY_LIKED_TRACKS_LIMIT,
-                        disliked_tracks_score_threshold=app_settings.DISCOVERY_DISLIKED_SCORE_THRESHOLD,
-                        disliked_tracks_limit=app_settings.DISCOVERY_DISLIKED_TRACKS_LIMIT,
-                        covered_artists_limit=app_settings.DISCOVERY_COVERED_ARTISTS_LIMIT,
                         playlist_limit=limit,
-                        max_attempts=app_settings.DISCOVERY_MAX_ATTEMPTS,
-                        max_tracks_per_artist=app_settings.DISCOVERY_MAX_TRACKS_PER_ARTIST,
                         dry_run=dry_run,
                     ),
                     meter=meter,
@@ -160,15 +161,8 @@ async def playlist_discover_logic(
     """Discovers new music guided by the user's taste profile and creates a playlist.
 
     Args:
-        email: The email of the user.
-        provider: The music provider to use for search and playlist creation.
-        config: The configuration for the discovery process.
-        progress: Follows the steps as they run.
         model: An OpenRouter model id overriding the configured advisor model.
         meter: Collects the tokens and cost of the advisor calls.
-
-    Returns:
-        A CreateDiscoveryPlaylistResult with the playlist, strategy, and final tracks.
 
     Raises:
         UserNotFoundError: If the user with the given email is not found.

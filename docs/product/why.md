@@ -62,8 +62,9 @@ pivot without throwing everything away? The [V1 → V2 pivot](pivot.md) is the b
 
 - **First, me.** It is a personal proof of concept. I would rather build something that truly works for one person
   than something vaguely useful for everyone.
-- **Developers with the same itch.** If you love music, own a long listening history and are comfortable with a CLI,
-  you can run it on your own machine.
-- **Maybe, one day, more people.** The CLI exists so I could use the product without building a UI first. The API
-  layer (FastAPI) is already there. A hosted version is *conceivable* — the [business model sketch](business-model.md)
-  explores it — but it is not a plan, and I am not pretending otherwise.
+- **Then, my family.** Since [V4](v4.md), MuseFlow is an API for a few users: my family are its beta testers, to
+  learn whether it works for other tastes than mine.
+- **Developers with the same itch.** If you love music, own a long listening history and are comfortable with a
+  terminal, you can run it on your own server for a few people.
+- **Maybe, one day, more people.** A hosted version for the public is *conceivable* — the
+  [business model sketch](business-model.md) explores it — but it is not a plan, and I am not pretending otherwise.

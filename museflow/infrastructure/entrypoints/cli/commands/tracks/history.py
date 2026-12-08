@@ -2,6 +2,7 @@ import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import EmailStr
 
@@ -10,10 +11,13 @@ from rich.table import Table
 
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
 from museflow.application.ports.progress import ProgressPort
+from museflow.application.use_cases.track_history_archive_extract import extract_history_archive
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
 from museflow.application.use_cases.user_get import get_user
+from museflow.domain.const import HISTORY_UPLOAD_PREFIX
 from museflow.domain.enums import MusicProvider
+from museflow.domain.exceptions import ArchiveError
 from museflow.domain.exceptions import StreamingHistoryError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import UserNotFoundError
@@ -23,42 +27,47 @@ from museflow.infrastructure.entrypoints.cli.commands.tracks import app
 from museflow.infrastructure.entrypoints.cli.commands.tracks import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EMAIL_OPTION
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.utils.formatting import format_duration
 
 
-@app.command("history", help="Import extended streaming history from JSON files.")
+@app.command(
+    "history",
+    help="Import extended streaming history: the zip archive of the export, or a directory of its JSON files.",
+)
 def tracks_history_command(
-    email: str = EMAIL_OPTION,
-    directory: Path = typer.Option(
-        ...,
-        "--directory",
-        help="Directory containing streaming history JSON files",
-        exists=True,
-        file_okay=False,
-    ),
-    provider: MusicProvider = typer.Option(
-        MusicProvider.SPOTIFY, "--provider", help="Music provider to import streaming history from"
-    ),
-    min_duration_played: int = typer.Option(
-        ImportStreamingHistoryConfigInput.min_ms_played // 1_000,
-        "--min-duration-played",
-        help="Minimum duration played in seconds to include",
-    ),
-    batch_size: int = typer.Option(
-        ImportStreamingHistoryConfigInput.batch_size,
-        "--batch-size",
-        help="Number of tracks to upsert per batch",
-        min=1,
-        max=500,
-    ),
-    purge: bool = typer.Option(False, "--purge/--no-purge", help="Purge existing tracks before import"),
+    email: EmailOption,
+    archive: Annotated[
+        Path | None,
+        typer.Option("--archive", help="Zip archive of the export, as delivered", exists=True, dir_okay=False),
+    ] = None,
+    directory: Annotated[
+        Path | None,
+        typer.Option(
+            "--directory", help="Directory containing streaming history JSON files", exists=True, file_okay=False
+        ),
+    ] = None,
+    provider: Annotated[
+        MusicProvider, typer.Option("--provider", help="Music provider to import streaming history from")
+    ] = MusicProvider.SPOTIFY,
+    min_duration_played: Annotated[
+        int, typer.Option("--min-duration-played", help="Minimum duration played in seconds to include")
+    ] = ImportStreamingHistoryConfigInput.min_ms_played // 1_000,
+    batch_size: Annotated[
+        int, typer.Option("--batch-size", help="Number of tracks to upsert per batch", min=1, max=500)
+    ] = ImportStreamingHistoryConfigInput.batch_size,
+    purge: Annotated[bool, typer.Option("--purge/--no-purge", help="Purge existing tracks before import")] = False,
 ) -> None:
+    # Typer has no exclusive options: one of the two, and only one
+    source = archive or directory
+    if source is None or (archive is not None and directory is not None):
+        raise typer.BadParameter("Give either --archive or --directory")
+
     start_time = time.perf_counter()
 
     config = ImportStreamingHistoryConfigInput(
-        prefix=f"history/{uuid.uuid4()}",
+        prefix=f"{HISTORY_UPLOAD_PREFIX}/{uuid.uuid4()}",
         min_ms_played=min_duration_played * 1_000,
         batch_size=batch_size,
         purge=purge,
@@ -69,7 +78,7 @@ def tracks_history_command(
             report = run_logic(
                 tracks_history_logic(
                     email=email,
-                    directory=directory,
+                    source=source,
                     config=config,
                     provider=provider,
                     progress=progress,
@@ -77,7 +86,7 @@ def tracks_history_command(
             )
     except UserNotFoundError as e:
         raise typer.BadParameter(f"User not found with email: {email}") from e
-    except StreamingHistoryError as e:
+    except (ArchiveError, StreamingHistoryError) as e:
         typer.secho(str(e), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from e
     except Exception as e:
@@ -107,14 +116,15 @@ def tracks_history_command(
 
 async def tracks_history_logic(
     email: EmailStr,
-    directory: Path,
+    source: Path,
     config: ImportStreamingHistoryConfigInput,
     provider: MusicProvider,
     progress: ProgressPort,
 ) -> ImportStreamingHistoryReport:
-    """Puts the export files of the directory into the user's file storage, imports them, then deletes them.
+    """Puts the export files into the user's file storage, extracted from the source when it is an archive, copied
+    from it when it is a directory, imports them, then deletes them.
 
-    The CLI reads the files through the storage like the API does with an upload: one import path for both.
+    The CLI reads the files through the storage like the worker does with an upload: one import path for both.
     """
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()
@@ -123,10 +133,6 @@ async def tracks_history_logic(
 
     user = await get_user(email=email, uow=uow)
 
-    paths = sorted(directory.glob(streaming_history.file_pattern))
-    if not paths:
-        raise StreamingHistoryFilesNotFoundError(f"No {streaming_history.file_pattern} files found in: {directory}")
-
     use_case = ImportStreamingHistoryUseCase(
         uow=uow,
         streaming_history=streaming_history,
@@ -134,8 +140,25 @@ async def tracks_history_logic(
         progress=progress,
     )
     try:
-        for path in paths:
-            await file_storage.put(user_id=user.id, key=f"{config.prefix}/{path.name}", content=path.read_bytes())
+        if source.is_dir():
+            paths = sorted(source.glob(streaming_history.file_pattern))
+            if not paths:
+                raise StreamingHistoryFilesNotFoundError(
+                    f"No {streaming_history.file_pattern} files found in: {source}"
+                )
+
+            for path in paths:
+                await file_storage.put(user_id=user.id, key=f"{config.prefix}/{path.name}", content=path.read_bytes())
+        else:
+            await extract_history_archive(
+                user=user,
+                archive=source.read_bytes(),
+                prefix=config.prefix,
+                file_storage=file_storage,
+                archive_reader=wiring.build_archive_reader(),
+                streaming_history=streaming_history,
+            )
+
         report = await use_case.import_history(user=user, config=config)
     finally:
         await file_storage.delete(user_id=user.id, prefix=config.prefix)

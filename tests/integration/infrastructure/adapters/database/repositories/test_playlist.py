@@ -2,6 +2,7 @@ import uuid
 
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museflow.application.ports.repositories.playlist import PlaylistRepository
@@ -12,9 +13,11 @@ from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 
+from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.playlist import PlaylistFactory
 
 
@@ -134,6 +137,44 @@ class TestPlaylistSQLRepository:
         assert len(matching) == 1
         assert matching[0].tracks == []
 
+    async def test__get_list__page(
+        self,
+        user: User,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        playlists_db = [await PlaylistModelFactory.create_async(user_id=user.id) for _ in range(3)]
+
+        playlists = await playlist_repository.get_list(user.id, limit=2, offset=1)
+
+        assert [playlist.id for playlist in playlists] == [playlists_db[1].id, playlists_db[0].id]
+
+    async def test__get_list__same_created_at__ordered_by_id(
+        self,
+        user: User,
+        async_session_db: AsyncSession,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        playlists_db = [await PlaylistModelFactory.create_async(user_id=user.id) for _ in range(3)]
+        await async_session_db.execute(update(PlaylistModel).values(created_at=func.now()))
+
+        playlists = await playlist_repository.get_list(user.id)
+
+        assert [playlist.id for playlist in playlists] == sorted(playlist_db.id for playlist_db in playlists_db)
+
+    async def test__count(
+        self,
+        user: User,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.EXPLORE)
+        await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY)
+        other_user_db = await UserModelFactory.create_async()
+        await PlaylistModelFactory.create_async(user_id=other_user_db.id, type=PlaylistType.EXPLORE)
+
+        assert await playlist_repository.count(user.id) == 2
+        assert await playlist_repository.count(user.id, type=PlaylistType.EXPLORE) == 1
+        assert await playlist_repository.count(user.id, provider=MusicProvider.SPOTIFY) == 2
+
     async def test__get__returns_playlist_with_tracks(
         self,
         user: User,
@@ -179,6 +220,26 @@ class TestPlaylistSQLRepository:
 
         result = await playlist_repository.get(uuid.uuid4(), playlist_db.id)
         assert result is None
+
+    async def test__get_by_job_id__found(self, user: User, playlist_repository: PlaylistRepository) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id)
+        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(
+            user_id=user.id, job_id=job_db.id, track_ids=[track_db.id]
+        )
+        await PlaylistModelFactory.create_async(user_id=user.id)  # Made by hand
+
+        result = await playlist_repository.get_by_job_id(user.id, job_db.id)
+
+        assert result is not None
+        assert (result.id, result.job_id) == (playlist_db.id, job_db.id)
+        assert [track.id for track in result.tracks] == [track_db.id]
+
+    async def test__get_by_job_id__not_found(self, user: User, playlist_repository: PlaylistRepository) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id)
+        await PlaylistModelFactory.create_async(job_id=job_db.id)  # Another user
+
+        assert await playlist_repository.get_by_job_id(user.id, job_db.id) is None
 
     async def test__get_track_ids__filters_by_type_and_user(
         self,
