@@ -120,7 +120,8 @@ tracks:
 ## `blacklist import`
 
 Adds the entries of a YAML file produced by `blacklist export`. Entries already blacklisted (same name, whatever the
-case or accents) are kept as they are and counted, so running the import twice changes nothing.
+case or accents) are kept as they are and counted, so running the import twice changes nothing. A file holding a
+value over its bound is refused whole: [Imported files](../index.md#imported-files).
 
 ```bash
 museflow blacklist import [--email <email>] --input <path>

@@ -215,6 +215,26 @@ The cost is false merges (two different songs with the same normalised title and
 !!! note "Uniqueness evolved"
     Commit `8b27c95` first made the constraint `(user_id, provider, fingerprint)`; `edb1fd9` ("splitting providers") replaced it with `(user_id, fingerprint)` plus the `provider_links` list. The provider is therefore not part of uniqueness today.
 
+### Bounds: one per word of the domain
+
+A name has no natural length, but a row has one: each word of the domain gets its bound, a constant of the domain
+([`domain/const.py`](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)) because the rule would
+hold with another storage. Every entry checks it and the column reuses it, never one without the other: an outside
+value is never trusted, and the database keeps its integrity whatever entry a bug lets through.
+
+| Word | Bound |
+|---|---|
+| A track's name, its album, an artist | 512 characters |
+| The fingerprint | 2,048 characters |
+| A provider ID | 512 characters |
+| The artists of a track | 20 |
+
+| Entry | A value over its bound |
+|---|---|
+| API | `422` |
+| CLI import of a YAML file | The file refused whole, nothing written |
+| Spotify (history, searches) | The track left out, with a warning, when its name or primary artist is too long, as they make its fingerprint; otherwise a featuring too long is dropped, an album emptied, the artists cut at 20 |
+
 ### Source, score and skip flags
 
 | Field | Meaning |

@@ -143,3 +143,9 @@ Each of them prints what it spent at the end; [`llm usage`](commands/llm.md) sum
 !!! tip
     `enrich export` / `taste export` / `rate export` / `blacklist export` save LLM results, ratings and the blacklist
     to YAML, so a database reset does not mean paying again. See [Back up and restore](recipes.md#back-up-and-restore-your-data).
+
+## Imported files
+
+An imported YAML file is read whole before anything is written, and refused whole: over 50 MB, holding YAML aliases
+(`&` and `*`, which a file of ours never writes), or a value over its bound. A name takes 512 characters, a ratings
+entry 20 artists and one link per provider: [Bounds](../../technical/data-model.md#bounds-one-per-word-of-the-domain).

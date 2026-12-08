@@ -199,6 +199,11 @@ flowchart TB
 </script>
 </div>
 
+- **Accepted risk: the login form bounds neither field.** It is FastAPI's: Starlette caps each field at 1 MB,
+  Argon2 verifies such a password in the time of a short one (about 55 ms, measured), and the attempt is counted by
+  the [rate limit](rate-limits.md#the-authentication-routes-264) before. A form of ours would bound them, for a cost
+  the measure did not justify.
+
 ## Refresh: each token used once
 
 The client sends its refresh token when the access token expires, and gets a new pair: the session stays, its refresh

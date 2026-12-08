@@ -113,7 +113,8 @@ museflow rate import [--email <email>] --input <path>
 | `--input` | required | Path to the input YAML file. |
 
 A track missing from the library is recreated from its entry, so import the history first: a track it brings back
-keeps its plays. An entry from an older export, holding only the fingerprint, rates only a track already there.
+keeps its plays. An entry from an older export, holding only the fingerprint, rates only a track already there. A
+file holding a value over its bound is refused whole: [Imported files](../index.md#imported-files).
 
 **Output.** `Imported N score(s) and M permanent skip(s), recreated C missing track(s) (K fingerprints not found in
 DB).`.

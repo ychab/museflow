@@ -56,6 +56,9 @@ Entries are skipped, and counted in the import report, when:
 - the play is shorter than the minimum duration;
 - there is no valid track URI or track name (podcast episodes and local files, for instance).
 
+A name or a primary artist over 512 characters leaves its entry out too, with a warning in the logs but no count:
+no real track has one. An album that long is left out, not the track.
+
 ### Minimum duration
 
 `--min-duration-played` is expressed in seconds and defaults to **90**. A play shorter than that, typically a
