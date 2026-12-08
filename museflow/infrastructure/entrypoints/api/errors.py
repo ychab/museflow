@@ -106,12 +106,18 @@ class ProblemDetailsHandler:
         validation_exc: RequestValidationError = exc  # type: ignore[assignment]
         # Without the input: what was rejected may be a password, or a whole body holding one, and an answer ends up in
         # logs and browser tools. The location and the message say what to fix.
-        errors = [{key: value for key, value in error.items() if key != "input"} for error in validation_exc.errors()]
+        # A parameter several dependencies read is validated by each of them: one error is enough. In one pass, as a
+        # body with a long invalid list gives an error per item.
+        errors: dict[tuple[object, ...], dict[str, Any]] = {}
+        for error in validation_exc.errors():
+            key = (tuple(error["loc"]), error["type"], error["msg"])
+            errors.setdefault(key, {name: value for name, value in error.items() if name != "input"})
+
         return self._respond(
             request,
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The request is invalid",
-            errors=jsonable_encoder(errors),
+            errors=jsonable_encoder(list(errors.values())),
         )
 
     async def handle_unexpected_error(self, request: Request, exc: Exception) -> JSONResponse:
