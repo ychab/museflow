@@ -7,10 +7,12 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StringConstraints
 
-from museflow.infrastructure.utils.text import NAME_MAX_LENGTH
+from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
 
 # A blank name would be blacklisted under an empty fingerprint, matching no track
-type BlacklistName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH)]
+type BlacklistName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TRACK_NAME_MAX_LENGTH)
+]
 
 
 class BlacklistedArtistResponse(BaseModel):
