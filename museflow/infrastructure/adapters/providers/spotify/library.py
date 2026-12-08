@@ -32,8 +32,8 @@ from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOA
 from museflow.infrastructure.adapters.providers.spotify.types import SPOTIFY_PLAYLIST_ITEMS_LIMIT
 from museflow.infrastructure.adapters.providers.spotify.types import LocalUnsupported
 from museflow.infrastructure.config.settings.spotify import spotify_settings
-from museflow.infrastructure.utils.text import NAME_MAX_LENGTH
-from museflow.infrastructure.utils.text import is_name_too_long
+from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
+from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)
 
@@ -292,9 +292,9 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         tracks: list[Track] = []
         for item in filter(None, page.items):
             album_name = item.album.name if item.album else None
-            if is_name_too_long(item.name, album_name, *(artist.name for artist in item.artists)):
+            if is_track_name_too_long(item.name, album_name, *(artist.name for artist in item.artists)):
                 logger.warning(
-                    f"Spotify track {item.id} skipped: a name over {NAME_MAX_LENGTH} characters",
+                    f"Spotify track {item.id} skipped: a name over {TRACK_NAME_MAX_LENGTH} characters",
                     extra={"provider_id": item.id},
                 )
                 continue

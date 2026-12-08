@@ -33,7 +33,7 @@ from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.value_objects.track import TrackPlay
 from museflow.infrastructure.adapters.database.models import TrackModel
-from museflow.infrastructure.utils.text import NAME_MAX_LENGTH
+from museflow.infrastructure.utils.text import TRACK_NAME_MAX_LENGTH
 
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
@@ -772,7 +772,7 @@ class TestTrackSQLRepository:
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        name = "𝔞" * NAME_MAX_LENGTH  # 4 bytes in UTF-8, the most a character takes
+        name = "𝔞" * TRACK_NAME_MAX_LENGTH  # 4 bytes in UTF-8, the most a character takes
         track = TrackFactory.build(user_id=user.id, name=name, album_name=name)
 
         await track_repository.bulk_upsert([track], batch_size=1)
