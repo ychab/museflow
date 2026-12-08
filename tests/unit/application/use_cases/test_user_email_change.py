@@ -9,6 +9,7 @@ from museflow.application.use_cases.user_email_change import change_user_email
 from museflow.domain.entities.user import User
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import TooManyAttemptsError
+from museflow.domain.exceptions import UserEmailUnchangedError
 from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.rate_limit import RateLimit
 
@@ -84,4 +85,29 @@ class TestChangeUserEmailUseCase:
             limits[RateLimitScope.EMAIL_RECIPIENT],
         )
         mock_user_repository.get_by_email.assert_not_awaited()
+        mock_user_notifier.send_email_change_link.assert_not_awaited()
+
+    async def test__email__unchanged(
+        self,
+        user: User,
+        limits: RateLimits,
+        mock_uow: mock.AsyncMock,
+        mock_rate_limiter: mock.AsyncMock,
+        mock_user_notifier: mock.AsyncMock,
+        mock_email_token_manager: mock.Mock,
+    ) -> None:
+        with pytest.raises(UserEmailUnchangedError):
+            await change_user_email(
+                user=user,
+                new_email=user.email,
+                limits=limits,
+                uow=mock_uow,
+                rate_limiter=mock_rate_limiter,
+                notifier=mock_user_notifier,
+                email_token_manager=mock_email_token_manager,
+            )
+
+        # Refused before any email: none is counted, none is sent
+        mock_rate_limiter.hit.assert_not_awaited()
+        mock_user_notifier.send_email_change_attempt_notice.assert_not_awaited()
         mock_user_notifier.send_email_change_link.assert_not_awaited()

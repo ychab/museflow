@@ -1026,6 +1026,23 @@ class TestUserCurrentEmailChange:
         ]
         assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)) is None
 
+    # An address of the test's own, as the other tests find their emails in the shared Mailpit
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    async def test__email__unchanged(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json={"new_email": user.email.upper(), "current_password": "testtest"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["detail"] == "This is already the email of the account"
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        assert search_response.json()["messages"] == []
+
     async def test__link_replaced(
         self,
         url: str,
