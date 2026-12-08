@@ -61,6 +61,18 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
+    async def count(
+        self,
+        user_id: uuid.UUID,
+        source: TrackSource | None = None,
+        unrated_only: bool = False,
+        exclude_skipped: bool = False,
+        artist_name: str | None = None,
+    ) -> int:
+        """Returns how many tracks `get_list` finds with the same filters, all pages together."""
+        ...
+
+    @abstractmethod
     async def search(
         self,
         user_id: uuid.UUID,
@@ -178,8 +190,9 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def reset_score(self, user_id: uuid.UUID, source: TrackSource) -> int:
-        """Clears the rating and the skip of the user's tracks of the source, and returns how many had one."""
+    async def reset_score(self, user_id: uuid.UUID, source: TrackSource | None) -> int:
+        """Clears the rating and the skip of the user's tracks of the source (None: of every source), and returns how
+        many had one."""
         ...
 
     @abstractmethod

@@ -469,6 +469,7 @@ class TestRateHistoryLogic:
             unrated_only=True,
             exclude_skipped=True,
             order=mock.ANY,
+            offset=0,
             limit=10,
             artist_name="Radiohead",
         )

@@ -9,12 +9,13 @@ from fastapi import status
 
 from museflow.application.use_cases.track_rate import RateTrackUseCase
 from museflow.domain.enums import SourceFilter
-from museflow.domain.enums import TrackSource
-from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
-from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
+from museflow.domain.mappers.track import to_track_source
+from museflow.infrastructure.const import TRACK_NAME_MAX_LENGTH
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackRatingRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackRatingsResetResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
@@ -41,19 +42,22 @@ async def list_unrated_tracks(
         Query(description="The tracks to rate: from the imported history, or suggested by a discovery playlist"),
     ],
     artist: Annotated[
-        str | None, Query(min_length=1, description="History only: the tracks of this primary artist")
+        str | None,
+        Query(
+            min_length=1,
+            max_length=TRACK_NAME_MAX_LENGTH,
+            description="History only: the tracks of this primary artist",
+        ),
     ] = None,
-    limit: Annotated[
-        int, Query(ge=1, le=PAGE_LIMIT_MAX, description="How many tracks to answer")
-    ] = PAGE_LIMIT_DEFAULT,
+    page_params: PageParamsDep,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
-) -> list[TrackResponse]:
+) -> PageResponse[TrackResponse]:
     """The next tracks to rate: the history ones the most played first, without those whose rating was skipped for
     good; the discovery ones the newest first.
 
-    Rate or skip them, then ask again: a rated track leaves the list, so there is no offset to page with. A playlist's
-    tracks, with their ratings, come with the playlist.
+    Rate or skip them, then ask the first page again: a rated track leaves the list, and shifts the next pages. A
+    playlist's tracks, with their ratings, come with the playlist.
     """
     # Not silently ignored: a client filtering by artist would take the whole list for that artist's
     if source == SourceFilter.DISCOVERY and artist is not None:
@@ -64,26 +68,29 @@ async def list_unrated_tracks(
 
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
     if source == SourceFilter.HISTORY:
-        tracks = await use_case.find_history_tracks(limit=limit, artist=artist)
+        page = await use_case.find_history_tracks(limit=page_params.limit, artist=artist, offset=page_params.offset)
     else:
-        tracks = await use_case.find_discovery_tracks(limit=limit)
+        page = await use_case.find_discovery_tracks(limit=page_params.limit, offset=page_params.offset)
 
-    return [TrackResponse.model_validate(track) for track in tracks]
+    return PageResponse[TrackResponse].model_validate(page)
 
 
 @router.delete("/ratings", name="track_ratings_reset")
 async def reset_ratings(
     *,
     source: Annotated[
-        Literal[SourceFilter.HISTORY, SourceFilter.DISCOVERY],
-        Query(description="The tracks whose ratings are cleared, so that they are rated again"),
+        SourceFilter,
+        Query(description="The tracks whose ratings are cleared, so that they are rated again; `all` clears them all"),
     ],
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
 ) -> TrackRatingsResetResponse:
-    """Clears the ratings and the skips of every track of a source: they are offered for rating again."""
+    """Clears the ratings and the skips of every track of a source: they are offered for rating again.
+
+    A track can come from both sources: one played after a discovery playlist suggested it is cleared with either.
+    """
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
-    reset_count = await use_case.reset_scores(source=TrackSource[source.name])
+    reset_count = await use_case.reset_scores(source=to_track_source(source))
     return TrackRatingsResetResponse(reset_count=reset_count)
 
 

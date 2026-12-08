@@ -43,8 +43,9 @@ class TestTrackUnratedList:
         assert response.status_code == status.HTTP_200_OK
         response_data = response.json()
         # Unrated and not skipped for good, the most played first
-        assert [item["id"] for item in response_data] == [str(most_played_db.id), str(less_played_db.id)]
-        assert response_data[0] == {
+        assert [item["id"] for item in response_data["items"]] == [str(most_played_db.id), str(less_played_db.id)]
+        assert (response_data["total"], response_data["limit"], response_data["offset"]) == (2, 20, 0)
+        assert response_data["items"][0] == {
             "id": str(most_played_db.id),
             "name": most_played_db.name,
             "artists": most_played_db.artists,
@@ -65,7 +66,7 @@ class TestTrackUnratedList:
         response = await async_client.get(url, params={"source": "history", "artist": "nina vale"})
 
         assert response.status_code == status.HTTP_200_OK
-        assert [item["id"] for item in response.json()] == [str(artist_db.id)]
+        assert [item["id"] for item in response.json()["items"]] == [str(artist_db.id)]
 
     async def test__discovery(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
         older_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
@@ -77,7 +78,7 @@ class TestTrackUnratedList:
 
         assert response.status_code == status.HTTP_200_OK
         # Unrated, the newest first
-        assert [item["id"] for item in response.json()] == [str(newer_db.id), str(older_db.id)]
+        assert [item["id"] for item in response.json()["items"]] == [str(newer_db.id), str(older_db.id)]
 
     async def test__discovery__artist__refused(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.get(url, params={"source": "discovery", "artist": "Nina Vale"})
@@ -85,13 +86,15 @@ class TestTrackUnratedList:
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["detail"] == "The artist filter applies to the history tracks only"
 
-    async def test__limit(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
+    async def test__page(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
         await TrackModelFactory.create_batch_async(size=3, user_id=user.id, source=TrackSource.DISCOVERY, score=None)
 
-        response = await async_client.get(url, params={"source": "discovery", "limit": 2})
+        response = await async_client.get(url, params={"source": "discovery", "limit": 2, "offset": 2})
 
         assert response.status_code == status.HTTP_200_OK
-        assert len(response.json()) == 2
+        response_data = response.json()
+        assert len(response_data["items"]) == 1
+        assert (response_data["total"], response_data["limit"], response_data["offset"]) == (3, 2, 2)
 
     @pytest.mark.parametrize("source", ["all", "playlist"])
     async def test__source__invalid(
@@ -112,7 +115,7 @@ class TestTrackUnratedList:
         response = await async_client.get(url, params={"source": "discovery"})
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.json() == []
+        assert response.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
 
 
 class TestTrackRatingsReset:
@@ -153,6 +156,25 @@ class TestTrackRatingsReset:
         assert history_db.score is None
         assert skipped_db.score_skipped is False
         assert (discovery_db.score, other_db.score) == (4, 6)
+
+    async def test__source__all(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        async_session_db: AsyncSession,
+    ) -> None:
+        history_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
+        discovery_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
+
+        response = await async_client.delete(url, params={"source": "all"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"reset_count": 2}
+        for track_db in (history_db, discovery_db):
+            await async_session_db.refresh(track_db)
+        assert (history_db.score, discovery_db.score) == (None, None)
 
     async def test__source__missing(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.delete(url)

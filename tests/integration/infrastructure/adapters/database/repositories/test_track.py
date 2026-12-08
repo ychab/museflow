@@ -381,6 +381,42 @@ class TestTrackSQLRepository:
         )
         assert set([t.user_id for t in track_list]) == {user.id}
 
+    async def test__count__nominal(self, user: User, track_repository: TrackRepository) -> None:
+        await TrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        other_user_db = await UserModelFactory.create_async()
+        await TrackModelFactory.create_async(user_id=other_user_db.id)
+
+        count = await track_repository.count(user_id=user.id)
+
+        assert count == 2
+
+    async def test__count__filtering(self, user: User, track_repository: TrackRepository) -> None:
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False, artists=["Nina Vale"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=True, artists=["Nina Vale"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=7, score_skipped=False, artists=["Nina Vale"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False, artists=["Otto Brune"]
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, score_skipped=False, artists=["Nina Vale"]
+        )
+
+        count = await track_repository.count(
+            user_id=user.id,
+            source=TrackSource.HISTORY,
+            unrated_only=True,
+            exclude_skipped=True,
+            artist_name="nina vale",
+        )
+
+        assert count == 1
+
     async def test__search__sorted_by_name_then_id(self, user: User, track_repository: TrackRepository) -> None:
         karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
         creep_dbs = [await TrackModelFactory.create_async(user_id=user.id, name="Creep") for _ in range(2)]
@@ -883,6 +919,27 @@ class TestTrackSQLRepository:
         stmt = select(TrackModel).where(TrackModel.id == discovery_db.id)
         discovery_updated = (await async_session_db.execute(stmt)).scalar_one()
         assert discovery_updated.score == 6
+
+    async def test__reset_score__every_source(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        history_db = await TrackModelFactory.create_async(user_id=user.id, source=int(TrackSource.HISTORY), score=8)
+        discovery_db = await TrackModelFactory.create_async(
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, score_skipped=True
+        )
+
+        count = await track_repository.reset_score(user_id=user.id, source=None)
+
+        assert count == 2
+
+        stmt = select(TrackModel).where(TrackModel.id == history_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one().score is None
+
+        stmt = select(TrackModel).where(TrackModel.id == discovery_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one().score_skipped is False
 
     async def test__reset_score__scoped_to_user(
         self,
