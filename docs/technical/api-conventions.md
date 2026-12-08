@@ -18,7 +18,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 
 | Status | When |
 |---|---|
-| `400` / `422` | A malformed request: `errors` lists where and why, never the value sent, which may be a password |
+| `400` / `422` | A malformed request: `errors` lists where and why, one error per invalid parameter, never the value sent, which may be a password |
 | `401` | No valid access token |
 | `403` | An inactive account, or a wrong current password on an account change or deletion: the access token is fine |
 | `404` | Not found, **or another user's**: a client never learns that an ID exists |
@@ -30,8 +30,8 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 ## Pagination: offset, then cursor where a collection grows
 
 - **Offset by default**: `limit` and `offset`; the response holds `items`, `total`, `limit`, `offset`.
-- **No offset for the unrated tracks (#257)**: a rated track leaves the list, so an offset would skip tracks. It
-  takes a `limit` only and answers a plain list: the client rates it, then asks again.
+- **The unrated tracks page by offset too**, so that every list answers one shape. A rated track leaves the list and
+  shifts the next pages: the client rates a page, then asks the first one again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
   a `next_cursor` instead of a `total`. Detailed below.
 - **No page for the stats (#256)**: a ranking takes a `limit` only, up to 200 rows.
