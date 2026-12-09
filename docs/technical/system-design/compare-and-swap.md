@@ -90,7 +90,7 @@ needs a deterministic cipher ([Token encryption](../token-encryption.md#refresh-
         {"from": "session", "to": "spotify", "text": "POST /api/token (refresh_token)"},
         {"from": "spotify", "to": "session", "text": "A new access token (sometimes a new refresh token)"},
         {"phase": "Compare-and-swap, one short transaction"},
-        {"from": "session", "to": "repo", "text": "<code>update(token_in, expected_token_access=stale.access)</code>", "detail": "The port's signature is unchanged"},
+        {"from": "session", "to": "repo", "text": "<code>update(token_in, expected_token_access=stale.access)</code>"},
         {"from": "repo", "to": "cipher", "text": "Encrypts the new values with the current key, the expected one with <strong>each</strong> key"},
         {"note": "cipher", "style": "check", "text": "Deterministic: same token, context and key give the same bytes", "detail": "One of them equals the stored bytes as long as nobody replaced them, whichever key wrote them"},
         {"from": "repo", "to": "db", "text": "<code>UPDATE … WHERE token_access IN (:expected_per_key) RETURNING …</code>"},
@@ -100,7 +100,7 @@ needs a deterministic cipher ([Token encryption](../token-encryption.md#refresh-
         {"phase": "Spotify rejects the refresh token (invalid_grant)"},
         {"from": "session", "to": "repo", "text": "<code>delete(expected_token_refresh=stale.refresh)</code>"},
         {"from": "repo", "to": "db", "text": "<code>DELETE … WHERE token_refresh IN (:expected_per_key)</code>", "detail": "Same principle: the expected refresh token is encrypted with each key, then compared as bytes"},
-        {"note": "session", "style": "done", "text": "The guarantee of #244 holds", "detail": "Same statements, same conditions, no lock held during the call to Spotify"}
+        {"note": "session", "style": "done", "text": "One refresh wins", "detail": "No lock held during the call to Spotify"}
       ]
     }
     </script>

@@ -18,7 +18,7 @@ flowchart TB
     CHECK -->|yes| OK["200"]
     CHECK -->|"session gone"| ENDED["401 “Session has ended”"]
     PAIR -->|"access token expired"| REFRESH["POST /users/token/refresh<br/>the refresh token, once"]
-    REFRESH -->|"swaps the hash (compare-and-set)<br/>30 more days"| SESSION
+    REFRESH -->|"swaps the hash (compare-and-swap)<br/>30 more days"| SESSION
     REFRESH -->|"the previous token: a copy exists"| DELETE["the session is deleted"]
     LOGOUT["POST /users/logout"] --> DELETE
     PASSWORD["PUT /users/me/password<br/>a new password"] -->|"the other sessions"| DELETE
@@ -208,7 +208,8 @@ flowchart TB
 
 The client sends its refresh token when the access token expires, and gets a new pair: the session stays, its refresh
 token changes, and its expiry moves 30 days ahead. A session in use never expires; one nobody refreshes for 30 days
-ends.
+ends. The swap of the stored hash is a [compare-and-swap](system-design/compare-and-swap.md): of two refreshes
+with one token, only one wins.
 
 <div class="seq">
 <script type="application/json">
@@ -222,11 +223,11 @@ ends.
   "steps": [
     {"phase": "Normal rotation"},
     {"from": "client", "to": "api", "text": "POST /api/v1/users/token/refresh <code>{\"refresh_token\": \"S1.R1\"}</code>", "detail": "Its access token expired"},
-    {"from": "api", "to": "db", "text": "<code>UPDATE S1 SET hash = h(R2), expires_at = +30 days WHERE hash = h(R1)</code>", "detail": "A compare-and-set: of two refreshes with R1, only one updates the row"},
+    {"from": "api", "to": "db", "text": "<code>UPDATE S1 SET hash = h(R2), expires_at = +30 days WHERE hash = h(R1)</code>", "detail": "A compare-and-swap: of two refreshes with R1, only one updates the row"},
     {"from": "api", "to": "client", "text": "200 <code>{\"access_token\": …, \"refresh_token\": \"S1.R2\", \"expires_in\": 900}</code>", "detail": "R1 is used: it matches no row any more"},
     {"phase": "A copy of R1 is replayed"},
     {"from": "thief", "to": "api", "text": "POST /api/v1/users/token/refresh <code>{\"refresh_token\": \"S1.R1\"}</code>", "style": "attacker"},
-    {"from": "api", "to": "db", "text": "The compare-and-set updates no row; S1 is live, h(R1) is its previous hash"},
+    {"from": "api", "to": "db", "text": "The compare-and-swap updates no row; S1 is live, h(R1) is its previous hash"},
     {"note": "api", "style": "refused", "text": "The token just replaced, on a live session: a copy exists", "detail": "WARNING logged with the session and user ids. The API can't tell which side is the thief."},
     {"from": "api", "to": "db", "text": "Deletes session S1", "style": "fail"},
     {"from": "api", "to": "thief", "text": "401 “Invalid refresh token: log in again”", "style": "fail"},
