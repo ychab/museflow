@@ -33,36 +33,13 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 - **The unrated tracks page by offset too**, so that every list answers one shape. A rated track leaves the list and
   shifts the next pages: the client rates a page, then asks the first one again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
-  a `next_cursor` instead of a `total`. Detailed below.
+  a `next_cursor` instead of a `total`: [Keyset pagination](system-design/keyset-pagination.md#in-museflow).
 - **No page for the stats (#256)**: a ranking takes a `limit` only, up to 200 rows.
 
 ```json
 {"items": [], "total": 134, "limit": 20, "offset": 40}
 {"items": [], "next_cursor": "eyJrIjoi4oCmIiwiaWQiOiLigKYifQ"}
 ```
-
-### The cursor of the tracks (keyset)
-
-```mermaid
-flowchart TB
-    P1["Page 1<br/>ORDER BY name, id<br/>LIMIT 21"] --> K["Its last track:<br/>(Creep, 7f3…)"]
-    K --> C["next_cursor:<br/>that key, as base64 JSON"]
-    C --> P2["Page 2<br/>WHERE (name, id) > (Creep, 7f3…)"]
-    I["A track added meanwhile"] -. "sorted before the key:<br/>no page shifts" .-> P2
-```
-
-- **A key, not a count**: a page starts after the last track read. An offset counts rows: a track added before the
-  page shifts it, and the database reads every row it skips.
-- **One more than asked**: 21 rows read for 20 tells whether a next page exists, without a `COUNT` of the rest.
-- **The index `(user_id, name, id)`** gives the sort: a page starts at its key, instead of sorting all of the user's
-  tracks each time.
-- **Opaque, unsigned**: the client only sends it back. It holds the user's own values, and every query keeps its
-  `user_id`: a forged one only moves where their own search starts; an unreadable one is a `422`. The filters are not
-  in it: the client sends the same ones from page to page.
-- **No relevance order**: a sort by relevance depends on the search typed, so no index holds it; it would page by
-  offset instead.
-- **A showcase choice, made knowingly**: a library of a few thousand tracks pages fine by offset. The cursor is
-  built here to learn it, where it would matter first if the volume grew.
 
 ## The contract: `openapi.json` (#376)
 
