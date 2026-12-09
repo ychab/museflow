@@ -1,6 +1,6 @@
 # Technical overview
 
-MuseFlow is a Python backend with a CLI as its primary interface and a small FastAPI surface for the OAuth connection and user endpoints. It is organised as a hexagonal (ports and adapters) application. This section documents how it is built and why, with each claim traceable to code in the [repository](https://github.com/ychab/museflow).
+MuseFlow is a Python backend with a CLI as its primary interface and a small FastAPI surface for the OAuth connection and user endpoints. It is organised as a hexagonal ([ports and adapters](../system-design/ports-and-adapters.md)) application. This section documents how it is built and why, with each claim traceable to code in the [repository](https://github.com/ychab/museflow).
 
 ## Stack
 
@@ -39,7 +39,7 @@ The principles behind the code, each taught through the MuseFlow code that appli
 
     ---
 
-    Layers, the dependency rule, ports and adapters, and a sequence diagram of `playlist discover` from CLI to Spotify.
+    A sequence diagram of `playlist discover` from CLI to Spotify, and the conventions that shape the code.
 
     [:octicons-arrow-right-24: Architecture](architecture.md)
 

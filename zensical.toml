@@ -64,6 +64,7 @@ nav = [
   ] },
   { "System design" = [
     { "Overview" = "system-design/index.md" },
+    { "Ports and adapters" = "system-design/ports-and-adapters.md" },
     { "Short transactions" = "system-design/unit-of-work.md" },
     { "Idempotent writes" = "system-design/idempotent-writes.md" },
     { "Compare-and-swap" = "system-design/compare-and-swap.md" },
