@@ -187,18 +187,8 @@ read-only fields: computed when loaded, never written. An earlier design stored 
 to the last play, which dated a track replayed years later by its last listen only (#139). A track with no play,
 such as a discovery never listened to, has a count of 0 and no dates.
 
-Re-import is idempotent. The plays are inserted with `ON CONFLICT DO NOTHING`, so the same files add none.
-`TrackRepository.bulk_upsert` ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py))
-uses `INSERT ... ON CONFLICT (user_id, fingerprint) DO UPDATE` with per-column merge rules:
-
-| Column | On conflict |
-|---|---|
-| `source` | bitwise OR, so a track found in history and later suggested keeps both flags |
-| `score` | keep existing unless null (`COALESCE`), a re-import never overwrites a rating |
-| `provider_links` | JSONB concatenation |
-| `score_skipped`, `genres`, `moods`, `locales` | **never updated**, so user decisions and enrichment survive a re-import |
-
-The last row is a deliberate asymmetry: derived data from the import may be refreshed, human or LLM-added data may not. The restore path for ratings and enrichment is the `rate` and `enrich` export / import commands, not the importer.
+Re-import is idempotent: the plays and the tracks are upserted on their unique keys, the tracks with a merge rule
+per column ([Idempotent writes](system-design/idempotent-writes.md)).
 
 ### Identity: the fingerprint
 
