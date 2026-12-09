@@ -158,10 +158,8 @@ flowchart TB
 - **At least once.** A message is acknowledged once its task is over (`acks_late`): a worker that dies leaves it to
   another, and a task whose broker connection drops is cancelled, as its message comes back to another worker. A task may then run twice, so **every task is idempotent**: it starts its job by a compare-and-swap, and the
   use cases resume from their checkpoints.
-- **Transient errors only are retried** (database or network unreachable), 5 times with backoff. A domain error would
-  fail the same way again.
-- **An expected failure ends the task normally** (no history file, budget spent, no seed track): the job is `failed`,
-  the worker logs one warning line, and the message is acknowledged.
+- **Retries**: transient errors only, with backoff; an expected failure ends the task normally
+  ([Retries](system-design/retries.md#in-museflow)).
 - **Unexpected failures go to a dead-letter queue**, `museflow.dead_letter`, read with `make broker-dead-letters`: only
   what needs an operator lands there.
 - **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue (a first enrichment of 10,000
@@ -738,7 +736,5 @@ cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-
 - **Microservices**: one application, three entrypoints. The ports are where it would split.
 - **A Celery result backend, SSE, progress percentages**: the jobs table and polling cover the need, until a web
   client wants the progress live (#401).
-- **Celery retrying an LLM failure**: the adapter already retries what a new call may fix. Past it (credits out, a long
-  rate limit), more tries would hold a worker for nothing: the job fails, and the next one resumes.
 - **Migrations in production**: the single `initial` migration is still regenerated during development
   ([Data model](data-model.md)); a handful of family users can re-import.

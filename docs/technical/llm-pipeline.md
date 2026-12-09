@@ -181,16 +181,8 @@ Given title and primary artist (nothing else), the enricher returns 2 to 3 genre
 
 ## Resilience
 
-Three independent layers, each handling a different failure class:
-
-| Failure | Layer | Behaviour |
-|---|---|---|
-| Network error, HTTP 408, 429, 5xx | `tenacity` `@retry` on `OpenRouterClient.make_api_call` | Exponential backoff (2 s to 60 s), at most `OPENROUTER_HTTP_MAX_RETRIES` (10) attempts. A 429 with a `Retry-After` header within `OPENROUTER_HTTP_MAX_RETRY_WAIT` (120 s), or a 402 of the in-flight budget with one, waits that long instead of the backoff (`WaitRetryAfter`); a longer wait aborts with `LLMRateLimitError`, which the advisor and profiler turn into their domain `RateLimitExceededError`. The cap prevents a command from silently sleeping for hours. A predicate, `_is_retryable_error`, explicitly returns `False` for everything else, so it propagates instead of looping |
-| Request rejected (400, 401, 402, 503 "no provider") | `LLMRequestError` | Not retried: a bad key, missing credits or routing rules no endpoint satisfies will not fix themselves. 503 is excluded from the retries for that reason. The error carries OpenRouter's own message; a budget of the account (the key's cap, the balance, a guardrail) raises its subclass `LLMCreditsExhaustedError`, logged as an `ERROR` for the operator |
-| Structurally invalid reply (bad JSON, schema violation) | `@self_heal` | Re-sends the conversation extended with the model's bad answer and the validation error, asking for corrected JSON |
-| Unusable reply (no choices, provider error in a 200, refusal, truncated, empty) | `parse_completion` | Fails fast with a typed `LLMResponseError` (`no_choices`, `provider_error`, `refused`, `truncated`, `empty_response`); not retried, because showing the model its own error cannot fix them |
-
-`RateLimitRetry` is a plain exception, not tenacity's `TryAgain`, because tenacity 9.2 unwraps an exhausted `TryAgain` into its cause, which would bypass the conversion to the domain exception (documented in [`http.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/http.py)).
+Each failure goes to the layer that can fix it: the HTTP retries, `@self_heal`, or a stop of the run, for the whole
+run or one batch ([Retries](system-design/retries.md#the-llm-calls-each-failure-to-its-layer)).
 
 ### Self-healing structured output
 
@@ -205,15 +197,7 @@ async def complete[T: BaseModel](self, messages, /, *, response_model, schema, l
 
 It is a decorator, in the spirit of tenacity's `@retry`, so it can be removed with no other change, and it sits on the one method the three adapters share. It was introduced in commit `a8ad2dc`, on the Gemini adapters, and moved to the OpenRouter client unchanged.
 
-Failure surfaces differ by component, on purpose: the advisor and profiler translate a final failure into a domain exception (`DiscoveryTasteStrategyError`, `TasteProfileBuildError`) that the CLI reports or turns into a pause; the enricher sorts its failures by scope, because it runs over the whole library and every failed batch may still be billed:
-
-- **Fatal for the run**: the request is refused for a reason every batch shares (400 request refused, 401 invalid key, 402 no credits, 403 key limit, 404 unknown model, 5xx or 503 no provider, network down after the retries, rate limit over the cap). A 400 is fatal because `check_models` has already validated the model and its parameters: what remains is the request shape, such as a response schema the provider refuses, and every batch sends the same one. The adapter raises `EnricherUnavailableError` or `EnricherRateLimitExceededError`, and the use case stops at once.
-- **Failed batch**: a rejection that may depend on the batch content (403 moderation, told from a key limit by the `metadata.reasons` of the error body, 413, 422), or an unusable reply. The adapter raises `TrackEnrichmentError`; the use case logs its message as a warning, without traceback, and moves on.
-- **Circuit breaker**: after `max_consecutive_failures` failed batches in a row (3, in `EnrichTracksConfigInput`), the use case stops anyway, naming the last failure in the reason. This caps the cost of a systematic failure nobody foresaw, such as a `MAX_TOKENS` too low truncating every reply, to three paid calls. A successful batch resets the count.
-
 Whatever the component, an OpenRouter rejection is logged as a warning, without traceback, and its message carries the cause: OpenRouter's message, followed by the upstream provider's own error (`error.metadata.raw`, cut to 300 characters) when there is one, since OpenRouter's message alone is often a generic "Provider returned error". A 401 adds a hint to check `OPENROUTER_API_KEY`. The input flagged by moderation (`metadata.flagged_input`) is never surfaced.
-
-Either stop raises `TrackEnrichmentAbortedError` with the batch reached and the tracks enriched so far. Every batch enriched before the stop is already saved, so a re-run picks up the tracks still missing a field.
 
 ## Cost tracking
 

@@ -67,7 +67,8 @@ nav = [
       { "Short transactions" = "technical/system-design/unit-of-work.md" },
       { "Idempotent writes" = "technical/system-design/idempotent-writes.md" },
       { "Compare-and-swap" = "technical/system-design/compare-and-swap.md" },
-      { "Leases and fencing tokens" = "technical/system-design/leases-and-fencing-tokens.md" }
+      { "Leases and fencing tokens" = "technical/system-design/leases-and-fencing-tokens.md" },
+      { "Retries" = "technical/system-design/retries.md" }
     ] }
   ] },
 ]
