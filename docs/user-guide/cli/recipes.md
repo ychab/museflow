@@ -123,6 +123,22 @@ back, never the way forward.
 
 Saved playlists are not backed up: they stay on Spotify.
 
+### Upgrade PostgreSQL to a new major version
+
+The image of a new major version refuses to start on the volume of the old one, which holds its data in
+`/var/lib/postgresql/<old major>/docker`. Upgrading in place with `pg_upgrade` needs both versions in one container, so
+a dump and a restore carry the data across instead:
+
+1. `make db-dump`, before switching to the new code: the old image writes `db.sql` and prints its path. Check the file
+   is not empty: it is about to be the only copy.
+2. `make down`, then `docker volume rm museflow_db_data` (`docker volume ls` gives the name, prefixed by the Compose
+   project).
+3. Switch to the code with the new image, then `make db-restore`: it starts the new version on an empty volume and
+   loads the latest dump (or `FILE=path`).
+4. `make up`.
+
+The way back is the same with the old image: an empty volume, then `make db-restore` of the same dump.
+
 ## Find artists worth exploring
 
 ```bash
