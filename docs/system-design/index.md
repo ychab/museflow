@@ -49,6 +49,7 @@ flowchart TB
 
 | Principle | In MuseFlow | Pull requests |
 |---|---|---|
+| [Ports and adapters](ports-and-adapters.md) | Every vendor behind a port the application defines, built once per process by the wiring | [#49](https://github.com/ychab/museflow/pull/49), [#63](https://github.com/ychab/museflow/pull/63) |
 | [Short transactions and the unit of work](unit-of-work.md) | Every use case, one `async with uow:` block per step | [#46](https://github.com/ychab/museflow/pull/46) |
 | [Idempotent writes](idempotent-writes.md) | The history import, the LLM usage, the OAuth tokens | [#245](https://github.com/ychab/museflow/pull/245) |
 | [Compare-and-swap](compare-and-swap.md) | The Spotify token refresh, the API refresh token, the start of a job | [#244](https://github.com/ychab/museflow/pull/244) |
