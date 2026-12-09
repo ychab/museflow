@@ -64,7 +64,8 @@ nav = [
     { "Contributing" = "technical/contributing.md" },
     { "System design" = [
       { "Overview" = "technical/system-design/index.md" },
-      { "Short transactions" = "technical/system-design/unit-of-work.md" }
+      { "Short transactions" = "technical/system-design/unit-of-work.md" },
+      { "Idempotent writes" = "technical/system-design/idempotent-writes.md" }
     ] }
   ] },
 ]
