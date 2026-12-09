@@ -69,7 +69,8 @@ nav = [
       { "Compare-and-swap" = "technical/system-design/compare-and-swap.md" },
       { "Leases and fencing tokens" = "technical/system-design/leases-and-fencing-tokens.md" },
       { "Retries" = "technical/system-design/retries.md" },
-      { "Checkpoints" = "technical/system-design/checkpoints.md" }
+      { "Checkpoints" = "technical/system-design/checkpoints.md" },
+      { "API and long work" = "technical/system-design/api-and-long-work.md" }
     ] }
   ] },
 ]
