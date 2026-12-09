@@ -85,6 +85,7 @@ erDiagram
         string status
         jsonb checkpoint_profile
         int checkpoint_batch_index
+        jsonb checkpoint_periods
     }
     BLACKLISTED_ARTIST {
         uuid id PK
@@ -272,7 +273,9 @@ retry of the job finds the playlist it saved instead of creating another. It is 
 
 Document storage fits because the profile is read and written as a whole, never queried by section, and its shape is owned by a prompt that will keep evolving. `logic_version` and `profiler_metadata` (the gateway and the model settings of each step) are stored beside it so a profile can be traced to the code and models that produced it.
 
-**Checkpointing** reuses the same row. While a build runs, each completed batch upserts the partial profile into `profile`, sets `status = BUILDING`, and records `checkpoint_profile` and `checkpoint_batch_index`. `--resume` reads the checkpoint and continues from the next batch. On completion the row becomes `FINISHED` and the checkpoint columns are cleared. `discover` refuses a profile that is still `BUILDING`.
+**The checkpoint of a build** lives on the same row, in the `checkpoint_*` columns, while `status` is `BUILDING`
+([Checkpoints](system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)). `discover` refuses a
+profile that is still `BUILDING`.
 
 **One build at a time per profile**: a build first claims a lease on the name in `museflow_taste_profile_build`
 (`UNIQUE (user_id, name)`), with a fencing token ([Leases and fencing tokens](system-design/leases-and-fencing-tokens.md)).

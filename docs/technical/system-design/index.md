@@ -25,5 +25,6 @@ flowchart TB
 | [Compare-and-swap](compare-and-swap.md) | The Spotify token refresh, the API refresh token, the start of a job | [#244](https://github.com/ychab/museflow/pull/244) |
 | [Leases and fencing tokens](leases-and-fencing-tokens.md) | One taste profile build at a time | [#246](https://github.com/ychab/museflow/pull/246) |
 | [Retries](retries.md) | The HTTP adapters, `@self_heal`, the enrichment's circuit breaker, the Celery tasks | [#56](https://github.com/ychab/museflow/pull/56), [#296](https://github.com/ychab/museflow/pull/296), [#442](https://github.com/ychab/museflow/pull/442) |
+| [Checkpoints and resumable work](checkpoints.md) | The history import, the enrichment, the taste build, the playlists | [#314](https://github.com/ychab/museflow/pull/314), [#322](https://github.com/ychab/museflow/pull/322), [#324](https://github.com/ychab/museflow/pull/324), [#326](https://github.com/ychab/museflow/pull/326) |
 
 The section grows as the docs move here: retries, checkpoints, queues and the API come next (#285).

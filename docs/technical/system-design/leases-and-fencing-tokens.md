@@ -74,7 +74,7 @@ checkpoint ([source](https://github.com/ychab/museflow/blob/main/museflow/infras
 - **The lease knows its job.** Through the API, a dead try leaves its lease until it expires, while its message is
   redelivered at once. A claim from the same job takes that lease over, with a new fencing token, as a job runs one
   try at a time. Any other build waits for the lease to expire, and a try that was not dead stops at its next
-  checkpoint ([A taste profile build resumes](../api-and-workers.md#a-taste-profile-build-resumes-from-its-checkpoint)).
+  checkpoint ([Checkpoints](checkpoints.md#the-taste-build-an-explicit-checkpoint-322)).
 
 No `SELECT … FOR UPDATE` or advisory lock held for the whole build: either would keep a transaction or a connection
 open across the LLM calls, and a session advisory lock silently goes away with its connection (and does not survive a

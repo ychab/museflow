@@ -103,7 +103,7 @@ Each layer retries what it alone can fix, and hands the rest up:
   by the [shared rate limiter](../rate-limits.md#the-spotify-calls-268).
 - **The task retries no HTTP error**: its adapter already retried it, and turned it into a domain error. Celery
   retrying an LLM failure would hold a worker for nothing: past the adapter (credits out, a long rate limit), the job
-  fails, and the next one resumes from its checkpoint.
+  fails, and the next one resumes from its [checkpoint](checkpoints.md).
 - **An expected failure ends the task normally** (#442): no history file, budget spent, no seed track. The job is
   `failed` with a stable code, the worker logs one warning line, and the message is acknowledged: nothing for an
   operator. Only an unexpected error, or a transient one at its last try, reaches the dead-letter queue.

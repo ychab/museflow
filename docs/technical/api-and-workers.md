@@ -463,29 +463,18 @@ with the size of a body, and reads an upload whole: it is never reached without 
 It looks up the app's address through Docker's DNS again every few seconds: a recreated app container gets a new
 address, which a proxy resolving it once at startup would keep calling, answering `502` until it restarts.
 
-## A paid job resumes from its data
+## The long flows as jobs
+
+A try that dies leaves what it saved, and the next one resumes from there:
+[Checkpoints](system-design/checkpoints.md#in-museflow).
+
+### The enrichment
 
 The enrichment (#262) is the first job that pays an LLM: `POST /tracks/enrichment` queues it, with the fields to fill
-(genres, moods, sung languages, all by default). It runs the use case of `museflow enrich tracks`, batch by batch,
-each batch saved in a transaction of its own. A try that dies leaves those batches saved.
+(genres, moods, sung languages, all by default). It runs the use case of `museflow enrich tracks`.
 
-**The data is the checkpoint.** A track enriched has its fields, a track left has none: a try that resumes asks for
-the tracks still missing a field, and pays only for them. Nothing records how far a try went.
-
-```mermaid
-flowchart LR
-    T1["Try 1<br/>batches 1 to 3 saved"] --> K["Killed<br/>mid-batch 4"]:::fail
-    K --> T2["Try 2, resumed<br/>the tracks still missing a field"]
-    T2 --> B["Batch 4 and the rest:<br/>paid once"]:::ok
-    T2 -. "batches 1 to 3:<br/>no longer missing" .-> S["Not sent again"]:::ok
-
-    classDef fail stroke:#b42318,stroke-width:2px
-    classDef ok stroke:#2f7d32,stroke-width:2px
-```
-
-- **No `force`, no `limit`** through the API: both would break the resume. With `force`, a try that resumes can't
-  tell the tracks done again from the others and pays the whole library once more; with `limit`, it counts its cap
-  from the tracks left and goes past it.
+- **No `force`, no `limit`** through the API: both would break the resume
+  ([Checkpoints](system-design/checkpoints.md#the-enrichment-the-data-is-the-checkpoint-314)).
 - **A `reset` redoes the enrichment** (#313): the fields asked for are cleared on every track of the user when the job
   is queued, in the transaction of its insert. A job already active fails the insert (`409`) and the tags stay as they
   were; once queued, the job resumes from the tracks still empty, like any other, and the reset is paid once. Until
@@ -496,28 +485,17 @@ flowchart LR
 - **Neither the model nor the batch size**: they set the cost, the owner's call, in the settings.
 - **A job with nothing to enrich** is refused (`409`): no track lacks the fields asked, short of a `reset`.
 
-| What fails | What happens | Paid again |
-|---|---|---|
-| OpenRouter answers `5xx`, or times out | The adapter retries the call | Nothing: a failed call is not billed |
-| An invalid reply | Asked again (`@self_heal`), then the batch fails; 3 in a row stop the job | The replies asked again |
-| OpenRouter down, a rate limit longer than the client waits | The job fails (`TrackEnrichmentAbortedError`): queue another one, it resumes | Nothing |
-| The OpenRouter key's credits spent (its cap, the balance, a guardrail budget) | The job fails alike, and an `ERROR` log tells the operator to top the key up: every user's paid jobs fail until then | Nothing |
-| The database, while a batch is saved | A transient error: the task is retried, and resumes | That one batch: accepted risk |
-| The worker or its process, killed | Redelivered or retried: the job resumes | The batch in flight |
-| The configured model, gone from OpenRouter or missing a parameter | The job fails (`LLMModelError`) before any batch. Queuing another one fails alike: the operator fixes the setting | Nothing |
-| The user's [budget](#a-paid-job-is-capped-by-the-users-budget), spent before a batch | The job fails (`LLMBudgetExceededError`), no automatic retry: a job queued after the period resumes | Nothing |
-
 **The cost stays with the owner.** The job's result counts the tracks enriched and the batches failed, never an
 amount: the worker logs the cost of each try, and records it in `museflow_llm_usage`, read with
 `museflow llm usage`. A process killed loses at most the batch in flight: the usage is saved with each batch (#312),
 and the [budget](#a-paid-job-is-capped-by-the-users-budget) sums it.
 
-### A taste profile build resumes from its checkpoint
+### The taste profile build
 
 The build (#266) is the second paid job: `POST /taste-profiles` queues it, with the title, the name (the title as a
-slug by default) and whether to seed it with rated tracks only. Unlike the enrichment, a build already has a
-checkpoint, saved with each listening period, and a lease that keeps two builds off one profile (#243). The state of
-the profile tells what the request does:
+slug by default) and whether to seed it with rated tracks only. It resumes from its checkpoint, and a lease keeps two
+builds off one profile ([Checkpoints](system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)).
+The state of the profile tells what the request does:
 
 ```mermaid
 flowchart TB
@@ -533,58 +511,16 @@ flowchart TB
     classDef ok stroke:#2f7d32,stroke-width:2px
 ```
 
-- **The worker always resumes**: a try picks up after the last period saved, whether a pause, a dead worker or a
-  transient error stopped the one before. A paused build (a rate limit, an invalid reply) fails its job with
-  `TasteProfileBuildPausedError`: the same request queues the job that resumes it.
-- **A resume reads its first cut back.** The first checkpoint saves the periods the build cut, with their tracks as
-  they were: a resume reads them back instead of cutting the history again, which an import, a rating or a delete
-  since would cut otherwise, mixing two cuts in one profile. What changed is left for the next build. The cut holds one
-  `rated_only`: a request asking for the other is refused, at the POST and again by the build.
-- **The lease knows its job**: a claim from the same job takes over the lease of its dead try
-  ([Leases and fencing tokens](system-design/leases-and-fencing-tokens.md#in-museflow)).
-- **A finished profile is never built again by a resume**: a try killed after saving it, before its job was done,
-  finds it finished and returns it, paying nothing.
 - **Only the title, the name and `rated_only`** through the API: the seed cap, the batch size and the models set the
   cost, the owner's call, in the settings.
 
-| What fails | What happens | Paid again |
-|---|---|---|
-| A rate limit, an invalid reply after `@self_heal` | The job fails (`TasteProfileBuildPausedError`): the same request resumes it | Nothing |
-| The user's [budget](#a-paid-job-is-capped-by-the-users-budget), spent before a period or the reflection | The job fails (`LLMBudgetExceededError`): the same request resumes it, once the period is over | Nothing |
-| The database, while a period is saved | A transient error: the task is retried, takes its lease back, resumes | That one period: accepted risk |
-| The worker or its process, killed | Redelivered or retried: the job takes its lease back, resumes | The period in flight, or the reflection |
-| Killed after the profile was saved | The next try returns the profile: the job is done | Nothing |
-| A try still alive after its job moved on | Its next checkpoint finds the lease taken over: it stops | One period at most |
-
-### A playlist starts over, once saved it is found again
+### The playlists
 
 Creating a playlist (#267) is the first job that writes outside our database: `POST /playlists/discovery`,
 `/playlists/exploration` and `/playlists/history` each queue one, on the interactive queue. The client polls the job,
-then reads the playlist by the `playlist_id` of its result.
+then reads the playlist by the `playlist_id` of its result. A try that dies is found again, or starts over
+([Checkpoints](system-design/checkpoints.md#the-playlist-found-again-or-started-over-326)).
 
-```mermaid
-flowchart TB
-    S["A try starts"] --> F{"A playlist saved<br/>with this job?"}
-    F -- "yes" --> D["Done with it: nothing called"]:::ok
-    F -- "no" --> A["The advisor attempts<br/>(discovery, exploration)"]
-    A --> P["Created on the provider"]
-    P --> B["Saved with its job_id"]
-    B --> D2["Done"]:::ok
-    A -. "killed" .-> R["Next try: starts over"]
-    P -. "killed before the save" .-> O["An orphan on the provider,<br/>a second playlist: accepted risk"]:::fail
-
-    classDef fail stroke:#b42318,stroke-width:2px
-    classDef ok stroke:#2f7d32,stroke-width:2px
-```
-
-- **No resume halfway**: the advisor answers otherwise each time, so a second try starts over and pays the advisor
-  again, a few calls. Each attempt saves its cost as it ends (#318).
-- **The playlist knows its job** (`job_id`, unique): a try killed after the save, before its job was done, finds the
-  playlist and returns it.
-- **Accepted risk: a duplicate.** A try killed between the creation on the provider and its save leaves a playlist
-  there that nothing records, and the next try creates another. Spotify takes no idempotency key: finding the first
-  again would take an intent saved before the call, then a search of the user's playlists to settle it, a cost out
-  of proportion to a playlist the user deletes.
 - **Checked at the POST**: the provider connected, and for a discovery the taste profile found and finished (`409`,
   `404`). The job keeps the name of the profile checked, so a profile built before it runs does not take its place.
 - **The user's choices only** (prompt, focus, profile, title, target size; the filters of the history): the tuning
