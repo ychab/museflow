@@ -56,7 +56,6 @@ nav = [
     { "API conventions" = "technical/api-conventions.md" },
     { "API authentication" = "technical/api-authentication.md" },
     { "OAuth flows" = "technical/oauth-flows.md" },
-    { "Token encryption" = "technical/token-encryption.md" },
     { "Privacy & data" = "technical/privacy-and-data.md" },
     { "Quality & testing" = "technical/quality.md" },
     { "AI-assisted development" = "technical/ai-assisted-development.md" },
@@ -78,7 +77,8 @@ nav = [
     { "Distributed tracing" = "system-design/distributed-tracing.md" },
     { "Keyset pagination" = "system-design/keyset-pagination.md" },
     { "Tokens and sessions" = "system-design/tokens-and-sessions.md" },
-    { "Binding a flow to its user" = "system-design/flow-binding.md" }
+    { "Binding a flow to its user" = "system-design/flow-binding.md" },
+    { "Hash, sign, encrypt" = "system-design/hash-sign-encrypt.md" }
   ] }
 ]
 

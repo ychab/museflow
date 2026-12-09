@@ -196,7 +196,7 @@ sessions in the same transaction; the one asking stays logged in.
 
 ## Rotating the signing key
 
-The key changes without logging anyone out (#282), as the [provider token key](token-encryption.md#rotating-the-key)
+The key changes without logging anyone out (#282), as the [provider token key](../system-design/hash-sign-encrypt.md#rotating-the-key-286)
 does: the current key signs, the former ones only verify.
 
 1. Move the current key to the fallbacks and set a new one (`openssl rand -hex 32`), then restart the API:
