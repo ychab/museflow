@@ -18,6 +18,7 @@ from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import TrackSource
 from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.database.models import TrackModel
@@ -69,6 +70,9 @@ class TestTrackSearch:
             "album_name": airbag_db.album_name,
             "played_count": 2,
             "score": airbag_db.score,
+            "genres": [],
+            "moods": [],
+            "locales": None,
             "provider_links": airbag_db.provider_links,
         }
         assert next_response.status_code == status.HTTP_200_OK
@@ -96,6 +100,30 @@ class TestTrackSearch:
 
         assert response.status_code == status.HTTP_200_OK
         assert [item["id"] for item in response.json()["items"]] == [str(rain_db.id)]
+
+    async def test__tags(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
+        await TrackModelFactory.create_async(
+            user_id=user.id,
+            name="Airbag",
+            genres=[GenreTag.ROCK, GenreTag.POST_ROCK],
+            moods=[MoodTag.DARK],
+            locales=["en", "fr"],
+        )
+        await TrackModelFactory.create_async(
+            user_id=user.id,
+            name="Instrumental",
+            genres=[GenreTag.JAZZ, GenreTag.BEBOP],
+            moods=[MoodTag.DARK],
+            locales=[],
+        )
+
+        response = await async_client.get(url, params={"provider": "spotify"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert [(item["genres"], item["moods"], item["locales"]) for item in response.json()["items"]] == [
+            (["rock", "post-rock"], ["dark"], ["en", "fr"]),
+            (["jazz", "bebop"], ["dark"], []),
+        ]
 
     async def test__provider__missing(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.get(url)

@@ -52,6 +52,9 @@ class TestTrackUnratedList:
             "album_name": most_played_db.album_name,
             "played_count": 3,
             "score": None,
+            "genres": [],
+            "moods": [],
+            "locales": None,
             "provider_links": most_played_db.provider_links,
         }
 

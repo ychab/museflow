@@ -4,6 +4,8 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
+from museflow.domain.enums import GenreTag
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.entrypoints.api.const import TRACK_BATCH_DELETE_MAX
 
@@ -24,6 +26,11 @@ class TrackResponse(BaseModel):
     album_name: str | None
     played_count: int = Field(description="How many times the user played it, from the imported history")
     score: int | None = Field(description="The user's rating; null while unrated")
+    genres: list[GenreTag] = Field(description="From the broadest to the most specific; empty until enriched")
+    moods: list[MoodTag] = Field(description="Empty until enriched")
+    locales: list[str] | None = Field(
+        description="The languages sung, ISO 639-1 codes: empty when none is, null until enriched"
+    )
     provider_links: list[TrackProviderLinkResponse]
 
 

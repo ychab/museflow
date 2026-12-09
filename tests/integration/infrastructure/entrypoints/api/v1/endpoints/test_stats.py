@@ -216,6 +216,9 @@ class TestStatsTopTracks:
             "album_name": nina_db.album_name,
             "played_count": 2,
             "score": 8,
+            "genres": [],
+            "moods": [],
+            "locales": None,
             "provider_links": nina_db.provider_links,
         }
 
