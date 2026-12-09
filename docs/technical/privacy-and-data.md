@@ -16,7 +16,7 @@ flowchart LR
     DB -->|"address, link"| SMTP["SMTP relay"]
 ```
 
-MuseFlow runs on one server, its owner's, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, and to the SMTP relay that sends the emails (the address and a link). There is no telemetry. The [traces](logging.md#traces), off by default, go where the operator points them (the stack's Jaeger in development): they carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until #411: a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
+MuseFlow runs on one server, its owner's, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, and to the SMTP relay that sends the emails (the address and a link). There is no telemetry. The [traces](system-design/distributed-tracing.md#in-museflow), off by default, go where the operator points them (the stack's Jaeger in development): they carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until #411: a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
 
 ## What is stored
 
