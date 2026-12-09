@@ -4,7 +4,7 @@ The API is how a user reaches MuseFlow: each user logs in to their own account, 
 enrichment, a taste build, a playlist) run as jobs in the background. This page gives the way through the routes; each
 route, its parameters and its answers are in
 [`openapi.json`](https://github.com/ychab/museflow/blob/main/openapi.json), the contract of the clients. Swagger
-(`/docs`) shows them too, for development only: `MUSEFLOW_API_DOCS_ENABLED=true` turns it on, with ReDoc (`/redoc`)
+(`/docs`) shows them too, for development only. `MUSEFLOW_API_DOCS_ENABLED=true` turns it on, with ReDoc (`/redoc`)
 and `/openapi.json`; off by default, they answer `404`.
 
 ```mermaid
