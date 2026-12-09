@@ -7,6 +7,11 @@ pull requests; **at a larger scale**, what would change with many more users or 
 
 ```mermaid
 flowchart TB
+    subgraph STRUCT["Structure"]
+        PORTS["Ports and adapters"]
+    end
+    PORTS -->|"the database,<br/>behind a port"| UOW
+
     subgraph DB["One database, several writers"]
         UOW["Short transactions<br/>and the unit of work"]
         IDEM["Idempotent writes"]
@@ -44,7 +49,14 @@ flowchart TB
 
     subgraph API["The API and identity"]
         KEYSET["Keyset pagination"]
+        TOKENS["Stateless tokens<br/>vs server sessions"]
+        BIND["Binding a flow<br/>to its user"]
+        HSE["Hash, sign,<br/>encrypt"]
     end
+    BIND -->|"ended with<br/>the Bearer token"| TOKENS
+    TOKENS -->|"signed, and<br/>hashed"| HSE
+    TOKENS -->|"a refresh token<br/>used once"| CAS
+    HSE -->|"a deterministic cipher:<br/>the token refresh"| CAS
 ```
 
 | Principle | In MuseFlow | Pull requests |
@@ -66,4 +78,5 @@ flowchart TB
 | [Binding a flow to its user](flow-binding.md) | The OAuth state stored with its user, the flow ended with their Bearer token | [#278](https://github.com/ychab/museflow/pull/278) |
 | [Hash, sign, encrypt](hash-sign-encrypt.md) | Argon2 for the passwords, SHA-256 for the random tokens, a signed JWT, the Spotify tokens encrypted with AES-SIV | [#287](https://github.com/ychab/museflow/pull/287), [#288](https://github.com/ychab/museflow/pull/288), [#355](https://github.com/ychab/museflow/pull/355) |
 
-The section grows as the docs move here: ports and adapters, and the pages of the API and identity, come next (#285).
+The section holds its sixteen pages: a principle MuseFlow comes to apply gets its own, in the same four parts, and the
+technical pages link to it rather than explain it again.
