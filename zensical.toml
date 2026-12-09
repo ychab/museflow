@@ -65,7 +65,8 @@ nav = [
     { "System design" = [
       { "Overview" = "technical/system-design/index.md" },
       { "Short transactions" = "technical/system-design/unit-of-work.md" },
-      { "Idempotent writes" = "technical/system-design/idempotent-writes.md" }
+      { "Idempotent writes" = "technical/system-design/idempotent-writes.md" },
+      { "Leases and fencing tokens" = "technical/system-design/leases-and-fencing-tokens.md" }
     ] }
   ] },
 ]
