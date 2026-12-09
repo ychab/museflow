@@ -116,6 +116,7 @@ class TestTrackSearch:
             moods=[MoodTag.DARK],
             locales=[],
         )
+        await TrackModelFactory.create_async(user_id=user.id, name="Not enriched", genres=[], moods=[], locales=None)
 
         response = await async_client.get(url, params={"provider": "spotify"})
 
@@ -123,6 +124,7 @@ class TestTrackSearch:
         assert [(item["genres"], item["moods"], item["locales"]) for item in response.json()["items"]] == [
             (["rock", "post-rock"], ["dark"], ["en", "fr"]),
             (["jazz", "bebop"], ["dark"], []),
+            ([], [], None),
         ]
 
     async def test__provider__missing(self, url: str, access_token: str, async_client: AsyncClient) -> None:
