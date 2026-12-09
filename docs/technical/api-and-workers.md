@@ -542,10 +542,8 @@ flowchart TB
   they were: a resume reads them back instead of cutting the history again, which an import, a rating or a delete
   since would cut otherwise, mixing two cuts in one profile. What changed is left for the next build. The cut holds one
   `rated_only`: a request asking for the other is refused, at the POST and again by the build.
-- **The lease knows its job.** A dead try leaves its lease until it expires; the message is redelivered at once. A claim
-  from the same job takes that lease over, with a new fencing token: the mirror of the `running` rule above, as a job
-  runs one try at a time. Any other build waits for the lease to expire, and a try that was not dead stops at its next
-  checkpoint.
+- **The lease knows its job**: a claim from the same job takes over the lease of its dead try
+  ([Leases and fencing tokens](system-design/leases-and-fencing-tokens.md#in-museflow)).
 - **A finished profile is never built again by a resume**: a try killed after saving it, before its job was done,
   finds it finished and returns it, paying nothing.
 - **Only the title, the name and `rated_only`** through the API: the seed cap, the batch size and the models set the

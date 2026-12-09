@@ -349,7 +349,7 @@ caught by the unit tests, not by the pool test.
 
 - **A pooler in front of the database** (PgBouncer in transaction mode): many client connections share a few server
   ones. It only works because each transaction is short, and it breaks what lives on a session, such as a session
-  advisory lock.
+  advisory lock ([Leases and fencing tokens](leases-and-fencing-tokens.md)).
 - **Read replicas**: a read block can go to a replica. Its lag means that a read right after a write goes to the
   primary.
 - **Writes across services**: no transaction covers two databases, or a database and a broker. *Remote first* then
