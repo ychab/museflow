@@ -352,8 +352,8 @@ caught by the unit tests, not by the pool test.
 - **Read replicas**: a read block can go to a replica. Its lag means that a read right after a write goes to the
   primary.
 - **Writes across services**: no transaction covers two databases, or a database and a broker. *Remote first* then
-  becomes a transactional outbox ([The relay](../api-and-workers.md#the-relay-the-jobs-table-is-the-outbox)) or a
-  saga, a chain of local transactions with a compensation for each.
+  becomes a [transactional outbox](transactional-outbox.md) or a saga, a chain of local transactions with a
+  compensation for each.
 
 MuseFlow needs none of them yet: one PostgreSQL serves a handful of users, and the pools of all its processes fit in
 `max_connections`.

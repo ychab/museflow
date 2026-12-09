@@ -52,7 +52,7 @@ flowchart LR
 | Broker | RabbitMQ | Redis: a dead worker's task comes back only after a visibility timeout, where RabbitMQ redelivers it at once |
 | Shared state | Redis: one [rate limiter](rate-limits.md) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
 | Job state | A `jobs` table (#261), [polled](system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
-| Publishing a job | A relay reads the `jobs` table (#261) | The API publishing after its commit: a crash in between loses the message |
+| Publishing a job | A relay reads the `jobs` table (#261), [the outbox](system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |
 | Task queues | Two, [by who waits](system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind an enrichment |
 | In front of the API | An nginx reverse proxy (#304): the only service a client reaches, capping the request bodies | Uvicorn facing the clients: it receives a body whole before any check |
@@ -68,68 +68,14 @@ A long flow runs as a job, out of the request, and the client polls it:
   (the LLM budget). The API adds the message for the code when it answers, so a message fixed later holds for the
   jobs failed before. An unexpected error gives a generic code, never its internals.
 
+### Publishing
+
+The API commits the job, a relay publishes it: [Transactional outbox](system-design/transactional-outbox.md#in-museflow).
+
 ### Delivery
 
 At least once, to idempotent workers, one message at a time per process:
 [Message queues](system-design/message-queues.md#in-museflow).
-
-### The relay: the jobs table is the outbox
-
-Committing the job and publishing its message are two writes to two systems, with no transaction across them. If the
-API published after its commit, a crash in between would leave the job `pending` with no message, for good.
-
-So the API only commits the job, with an empty `published_at` and a `pg_notify`. A **relay**, a process of its own,
-publishes the jobs whose `published_at` is empty, then sets it: the pattern is called a *transactional outbox*.
-
-- **Woken by `LISTEN/NOTIFY`**, sent on commit only. A 5-second poll catches a notification missed.
-- **Publishes out of any transaction**, each message confirmed by RabbitMQ. A failed publish waits for the next round.
-- **Under the trace of the request**, saved with the job: the outbox would break it otherwise
-  ([Traces](logging.md#traces)).
-- **A single relay** (the `relay` service, `make run-relay`). Several would need a [lease](system-design/leases-and-fencing-tokens.md); at a
-  much larger scale, change data capture (Debezium).
-
-```mermaid
-flowchart TB
-    START(["LISTEN museflow_job"]) --> CLEAR["Lowers the wake flag"]
-    CLEAR --> ROUND["Publishes up to 100 jobs"]
-    ROUND --> FULL{"100?"}
-    FULL -- "yes, more wait" --> CLEAR
-    FULL -- "no" --> WAIT{"Waits"}
-    WAIT -- "NOTIFY, or 5 s" --> CHECK["Reconnects if not listening"]
-    CHECK --> CLEAR
-    WAIT -- "SIGTERM" --> STOP(["Stops"])
-```
-
-??? example "When the relay fails mid-round"
-
-    <div class="seq">
-    <script type="application/json">
-    {
-      "lanes": [
-        {"id": "api", "name": "API", "sub": "FastAPI", "color": "teal"},
-        {"id": "db", "name": "PostgreSQL", "sub": "museflow_job", "color": "indigo"},
-        {"id": "relay", "name": "Relay", "sub": "publishes", "color": "green"},
-        {"id": "mq", "name": "RabbitMQ", "sub": "broker", "color": "amber"},
-        {"id": "worker", "name": "Worker", "sub": "Celery task", "color": "teal"}
-      ],
-      "steps": [
-        {"phase": "1. The API dies right after its commit"},
-        {"from": "api", "to": "db", "text": "Commits the job"},
-        {"note": "api", "text": "Crashes", "style": "refused", "detail": "Publishing from the API, the message would never leave: the job pending for good, its kind blocked"},
-        {"from": "relay", "to": "mq", "text": "The job is in the table: the relay publishes it all the same"},
-        {"note": "worker", "text": "The job runs", "style": "done"},
-        {"phase": "2. RabbitMQ is down"},
-        {"from": "relay", "to": "mq", "text": "The publish fails", "style": "fail"},
-        {"note": "relay", "text": "<code>published_at</code> stays empty: tried again on the next round, until the broker is back", "detail": "The API still accepts jobs: they wait, <code>pending</code>"},
-        {"phase": "3. The relay dies between the publish and block 2"},
-        {"from": "relay", "to": "mq", "text": "Message published and confirmed"},
-        {"note": "relay", "text": "Crashes before <code>published_at</code>", "style": "refused"},
-        {"from": "relay", "to": "mq", "text": "Restarted, it publishes again: the job has two messages", "detail": "At least once"},
-        {"from": "worker", "to": "db", "text": "Message 1 starts the job; message 2 finds it running, and is dropped", "detail": "<a href=\"../system-design/message-queues/#a-message-for-a-job-already-running-298\">A message for a job already running</a>"}
-      ]
-    }
-    </script>
-    </div>
 
 ## The worker is a third entrypoint
 
