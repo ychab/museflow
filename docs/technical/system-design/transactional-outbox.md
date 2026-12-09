@@ -57,7 +57,8 @@ between them leaves one without the other: data no one acts on, or a message abo
 | A notification, then a poll | Woken on commit (`LISTEN/NOTIFY` in PostgreSQL); the poll catches a notification missed | Two paths to maintain, no delay |
 | **Log tailing**: change data capture | Reads the database's write-ahead log (Debezium) | A service of its own, and access to the log |
 
-- **Order**: one relay reading the oldest first keeps the order of the commits; several relays keep it only per key.
+- **Order**: one relay reading the oldest first publishes in the order the messages were written, as far as their
+  commits have made them visible; several relays keep an order only per key.
 
 ## In MuseFlow
 
