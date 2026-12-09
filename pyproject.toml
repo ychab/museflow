@@ -328,6 +328,8 @@ env = [
     'MUSEFLOW_LOG_HANDLERS_CLI=["null"]',
     # A CLI_DEFAULT_EMAIL from a local .env must not change the CLI tests
     'MUSEFLOW_CLI_DEFAULT_EMAIL=',
+    # The API as in production, whatever the shell says: Swagger, ReDoc and /openapi.json off
+    'MUSEFLOW_API_DOCS_ENABLED=False',
     # Never a terminal for Rich, whatever the shell says (FORCE_COLOR, a TTY): its consoles pick their colours when the
     # modules are imported, so a fixture comes too late, and colour codes would break the output assertions
     'TTY_COMPATIBLE=0',

@@ -2,9 +2,10 @@
 
 The API is how a user reaches MuseFlow: each user logs in to their own account, and the long flows (an import, an
 enrichment, a taste build, a playlist) run as jobs in the background. This page gives the way through the routes; each
-route, its parameters and its answers are in Swagger (`/docs`) and in
-[`openapi.json`](https://github.com/ychab/museflow/blob/main/openapi.json). Swagger is meant for development: #422
-turns it off in production.
+route, its parameters and its answers are in
+[`openapi.json`](https://github.com/ychab/museflow/blob/main/openapi.json), the contract of the clients. Swagger
+(`/docs`) shows them too, for development only: `MUSEFLOW_API_DOCS_ENABLED=true` turns it on, with ReDoc (`/redoc`)
+and `/openapi.json`; off by default, they answer `404`.
 
 ```mermaid
 flowchart TB
@@ -25,7 +26,8 @@ traces in Jaeger (<http://127.0.0.1:16686>). An operator starts the stack alone,
 docker compose up -d
 ```
 
-The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs>.
+The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs> once `.env` sets
+`MUSEFLOW_API_DOCS_ENABLED=true`.
 
 ## Create an account
 
