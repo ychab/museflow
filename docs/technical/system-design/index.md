@@ -16,6 +16,22 @@ flowchart TB
     UOW -->|"no lock held<br/>across a remote call"| LEASE
     IDEM -->|"the claim:<br/>ON CONFLICT … WHERE"| LEASE
     CAS -->|"each write: where<br/>the token is still its own"| LEASE
+
+    subgraph LONG["Long work and failures"]
+        RETRY["Retries"]
+        CKPT["Checkpoints"]
+    end
+    subgraph DIST["Distributed work"]
+        SPLIT["Splitting the API<br/>from long work"]
+        MQ["Message queues"]
+    end
+    RETRY -->|"a replay must be safe"| IDEM
+    CKPT -->|"a block per step"| UOW
+    CKPT -->|"a try that died:<br/>its lease taken over"| LEASE
+    SPLIT -->|"the job, a message"| MQ
+    MQ -->|"at-least-once:<br/>an idempotent task"| IDEM
+    MQ -->|"the job started<br/>once"| CAS
+    MQ -->|"redelivered:<br/>the job resumes"| CKPT
 ```
 
 | Principle | In MuseFlow | Pull requests |
@@ -29,4 +45,4 @@ flowchart TB
 | [Splitting the API from long work](api-and-long-work.md) | The jobs table and its polling, two queues, the sweep | [#298](https://github.com/ychab/museflow/pull/298), [#303](https://github.com/ychab/museflow/pull/303), [#296](https://github.com/ychab/museflow/pull/296), [#379](https://github.com/ychab/museflow/pull/379) |
 | [Message queues](message-queues.md) | At-least-once delivery to idempotent tasks, prefetch 1, consumer timeouts, a dead-letter queue | [#296](https://github.com/ychab/museflow/pull/296), [#298](https://github.com/ychab/museflow/pull/298), [#442](https://github.com/ychab/museflow/pull/442) |
 
-The section grows as the docs move here: retries, checkpoints, queues and the API come next (#285).
+The section grows as the docs move here: the outbox, rate limiting, tracing and keyset pagination come next (#285).
