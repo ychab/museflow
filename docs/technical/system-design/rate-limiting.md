@@ -92,8 +92,8 @@ flowchart TB
   hit in several limits in one script, all or none; `reserve` takes the next slot even a later one, for a caller that
   waits; `refund` gives back a hit taken before the outcome was known; `postpone` refuses every hit for a delay a
   remote service asked for. The authentication refuses with a `429`, the Spotify calls wait for their slot.
-- **One clock**: the script reads Redis's `TIME`, so processes whose clocks differ agree. Redis runs one script at a
-  time: two hits never read the same date.
+- **One clock**: the script reads Redis's `TIME`. Redis runs one script at a time: two hits never read the same
+  date.
 - **No subject in clear**: a key is `<prefix>:rate_limit:<scope>:<sha256 of the subject>`, the subject being an email
   or an address. A key expires once its queue is empty: nothing to purge.
 - **Redis unavailable** raises `RateLimiterUnavailableError`; each caller chooses whether it refuses or goes on.
@@ -134,11 +134,10 @@ flowchart TB
 | `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over, or delete it |
 
 - **Take first, give back on success.** Each login attempt takes a hit in its three limits before the password is
-  hashed; a right password gives them back (`refund`, one interval off the date). A hit is atomic, a check followed by
-  a hit is not: attempts sent at once would all pass the check before any of them counted. The three are taken in one
-  script, all or none, so a burst of refused attempts holds no room in the other limits and cannot refuse an attempt
-  that has room (#382). Only failures count in the end, an unknown email as a wrong password, so the `429` reveals no
-  account either.
+  hashed; a right password gives them back (`refund`, one interval off the date): a hit is atomic, a check followed by
+  a hit would not be. The three are taken in one script, all or none, so a burst of refused attempts holds no room in
+  the other limits and cannot refuse an attempt that has room (#382). Only failures count in the end, an unknown email
+  as a wrong password, so the `429` reveals no account either.
 - **10 per 15 minutes is a capacity, not a pace**: ten failures in ten seconds are all answered; the 11th waits 90
   seconds, then one attempt comes back every 90 seconds. A user who mistypes twice never waits.
 - **The strict limit is per email and address**: someone failing on purpose fills their own budget, not the owner's,
