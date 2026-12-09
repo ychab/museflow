@@ -45,6 +45,21 @@ class TestBlacklistSQLRepository:
 
         assert entity_1.id == entity_2.id
 
+    async def test__add_artist__other_case__keeps_stored_spelling(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        blacklist_repository: BlacklistRepository,
+    ) -> None:
+        entity_1 = await blacklist_repository.add_artist(user_id=user.id, artist_name="Fictional Band")
+        entity_2 = await blacklist_repository.add_artist(user_id=user.id, artist_name="fictional band")
+
+        assert entity_2.id == entity_1.id
+        assert entity_2.artist_name == "Fictional Band"
+
+        artist_db = await async_session_db.get_one(BlacklistedArtistModel, entity_1.id, populate_existing=True)
+        assert artist_db.artist_name == "Fictional Band"
+
     async def test__add_track__nominal(
         self,
         async_session_db: AsyncSession,
@@ -78,6 +93,27 @@ class TestBlacklistSQLRepository:
         )
 
         assert entity_1.id == entity_2.id
+
+    async def test__add_track__other_case__keeps_stored_spelling(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        blacklist_repository: BlacklistRepository,
+    ) -> None:
+        entity_1 = await blacklist_repository.add_track(
+            user_id=user.id, name="Fictional Song", artist_name="Fictional Band"
+        )
+        entity_2 = await blacklist_repository.add_track(
+            user_id=user.id, name="FICTIONAL SONG", artist_name="fictional band"
+        )
+
+        assert entity_2.id == entity_1.id
+        assert entity_2.name == "Fictional Song"
+        assert entity_2.artist_name == "Fictional Band"
+
+        track_db = await async_session_db.get_one(BlacklistedTrackModel, entity_1.id, populate_existing=True)
+        assert track_db.name == "Fictional Song"
+        assert track_db.artist_name == "Fictional Band"
 
     async def test__remove__artist(
         self,
