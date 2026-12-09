@@ -104,7 +104,7 @@ wrong token.
 ## Refresh: a deterministic cipher
 
 A refresh saves the new token only if the row still holds the access token the session read, a
-[compare-and-swap](system-design/compare-and-swap.md#the-spotify-token-refresh-244) (#244). With a random nonce, the same
+[compare-and-swap](../system-design/compare-and-swap.md#the-spotify-token-refresh-244) (#244). With a random nonce, the same
 token encrypts to different bytes each time, and that condition would never hold: every refresh would think another
 session won. SIV is deterministic: the repository encrypts the expected token with the same context, and PostgreSQL
 compares bytes. During a rotation the stored token may still be under a former key, so the expected token is

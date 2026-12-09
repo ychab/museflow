@@ -60,23 +60,23 @@ nav = [
     { "Privacy & data" = "technical/privacy-and-data.md" },
     { "Quality & testing" = "technical/quality.md" },
     { "AI-assisted development" = "technical/ai-assisted-development.md" },
-    { "Contributing" = "technical/contributing.md" },
-    { "System design" = [
-      { "Overview" = "technical/system-design/index.md" },
-      { "Short transactions" = "technical/system-design/unit-of-work.md" },
-      { "Idempotent writes" = "technical/system-design/idempotent-writes.md" },
-      { "Compare-and-swap" = "technical/system-design/compare-and-swap.md" },
-      { "Leases and fencing tokens" = "technical/system-design/leases-and-fencing-tokens.md" },
-      { "Retries" = "technical/system-design/retries.md" },
-      { "Checkpoints" = "technical/system-design/checkpoints.md" },
-      { "API and long work" = "technical/system-design/api-and-long-work.md" },
-      { "Message queues" = "technical/system-design/message-queues.md" },
-      { "Transactional outbox" = "technical/system-design/transactional-outbox.md" },
-      { "Shared rate limiting" = "technical/system-design/rate-limiting.md" },
-      { "Distributed tracing" = "technical/system-design/distributed-tracing.md" },
-      { "Keyset pagination" = "technical/system-design/keyset-pagination.md" }
-    ] }
+    { "Contributing" = "technical/contributing.md" }
   ] },
+  { "System design" = [
+    { "Overview" = "system-design/index.md" },
+    { "Short transactions" = "system-design/unit-of-work.md" },
+    { "Idempotent writes" = "system-design/idempotent-writes.md" },
+    { "Compare-and-swap" = "system-design/compare-and-swap.md" },
+    { "Leases and fencing tokens" = "system-design/leases-and-fencing-tokens.md" },
+    { "Retries" = "system-design/retries.md" },
+    { "Checkpoints" = "system-design/checkpoints.md" },
+    { "API and long work" = "system-design/api-and-long-work.md" },
+    { "Message queues" = "system-design/message-queues.md" },
+    { "Transactional outbox" = "system-design/transactional-outbox.md" },
+    { "Shared rate limiting" = "system-design/rate-limiting.md" },
+    { "Distributed tracing" = "system-design/distributed-tracing.md" },
+    { "Keyset pagination" = "system-design/keyset-pagination.md" }
+  ] }
 ]
 
 # The rules for agents writing the docs, not a page

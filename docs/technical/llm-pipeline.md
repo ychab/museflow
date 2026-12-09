@@ -92,8 +92,8 @@ Design decisions:
 - **Period size from the seed count.** Without `--batch-size`, a period holds 200 seed tracks, or the seeds split into about 20 periods when that makes them larger (10,155 seeds: periods of 508). Each period then holds about one era of the 15-era timeline: on 10,155 seeds, batches of 200 meant 50 merges, many of them forced merges of the oldest eras, which squeezed 2017 to 2024 into a single era, for $2.41; batches of 500 gave 20 merges, a timeline spread over the whole history, for $0.92.
 - **No short trailing period.** Periods hold the same number of plays by construction, so none is a handful of tracks that would replace the current vibe and add an era of its own (#136).
 - **User ratings are part of the signal.** Each track line carries its plays in the period and, if rated, the score. The prompt tells the model to treat high scores as confirmed anchors and minimum scores as anti-preferences.
-- **Checkpoint and pause.** A checkpoint after every period, and a pause on a rate limit or an unusable reply, the reflection included: [Checkpoints](system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322). `TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS` can space out periods to stay under a quota.
-- **One build per profile.** A lease with a fencing token ([Leases and fencing tokens](system-design/leases-and-fencing-tokens.md)). `TASTE_PROFILE_BUILD_LEASE_MINUTES` (15 by default) must outlast the slowest period, retries and throttling sleep included.
+- **Checkpoint and pause.** A checkpoint after every period, and a pause on a rate limit or an unusable reply, the reflection included: [Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322). `TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS` can space out periods to stay under a quota.
+- **One build per profile.** A lease with a fencing token ([Leases and fencing tokens](../system-design/leases-and-fencing-tokens.md)). `TASTE_PROFILE_BUILD_LEASE_MINUTES` (15 by default) must outlast the slowest period, retries and throttling sleep included.
 - **Reproducibility metadata.** `logic_version` (currently `v2.2`, listening periods built from every play) and, in `profiler_metadata`, the gateway and the settings of each step (model, fallbacks, reasoning effort, max tokens, temperature) are stored with the profile.
 
 ## Advisor: guided discovery
@@ -181,7 +181,7 @@ Given title and primary artist (nothing else), the enricher returns 2 to 3 genre
 ## Resilience
 
 Each failure goes to the layer that can fix it: the HTTP retries, `@self_heal`, or a stop of the run, for the whole
-run or one batch ([Retries](system-design/retries.md#the-llm-calls-each-failure-to-its-layer)).
+run or one batch ([Retries](../system-design/retries.md#the-llm-calls-each-failure-to-its-layer)).
 
 An OpenRouter rejection is logged as a warning, without traceback, and its message carries the cause: OpenRouter's message, followed by the upstream provider's own error (`error.metadata.raw`, cut to 300 characters) when there is one, since OpenRouter's message alone is often a generic "Provider returned error". A 401 adds a hint to check `OPENROUTER_API_KEY`. The input flagged by moderation (`metadata.flagged_input`) is never surfaced.
 

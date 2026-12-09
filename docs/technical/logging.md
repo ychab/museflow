@@ -46,7 +46,7 @@ development.
   field of the line; it is absent when there is none. A value JSON cannot hold (a UUID, a `Decimal`) is written as
   its string.
 - `exception` holds the traceback of a `logger.exception(...)`.
-- `trace_id` and `span_id` name the span the line was written in, when [tracing](system-design/distributed-tracing.md) is on: a backend joins the
+- `trace_id` and `span_id` name the span the line was written in, when [tracing](../system-design/distributed-tracing.md) is on: a backend joins the
   logs of a request to its trace on them.
 
 With `json` on the CLI, stderr carries JSON lines only: the progress display stays silent, and the results still go
@@ -83,4 +83,4 @@ block apart from the next, never inside one, never two in a row. Log lines print
 ## Traces
 
 A request followed from the API to the relay and the workers:
-[Distributed tracing](system-design/distributed-tracing.md#in-museflow).
+[Distributed tracing](../system-design/distributed-tracing.md#in-museflow).

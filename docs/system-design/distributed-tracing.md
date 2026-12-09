@@ -79,7 +79,7 @@ flowchart TB
 - **Instrumented, not written.** OpenTelemetry's instrumentations of FastAPI, SQLAlchemy, httpx and Celery make the
   spans: no use case knows a trace. The CLI has none: an admin tool, run by hand, whose logs suffice.
 - **The logs join the trace**: a JSON log line carries the `trace_id` and `span_id` of the span it was written in
-  ([The JSON line](../logging.md#the-json-line)).
+  ([The JSON line](../technical/logging.md#the-json-line)).
 - **Off by default** (`MUSEFLOW_TRACING_ENABLED`): the tests and a host process pay nothing. Where the spans go comes
   from the standard `OTEL_*` variables, which every backend speaks: the code never names one.
 - **Nothing private leaves in a span.** The SQL is recorded without its parameters, the URLs of the API and of the

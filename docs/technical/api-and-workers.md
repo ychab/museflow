@@ -6,7 +6,7 @@ background jobs on Celery workers. It is a learning showcase: a production-like 
 
 This page holds the decisions every sub-issue relies on; each section names the issue that builds it. The
 [API conventions](api-conventions.md) have their own page; the principles behind the choices are taught in
-[System design](system-design/index.md).
+[System design](../system-design/index.md).
 
 <div class="seq-legend">
   <span><i></i>Call between programs</span>
@@ -51,18 +51,18 @@ flowchart LR
 |---|---|---|
 | Task queue | Celery | A custom queue: retries, acknowledgements and dead letters to rewrite. Lighter ones (arq, Dramatiq): Celery is the one most codebases use |
 | Broker | RabbitMQ | Redis: a dead worker's task comes back only after a visibility timeout, where RabbitMQ redelivers it at once |
-| Shared state | Redis: one [rate limiter](system-design/rate-limiting.md#in-museflow) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
-| Job state | A `jobs` table (#261), [polled](system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
-| Publishing a job | A relay reads the `jobs` table (#261), [the outbox](system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
+| Shared state | Redis: one [rate limiter](../system-design/rate-limiting.md#in-museflow) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
+| Job state | A `jobs` table (#261), [polled](../system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
+| Publishing a job | A relay reads the `jobs` table (#261), [the outbox](../system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |
-| Task queues | Two, [by who waits](system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind an enrichment |
+| Task queues | Two, [by who waits](../system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind an enrichment |
 | In front of the API | An nginx reverse proxy (#304): the only service a client reaches, capping the request bodies | Uvicorn facing the clients: it receives a body whole before any check |
 | Services | One application, three entrypoints | Microservices: out of scope, see [lessons learned](../product/lessons-learned.md#if-it-grew-services-not-one-app) |
 
 ## Jobs
 
 A long flow runs as a job, out of the request, and the client polls it:
-[Splitting the API from long work](system-design/api-and-long-work.md#in-museflow). The contract of a job:
+[Splitting the API from long work](../system-design/api-and-long-work.md#in-museflow). The contract of a job:
 
 - **Typed per kind**: `GET /jobs/{id}` documents the input and the result of each kind of job (#265).
 - **A failed job carries a stable code**, mapped from the error by the worker, with `retry_at` when waiting fixes it
@@ -71,12 +71,12 @@ A long flow runs as a job, out of the request, and the client polls it:
 
 ### Publishing
 
-The API commits the job, a relay publishes it: [Transactional outbox](system-design/transactional-outbox.md#in-museflow).
+The API commits the job, a relay publishes it: [Transactional outbox](../system-design/transactional-outbox.md#in-museflow).
 
 ### Delivery
 
 At least once, to idempotent workers, one message at a time per process:
-[Message queues](system-design/message-queues.md#in-museflow).
+[Message queues](../system-design/message-queues.md#in-museflow).
 
 ## The worker is a third entrypoint
 
@@ -100,7 +100,7 @@ flowchart TB
 - **The connection budget.** Each child holds a pool of 3 connections: 12 for the workers of Docker Compose, next to
   the API's 15 and the relay's 2, within PostgreSQL's 100.
 - **The same use cases as the CLI**, with the same rule: no transaction open during an LLM or Spotify call
-  ([Unit of work](system-design/unit-of-work.md)).
+  ([Unit of work](../system-design/unit-of-work.md)).
 
 ## Progress goes to the logs
 
@@ -152,7 +152,7 @@ flowchart TB
 | No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 
 **Left behind, then swept.** The API dying between storing the archive and committing its job leaves the archive
-behind, and a job failed after its last try keeps its files: [the sweep](system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299)
+behind, and a job failed after its last try keeps its files: [the sweep](../system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299)
 deletes both, an hour after their last write. **Accepted risk**: a CLI import (no job) running longer than an hour
 loses its files.
 
@@ -168,7 +168,7 @@ address, which a proxy resolving it once at startup would keep calling, answerin
 ## The long flows as jobs
 
 A try that dies leaves what it saved, and the next one resumes from there:
-[Checkpoints](system-design/checkpoints.md#in-museflow).
+[Checkpoints](../system-design/checkpoints.md#in-museflow).
 
 ### The enrichment
 
@@ -176,7 +176,7 @@ The enrichment (#262) is the first job that pays an LLM: `POST /tracks/enrichmen
 (genres, moods, sung languages, all by default). It runs the use case of `museflow enrich tracks`.
 
 - **No `force`, no `limit`** through the API: both would break the resume
-  ([Checkpoints](system-design/checkpoints.md#the-enrichment-the-data-is-the-checkpoint-314)).
+  ([Checkpoints](../system-design/checkpoints.md#the-enrichment-the-data-is-the-checkpoint-314)).
 - **A `reset` redoes the enrichment** (#313): the fields asked for are cleared on every track of the user when the job
   is queued, in the transaction of its insert. A job already active fails the insert (`409`) and the tags stay as they
   were; once queued, the job resumes from the tracks still empty, like any other, and the reset is paid once. Until
@@ -196,7 +196,7 @@ and the [budget](#a-paid-job-is-capped-by-the-users-budget) sums it.
 
 The build (#266) is the second paid job: `POST /taste-profiles` queues it, with the title, the name (the title as a
 slug by default) and whether to seed it with rated tracks only. It resumes from its checkpoint, and a lease keeps two
-builds off one profile ([Checkpoints](system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)).
+builds off one profile ([Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)).
 The state of the profile tells what the request does:
 
 ```mermaid
@@ -221,7 +221,7 @@ flowchart TB
 Creating a playlist (#267) is the first job that writes outside our database: `POST /playlists/discovery`,
 `/playlists/exploration` and `/playlists/history` each queue one, on the interactive queue. The client polls the job,
 then reads the playlist by the `playlist_id` of its result. A try that dies is found again, or starts over
-([Checkpoints](system-design/checkpoints.md#the-playlist-found-again-or-started-over-326)).
+([Checkpoints](../system-design/checkpoints.md#the-playlist-found-again-or-started-over-326)).
 
 - **Checked at the POST**: the provider connected, and for a discovery the taste profile found and finished (`409`,
   `404`). The job keeps the name of the profile checked, so a profile built before it runs does not take its place.

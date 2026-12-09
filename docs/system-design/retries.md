@@ -117,7 +117,7 @@ sorts its failures by what can fix them:
 |---|---|---|
 | Network error, HTTP 408, 429, 5xx | `tenacity` `@retry` | The HTTP layer above; a 402 of the in-flight budget with a `Retry-After` is waited as a 429's. A wait past `OPENROUTER_HTTP_MAX_RETRY_WAIT` aborts with `LLMRateLimitError`, which the advisor and profiler turn into their domain `RateLimitExceededError`: a command never silently sleeps for hours |
 | Request rejected (400, 401, 402, 503 "no provider") | `LLMRequestError` | Not retried: a bad key, missing credits or routing rules no endpoint satisfies will not fix themselves. 503 is excluded from the retries for that reason. The error carries OpenRouter's own message; a budget of the account (the key's cap, the balance, a guardrail) raises its subclass `LLMCreditsExhaustedError`, logged as an `ERROR` for the operator |
-| Structurally invalid reply (bad JSON, schema violation) | `@self_heal` | Re-sends the conversation extended with the model's bad answer and the validation error, asking for corrected JSON ([Self-healing structured output](../llm-pipeline.md#self-healing-structured-output)) |
+| Structurally invalid reply (bad JSON, schema violation) | `@self_heal` | Re-sends the conversation extended with the model's bad answer and the validation error, asking for corrected JSON ([Self-healing structured output](../technical/llm-pipeline.md#self-healing-structured-output)) |
 | Unusable reply (no choices, provider error in a 200, refusal, truncated, empty) | `parse_completion` | Fails fast with a typed `LLMResponseError` (`no_choices`, `provider_error`, `refused`, `truncated`, `empty_response`); not retried, because showing the model its own error cannot fix them |
 
 ### Fatal for the run, or for one batch

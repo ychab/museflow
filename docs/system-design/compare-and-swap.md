@@ -70,7 +70,7 @@ Two processes of one user (a CLI command and a job, two jobs) may find the acces
 refreshes it at Spotify, outside any transaction, then saves the new token only if the row still holds the access
 token it read ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/providers/spotify/session.py)).
 The loser reads the row and takes over the winner's token. The stored tokens are encrypted, so the comparison
-needs a deterministic cipher ([Token encryption](../token-encryption.md#refresh-a-deterministic-cipher)).
+needs a deterministic cipher ([Token encryption](../technical/token-encryption.md#refresh-a-deterministic-cipher)).
 
 ??? example "The refresh, step by step"
 
@@ -109,7 +109,7 @@ needs a deterministic cipher ([Token encryption](../token-encryption.md#refresh-
 ### The other compare-and-swaps
 
 - **The API refresh token** swaps the stored hash only where it is still the hash of the token sent: of two refreshes
-  with one token, one wins, and the second reveals a copy ([API authentication](../api-authentication.md#refresh-each-token-used-once)).
+  with one token, one wins, and the second reveals a copy ([API authentication](../technical/api-authentication.md#refresh-each-token-used-once)).
 - **A worker starts its job** with `UPDATE … SET status = 'running' WHERE status = 'pending'`: of two workers, one
   wins ([Message queues](message-queues.md#a-message-for-a-job-already-running-298)).
 - **The taste build lease** is taken and renewed by a condition on its row ([Leases and fencing tokens](leases-and-fencing-tokens.md)).

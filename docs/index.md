@@ -47,6 +47,14 @@ Discovery asks an LLM for new artists based on your taste profile, then lets it 
 
     [:octicons-arrow-right-24: Explore the internals](technical/index.md)
 
+-   **System design**
+
+    ---
+
+    The principles behind the code, one per page, each taught through the MuseFlow code that applies it.
+
+    [:octicons-arrow-right-24: Learn the principles](system-design/index.md)
+
 -   **How this project is built with AI agents**
 
     ---

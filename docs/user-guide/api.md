@@ -77,7 +77,7 @@ exploration playlist (`409`). A flow that calls an LLM is refused with `429` onc
 `failed` with its error: a `code` to switch on (OpenAPI lists them), a `message` saying what to do, and `retry_at`, from
 when posting it again may succeed, when known (the LLM budget). `GET /api/v1/jobs` lists them. A failed paid job
 resumes from what it saved when queued again:
-[Checkpoints](../technical/system-design/checkpoints.md).
+[Checkpoints](../system-design/checkpoints.md).
 
 The reads (tracks, ratings, stats, the blacklist, the playlists, the taste profiles) answer at once: Swagger lists them.
 `GET /api/v1/tracks` needs the `provider` (`spotify`) and pages with a cursor: send its `next_cursor` back for the
