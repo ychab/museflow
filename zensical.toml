@@ -49,7 +49,6 @@ nav = [
   { "Technical" = [
     { "Overview" = "technical/index.md" },
     { "Architecture" = "technical/architecture.md" },
-    { "Unit of work" = "technical/unit-of-work.md" },
     { "Data model" = "technical/data-model.md" },
     { "LLM pipeline" = "technical/llm-pipeline.md" },
     { "Logging & output" = "technical/logging.md" },
@@ -62,7 +61,11 @@ nav = [
     { "Privacy & data" = "technical/privacy-and-data.md" },
     { "Quality & testing" = "technical/quality.md" },
     { "AI-assisted development" = "technical/ai-assisted-development.md" },
-    { "Contributing" = "technical/contributing.md" }
+    { "Contributing" = "technical/contributing.md" },
+    { "System design" = [
+      { "Overview" = "technical/system-design/index.md" },
+      { "Short transactions" = "technical/system-design/unit-of-work.md" }
+    ] }
   ] },
 ]
 

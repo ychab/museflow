@@ -1,11 +1,49 @@
-# Why a unit of work
+# Short transactions and the unit of work
 
-Any code that writes to a database has to answer one question: **who opens a transaction, and who closes it?** The
-answer decides how long a connection is held, what rolls back together, and what a slow remote call blocks. MuseFlow
-answered it three times before getting it right. This page explains the common patterns, why the first answer
-failed, and why the final one, a classic *unit of work*, fixed every problem without making the code heavier.
+A transaction left open while the code waits for something else holds the database back for nobody's benefit.
 
-## The patterns on the table
+<div class="seq-legend">
+  <span><i></i>Call between programs</span>
+  <span><i class="fail"></i>Blocked, or waits</span>
+</div>
+
+## The problem
+
+<div class="seq">
+<script type="application/json">
+{
+  "lanes": [
+    {"id": "app", "name": "Application", "sub": "one session for the whole command", "color": "teal"},
+    {"id": "db", "name": "Database", "color": "grey"},
+    {"id": "remote", "name": "Remote API", "sub": "an LLM, a provider", "color": "green"},
+    {"id": "other", "name": "Another client", "sub": "a migration, a VACUUM", "color": "indigo"}
+  ],
+  "steps": [
+    {"from": "app", "to": "db", "text": "A plain read", "detail": "The driver opens a transaction on the first query, and only a commit or a rollback ends it"},
+    {"from": "app", "to": "remote", "text": "A call of seconds to minutes"},
+    {"note": "db", "style": "refused", "text": "Idle in transaction", "detail": "It keeps its locks, its snapshot and a connection of the pool"},
+    {"from": "other", "to": "db", "text": "<code>ALTER TABLE</code> waits for the lock; every later query waits behind it", "style": "fail"},
+    {"from": "remote", "to": "app", "text": "The answer"},
+    {"from": "app", "to": "db", "text": "The write, then the commit: everything is released at last"}
+  ]
+}
+</script>
+</div>
+
+An open transaction is cheap for a few milliseconds and costly for a few seconds. While it waits, it holds:
+
+- **locks**, even a plain read's `ACCESS SHARE`, which blocks any schema change, and then every query queued behind it;
+- **a snapshot**, which stops the cleanup of rows deleted after it (`VACUUM` in PostgreSQL);
+- **a connection** of a pool sized for short uses: a few such waits in parallel, and the pool runs dry.
+
+The opposite mistake hurts too: when each repository commits on its own, writes that must succeed or fail together
+cannot share a transaction, and a crash between them leaves a half-done state.
+
+## The principle
+
+Any code that writes to a database answers one question: **who opens a transaction, and who closes it?** The
+**transaction boundary** decides how long a connection is held, what rolls back together, and what a slow call
+blocks.
 
 | Pattern | Who commits | Transactions across repositories | Connection held during remote calls |
 |---|---|---|---|
@@ -18,7 +56,24 @@ The first pattern is the safest default for simple CRUD: no connection outlives 
 hit first: writes that must succeed or fail together (a discovery playlist and its tracks) cannot share a
 transaction when every repository method commits on its own.
 
-## What MuseFlow did first, and why it was wrong
+The **unit of work** (Martin Fowler, *Patterns of Enterprise Application Architecture*) keeps track of what a business
+operation changes and writes it as one transaction. Its rules, as MuseFlow applies them:
+
+1. Reads that feed a remote call sit in a block closed **before** the call: never a remote call, a user prompt or a
+   long wait inside a block.
+2. A step that must survive a later failure (paid LLM batch, checkpoint, import chunk) gets its own block.
+3. Writes that must succeed or fail together (a partial state would be *wrong*, not merely incomplete) share one
+   block.
+4. When a flow mixes a remote side effect with local writes, call the remote side first, so a provider failure
+   leaves nothing behind locally.
+5. Blocks don't nest; one instance serves one flow at a time.
+
+## In MuseFlow
+
+MuseFlow answered the question three times before getting it right; the rules above come from the third answer
+(`AGENTS.md`, *The use case owns the transactions*).
+
+### The first answer, and why it was wrong
 
 To get transactions, the CLI copied the FastAPI habit: one `AsyncSession` per command, opened in the entrypoint and
 handed to every repository. The repositories still committed after each write. It was a hybrid: a long-lived
@@ -62,7 +117,7 @@ Two patches came first, and both taught something:
 
 Both treated the symptom. The cause was the scope: **a session shared by a whole command**.
 
-## The fix: one short session per block
+### The fix: one short session per block
 
 The use case owns its transactions. Each `async with uow:` block opens a session from the pool, commits on a clean
 exit, rolls back on an exception, and always closes the session, so the connection goes back to the pool and no
@@ -128,7 +183,7 @@ Seen from the use case, it is little more than a **manager of repositories**: on
 of the project and hands them out on a fresh session. The transaction is the price of entry, and it is paid with one
 `async with` line.
 
-## Concrete cases
+### Concrete cases
 
 **Reads before a remote call, writes per paid batch** (`EnrichTracksUseCase`). The read block closes before the first
 LLM call. Each batch gets its own block, so a paid batch survives a later failure, its cost saved with it:
@@ -192,18 +247,7 @@ if user is None:
     raise UserNotFoundError()
 ```
 
-## The rules
-
-1. Reads that feed a remote call sit in a block closed **before** the call: never a remote call, a user prompt or a
-   long wait inside a block.
-2. A step that must survive a later failure (paid LLM batch, checkpoint, import chunk) gets its own block.
-3. Writes that must succeed or fail together (a partial state would be *wrong*, not merely incomplete) share one
-   block.
-4. When a flow mixes a remote side effect with local writes, call the remote side first, so a provider failure
-   leaves nothing behind locally.
-5. Blocks don't nest; one instance serves one flow at a time.
-
-## A safety net
+### A safety net
 
 Nothing in the code prevents a remote call inside a block. Written by mistake, it still works:
 
@@ -236,7 +280,7 @@ exception.
   two statements, so the limit only catches a remote call, a prompt or a long computation that has no place there.
 - **`0` disables it**, for instance to stop on a breakpoint inside a block. The test engine does not set it.
 
-## Connection pool and isolation level
+### Connection pool
 
 - **One engine per entrypoint run.** No module creates an engine at import: a pooled engine is bound to the event loop
   of its first connection and must not cross a `fork()`. `Wiring.open()` creates it and disposes of it on exit, and
@@ -245,18 +289,12 @@ exception.
 - **Pool.** Each process keeps `DATABASE_POOL_SIZE` connections (5) and opens up to `DATABASE_MAX_OVERFLOW` more (10)
   at a peak. Every process counts against PostgreSQL's `max_connections` (100 by default): API workers times
   (pool size + overflow), plus each worker process's pool, must stay below it, with room for the CLI
-  ([connection budget](api-and-workers.md#the-worker-is-a-third-entrypoint)). Short blocks keep the need low: a connection
+  ([connection budget](../api-and-workers.md#the-worker-is-a-third-entrypoint)). Short blocks keep the need low: a connection
   returns to the pool as soon as its block exits.
 - **`pool_pre_ping`.** A pooled connection may have died since its last use (database restart, network cut, the
   idle-in-transaction timeout above). A cheap ping on checkout replaces it, instead of failing the first query.
-- **`READ COMMITTED`, PostgreSQL's default, is kept.** It does not stop a read-then-write race, so no such race is
-  left to it: each write that depends on a state holds in one statement, settled by a unique constraint
-  (`ON CONFLICT`) or by a condition on the row it writes (a compare-and-swap, such as the OAuth token refresh or the
-  taste build lease). PostgreSQL checks that condition again on the latest version of the row once it holds the row
-  lock, so a concurrent write can't slip in between. `SERIALIZABLE` would catch such races too, at the cost of
-  retrying every transaction that fails to serialize (#243).
 
-## Is it over-engineering?
+### Is it over-engineering?
 
 It is often dismissed as such. In MuseFlow it turned out to be the opposite:
 
@@ -279,7 +317,7 @@ What it does cost:
 - **No nesting.** A block inside a block raises. Composing two use cases means calling them one after the other, not
   one inside the other.
 
-## Testing it
+### Testing it
 
 **Unit tests** use `mock_uow`, an `AsyncMock(spec=UnitOfWorkPort)` whose repository attributes are the existing
 `mock_*_repository` fixtures. It tracks `block_open`, so a test can prove that a remote call runs outside any block:
@@ -300,9 +338,23 @@ assert mock_uow.__aenter__.await_count == 3
 
 **Integration tests** use a real `SQLUnitOfWork` whose sessions join the test's outer transaction with
 `join_transaction_mode="create_savepoint"`: each block's commit releases a savepoint, the test sees the rows, and the
-outer rollback still removes them. See [Quality & testing](quality.md).
+outer rollback still removes them. See [Quality & testing](../quality.md).
 
 **The adapter itself** is tested with real commits: a clean exit is visible from another session, an exception and
 `rollback()` leave nothing, nesting raises, and the connection is back in the pool after the block. A mutation check
 showed that it is the end of the transaction, not `close()`, that returns the connection: removing `close()` is
 caught by the unit tests, not by the pool test.
+
+## At a larger scale
+
+- **A pooler in front of the database** (PgBouncer in transaction mode): many client connections share a few server
+  ones. It only works because each transaction is short, and it breaks what lives on a session, such as a session
+  advisory lock.
+- **Read replicas**: a read block can go to a replica. Its lag means that a read right after a write goes to the
+  primary.
+- **Writes across services**: no transaction covers two databases, or a database and a broker. *Remote first* then
+  becomes a transactional outbox ([The relay](../api-and-workers.md#the-relay-the-jobs-table-is-the-outbox)) or a
+  saga, a chain of local transactions with a compensation for each.
+
+MuseFlow needs none of them yet: one PostgreSQL serves a handful of users, and the pools of all its processes fit in
+`max_connections`.
