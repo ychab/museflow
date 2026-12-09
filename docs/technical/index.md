@@ -60,8 +60,7 @@ Measured on the current `HEAD` of the branch this documentation was written on:
 
     ---
 
-    stdout for results, stderr for diagnostics; the console, Rich and JSON handlers; `--verbose` versus `DEBUG`; the
-    traces from the API to the workers.
+    stdout for results, stderr for diagnostics; the console, Rich and JSON handlers; `--verbose` versus `DEBUG`.
 
     [:octicons-arrow-right-24: Logging & output](logging.md)
 

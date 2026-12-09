@@ -85,7 +85,7 @@ flowchart TB
 - **Publishes out of any transaction**, each message confirmed by RabbitMQ. The round stops at the first publish
   refused, which waits for the next round.
 - **Under the trace of the request**, saved with the job: the outbox would break it otherwise
-  ([Traces](../logging.md#traces)).
+  ([Distributed tracing](distributed-tracing.md#in-museflow)).
 - **A single relay** (the `relay` service, `make run-relay`): two would publish the same jobs. Several would need a
   [lease](leases-and-fencing-tokens.md).
 
