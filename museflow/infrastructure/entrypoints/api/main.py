@@ -67,6 +67,8 @@ app = FastAPI(
     version=__version__,
     lifespan=lifespan,
     debug=app_settings.DEBUG,
+    # Without the schema's route, FastAPI serves neither Swagger nor ReDoc
+    openapi_url="/openapi.json" if app_settings.API_DOCS_ENABLED else None,
 )
 ProblemDetailsHandler(PROBLEMS).register(app)
 

@@ -32,6 +32,9 @@ class AppSettings(BaseSettings):
     )
 
     DEBUG: bool = False
+    # Swagger, ReDoc and /openapi.json: a map of the whole API for anyone, so off by default. The clients read the
+    # committed openapi.json (`make openapi`), not the route
+    API_DOCS_ENABLED: bool = False
 
     CLI_DEFAULT_EMAIL: EmailStr | None = None
     # Port of the redirect URI of `provider connect`, see `cli_oauth_redirect_uri`: one where nothing listens, so that

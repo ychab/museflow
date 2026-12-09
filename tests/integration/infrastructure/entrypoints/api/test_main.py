@@ -1,6 +1,9 @@
 from collections.abc import Iterator
 from unittest import mock
 
+from fastapi import status
+from httpx import AsyncClient
+
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import pytest
@@ -53,3 +56,10 @@ async def test__lifespan_opens_the_wiring(
 
     mock_engine.dispose.assert_awaited_once()
     mock_redis_client.aclose.assert_awaited_once()
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+async def test__api_docs__disabled__not_found(async_client: AsyncClient, path: str) -> None:
+    response = await async_client.get(path)
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
