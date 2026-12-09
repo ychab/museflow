@@ -65,7 +65,7 @@ worker that takes more messages than it can run holds them away from the others.
 
 RabbitMQ and Celery, since #296 ([`worker/main.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/main.py),
 [`worker/const.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/const.py)).
-The relay publishes the jobs ([The relay](../api-and-workers.md#the-relay-the-jobs-table-is-the-outbox)), the
+The relay publishes the jobs ([Transactional outbox](transactional-outbox.md#in-museflow)), the
 workers run them. Each failure has what catches it:
 
 ```mermaid

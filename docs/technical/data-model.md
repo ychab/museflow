@@ -305,7 +305,7 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 ## Jobs and budgets
 
 - **Jobs.** `museflow_job` holds one row per flow queued through the API: its kind, its status, its input and its
-  result or error (`JSONB`). It is the source of truth of the workers and the outbox of the relay: [The jobs table](system-design/api-and-long-work.md#the-jobs-table-298).
+  result or error (`JSONB`). It is the source of truth of the workers and the outbox of the relay: [The jobs table](system-design/api-and-long-work.md#the-jobs-table-298), [Transactional outbox](system-design/transactional-outbox.md#in-museflow).
   The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
 - **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
   without a row takes the default of the settings:

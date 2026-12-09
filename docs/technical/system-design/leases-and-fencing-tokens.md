@@ -89,7 +89,7 @@ Its length: [LLM pipeline](../llm-pipeline.md#profiler-periods-merge-reflect).
 - **A lock spread over several Redis nodes** (Redlock) is debated for that reason: it gives no fencing token, and its
   safety rests on the clocks of the nodes.
 - **Leader election** is the same idea for a whole role: one scheduler, one relay at a time. MuseFlow runs a single
-  relay instead ([The relay](../api-and-workers.md#the-relay-the-jobs-table-is-the-outbox)).
+  relay instead ([Transactional outbox](transactional-outbox.md#in-museflow)).
 
 MuseFlow needs none of them yet: the database that holds the leases is the one that stores the work, so it fences the
 writes in the same transaction.
