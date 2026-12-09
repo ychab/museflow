@@ -201,7 +201,7 @@ flowchart TB
 
 - **Accepted risk: the login form bounds neither field.** It is FastAPI's: Starlette caps each field at 1 MB,
   Argon2 verifies such a password in the time of a short one (about 55 ms, measured), and the attempt is counted by
-  the [rate limit](rate-limits.md#the-authentication-routes-264) before. A form of ours would bound them, for a cost
+  the [rate limit](system-design/rate-limiting.md#the-authentication-routes-264) before. A form of ours would bound them, for a cost
   the measure did not justify.
 
 ## Refresh: each token used once
@@ -309,7 +309,7 @@ sessions in the same transaction; the one asking stays logged in.
 - **The email changes nothing to the sessions**: it needs the current password all the same, as it is what a reset
   of the password would go through, and then the new mailbox ([above](#email-change-through-a-link-393)).
 - **Wrong current passwords are limited per user**: 5 per 15 minutes, as the login's failures (see
-  [the authentication routes](rate-limits.md#the-authentication-routes-264)). Whoever holds a stolen access
+  [the authentication routes](system-design/rate-limiting.md#the-authentication-routes-264)). Whoever holds a stolen access
   token gets a few guesses, not a brute force.
 - **Deleting the account asks for it too**: `DELETE /api/v1/users/me` with `{"current_password": "…"}` in a JSON body
   (a query string would land in the access logs), under the same limit. The sessions go with the user.

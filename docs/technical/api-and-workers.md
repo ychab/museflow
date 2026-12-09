@@ -5,7 +5,8 @@ development mode. The long flows (enrichment, taste profile build, playlist crea
 background jobs on Celery workers. It is a learning showcase: a production-like stack rather than the leanest one.
 
 This page holds the decisions every sub-issue relies on; each section names the issue that builds it. The
-[rate limits](rate-limits.md) and the [API conventions](api-conventions.md) have their own pages.
+[API conventions](api-conventions.md) have their own page; the principles behind the choices are taught in
+[System design](system-design/index.md).
 
 <div class="seq-legend">
   <span><i></i>Call between programs</span>
@@ -50,7 +51,7 @@ flowchart LR
 |---|---|---|
 | Task queue | Celery | A custom queue: retries, acknowledgements and dead letters to rewrite. Lighter ones (arq, Dramatiq): Celery is the one most codebases use |
 | Broker | RabbitMQ | Redis: a dead worker's task comes back only after a visibility timeout, where RabbitMQ redelivers it at once |
-| Shared state | Redis: one [rate limiter](rate-limits.md) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
+| Shared state | Redis: one [rate limiter](system-design/rate-limiting.md#in-museflow) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
 | Job state | A `jobs` table (#261), [polled](system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
 | Publishing a job | A relay reads the `jobs` table (#261), [the outbox](system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |

@@ -45,5 +45,6 @@ flowchart TB
 | [Splitting the API from long work](api-and-long-work.md) | The jobs table and its polling, two queues, the sweep | [#298](https://github.com/ychab/museflow/pull/298), [#303](https://github.com/ychab/museflow/pull/303), [#296](https://github.com/ychab/museflow/pull/296), [#379](https://github.com/ychab/museflow/pull/379) |
 | [Message queues](message-queues.md) | At-least-once delivery to idempotent tasks, prefetch 1, consumer timeouts, a dead-letter queue | [#296](https://github.com/ychab/museflow/pull/296), [#298](https://github.com/ychab/museflow/pull/298), [#442](https://github.com/ychab/museflow/pull/442) |
 | [Transactional outbox](transactional-outbox.md) | The jobs table, published by the relay | [#298](https://github.com/ychab/museflow/pull/298) |
+| [Shared rate limiting: GCRA](rate-limiting.md) | One Redis for the API and the workers: the authentication routes, the Spotify calls | [#347](https://github.com/ychab/museflow/pull/347), [#349](https://github.com/ychab/museflow/pull/349), [#367](https://github.com/ychab/museflow/pull/367), [#389](https://github.com/ychab/museflow/pull/389) |
 
 The section grows as the docs move here: the outbox, rate limiting, tracing and keyset pagination come next (#285).

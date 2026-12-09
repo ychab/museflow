@@ -53,7 +53,6 @@ nav = [
     { "LLM pipeline" = "technical/llm-pipeline.md" },
     { "Logging & output" = "technical/logging.md" },
     { "API and workers" = "technical/api-and-workers.md" },
-    { "Rate limits" = "technical/rate-limits.md" },
     { "API conventions" = "technical/api-conventions.md" },
     { "API authentication" = "technical/api-authentication.md" },
     { "OAuth flows" = "technical/oauth-flows.md" },
@@ -72,7 +71,8 @@ nav = [
       { "Checkpoints" = "technical/system-design/checkpoints.md" },
       { "API and long work" = "technical/system-design/api-and-long-work.md" },
       { "Message queues" = "technical/system-design/message-queues.md" },
-      { "Transactional outbox" = "technical/system-design/transactional-outbox.md" }
+      { "Transactional outbox" = "technical/system-design/transactional-outbox.md" },
+      { "Shared rate limiting" = "technical/system-design/rate-limiting.md" }
     ] }
   ] },
 ]
