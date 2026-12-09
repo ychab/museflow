@@ -5,10 +5,24 @@ remember anchored in code than read in the abstract. Every page answers in the s
 general terms; **the principle**, with the words the industry uses; **in MuseFlow**, with links to the code and the
 pull requests; **at a larger scale**, what would change with many more users or data.
 
+```mermaid
+flowchart TB
+    subgraph DB["One database, several writers"]
+        UOW["Short transactions<br/>and the unit of work"]
+        IDEM["Idempotent writes"]
+        CAS["Compare-and-swap"]
+        LEASE["Leases and<br/>fencing tokens"]
+    end
+    UOW -->|"no lock held<br/>across a remote call"| LEASE
+    IDEM -->|"the claim:<br/>ON CONFLICT … WHERE"| LEASE
+    CAS -->|"each write: where<br/>the token is still its own"| LEASE
+```
+
 | Principle | In MuseFlow | Pull requests |
 |---|---|---|
 | [Short transactions and the unit of work](unit-of-work.md) | Every use case, one `async with uow:` block per step | [#46](https://github.com/ychab/museflow/pull/46) |
 | [Idempotent writes](idempotent-writes.md) | The history import, the LLM usage, the OAuth tokens | [#245](https://github.com/ychab/museflow/pull/245) |
+| [Compare-and-swap](compare-and-swap.md) | The Spotify token refresh, the API refresh token, the start of a job | [#244](https://github.com/ychab/museflow/pull/244) |
 | [Leases and fencing tokens](leases-and-fencing-tokens.md) | One taste profile build at a time | [#246](https://github.com/ychab/museflow/pull/246) |
 
 The section grows as the docs move here: retries, checkpoints, queues and the API come next (#285).
