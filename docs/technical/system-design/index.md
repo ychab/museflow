@@ -24,6 +24,9 @@ flowchart TB
     subgraph DIST["Distributed work"]
         SPLIT["Splitting the API<br/>from long work"]
         MQ["Message queues"]
+        OUTBOX["Transactional outbox"]
+        RATE["Shared rate limiting"]
+        TRACE["Distributed tracing"]
     end
     RETRY -->|"a replay must be safe"| IDEM
     CKPT -->|"a block per step"| UOW
@@ -32,6 +35,16 @@ flowchart TB
     MQ -->|"at-least-once:<br/>an idempotent task"| IDEM
     MQ -->|"the job started<br/>once"| CAS
     MQ -->|"redelivered:<br/>the job resumes"| CKPT
+    OUTBOX -->|"the job and its message:<br/>one commit"| UOW
+    OUTBOX -->|"the relay publishes"| MQ
+    OUTBOX -->|"published twice:<br/>the duplicate dropped"| IDEM
+    OUTBOX -->|"a single relay,<br/>or a lease each"| LEASE
+    TRACE -->|"the traceparent,<br/>saved with the job"| OUTBOX
+    RATE -->|"a 429's Retry-After,<br/>shared by every process"| RETRY
+
+    subgraph API["The API and identity"]
+        KEYSET["Keyset pagination"]
+    end
 ```
 
 | Principle | In MuseFlow | Pull requests |
@@ -49,4 +62,4 @@ flowchart TB
 | [Distributed tracing](distributed-tracing.md) | One trace from the API through the relay to the worker, OpenTelemetry | [#412](https://github.com/ychab/museflow/pull/412) |
 | [Keyset pagination](keyset-pagination.md) | The tracks, paged by name then ID | [#381](https://github.com/ychab/museflow/pull/381) |
 
-The section grows as the docs move here: the outbox, rate limiting, tracing and keyset pagination come next (#285).
+The section grows as the docs move here: ports and adapters, and the pages of the API and identity, come next (#285).
