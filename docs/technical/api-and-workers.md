@@ -51,107 +51,22 @@ flowchart LR
 | Task queue | Celery | A custom queue: retries, acknowledgements and dead letters to rewrite. Lighter ones (arq, Dramatiq): Celery is the one most codebases use |
 | Broker | RabbitMQ | Redis: a dead worker's task comes back only after a visibility timeout, where RabbitMQ redelivers it at once |
 | Shared state | Redis: one [rate limiter](rate-limits.md) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
-| Job state | A `jobs` table (#261) | A Celery result backend: keyed by task, expiring, unaware of users |
+| Job state | A `jobs` table (#261), [polled](system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
 | Publishing a job | A relay reads the `jobs` table (#261) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |
-| Task queues | Two, by who waits: batch and interactive | One queue: a playlist would wait behind an enrichment |
+| Task queues | Two, [by who waits](system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind an enrichment |
 | In front of the API | An nginx reverse proxy (#304): the only service a client reaches, capping the request bodies | Uvicorn facing the clients: it receives a body whole before any check |
 | Services | One application, three entrypoints | Microservices: out of scope, see [lessons learned](../product/lessons-learned.md#if-it-grew-services-not-one-app) |
 
-## The jobs table is the source of truth
+## Jobs
 
-A long flow can't run inside an HTTP request: the API records the job, answers at once, and the client polls it.
+A long flow runs as a job, out of the request, and the client polls it:
+[Splitting the API from long work](system-design/api-and-long-work.md#in-museflow). The contract of a job:
 
-- **`POST` answers `202 Accepted`** with the job ID. The client polls `GET /jobs/{id}` until the job is `done` or
-  `failed`, at the pace of the `Retry-After` both answer while the job is not ended (#329); `GET /jobs` lists the
-  user's jobs.
-- **One job of a kind at a time per user**: a partial unique index refuses a second one (`409 Conflict`). Two
-  enrichments at once would pay the LLM twice.
-- **A job sure to fail is refused before it is queued** (`409`, `422` for the archive): nothing to enrich, no track
-  to start from, no history file in the archive. The worker checks again: the data may change once the job is
-  queued, and the CLI, which queues nothing, relies on those checks.
-- **A task message carries IDs only** (`job_id`, `user_id`): the task reloads what it needs, never stale data nor a
-  token.
-- **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
-  short enough to poll. A stream to a web client waits for one (#401).
 - **Typed per kind**: `GET /jobs/{id}` documents the input and the result of each kind of job (#265).
 - **A failed job carries a stable code**, mapped from the error by the worker, with `retry_at` when waiting fixes it
   (the LLM budget). The API adds the message for the code when it answers, so a message fixed later holds for the
   jobs failed before. An unexpected error gives a generic code, never its internals.
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> pending: POST, the job row is committed
-    pending --> running: a worker starts it, compare-and-swap
-    running --> running: resumed, after its attempt died
-    running --> done: result stored
-    running --> failed: error stored, after the retries
-    done --> [*]
-    failed --> [*]
-```
-
-### One job, end to end
-
-The first job, the history import (#265), sets the pattern every other one copies:
-
-```mermaid
-flowchart TB
-    CLIENT["Client"] -- "1 · POST the archive" --> API["API"]
-    API -- "2 · the archive, as is" --> FS[["Storage"]]
-    API -- "3 · the job, pending, and NOTIFY: one commit" --> PG[("PostgreSQL<br/>museflow_job")]
-    PG -- "4 · NOTIFY wakes the relay" --> RL["Relay"]
-    RL -- "5 · the task message (job_id, user_id)" --> MQ["RabbitMQ"]
-    MQ -- "6 · delivers it" --> WK["Worker"]
-    WK -- "7 · extracts, imports, deletes the files" --> FS
-    WK -- "8 · running, then done or failed" --> PG
-    CLIENT -. "9 · GET /jobs/{id}, polled" .-> API
-```
-
-??? example "Step by step, lane by lane (a history import)"
-
-    <div class="seq">
-    <script type="application/json">
-    {
-      "lanes": [
-        {"id": "client", "name": "Client", "sub": "app, curl", "color": "grey"},
-        {"id": "api", "name": "API", "sub": "FastAPI", "color": "teal"},
-        {"id": "fs", "name": "Storage", "sub": "shared volume", "color": "amber"},
-        {"id": "db", "name": "PostgreSQL", "sub": "museflow_job", "color": "indigo"},
-        {"id": "relay", "name": "Relay", "sub": "publishes", "color": "green"},
-        {"id": "mq", "name": "RabbitMQ", "sub": "task queue", "color": "amber"},
-        {"id": "worker", "name": "Worker", "sub": "Celery task", "color": "teal"}
-      ],
-      "steps": [
-        {"phase": "Queue, inside the request"},
-        {"from": "client", "to": "api", "text": "<code>POST /api/v1/tracks/streaming-history</code>, the zip archive and the options", "detail": "Multipart, so Swagger can send it; Bearer access token"},
-        {"note": "api", "style": "check", "text": "Checks without extracting: size, signature, central directory", "detail": "<a href=\"#files-go-through-the-storage-port\">Below</a>"},
-        {"from": "api", "to": "fs", "text": "Stores the archive as is, under <code>history/{job_id}/</code>", "detail": "First: a job never points to a file not there yet"},
-        {"from": "api", "to": "db", "text": "<code>INSERT</code> the job, <code>pending</code>, <code>published_at</code> empty; <code>pg_notify</code>; commit", "detail": "The notification leaves on commit only: a rollback sends none"},
-        {"from": "db", "to": "api", "text": "A job of this kind is already pending or running", "style": "fail", "detail": "The partial unique index refuses it: the archive deleted, <code>409 Conflict</code>"},
-        {"from": "api", "to": "client", "text": "<code>202 Accepted</code>, the job", "detail": "<code>Location: /api/v1/jobs/{id}</code>, <code>Retry-After: 5</code>; no call to RabbitMQ"},
-        {"phase": "Publish, in the relay"},
-        {"from": "db", "to": "relay", "text": "<code>NOTIFY</code> wakes the relay, which listens (<code>LISTEN</code>)", "detail": "Otherwise it wakes up every 5 seconds: a notification missed while it restarted is caught up"},
-        {"from": "relay", "to": "db", "text": "Block 1: reads the jobs whose <code>published_at</code> is empty, the oldest first"},
-        {"from": "relay", "to": "mq", "text": "Publishes each task <code>(job_id, user_id)</code>, confirmed by the broker", "detail": "Publisher confirms, out of any transaction. IDs only, never the archive nor a token"},
-        {"from": "relay", "to": "db", "text": "Block 2: <code>published_at = now()</code> for those confirmed"},
-        {"phase": "Run, in a worker"},
-        {"from": "mq", "to": "worker", "text": "Delivers the message", "detail": "One at a time per process (prefetch 1), acknowledged at the end (acks late)"},
-        {"from": "worker", "to": "db", "text": "Block: starts the job, <code>pending → running</code>, by a compare-and-swap", "detail": "A message for a job already running is a duplicate, dropped, unless its attempt died: <a href=\"#a-message-for-a-job-already-running\">below</a>"},
-        {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time, stores each"},
-        {"note": "worker", "text": "The import use case, on the files extracted, as on the CLI", "detail": "A block per chunk of tracks; a play already saved is skipped, so a second run creates none"},
-        {"from": "worker", "to": "db", "text": "Block: <code>done</code>, the report as the result"},
-        {"from": "worker", "to": "db", "text": "Or, after the retries: <code>failed</code>, with its error code", "style": "fail", "detail": "Transient errors only are retried, with backoff; an unexpected error then goes to the dead-letter queue"},
-        {"from": "worker", "to": "fs", "text": "Deletes the archive and the files extracted", "detail": "Kept after a transient error, for the next try"},
-        {"from": "worker", "to": "mq", "text": "Acknowledges the message"},
-        {"phase": "Poll"},
-        {"from": "client", "to": "api", "text": "<code>GET /api/v1/jobs/{id}</code>, every few seconds"},
-        {"from": "api", "to": "db", "text": "<code>SELECT … WHERE id = … AND user_id = …</code>", "detail": "Another user's job is a 404, as an unknown one"},
-        {"from": "api", "to": "client", "text": "The status, then the report or the error"}
-      ]
-    }
-    </script>
-    </div>
 
 ### Delivery and retries
 
@@ -164,19 +79,6 @@ flowchart TB
   what needs an operator lands there.
 - **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue (a first enrichment of 10,000
   tracks takes 35 minutes), 15 minutes for the interactive one.
-
-### Two queues, by who waits
-
-| Queue | Tasks | Who waits |
-|---|---|---|
-| `museflow.batch` | History import (#265), enrichment (#262), taste profile build (#266) | No one: background work, long and paid |
-| `museflow.interactive` | Playlist creation (#267) | The user, in front of the screen |
-
-- **Workers apart, not priorities.** A RabbitMQ priority reorders the waiting messages, never a running task: only a
-  worker per queue keeps a playlist from waiting behind an enrichment.
-- **Routed by name**: `playlist.*` goes to the interactive queue, the rest to the batch one. A task is named
-  `<theme>.<object>_<verb>` (`track.history_import`).
-- **Named for good**: RabbitMQ refuses to change a queue's arguments, so a change takes a new queue.
 
 ### The relay: the jobs table is the outbox
 
@@ -345,37 +247,6 @@ flowchart LR
     classDef ok stroke:#2f7d32,stroke-width:2px
 ```
 
-### The sweep: what no attempt is left to do (#299)
-
-```mermaid
-flowchart TB
-    subgraph W["Worker, the attempt running a job"]
-        S["start: running,<br/>heartbeat_at = now"] --> B["every 60 s, in its own transaction:<br/>heartbeat_at = now"]
-        B -- "the job no longer running" --> C["the work cancelled:<br/>nothing more paid"]:::fail
-    end
-    subgraph SW["Beat, every 5 min → job.sweep (interactive queue)"]
-        F["running, no heartbeat for 1 h<br/>→ failed, JobStalledError"]
-        P["done or failed, ended 30 days ago<br/>→ deleted"]
-        U["history/&lt;job_id&gt; untouched for 1 h,<br/>its job unknown or ended → deleted"]
-        F --> P --> U
-    end
-    B -. "silent: the process died,<br/>or the database was out" .-> F
-
-    classDef fail stroke:#b42318,stroke-width:2px
-```
-
-- **A heartbeat, not a duration**: a long enrichment and a dead one look alike from their start time; only an attempt
-  still writing tells them apart. A heartbeat the database misses is skipped, the next one may pass.
-- **One hour of silence**: between two tries no one sends a heartbeat, through a retry's backoff and its wait in the queue.
-  **Accepted risk**: a retry waiting longer in a busy queue is failed too; its next try finds the job failed and drops
-  it, and the job the user queues again resumes from what the first one saved.
-- **The heartbeat fences the work**: an attempt whose job was failed meanwhile cancels its work at its next heartbeat, so a
-  job the sweep gave up on is not paid for any longer; its end writes nothing, as for any job no longer running.
-- **Celery beat is a process of its own, a single one**: two would send each round twice. A round waiting when the next is
-  sent is dropped, and one that fails is the next one's to do.
-- **Every user's at once**: the sweep is the only reader across users, of the jobs and of the stored files
-  (`FileStoragePort.list_prefixes`).
-
 ## The worker is a third entrypoint
 
 Like the CLI and the API, the worker parses its input (the task message), builds its adapters from the `Wiring` and
@@ -450,7 +321,7 @@ flowchart TB
 | No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 
 **Left behind, then swept.** The API dying between storing the archive and committing its job leaves the archive
-behind, and a job failed after its last try keeps its files: [the sweep](#the-sweep-what-no-attempt-is-left-to-do-299)
+behind, and a job failed after its last try keeps its files: [the sweep](system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299)
 deletes both, an hour after their last write. **Accepted risk**: a CLI import (no job) running longer than an hour
 loses its files.
 
