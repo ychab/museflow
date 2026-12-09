@@ -400,7 +400,7 @@ flowchart TB
 - **The connection budget.** Each child holds a pool of 3 connections: 12 for the workers of Docker Compose, next to
   the API's 15 and the relay's 2, within PostgreSQL's 100.
 - **The same use cases as the CLI**, with the same rule: no transaction open during an LLM or Spotify call
-  ([Unit of work](unit-of-work.md)).
+  ([Unit of work](system-design/unit-of-work.md)).
 
 ## Progress goes to the logs
 

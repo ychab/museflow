@@ -87,7 +87,7 @@ What I would instrument first:
   unmerged because nobody would think of calling it. The fix was structural: use cases now own short transactions
   through a classic unit of work (one session per `async with` block, repositories never commit), so a remote call
   inside a transaction is visible in the code instead of hidden behind a read. The full story is in
-  [Why a unit of work](../technical/unit-of-work.md).
+  [Short transactions and the unit of work](../technical/system-design/unit-of-work.md).
 - **An API, not an app.** [V4](v4.md) opened MuseFlow to my family, but Swagger is no app for them: a web client is
   still missing.
 - **One application doing everything.** See below.

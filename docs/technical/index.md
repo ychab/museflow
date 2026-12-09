@@ -40,14 +40,6 @@ Measured on the current `HEAD` of the branch this documentation was written on:
 
     [:octicons-arrow-right-24: Architecture](architecture.md)
 
--   **Why a unit of work**
-
-    ---
-
-    Who opens and closes transactions: the common patterns, why a session per command failed, and the short blocks that fixed it.
-
-    [:octicons-arrow-right-24: Unit of work](unit-of-work.md)
-
 -   **Data model**
 
     ---
@@ -120,6 +112,14 @@ Measured on the current `HEAD` of the branch this documentation was written on:
     How conventions, an `AGENTS.md` contract, review skills and agents were introduced and pruned, with dates and commits.
 
     [:octicons-arrow-right-24: AI-assisted development](ai-assisted-development.md)
+
+-   **System design**
+
+    ---
+
+    The principles behind the code, one per page, each taught through the MuseFlow code that applies it.
+
+    [:octicons-arrow-right-24: System design](system-design/index.md)
 
 -   **Contributing**
 
