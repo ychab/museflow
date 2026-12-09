@@ -217,7 +217,7 @@ The refresh token is `<session id>.<secret>`: the id finds the row, the secret p
 
 - **The signature prevents forgery.** Changing `sub` or `sid` to become someone else breaks the signature, and
   computing a new one needs the signing key. That is why an attacker can't make another user's Bearer token (see
-  [the #101 attack](../technical/oauth-flows.md#the-attack-the-flow-prevents-101)).
+  [the #101 attack](flow-binding.md#the-attack-the-flow-prevents-101)).
 - **The session makes it revocable.** A signature alone keeps a token valid until its `exp`: the session read at each
   request (one indexed query, joined to the user the API reads anyway) lets a logout or a stolen token end it at once.
 - **The `kid` names the key.** Computed by the API from the key (an HMAC of a fixed text, keyed by it), never

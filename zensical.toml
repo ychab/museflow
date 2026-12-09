@@ -77,7 +77,8 @@ nav = [
     { "Shared rate limiting" = "system-design/rate-limiting.md" },
     { "Distributed tracing" = "system-design/distributed-tracing.md" },
     { "Keyset pagination" = "system-design/keyset-pagination.md" },
-    { "Tokens and sessions" = "system-design/tokens-and-sessions.md" }
+    { "Tokens and sessions" = "system-design/tokens-and-sessions.md" },
+    { "Binding a flow to its user" = "system-design/flow-binding.md" }
   ] }
 ]
 
