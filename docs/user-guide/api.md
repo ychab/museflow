@@ -71,8 +71,8 @@ A job sure to fail is refused before it is queued, with what to do in the messag
 history file (`422`), nothing to enrich, no played track to build a taste profile from, no track for a history or
 exploration playlist (`409`). A flow that calls an LLM is refused with `429` once the user's budget is spent,
 `Retry-After` telling when it resets:
-[LLM budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget). `GET /api/v1/llm-budgets` tells beforehand the share of each budget
-used and when it resets.
+[LLM budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+`GET /api/v1/llm-budgets` tells beforehand the share of each budget used and when it resets.
 
 ## Follow a job
 
