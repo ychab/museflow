@@ -73,7 +73,8 @@ nav = [
       { "Message queues" = "technical/system-design/message-queues.md" },
       { "Transactional outbox" = "technical/system-design/transactional-outbox.md" },
       { "Shared rate limiting" = "technical/system-design/rate-limiting.md" },
-      { "Distributed tracing" = "technical/system-design/distributed-tracing.md" }
+      { "Distributed tracing" = "technical/system-design/distributed-tracing.md" },
+      { "Keyset pagination" = "technical/system-design/keyset-pagination.md" }
     ] }
   ] },
 ]
