@@ -87,9 +87,9 @@ class TrackRepository(ABC):
         """Searches a user's tracks, sorted by name then ID.
 
         Args:
-            track_id: When set, only that track, if it is the user's.
             artist: When set, only the tracks whose primary artist contains it, ignoring case.
             name: When set, only the tracks whose name contains it, ignoring case.
+            track_id: When set, only that track, if it is the user's.
             after: When set, only the tracks sorted after this key: the page that follows it.
             limit: The most tracks to return; all of them when None.
         """

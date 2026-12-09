@@ -1,4 +1,8 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from museflow.domain.entities.user import User
+from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.entrypoints.cli.commands.tracks.delete import tracks_delete_logic
 
 from tests.integration.factories.models.track import TrackModelFactory
@@ -19,16 +23,16 @@ class TestTracksDeleteLogic:
         )
         assert remaining.deleted_count == 1
 
-    async def test__nominal__by_id(self, user: User) -> None:
+    async def test__nominal__by_id(self, async_session_db: AsyncSession, user: User) -> None:
         creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
         karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
 
         result = await tracks_delete_logic(
             email=user.email, artist=None, name=None, source=None, provider=None, track_id=creep_db.id, yes=True
         )
-        assert result.deleted_count == 1
 
-        remaining = await tracks_delete_logic(
-            email=user.email, artist=None, name=None, source=None, provider=None, track_id=karma_db.id, yes=True
-        )
-        assert remaining.deleted_count == 1
+        assert result.deleted_count == 1
+        remaining_ids = (
+            await async_session_db.scalars(select(TrackModel.id).where(TrackModel.user_id == user.id))
+        ).all()
+        assert remaining_ids == [karma_db.id]
