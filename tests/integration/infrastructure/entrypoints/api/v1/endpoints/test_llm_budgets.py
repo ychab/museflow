@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -27,17 +26,17 @@ class TestLLMBudgetList:
         return app.url_path_for("llm_budget_list")
 
     @pytest.fixture
-    def default_llm_budgets(self, request: pytest.FixtureRequest) -> Iterator[LLMBudgetAmounts]:
-        default_budgets: LLMBudgetAmounts = getattr(request, "param", {LLMBudgetPeriod.WEEK: Decimal(2)})
+    def default_llm_budgets(self, request: pytest.FixtureRequest) -> LLMBudgetAmounts:
+        default_budgets: LLMBudgetAmounts = request.param
         app.dependency_overrides[get_default_llm_budgets] = lambda: default_budgets
-        yield default_budgets
-        # The async_client fixture clears the overrides
+        return default_budgets
 
     async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
         response = await async_client.get(url)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
+    @pytest.mark.parametrize("default_llm_budgets", [{LLMBudgetPeriod.WEEK: Decimal(2)}], indirect=True)
     async def test__nominal(
         self,
         url: str,
@@ -47,7 +46,7 @@ class TestLLMBudgetList:
         async_client: AsyncClient,
     ) -> None:
         now = datetime.now(UTC)
-        day_start, day_end = get_period_bounds(LLMBudgetPeriod.DAY, now)
+        _, day_end = get_period_bounds(LLMBudgetPeriod.DAY, now)
         week_start, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, now)
         await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.DAY, amount=Decimal("0.5"))
         await LLMUsageModelFactory.create_async(user_id=user.id, cost=Decimal("0.6"), created_at=now)
@@ -83,6 +82,7 @@ class TestLLMBudgetList:
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"items": []}
 
+    @pytest.mark.parametrize("default_llm_budgets", [{LLMBudgetPeriod.WEEK: Decimal(2)}], indirect=True)
     async def test__zero_budget(
         self,
         url: str,
@@ -96,4 +96,4 @@ class TestLLMBudgetList:
         response = await async_client.get(url)
 
         assert response.status_code == status.HTTP_200_OK
-        assert [item["used_share"] for item in response.json()["items"]] == [1.0]
+        assert [(item["period"], item["used_share"]) for item in response.json()["items"]] == [("week", 1.0)]

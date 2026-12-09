@@ -353,7 +353,8 @@ flowchart TB
 - **The user never sees an amount**: the answer only says the quota is used up. The spend and the budget go to a
   WARNING log; the owner reads the usage with `museflow llm usage`.
 - **The user sees the share used beforehand** (#436): `GET /llm-budgets` gives, per capped period, the share of the
-  budget spent and when it resets. A share, not an estimate such as playlists left: a paid feature would make it wrong.
+  budget spent and when it resets. A share, not an estimate such as playlists left: a job's cost varies with the
+  library, and a paid plan may come to change the budgets.
 - **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
   owner runs it.
 
