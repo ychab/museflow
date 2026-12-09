@@ -131,8 +131,7 @@ a dump and a restore carry the data across instead:
 
 1. `make db-dump`, before switching to the new code: the old image writes `db.sql` and prints its path. Check the file
    is not empty: it is about to be the only copy.
-2. `make down`, then `docker volume rm museflow_db_data` (`docker volume ls` gives the name, prefixed by the Compose
-   project).
+2. `make down`, then `docker volume rm museflow_db_data`.
 3. Switch to the code with the new image, then `make db-restore`: it starts the new version on an empty volume and
    loads the latest dump (or `FILE=path`).
 4. `make up`.
