@@ -109,7 +109,7 @@ needs a deterministic cipher ([Token encryption](../technical/token-encryption.m
 ### The other compare-and-swaps
 
 - **The API refresh token** swaps the stored hash only where it is still the hash of the token sent: of two refreshes
-  with one token, one wins, and the second reveals a copy ([API authentication](../technical/api-authentication.md#refresh-each-token-used-once)).
+  with one token, one wins, and the second reveals a copy ([Stateless tokens vs server sessions](tokens-and-sessions.md#refresh-each-token-used-once)).
 - **A worker starts its job** with `UPDATE … SET status = 'running' WHERE status = 'pending'`: of two workers, one
   wins ([Message queues](message-queues.md#a-message-for-a-job-already-running-298)).
 - **The taste build lease** is taken and renewed by a condition on its row ([Leases and fencing tokens](leases-and-fencing-tokens.md)).

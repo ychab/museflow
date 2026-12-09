@@ -39,7 +39,7 @@ holds a link to the web client (`MUSEFLOW_WEB_BASE_URL`) ending in `#token=…`:
 `POST /api/v1/users/login` takes the email as `username` and the password, as a form, and returns an access token and
 a refresh token. In Swagger, **Authorize** does the same with the email and the password, then sends the access token
 with every request. It logs in on its own session: a logout from Swagger ends that one, not the session of tokens
-copied from a manual login. The refresh and the logout: [API authentication](../technical/api-authentication.md).
+copied from a manual login. The refresh and the logout: [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow).
 
 ## Connect Spotify
 
