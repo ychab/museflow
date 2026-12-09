@@ -65,11 +65,6 @@ It is either **opaque**, a random id of a **server session**, or **self-containe
 
 ## In MuseFlow
 
-MuseFlow takes the third approach and reads the session at each request all the same
-([#358](https://github.com/ychab/museflow/pull/358)): a logout or a stolen token ends the access token at once, not
-after 15 minutes. The JWT then saves little: the session is read in the query that reads the user, which the API
-needs anyway. What it keeps is a forged or expired token refused without any query, and claims a client can read.
-
 ```mermaid
 flowchart TB
     LOGIN["POST /users/login, or a link:<br/>/register/confirm, /password/reset/confirm"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
@@ -85,6 +80,11 @@ flowchart TB
     RESET["POST /users/password/reset/confirm<br/>a forgotten password"] -->|"every session"| DELETE
     DELETE -.->|ends| SESSION
 ```
+
+MuseFlow takes the third approach and reads the session at each request all the same
+([#358](https://github.com/ychab/museflow/pull/358)): a logout or a stolen token ends the access token at once, not
+after 15 minutes. The JWT then saves little: the session is read in the query that reads the user, which the API
+needs anyway. What it keeps is a forged or expired token refused without any query, and claims a client can read.
 
 ### Login, then every request
 

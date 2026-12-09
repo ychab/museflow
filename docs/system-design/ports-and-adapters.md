@@ -61,10 +61,6 @@ when the outside changes or must be faked; for a script with one vendor and no t
 
 ## In MuseFlow
 
-The product depends on three things that change and fail independently: a streaming provider (Spotify today), an
-LLM (any model behind the OpenRouter gateway), and a database. Each sits behind a port, so the use cases and the
-matching logic are tested without any of them, and a vendor is swapped by adding an adapter.
-
 ```mermaid
 flowchart TB
     subgraph INFRA["infrastructure (implements ports, owns every framework)"]
@@ -94,6 +90,10 @@ flowchart TB
     AD --> ENT
     PORTS --> ENT
 ```
+
+The product depends on three things that change and fail independently: a streaming provider (Spotify today), an
+LLM (any model behind the OpenRouter gateway), and a database. Each sits behind a port, so the use cases and the
+matching logic are tested without any of them, and a vendor is swapped by adding an adapter.
 
 | Layer | Path | May import | Contains |
 |---|---|---|---|

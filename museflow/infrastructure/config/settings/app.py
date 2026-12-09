@@ -66,7 +66,7 @@ class AppSettings(BaseSettings):
     EMAIL_CHANGE_LINK_EXPIRE_HOURS: int = Field(default=24, ge=1)
 
     # Encrypts the provider OAuth tokens at rest. To rotate it, move it to the fallbacks, set a new one, run
-    # `provider reencrypt-tokens`, then drop the fallback: see docs/technical/token-encryption.md
+    # `provider reencrypt-tokens`, then drop the fallback: see docs/user-guide/cli/commands/provider.md
     PROVIDER_TOKEN_ENCRYPTION_KEY: SecretStr = Field(..., min_length=32)
     # Former keys, which still decrypt the tokens they encrypted until these are encrypted again
     PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS: list[Annotated[SecretStr, Field(min_length=32)]] = Field(
