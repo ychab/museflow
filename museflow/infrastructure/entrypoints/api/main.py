@@ -30,6 +30,7 @@ from museflow.infrastructure.entrypoints.api.errors import ProblemDetailsHandler
 from museflow.infrastructure.entrypoints.api.schemas import HealthCheckResponse
 from museflow.infrastructure.entrypoints.api.v1.endpoints.blacklist import router as blacklist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import router as job_router
+from museflow.infrastructure.entrypoints.api.v1.endpoints.llm_budgets import router as llm_budget_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.playlists import router as playlist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.provider import router as provider_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.ratings import router as rating_router
@@ -93,6 +94,7 @@ authenticated_router.include_router(rating_router, prefix="/tracks", tags=["trac
 authenticated_router.include_router(blacklist_router, prefix="/blacklist", tags=["blacklist"])
 authenticated_router.include_router(taste_profile_router, prefix="/taste-profiles", tags=["taste profiles"])
 authenticated_router.include_router(stats_router, prefix="/stats", tags=["stats"])
+authenticated_router.include_router(llm_budget_router, prefix="/llm-budgets", tags=["llm budgets"])
 authenticated_router.include_router(provider_router, prefix="/{provider}", tags=["provider"])
 
 api_v1_router.include_router(user_router, prefix="/users", tags=["users"])

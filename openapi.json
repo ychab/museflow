@@ -3894,6 +3894,53 @@
         }
       }
     },
+    "/api/v1/llm-budgets": {
+      "get": {
+        "tags": [
+          "llm budgets"
+        ],
+        "summary": "Llm Budget List",
+        "description": "How much of the user's LLM budget each capped period has used, and when it resets: no amount.",
+        "operationId": "llm_budget_list_api_v1_llm_budgets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LLMBudgetsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/{provider}/connect": {
       "post": {
         "tags": [
@@ -5053,6 +5100,59 @@
           "failed"
         ],
         "title": "JobStatus"
+      },
+      "LLMBudgetPeriod": {
+        "type": "string",
+        "enum": [
+          "day",
+          "week"
+        ],
+        "title": "LLMBudgetPeriod"
+      },
+      "LLMBudgetResponse": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/LLMBudgetPeriod",
+            "description": "The calendar period the budget caps, in UTC"
+          },
+          "used_share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Used Share",
+            "description": "The share of the period's budget spent, from 0 to 1: at 1, paid jobs are refused"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At",
+            "description": "When the next period starts, the spend back to 0"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "used_share",
+          "resets_at"
+        ],
+        "title": "LLMBudgetResponse"
+      },
+      "LLMBudgetsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LLMBudgetResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "One budget per capped period; empty when none is capped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "LLMBudgetsResponse"
       },
       "LocaleCode_a-z__2____": {
         "type": "string",
