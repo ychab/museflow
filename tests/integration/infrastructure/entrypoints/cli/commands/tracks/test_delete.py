@@ -18,3 +18,17 @@ class TestTracksDeleteLogic:
             email=user.email, artist="Portishead", name=None, source=None, provider=None, yes=True
         )
         assert remaining.deleted_count == 1
+
+    async def test__nominal__by_id(self, user: User) -> None:
+        creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+        karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+
+        result = await tracks_delete_logic(
+            email=user.email, artist=None, name=None, source=None, provider=None, track_id=creep_db.id, yes=True
+        )
+        assert result.deleted_count == 1
+
+        remaining = await tracks_delete_logic(
+            email=user.email, artist=None, name=None, source=None, provider=None, track_id=karma_db.id, yes=True
+        )
+        assert remaining.deleted_count == 1

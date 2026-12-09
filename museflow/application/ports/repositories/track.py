@@ -80,12 +80,14 @@ class TrackRepository(ABC):
         artist: str | None = None,
         name: str | None = None,
         source: TrackSource | None = None,
+        track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
     ) -> list[Track]:
         """Searches a user's tracks, sorted by name then ID.
 
         Args:
+            track_id: When set, only that track, if it is the user's.
             artist: When set, only the tracks whose primary artist contains it, ignoring case.
             name: When set, only the tracks whose name contains it, ignoring case.
             after: When set, only the tracks sorted after this key: the page that follows it.

@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterable
 from typing import Final
 from unittest import mock
@@ -35,7 +36,39 @@ class TestTracksDeleteParserCommand:
     def test__no_filters__fails(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com"])
         assert result.exit_code != 0
-        assert "--artist or --name" in clean_typer_text(result.output)
+        assert "--id, --artist or --name" in clean_typer_text(result.output)
+
+    def test__id__invalid(self, runner: CliRunner) -> None:
+        result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com", "--id", "not-a-uuid"])
+        assert result.exit_code != 0
+
+    @pytest.mark.parametrize(
+        "options",
+        [["--artist", "X"], ["--name", "X"], ["--source", "history"], ["--purge"]],
+    )
+    def test__id__with_filters__fails(
+        self,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+        options: list[str],
+    ) -> None:
+        result = runner.invoke(
+            app, ["tracks", "delete", "--email", "test@example.com", "--id", str(uuid.uuid4()), *options]
+        )
+        assert result.exit_code != 0
+        assert "--id deletes one track" in clean_typer_text(result.output)
+
+    def test__id__with_provider(self, runner: CliRunner, mock_tracks_delete_logic: mock.AsyncMock) -> None:
+        track_id = uuid.uuid4()
+
+        result = runner.invoke(
+            app,
+            ["tracks", "delete", "--email", "test@example.com", "--id", str(track_id), "--provider", "spotify"],
+        )
+
+        assert result.exit_code == 0
+        assert mock_tracks_delete_logic.call_args.kwargs["track_id"] == track_id
+        assert mock_tracks_delete_logic.call_args.kwargs["provider"] == MusicProvider.SPOTIFY
 
     @pytest.mark.parametrize("option", ["--artist", "--name"])
     def test__purge__with_artist_or_name__fails(
