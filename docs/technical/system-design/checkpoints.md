@@ -73,7 +73,8 @@ flowchart TB
 ```
 
 Every flow commits a block per step ([Short transactions](unit-of-work.md)): what a try saved survives its death. The
-CLI and the worker run the same use cases; a job's next try resumes on its own, the CLI with the same command again.
+CLI and the worker run the same use cases; a job's next try resumes on its own
+([Message queues](message-queues.md#a-message-for-a-job-already-running-298)), the CLI with the same command again.
 
 ### The history import starts over (#303)
 

@@ -70,7 +70,8 @@ nav = [
       { "Leases and fencing tokens" = "technical/system-design/leases-and-fencing-tokens.md" },
       { "Retries" = "technical/system-design/retries.md" },
       { "Checkpoints" = "technical/system-design/checkpoints.md" },
-      { "API and long work" = "technical/system-design/api-and-long-work.md" }
+      { "API and long work" = "technical/system-design/api-and-long-work.md" },
+      { "Message queues" = "technical/system-design/message-queues.md" }
     ] }
   ] },
 ]

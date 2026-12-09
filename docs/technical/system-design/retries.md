@@ -97,7 +97,7 @@ Each layer retries what it alone can fix, and hands the rest up:
 | The HTTP call: tenacity `@retry` ([`http.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/http.py)) | A network error, a `429`, a `5xx` | Exponential, 2 to 60 s, no jitter; a `Retry-After` instead, if within the max wait | After 10 attempts for OpenRouter, 5 for Spotify; at once for a `Retry-After` past the max wait |
 | An LLM reply: `@self_heal` | Invalid JSON, a schema violation | None: the model is shown its error | After 2 more calls |
 | The use case | Nothing: a batch that fails is skipped | | After 3 failed batches in a row, or a fatal error |
-| The Celery task (`MuseflowTask`, [`main.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/main.py), #296) | `TRANSIENT_ERRORS`: the database or the network unreachable | Exponential, capped at 600 s, with jitter | After 5 retries: the job failed, the message to the dead-letter queue |
+| The Celery task (`MuseflowTask`, [`main.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/main.py), #296) | `TRANSIENT_ERRORS`: the database or the network unreachable | Exponential, capped at 600 s, with jitter | After 5 retries: the job failed, the message to the [dead-letter queue](message-queues.md#delivery-296) |
 
 - **No jitter at the HTTP layer**: a handful of processes call each service, and the Spotify calls are already spaced
   by the [shared rate limiter](../rate-limits.md#the-spotify-calls-268).
