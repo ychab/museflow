@@ -67,8 +67,20 @@ Spotify tests: do not paste that output in public.
 
 Encrypts the stored tokens of every user again with the current key (`MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`): the
 step of a key rotation between setting a new key, with the former one in
-`MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS`, and dropping that fallback. The procedure:
-[Rotating the key](../../../technical/token-encryption.md#rotating-the-key).
+`MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS`, and dropping that fallback. Why the key rotates this way:
+[Rotating the key](../../../system-design/hash-sign-encrypt.md#rotating-the-key-286). The procedure:
+
+1. Move the current key to the fallbacks and set a new one (`openssl rand -hex 32`), then restart the processes:
+   ```bash
+   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY=<new key>
+   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS=["<former key>"]
+   ```
+   New writes use the new key; every token still reads, and refreshes under concurrency still compare, whichever key
+   wrote them.
+2. Run `museflow provider reencrypt-tokens`: it encrypts every stored token again with the new key. A refresh is not
+   enough on its own: Spotify doesn't always issue a new refresh token, and the stored one would stay under the former
+   key.
+3. Drop the fallback and restart.
 
 ```bash
 museflow provider reencrypt-tokens

@@ -70,7 +70,7 @@ Two processes of one user (a CLI command and a job, two jobs) may find the acces
 refreshes it at Spotify, outside any transaction, then saves the new token only if the row still holds the access
 token it read ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/providers/spotify/session.py)).
 The loser reads the row and takes over the winner's token. The stored tokens are encrypted, so the comparison
-needs a deterministic cipher ([Token encryption](../technical/token-encryption.md#refresh-a-deterministic-cipher)).
+needs a deterministic cipher ([Hash, sign, encrypt](hash-sign-encrypt.md#refresh-a-deterministic-cipher)).
 
 ??? example "The refresh, step by step"
 

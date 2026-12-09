@@ -48,7 +48,7 @@ token that names a record on the server ends with the record, but every request 
 
 A **bearer token** authenticates whoever holds it, like cash: the request carries it in `Authorization: Bearer …`.
 It is either **opaque**, a random id of a **server session**, or **self-contained**, its claims signed by the server
-(a **JWT**, JSON Web Token): see [Hash, sign, encrypt](../technical/token-encryption.md#hash-sign-encrypt) for what a signature proves.
+(a **JWT**, JSON Web Token): see [Hash, sign, encrypt](hash-sign-encrypt.md) for what a signature proves.
 
 | Approach | What each request checks | Ending a login | Cost |
 |---|---|---|---|
@@ -169,9 +169,7 @@ with one token, only one wins.
   session, an inactive user: the same 401, nothing deleted, as none is evidence of a copy. The session id is no secret
   (it is in every access token): ending a session on any wrong secret would let anyone log a user out. An expired
   session goes at its user's next login.
-- **Refresh tokens are not signed.** The secret is 32 random bytes; the database keeps its SHA-256, which a copy of the
-  table can't turn back into a token. No salt nor slow hash: unlike a password, there is nothing to guess. A change of
-  the signing key leaves them valid.
+- **Refresh tokens are not signed**, only hashed: [Hash, sign, encrypt](hash-sign-encrypt.md#hash-passwords-and-random-tokens).
 
 ### Logout
 
