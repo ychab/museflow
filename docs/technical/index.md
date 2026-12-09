@@ -30,6 +30,9 @@ Measured on the current `HEAD` of the branch this documentation was written on:
 
 ## Where to go next
 
+The principles behind the code, each taught through the MuseFlow code that applies it, have a tab of their own:
+[System design](../system-design/index.md).
+
 <div class="grid cards" markdown>
 
 -   **Architecture**
@@ -103,14 +106,6 @@ Measured on the current `HEAD` of the branch this documentation was written on:
     How conventions, an `AGENTS.md` contract, review skills and agents were introduced and pruned, with dates and commits.
 
     [:octicons-arrow-right-24: AI-assisted development](ai-assisted-development.md)
-
--   **System design**
-
-    ---
-
-    The principles behind the code, one per page, each taught through the MuseFlow code that applies it.
-
-    [:octicons-arrow-right-24: System design](system-design/index.md)
 
 -   **Contributing**
 

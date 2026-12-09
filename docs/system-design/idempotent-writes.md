@@ -62,7 +62,7 @@ rule protects something:
 | Plays of an import | `(track_id, played_at)` | nothing | The same files sent again add no play |
 | Tracks of an import | `(user_id, fingerprint)` | merge, column by column (below) | A re-import refreshes the import's data, never the user's |
 | LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
-| LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../llm-pipeline.md#cost-tracking)) |
+| LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
 | A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two enrichments would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
 

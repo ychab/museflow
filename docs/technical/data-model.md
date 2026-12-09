@@ -189,7 +189,7 @@ to the last play, which dated a track replayed years later by its last listen on
 such as a discovery never listened to, has a count of 0 and no dates.
 
 Re-import is idempotent: the plays and the tracks are upserted on their unique keys, the tracks with a merge rule
-per column ([Idempotent writes](system-design/idempotent-writes.md)).
+per column ([Idempotent writes](../system-design/idempotent-writes.md)).
 
 ### Identity: the fingerprint
 
@@ -274,11 +274,11 @@ retry of the job finds the playlist it saved instead of creating another. It is 
 Document storage fits because the profile is read and written as a whole, never queried by section, and its shape is owned by a prompt that will keep evolving. `logic_version` and `profiler_metadata` (the gateway and the model settings of each step) are stored beside it so a profile can be traced to the code and models that produced it.
 
 **The checkpoint of a build** lives on the same row, in the `checkpoint_*` columns, while `status` is `BUILDING`
-([Checkpoints](system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)). `discover` refuses a
+([Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)). `discover` refuses a
 profile that is still `BUILDING`.
 
 **One build at a time per profile**: a build first claims a lease on the name in `museflow_taste_profile_build`
-(`UNIQUE (user_id, name)`), with a fencing token ([Leases and fencing tokens](system-design/leases-and-fencing-tokens.md)).
+(`UNIQUE (user_id, name)`), with a fencing token ([Leases and fencing tokens](../system-design/leases-and-fencing-tokens.md)).
 
 ## LLM usage
 
@@ -305,7 +305,7 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 ## Jobs and budgets
 
 - **Jobs.** `museflow_job` holds one row per flow queued through the API: its kind, its status, its input and its
-  result or error (`JSONB`). It is the source of truth of the workers and the outbox of the relay: [The jobs table](system-design/api-and-long-work.md#the-jobs-table-298), [Transactional outbox](system-design/transactional-outbox.md#in-museflow).
+  result or error (`JSONB`). It is the source of truth of the workers and the outbox of the relay: [The jobs table](../system-design/api-and-long-work.md#the-jobs-table-298), [Transactional outbox](../system-design/transactional-outbox.md#in-museflow).
   The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
 - **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
   without a row takes the default of the settings:

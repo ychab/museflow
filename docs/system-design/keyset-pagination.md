@@ -64,7 +64,7 @@ The tracks page by key, sorted by name then ID (#259, #381):
 the cursor in
 [`mappers/tracks.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/api/v1/mappers/tracks.py).
 The other collections page by offset
-([API conventions](../api-conventions.md#pagination-offset-then-cursor-where-a-collection-grows)).
+([API conventions](../technical/api-conventions.md#pagination-offset-then-cursor-where-a-collection-grows)).
 
 ```mermaid
 flowchart TB

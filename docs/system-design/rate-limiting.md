@@ -222,7 +222,7 @@ All the workers share one OpenRouter key, yet no limiter guards it: measured, th
 - **OpenRouter has no request rate for paid models**: it spreads the load over the providers of a model, and falls
   back to another when one is full. A shared limiter would need a rate to enforce, and none is published.
 - **What the key does share is money**: its credit cap, never reset, stops every user's paid jobs at once. The
-  [budget](../api-and-workers.md#a-paid-job-is-capped-by-the-users-budget) caps each user per period, not their sum
+  [budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget) caps each user per period, not their sum
   over time; the client logs the spent key as an `ERROR` for the operator.
 - **A `402` can be transient**: when the requests in flight would spend more than the credits left, OpenRouter refuses
   the next one with a `Retry-After`, waited as a `429`'s. Without it, the `402` is final, as OpenRouter documents.

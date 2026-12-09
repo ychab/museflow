@@ -79,7 +79,7 @@ No `SELECT … FOR UPDATE` or advisory lock held for the whole build: either wou
 open across the LLM calls, and a session advisory lock silently goes away with its connection (and does not survive a
 transaction-mode pooler such as PgBouncer).
 
-Its length: [LLM pipeline](../llm-pipeline.md#profiler-periods-merge-reflect).
+Its length: [LLM pipeline](../technical/llm-pipeline.md#profiler-periods-merge-reflect).
 
 ## At a larger scale
 

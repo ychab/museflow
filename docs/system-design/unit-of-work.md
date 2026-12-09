@@ -288,7 +288,7 @@ exception.
 - **Pool.** Each process keeps `DATABASE_POOL_SIZE` connections (5) and opens up to `DATABASE_MAX_OVERFLOW` more (10)
   at a peak. Every process counts against PostgreSQL's `max_connections` (100 by default): API workers times
   (pool size + overflow), plus each worker process's pool, must stay below it, with room for the CLI
-  ([connection budget](../api-and-workers.md#the-worker-is-a-third-entrypoint)). Short blocks keep the need low: a connection
+  ([connection budget](../technical/api-and-workers.md#the-worker-is-a-third-entrypoint)). Short blocks keep the need low: a connection
   returns to the pool as soon as its block exits.
 - **`pool_pre_ping`.** A pooled connection may have died since its last use (database restart, network cut, the
   idle-in-transaction timeout above). A cheap ping on checkout replaces it, instead of failing the first query.
@@ -337,7 +337,7 @@ assert mock_uow.__aenter__.await_count == 3
 
 **Integration tests** use a real `SQLUnitOfWork` whose sessions join the test's outer transaction with
 `join_transaction_mode="create_savepoint"`: each block's commit releases a savepoint, the test sees the rows, and the
-outer rollback still removes them. See [Quality & testing](../quality.md).
+outer rollback still removes them. See [Quality & testing](../technical/quality.md).
 
 **The adapter itself** is tested with real commits: a clean exit is visible from another session, an exception and
 `rollback()` leave nothing, nesting raises, and the connection is back in the pool after the block. A mutation check

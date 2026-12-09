@@ -33,7 +33,7 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 - **The unrated tracks page by offset too**, so that every list answers one shape. A rated track leaves the list and
   shifts the next pages: the client rates a page, then asks the first one again.
 - **Cursor for the tracks (#259)**: thousands of rows, where an offset re-reads every skipped one. The response holds
-  a `next_cursor` instead of a `total`: [Keyset pagination](system-design/keyset-pagination.md#in-museflow).
+  a `next_cursor` instead of a `total`: [Keyset pagination](../system-design/keyset-pagination.md#in-museflow).
 - **No page for the stats (#256)**: a ranking takes a `limit` only, up to 200 rows.
 
 ```json

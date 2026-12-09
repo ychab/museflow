@@ -117,7 +117,7 @@ flowchart LR
 | The database, while a batch is saved | A transient error: the task is retried, and resumes | That one batch: accepted risk |
 | The worker or its process, killed | Redelivered or retried: the job resumes | The batch in flight |
 | The configured model, gone from OpenRouter or missing a parameter | The job fails (`LLMModelError`) before any batch. Queuing another one fails alike: the operator fixes the setting | Nothing |
-| The user's [budget](../api-and-workers.md#a-paid-job-is-capped-by-the-users-budget), spent before a batch | The job fails (`LLMBudgetExceededError`), no automatic retry: a job queued after the period resumes | Nothing |
+| The user's [budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget), spent before a batch | The job fails (`LLMBudgetExceededError`), no automatic retry: a job queued after the period resumes | Nothing |
 
 ### The taste build: an explicit checkpoint (#322)
 
@@ -148,7 +148,7 @@ completion the row becomes `FINISHED` and the checkpoint columns are cleared.
 | What fails | What happens | Paid again |
 |---|---|---|
 | A rate limit, an invalid reply after `@self_heal` | The job fails (`TasteProfileBuildPausedError`): the same request resumes it | Nothing |
-| The user's [budget](../api-and-workers.md#a-paid-job-is-capped-by-the-users-budget), spent before a period or the reflection | The job fails (`LLMBudgetExceededError`): the same request resumes it, once the period is over | Nothing |
+| The user's [budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget), spent before a period or the reflection | The job fails (`LLMBudgetExceededError`): the same request resumes it, once the period is over | Nothing |
 | The database, while a period is saved | A transient error: the task is retried, takes its lease back, resumes | That one period: accepted risk |
 | The worker or its process, killed | Redelivered or retried: the job takes its lease back, resumes | The period in flight, or the reflection |
 | Killed after the profile was saved | The next try returns the profile: the job is done | Nothing |
