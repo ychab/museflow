@@ -67,7 +67,7 @@ museflow tracks delete [--email <email>] (--id <uuid> | --artist <name> | --name
 | `--purge` | off | Delete all tracks, or only those matching `--source` and `--provider` (with `--provider`, as described above). Can't be combined with `--artist` or `--name`. |
 | `--yes`, `-y` | off | Skip confirmation prompt. |
 
-Give `--id`, `--artist` and/or `--name`, or `--purge`.
+Give `--id`, or `--artist` and/or `--name`, or `--purge`.
 
 **Example**
 

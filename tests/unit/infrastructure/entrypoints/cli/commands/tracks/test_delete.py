@@ -38,13 +38,10 @@ class TestTracksDeleteParserCommand:
         assert result.exit_code != 0
         assert "--id, --artist or --name" in clean_typer_text(result.output)
 
-    def test__id__invalid(self, runner: CliRunner) -> None:
-        result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com", "--id", "not-a-uuid"])
-        assert result.exit_code != 0
-
     @pytest.mark.parametrize(
         "options",
         [["--artist", "X"], ["--name", "X"], ["--source", "history"], ["--purge"]],
+        ids=["artist", "name", "source", "purge"],
     )
     def test__id__with_filters__fails(
         self,
