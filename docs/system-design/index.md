@@ -63,5 +63,6 @@ flowchart TB
 | [Distributed tracing](distributed-tracing.md) | One trace from the API through the relay to the worker, OpenTelemetry | [#412](https://github.com/ychab/museflow/pull/412) |
 | [Keyset pagination](keyset-pagination.md) | The tracks, paged by name then ID | [#381](https://github.com/ychab/museflow/pull/381) |
 | [Stateless tokens vs server sessions](tokens-and-sessions.md) | A signed access token, a refresh token used once, a session read at each request | [#358](https://github.com/ychab/museflow/pull/358) |
+| [Binding a flow to its user](flow-binding.md) | The OAuth state stored with its user, the flow ended with their Bearer token | [#278](https://github.com/ychab/museflow/pull/278) |
 
 The section grows as the docs move here: ports and adapters, and the pages of the API and identity, come next (#285).

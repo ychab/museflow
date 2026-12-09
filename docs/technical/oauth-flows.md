@@ -13,7 +13,6 @@ stored with that user, and the code is accepted only from them.
 <div class="seq-legend">
   <span><i></i>Call between programs</span>
   <span><i class="human"></i>Action of the user</span>
-  <span><i class="attacker"></i>Action of an attacker</span>
   <span><i class="fail"></i>Fails, on purpose</span>
 </div>
 
@@ -101,7 +100,7 @@ redirect URI is listed in `SPOTIFY_REDIRECT_URIS` and registered in the Spotify 
 </div>
 
 The API stores no Bearer token: the client keeps its own JWT and sends it with each request, and the API reads the user
-from its signed `sub`, once its session is checked (see [API authentication](api-authentication.md)). The redirect to Spotify reloads the page, so a web client keeps the JWT in a storage that
+from its signed `sub`, once its session is checked (see [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow)). The redirect to Spotify reloads the page, so a web client keeps the JWT in a storage that
 survives it (`sessionStorage`, for instance) to send it again to `connect/complete`.
 
 ## Mobile client
@@ -145,65 +144,3 @@ hands to the app.
 Another app could register `museflow://` too and catch the redirect. It would get a code and a state issued to the
 user: without that user's Bearer token the API refuses them, and without the client secret, which only the API holds,
 Spotify refuses the exchange.
-
-## The attack the flow prevents (#101)
-
-Mallory wants to drive Alice's Spotify from his own MuseFlow account. He starts a flow with **his** Bearer token, then
-gets Alice to open the authorisation link. Alice agrees with her Spotify account.
-
-**Before**: the API's `GET /callback`, unauthenticated, trusted the state alone.
-
-<div class="seq">
-<script type="application/json">
-{
-  "lanes": [
-    {"id": "mallory", "name": "Mallory", "sub": "the attacker", "color": "fail"},
-    {"id": "alice", "name": "Alice's browser", "sub": "the victim", "color": "amber"},
-    {"id": "spotify", "name": "Spotify", "sub": "accounts.spotify.com", "color": "green"},
-    {"id": "api", "name": "MuseFlow API", "sub": "FastAPI", "color": "teal"},
-    {"id": "db", "name": "PostgreSQL", "sub": "states and tokens", "color": "indigo"}
-  ],
-  "steps": [
-    {"from": "mallory", "to": "api", "text": "GET /connect with <strong>his</strong> Bearer", "style": "attacker"},
-    {"from": "api", "to": "db", "text": "State issued to Mallory: <code>state_M</code>"},
-    {"from": "mallory", "to": "alice", "text": "Sends Alice the authorisation link", "style": "attacker", "detail": "by email, a message, a booby-trapped page"},
-    {"from": "alice", "to": "spotify", "text": "Alice agrees with <strong>her</strong> Spotify account", "style": "human"},
-    {"from": "spotify", "to": "api", "text": "Alice's browser follows the redirect to the API", "detail": "<code>GET /api/v1/spotify/callback?code=C_alice&amp;state=state_M</code>, no Bearer"},
-    {"from": "api", "to": "db", "text": "<code>state_M</code> → user Mallory", "detail": "The state alone picks the account"},
-    {"from": "api", "to": "spotify", "text": "Exchanges <code>C_alice</code> for Alice's tokens"},
-    {"from": "api", "to": "db", "text": "Alice's Spotify tokens stored <strong>on Mallory's account</strong>", "style": "fail"},
-    {"note": "mallory", "style": "refused", "text": "Mallory edits Alice's playlists and playback from MuseFlow"}
-  ]
-}
-</script>
-</div>
-
-**Now**: the flow ends at `POST /connect/complete`, with the Bearer token.
-
-<div class="seq">
-<script type="application/json">
-{
-  "lanes": [
-    {"id": "mallory", "name": "Mallory", "sub": "the attacker", "color": "fail"},
-    {"id": "alice", "name": "Alice's browser", "sub": "the victim", "color": "amber"},
-    {"id": "spotify", "name": "Spotify", "sub": "accounts.spotify.com", "color": "green"},
-    {"id": "api", "name": "MuseFlow API", "sub": "FastAPI", "color": "teal"},
-    {"id": "db", "name": "PostgreSQL", "sub": "states and tokens", "color": "indigo"}
-  ],
-  "steps": [
-    {"from": "mallory", "to": "api", "text": "POST /connect with <strong>his</strong> Bearer", "style": "attacker"},
-    {"from": "api", "to": "db", "text": "State issued to Mallory: <code>state_M</code>"},
-    {"from": "mallory", "to": "alice", "text": "Sends Alice the authorisation link", "style": "attacker"},
-    {"from": "alice", "to": "spotify", "text": "Alice agrees with her Spotify account", "style": "human"},
-    {"from": "spotify", "to": "alice", "text": "Redirect to the web client, in Alice's browser", "detail": "<code>app.example.com/spotify/callback?code=C_alice&amp;state=state_M</code>"},
-    {"from": "alice", "to": "api", "text": "POST /connect/complete with <strong>Alice's</strong> Bearer", "detail": "If Alice isn't logged in to MuseFlow, the client has no Bearer to send at all"},
-    {"from": "api", "to": "db", "text": "Consumes <code>state_M</code>: issued to Mallory, not Alice"},
-    {"from": "api", "to": "alice", "text": "400 “Invalid or expired state”", "style": "fail"},
-    {"note": "mallory", "style": "check", "text": "No token stored, for Alice or Mallory. The code never went through Mallory."}
-  ]
-}
-</script>
-</div>
-
-A state only proves that someone started a flow, not that the person ending it is the same. The Bearer token makes that
-link, and it works from a web page as from an app, unlike a cookie.
