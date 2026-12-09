@@ -68,17 +68,10 @@ A long flow runs as a job, out of the request, and the client polls it:
   (the LLM budget). The API adds the message for the code when it answers, so a message fixed later holds for the
   jobs failed before. An unexpected error gives a generic code, never its internals.
 
-### Delivery and retries
+### Delivery
 
-- **At least once.** A message is acknowledged once its task is over (`acks_late`): a worker that dies leaves it to
-  another, and a task whose broker connection drops is cancelled, as its message comes back to another worker. A task may then run twice, so **every task is idempotent**: it starts its job by a compare-and-swap, and the
-  use cases resume from their checkpoints.
-- **Retries**: transient errors only, with backoff; an expected failure ends the task normally
-  ([Retries](system-design/retries.md#in-museflow)).
-- **Unexpected failures go to a dead-letter queue**, `museflow.dead_letter`, read with `make broker-dead-letters`: only
-  what needs an operator lands there.
-- **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue (a first enrichment of 10,000
-  tracks takes 35 minutes), 15 minutes for the interactive one.
+At least once, to idempotent workers, one message at a time per process:
+[Message queues](system-design/message-queues.md#in-museflow).
 
 ### The relay: the jobs table is the outbox
 
@@ -132,120 +125,11 @@ flowchart TB
         {"from": "relay", "to": "mq", "text": "Message published and confirmed"},
         {"note": "relay", "text": "Crashes before <code>published_at</code>", "style": "refused"},
         {"from": "relay", "to": "mq", "text": "Restarted, it publishes again: the job has two messages", "detail": "At least once"},
-        {"from": "worker", "to": "db", "text": "Message 1 starts the job; message 2 finds it running, and is dropped", "detail": "Next section"}
+        {"from": "worker", "to": "db", "text": "Message 1 starts the job; message 2 finds it running, and is dropped", "detail": "<a href=\"../system-design/message-queues/#a-message-for-a-job-already-running-298\">A message for a job already running</a>"}
       ]
     }
     </script>
     </div>
-
-### A message for a job already running
-
-A worker starts its job by a [compare-and-swap](system-design/compare-and-swap.md), `UPDATE … SET status = 'running' WHERE status = 'pending'`: of two
-workers, only one wins. But a `running` job may be alive, or left by a worker that died. The message tells:
-
-| Job | Message | The worker |
-|---|---|---|
-| `pending` | any | starts it |
-| `running` | fresh | drops it: a duplicate of the relay's (case a) |
-| `running` | redelivered, or a retry | resumes it: its attempt died (cases b, c) |
-| `done`, `failed` | any | drops it: over |
-
-??? example "Case a: a duplicate of the relay"
-
-    <div class="seq">
-    <script type="application/json">
-    {
-      "lanes": [
-        {"id": "relay", "name": "Relay", "sub": "publishes", "color": "green"},
-        {"id": "mq", "name": "RabbitMQ", "sub": "broker", "color": "amber"},
-        {"id": "a", "name": "Worker A", "sub": "container 1", "color": "teal"},
-        {"id": "b", "name": "Worker B", "sub": "container 2", "color": "indigo"},
-        {"id": "db", "name": "PostgreSQL", "sub": "museflow_job", "color": "grey"}
-      ],
-      "steps": [
-        {"phase": "The relay publishes twice (case 3 above)"},
-        {"from": "relay", "to": "mq", "text": "Message 1, then message 2 after its restart"},
-        {"phase": "Message 1 starts the job"},
-        {"from": "mq", "to": "a", "text": "Delivers message 1"},
-        {"from": "a", "to": "db", "text": "Starts the job: <code>pending → running</code>, one row updated", "detail": "Two workers starting it at once queue on the row lock; the second one checks the status again on the committed row"},
-        {"phase": "Message 2 comes meanwhile"},
-        {"from": "mq", "to": "b", "text": "Delivers message 2", "detail": "A fresh message: <code>redelivered = false</code>, <code>retries = 0</code>"},
-        {"from": "b", "to": "db", "text": "Starts the job: no row updated, the job is running", "style": "fail"},
-        {"note": "b", "text": "Running + a fresh message: a duplicate, someone works on it. Acknowledged and dropped", "style": "refused"},
-        {"from": "a", "to": "db", "text": "<code>done</code>, with the result"},
-        {"note": "db", "text": "The job ran once, the LLM was paid once", "style": "done"}
-      ]
-    }
-    </script>
-    </div>
-
-??? example "Case b: the whole worker dies"
-
-    <div class="seq">
-    <script type="application/json">
-    {
-      "lanes": [
-        {"id": "mq", "name": "RabbitMQ", "sub": "broker", "color": "amber"},
-        {"id": "a", "name": "Worker A", "sub": "container 1", "color": "teal"},
-        {"id": "b", "name": "Worker B", "sub": "container 2", "color": "indigo"},
-        {"id": "db", "name": "PostgreSQL", "sub": "museflow_job", "color": "grey"}
-      ],
-      "steps": [
-        {"from": "mq", "to": "a", "text": "Delivers the message"},
-        {"from": "a", "to": "db", "text": "Starts the job, then commits batches 1 to 3, each in its own block"},
-        {"note": "a", "text": "Container killed mid-batch 4 (a redeploy): nothing acknowledged", "style": "refused"},
-        {"note": "mq", "text": "The connection of A drops: the unacknowledged message goes back to the queue"},
-        {"from": "mq", "to": "b", "text": "Delivers the same message again", "detail": "<code>redelivered = true</code>"},
-        {"from": "b", "to": "db", "text": "Starts the job again: running + redelivered, its worker died", "style": "", "detail": "No one works on it any more"},
-        {"from": "b", "to": "db", "text": "Skips batches 1 to 3, already committed, runs the rest, then <code>done</code>"},
-        {"note": "db", "text": "Dropping the message instead would leave the job running for good, its kind blocked by the unique index", "style": "done"}
-      ]
-    }
-    </script>
-    </div>
-
-??? example "Case c: only the task's process dies"
-
-    <div class="seq">
-    <script type="application/json">
-    {
-      "lanes": [
-        {"id": "mq", "name": "RabbitMQ", "sub": "broker", "color": "amber"},
-        {"id": "main", "name": "Worker A", "sub": "main process", "color": "teal"},
-        {"id": "c1", "name": "Child 1", "sub": "runs the task", "color": "indigo"},
-        {"id": "c2", "name": "Child 2", "sub": "forked instead", "color": "green"},
-        {"id": "db", "name": "PostgreSQL", "sub": "museflow_job", "color": "grey"}
-      ],
-      "steps": [
-        {"from": "mq", "to": "main", "text": "Delivers the message"},
-        {"from": "main", "to": "c1", "text": "Hands the task to child 1"},
-        {"from": "c1", "to": "db", "text": "Starts the job, commits batches 1 and 2"},
-        {"note": "c1", "text": "Killed by the kernel, out of memory: the main process survives", "style": "refused"},
-        {"note": "main", "text": "Sees the child lost (<code>WorkerLostError</code>), forks child 2"},
-        {"from": "main", "to": "mq", "text": "Publishes a retry of the task, acknowledges the original", "detail": "<code>task_retry_on_worker_lost</code>: a new message, <code>retries = 1</code>"},
-        {"from": "mq", "to": "main", "text": "Delivers the retry, to child 2"},
-        {"from": "c2", "to": "db", "text": "Starts the job again: running + a retry, its attempt died; resumes at batch 3"},
-        {"note": "db", "text": "Not redelivered (a new message), but <code>retries</code> tells", "style": "done"}
-      ]
-    }
-    </script>
-    </div>
-
-### What catches each failure
-
-```mermaid
-flowchart LR
-    F1["A NOTIFY lost<br/>(relay restarting)"]:::fail --> M1["The 5-second poll"]:::ok
-    F2["RabbitMQ down<br/>when the relay publishes"]:::fail --> M2["published_at stays empty:<br/>published on the next round"]:::ok
-    F3["The relay dies after a publish,<br/>before marking it"]:::fail --> M3["Published again:<br/>the worker drops the duplicate"]:::ok
-    F4["A worker dies<br/>(crash, redeploy)"]:::fail --> M4["Message never acknowledged:<br/>redelivered, the job resumed"]:::ok
-    F5["The task's process dies<br/>(out of memory)"]:::fail --> M5["Retried by the worker:<br/>the job resumed"]:::ok
-    F6["A transient error<br/>(database, network)"]:::fail --> M6["Retried with backoff;<br/>failed at the last try"]:::ok
-    F7["Dies on every try, or its last try<br/>can't reach the database"]:::fail --> M7["Its heartbeat stops:<br/>the sweep fails it"]:::ok
-
-    classDef fail stroke:#b42318,stroke-width:2px
-    classDef ok stroke:#2f7d32,stroke-width:2px
-```
 
 ## The worker is a third entrypoint
 

@@ -138,7 +138,7 @@ flowchart TB
         {"from": "relay", "to": "db", "text": "Block 2: <code>published_at = now()</code> for those confirmed"},
         {"phase": "Run, in a worker"},
         {"from": "mq", "to": "worker", "text": "Delivers the message", "detail": "One at a time per process (prefetch 1), acknowledged at the end (acks late)"},
-        {"from": "worker", "to": "db", "text": "Block: starts the job, <code>pending → running</code>, by a compare-and-swap", "detail": "A message for a job already running is a duplicate, dropped, unless its attempt died: <a href=\"../../api-and-workers/#a-message-for-a-job-already-running\">a message for a job already running</a>"},
+        {"from": "worker", "to": "db", "text": "Block: starts the job, <code>pending → running</code>, by a compare-and-swap", "detail": "A message for a job already running is a duplicate, dropped, unless its attempt died: <a href=\"../message-queues/#a-message-for-a-job-already-running-298\">a message for a job already running</a>"},
         {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time, stores each"},
         {"note": "worker", "text": "The import use case, on the files extracted, as on the CLI", "detail": "A block per chunk of tracks; a play already saved is skipped, so a second run creates none"},
         {"from": "worker", "to": "db", "text": "Block: <code>done</code>, the report as the result"},
