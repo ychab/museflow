@@ -37,7 +37,7 @@ def configure_tracing(service_name: str) -> None:
     provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     trace.set_tracer_provider(provider)
 
-    HTTPXClientInstrumentor().instrument(async_request_hook=drop_client_url_query)
+    HTTPXClientInstrumentor().instrument(async_request_hook=drop_client_url_query)  # type: ignore[no-untyped-call]
     # Accepted risk: a task failing on a provider call records its exception, whose chained httpx error names the URL
     # with its query. Scrubbed by the collector of production (#411); tracing is off by default until then.
     CeleryInstrumentor().instrument()  # type: ignore[no-untyped-call]
