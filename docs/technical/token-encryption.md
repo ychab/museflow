@@ -27,7 +27,7 @@ Three different operations, each with its own key in MuseFlow:
 
 Being deterministic (the same input always gives the same output) is another axis: SHA-256 is, Argon2 is not (random
 salt); AES-SIV is, AES-GCM and Fernet are not (random nonce). Encryption here must be: see
-[the refresh](#refresh-the-compare-and-swap-of-243).
+[the refresh](#refresh-a-deterministic-cipher).
 
 ## The cipher
 
@@ -101,47 +101,14 @@ wrong token.
 </script>
 </div>
 
-## Refresh: the compare-and-swap of #243
+## Refresh: a deterministic cipher
 
-A refresh saves the new token only if the row still holds the access token the session read (#244): one
-`UPDATE … WHERE token_access = :expected`, which PostgreSQL checks again on the latest version of the row once it holds
-its lock ([Unit of work](system-design/unit-of-work.md)). With a random nonce, the same token encrypts to different bytes each time,
-and that condition would never hold: every refresh would think another session won. SIV is deterministic: the
-repository encrypts the expected token with the same context, and PostgreSQL compares bytes. During a rotation the
-stored token may still be under a former key, so the expected token is encrypted with each key and the condition
-becomes `token_access IN (…)`: still one statement. The port and the session are the same as before #250.
-
-<div class="seq">
-<script type="application/json">
-{
-  "lanes": [
-    {"id": "session", "name": "Spotify session", "sub": "_refresh_token_safely", "color": "teal"},
-    {"id": "repo", "name": "Repository", "sub": "OAuthProviderTokenSQLRepository", "color": "indigo"},
-    {"id": "cipher", "name": "Cipher", "sub": "TokenCipherPort (AES-SIV)", "color": "amber"},
-    {"id": "db", "name": "PostgreSQL", "sub": "museflow_provider_auth_token", "color": "grey"},
-    {"id": "spotify", "name": "Spotify", "sub": "accounts.spotify.com", "color": "green"}
-  ],
-  "steps": [
-    {"phase": "Refresh, outside any transaction"},
-    {"note": "session", "text": "The access token expired", "detail": "<code>stale_token</code> in memory, in clear"},
-    {"from": "session", "to": "spotify", "text": "POST /api/token (refresh_token)"},
-    {"from": "spotify", "to": "session", "text": "A new access token (sometimes a new refresh token)"},
-    {"phase": "Compare-and-swap, one short transaction"},
-    {"from": "session", "to": "repo", "text": "<code>update(token_in, expected_token_access=stale.access)</code>", "detail": "The port's signature is unchanged"},
-    {"from": "repo", "to": "cipher", "text": "Encrypts the new values with the current key, the expected one with <strong>each</strong> key"},
-    {"note": "cipher", "style": "check", "text": "Deterministic: same token, context and key give the same bytes", "detail": "One of them equals the stored bytes as long as nobody replaced them, whichever key wrote them"},
-    {"from": "repo", "to": "db", "text": "<code>UPDATE … WHERE token_access IN (:expected_per_key) RETURNING …</code>"},
-    {"note": "db", "style": "check", "text": "Locks the row, checks the condition again on its latest version", "detail": "A concurrent write can't slip in between the comparison and the write"},
-    {"from": "db", "to": "repo", "text": "1 row: this refresh wins"},
-    {"from": "db", "to": "repo", "text": "0 rows: another session replaced the token meanwhile", "style": "fail", "detail": "The session reads the row and takes over the newer token; deleted meanwhile, it saves its own with an upsert"},
-    {"phase": "Spotify rejects the refresh token (invalid_grant)"},
-    {"from": "session", "to": "repo", "text": "<code>delete(expected_token_refresh=stale.refresh)</code>"},
-    {"from": "repo", "to": "db", "text": "<code>DELETE … WHERE token_refresh IN (:expected_per_key)</code>", "detail": "Same principle: the expected refresh token is encrypted with each key, then compared as bytes"},
-    {"note": "session", "style": "done", "text": "The guarantee of #244 holds", "detail": "Same statements, same conditions, no lock held during the call to Spotify"}
-  ]
-}
-</script>
-</div>
+A refresh saves the new token only if the row still holds the access token the session read, a
+[compare-and-swap](system-design/compare-and-swap.md#the-spotify-token-refresh-244) (#244). With a random nonce, the same
+token encrypts to different bytes each time, and that condition would never hold: every refresh would think another
+session won. SIV is deterministic: the repository encrypts the expected token with the same context, and PostgreSQL
+compares bytes. During a rotation the stored token may still be under a former key, so the expected token is
+encrypted with each key and the condition becomes `token_access IN (…)`: still one statement.
 
 What determinism reveals: two equal tokens in one context would give equal bytes. Spotify tokens are random and the
 context differs on every row, so nothing can be learnt from it.
