@@ -100,7 +100,7 @@ Each layer retries what it alone can fix, and hands the rest up:
 | The Celery task (`MuseflowTask`, [`main.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/main.py), #296) | `TRANSIENT_ERRORS`: the database or the network unreachable | Exponential, capped at 600 s, with jitter | After 5 retries: the job failed, the message to the [dead-letter queue](message-queues.md#delivery-296) |
 
 - **No jitter at the HTTP layer**: a handful of processes call each service, and the Spotify calls are already spaced
-  by the [shared rate limiter](../rate-limits.md#the-spotify-calls-268).
+  by the [shared rate limiter](rate-limiting.md#the-spotify-calls-268).
 - **The task retries no HTTP error**: its adapter already retried it, and turned it into a domain error. Celery
   retrying an LLM failure would hold a worker for nothing: past the adapter (credits out, a long rate limit), the job
   fails, and the next one resumes from its [checkpoint](checkpoints.md).

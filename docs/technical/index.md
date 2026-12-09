@@ -73,14 +73,6 @@ Measured on the current `HEAD` of the branch this documentation was written on:
 
     [:octicons-arrow-right-24: API and workers](api-and-workers.md)
 
--   **Rate limits**
-
-    ---
-
-    One limiter in Redis for the API and the workers: GCRA, the authentication routes, the Spotify calls.
-
-    [:octicons-arrow-right-24: Rate limits](rate-limits.md)
-
 -   **API conventions**
 
     ---

@@ -1,7 +1,80 @@
-# Rate limits
+# Shared rate limiting: GCRA
 
-The API and the workers count against one Redis, so that a limit holds across processes (#346). Each key stores one
-date, and one Lua script decides: GCRA, the generic cell rate algorithm.
+A limit counted by each process apart is a limit multiplied by the number of processes: they count in one shared
+place, and one atomic step decides each hit.
+
+<div class="seq-legend">
+  <span><i></i>Call between programs</span>
+  <span><i class="fail"></i>Fails, or is refused</span>
+</div>
+
+## The problem
+
+<div class="seq">
+<script type="application/json">
+{
+  "lanes": [
+    {"id": "a", "name": "Worker A", "sub": "counts 100 per minute", "color": "teal"},
+    {"id": "svc", "name": "Remote API", "sub": "100 per minute, for the whole app", "color": "amber"},
+    {"id": "b", "name": "Worker B", "sub": "counts 100 per minute", "color": "indigo"}
+  ],
+  "steps": [
+    {"phase": "Each process counts on its own"},
+    {"from": "a", "to": "svc", "text": "60 calls: within its own count"},
+    {"from": "b", "to": "svc", "text": "60 calls: within its own count"},
+    {"from": "svc", "to": "b", "text": "<code>429 Too Many Requests</code>: 120 for the app", "style": "fail"},
+    {"note": "b", "style": "refused", "text": "Retries at once, and meets another 429", "detail": "A remote API that keeps seeing too much may ban the app"},
+    {"phase": "One shared count"},
+    {"note": "a", "text": "Takes a hit in one shared store before each call; so does B"},
+    {"from": "a", "to": "svc", "text": "Its calls, each in a slot of the shared budget"},
+    {"from": "b", "to": "svc", "text": "Its calls, after A's: it waits for its slot"},
+    {"note": "svc", "style": "done", "text": "100 per minute for the app, whatever the number of workers"}
+  ]
+}
+</script>
+</div>
+
+A rate limit protects something scarce: a remote API's budget, a password from guessing, a mailbox from flooding.
+Each process of an application counting on its own lets through the limit times the number of processes, and a
+counter read then written lets through every request that read it before any wrote it. The limit must hold across
+processes, and each hit must be decided in one step.
+
+## The principle
+
+- **Where the count lives**: in one store every process reaches, in memory as it is written on every request (Redis).
+- **Atomic, not check-then-act**: a check followed by a hit lets every request sent at once pass the check. The read,
+  the decision and the write are one operation: a script run whole, or a single command.
+- **One clock**: the store's, as processes whose clocks differ would each see another window.
+- **The algorithm** sets what a burst gets and what the store keeps:
+
+| Algorithm | State per key | A burst |
+|---|---|---|
+| Fixed window | A counter per window | The whole budget at once, and twice the limit across a window's boundary |
+| Sliding window | The hits of the period, or two windows weighted | Smoothed, for more state |
+| Token bucket | Tokens left and the date of the last refill | Up to the bucket, then one token per interval |
+| **GCRA** | One date | As a token bucket, from a single date: the wait before the next hit is exact |
+
+- **GCRA**, the generic cell rate algorithm, keeps the **theoretical arrival time**: the date when the queue of hits
+  will be empty. A hit adds one interval (the period over the hits allowed), and is allowed while the date stays
+  within now plus the period. With 10 hits per 15 minutes, each hit adds 90 seconds:
+
+| Hits in a row | Answer |
+|---|---|
+| 1 to 10 | Allowed: the date ends at most 15 minutes ahead |
+| 11th | Refused, allowed again in 90 seconds: one hit comes back every interval |
+| None for 15 minutes | The date is in the past: 10 hits allowed again |
+
+- **Refuse or wait**: a server refuses with `429 Too Many Requests` and a `Retry-After`; a client of a remote API
+  waits for its slot instead, as a refusal would only be met at the remote end.
+- **Fail open or fail closed** when the store is down: go on unlimited, or refuse. A limit that guards a secret fails
+  closed; one that only paces a remote API, which keeps its own limit, fails open.
+
+## In MuseFlow
+
+The API and the workers count against one Redis (#346, #347), through `RateLimiterPort`
+([`ports/rate_limiter.py`](https://github.com/ychab/museflow/blob/main/museflow/application/ports/rate_limiter.py)).
+Each key stores one date, and one Lua script decides
+([`adapters/rate_limiter/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/adapters/rate_limiter)).
 
 ```mermaid
 flowchart TB
@@ -15,17 +88,6 @@ flowchart TB
     classDef ok stroke:#2f7d32,stroke-width:2px
 ```
 
-The date is when the queue of hits will be empty. With 10 hits per 15 minutes, each hit adds 90 seconds to it:
-
-| Hits in a row | Answer |
-|---|---|
-| 1 to 10 | Allowed: the date ends at most 15 minutes ahead |
-| 11th | Refused, allowed again in 90 seconds: one hit comes back every interval |
-| None for 15 minutes | The key has expired: 10 hits allowed again |
-
-- **GCRA, not a counter per window**: the whole state is one date, the wait before the next hit is exact, and the
-  budget comes back one hit at a time. A fixed window gives it all back at once, and allows twice the limit across
-  its boundary.
 - **The port answers, the caller decides**: `hit` returns the date a refused hit will be allowed; `hit_all` takes a
   hit in several limits in one script, all or none; `reserve` takes the next slot even a later one, for a caller that
   waits; `refund` gives back a hit taken before the outcome was known; `postpone` refuses every hit for a delay a
@@ -38,7 +100,7 @@ The date is when the queue of hits will be empty. With 10 hits per 15 minutes, e
 - **One logical Redis**: several independent ones would each count apart. A deployment that cannot lose it makes it
   highly available (Sentinel, or a managed service); losing its keys in a failover only resets the limits.
 
-## The authentication routes (#264)
+### The authentication routes (#264)
 
 ```mermaid
 flowchart TB
@@ -101,7 +163,7 @@ flowchart TB
 - **A borrowed hit**: during the hash of a right password (about 100 ms), its hits are taken. An 11th attempt sent at
   that very moment is refused although the 10th succeeds.
 
-## The Spotify calls (#268)
+### The Spotify calls (#268)
 
 ```mermaid
 flowchart TB
@@ -138,7 +200,7 @@ flowchart TB
   costs neither a timeout nor a warning per call.
 - **Out of scope**: the token endpoint (`accounts.spotify.com`), few calls on another host.
 
-## The OpenRouter calls: nothing to share (#374)
+### The OpenRouter calls: nothing to share (#374)
 
 ```mermaid
 flowchart TB
@@ -161,7 +223,19 @@ All the workers share one OpenRouter key, yet no limiter guards it: measured, th
 - **OpenRouter has no request rate for paid models**: it spreads the load over the providers of a model, and falls
   back to another when one is full. A shared limiter would need a rate to enforce, and none is published.
 - **What the key does share is money**: its credit cap, never reset, stops every user's paid jobs at once. The
-  [budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget) caps each user per period, not their sum
+  [budget](../api-and-workers.md#a-paid-job-is-capped-by-the-users-budget) caps each user per period, not their sum
   over time; the client logs the spent key as an `ERROR` for the operator.
 - **A `402` can be transient**: when the requests in flight would spend more than the credits left, OpenRouter refuses
   the next one with a `Retry-After`, waited as a `429`'s. Without it, the `402` is final, as OpenRouter documents.
+
+## At a larger scale
+
+- **A Redis cluster**: the keys of one script must sit in one slot, so the keys of a `hit_all` share a hash tag.
+- **Local buckets, synced**: each process counts in memory and settles with the store now and then, fewer round
+  trips for a limit that may overshoot a little.
+- **Limits at the edge**: a gateway or the proxy (nginx's `limit_req`, a CDN's rules) refuses a flood before it
+  reaches the application.
+- **Quotas per plan**: each tenant's limits read from its subscription, and headers telling the client what is left
+  (`RateLimit-Remaining`).
+
+MuseFlow needs none of them yet: one Redis serves five users, and a hit is one script of microseconds.
