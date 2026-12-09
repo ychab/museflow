@@ -28,9 +28,11 @@ class BlacklistSQLRepository(BlacklistRepository):
             artist_name=artist.artist_name,
             fingerprint=artist.fingerprint,
         )
+        # A duplicate keeps the stored spelling: the update writes the row back as it is, where DO NOTHING would
+        # return no row
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=["user_id", "fingerprint"],
-            set_={"artist_name": insert_stmt.excluded.artist_name},
+            set_={"artist_name": BlacklistedArtistModel.artist_name},
         ).returning(BlacklistedArtistModel)
 
         row = (await self.session.execute(upsert_stmt)).scalar_one()
@@ -48,9 +50,11 @@ class BlacklistSQLRepository(BlacklistRepository):
             artist_name=track.artist_name,
             fingerprint=track.fingerprint,
         )
+        # A duplicate keeps the stored spelling: the update writes the row back as it is, where DO NOTHING would
+        # return no row
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=["user_id", "fingerprint"],
-            set_={"name": insert_stmt.excluded.name, "artist_name": insert_stmt.excluded.artist_name},
+            set_={"name": BlacklistedTrackModel.name},
         ).returning(BlacklistedTrackModel)
 
         row = (await self.session.execute(upsert_stmt)).scalar_one()
