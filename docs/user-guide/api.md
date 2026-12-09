@@ -84,5 +84,6 @@ resumes from what it saved when queued again:
 
 The reads (tracks, ratings, stats, the blacklist, the playlists, the taste profiles) answer at once: Swagger lists them.
 `GET /api/v1/tracks` needs the `provider` (`spotify`) and pages with a cursor: send its `next_cursor` back for the
-next page. `GET /api/v1/tracks/unrated` needs the `source` (`history` or `discovery`): rate the tracks of its page,
+next page. Each track carries the tags of its enrichment (genres, moods, sung languages).
+`GET /api/v1/tracks/unrated` needs the `source` (`history` or `discovery`): rate the tracks of its page,
 then ask the first page again, as a rated track leaves the list.

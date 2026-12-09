@@ -7264,6 +7264,37 @@
             "title": "Score",
             "description": "The user's rating; null while unrated"
           },
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/GenreTag"
+            },
+            "type": "array",
+            "title": "Genres",
+            "description": "From the broadest to the most specific; empty until enriched"
+          },
+          "moods": {
+            "items": {
+              "$ref": "#/components/schemas/MoodTag"
+            },
+            "type": "array",
+            "title": "Moods",
+            "description": "Empty until enriched"
+          },
+          "locales": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locales",
+            "description": "The languages sung, ISO 639-1 codes: empty when none is, null until enriched"
+          },
           "provider_links": {
             "items": {
               "$ref": "#/components/schemas/TrackProviderLinkResponse"
@@ -7280,6 +7311,9 @@
           "album_name",
           "played_count",
           "score",
+          "genres",
+          "moods",
+          "locales",
           "provider_links"
         ],
         "title": "TrackResponse"
