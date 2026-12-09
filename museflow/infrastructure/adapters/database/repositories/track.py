@@ -213,6 +213,7 @@ class TrackSQLRepository(TrackRepository):
         artist: str | None = None,
         name: str | None = None,
         source: TrackSource | None = None,
+        track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
     ) -> list[Track]:
@@ -234,6 +235,8 @@ class TrackSQLRepository(TrackRepository):
             stmt = stmt.where(TrackModel.name.icontains(name, autoescape=True))
         if source is not None:
             stmt = stmt.where(self._filter_by_source(source))
+        if track_id is not None:
+            stmt = stmt.where(TrackModel.id == track_id)
         if after is not None:
             stmt = stmt.where(tuple_(TrackModel.name, TrackModel.id) > tuple_(after.name, after.id))
         if limit is not None:

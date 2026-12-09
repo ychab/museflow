@@ -463,6 +463,22 @@ class TestTrackSQLRepository:
 
         assert [track.id for track in tracks] == [linked_db.id]
 
+    async def test__search__track_id(self, user: User, track_repository: TrackRepository) -> None:
+        creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
+        await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+
+        tracks = await track_repository.search(user.id, track_id=creep_db.id)
+
+        assert [track.id for track in tracks] == [creep_db.id]
+
+    async def test__search__track_id__other_user(self, user: User, track_repository: TrackRepository) -> None:
+        other_user_db = await UserModelFactory.create_async()
+        other_track_db = await TrackModelFactory.create_async(user_id=other_user_db.id)
+
+        tracks = await track_repository.search(user.id, track_id=other_track_db.id)
+
+        assert tracks == []
+
     async def test__search__after_and_limit(self, user: User, track_repository: TrackRepository) -> None:
         airbag_db = await TrackModelFactory.create_async(user_id=user.id, name="Airbag")
         creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")

@@ -50,15 +50,16 @@ start from a clean library instead (this removes existing tracks of the provider
 
 ## `tracks delete`
 
-Deletes tracks matching filters.
+Deletes one track by its ID, or the tracks matching filters.
 
 ```bash
-museflow tracks delete [--email <email>] (--artist <name> | --name <name> | --purge) [OPTIONS]
+museflow tracks delete [--email <email>] (--id <uuid> | --artist <name> | --name <name> | --purge) [OPTIONS]
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--id` | none | The ID of the one track to delete, as the API gives it. Can't be combined with `--artist`, `--name`, `--source` or `--purge`. |
 | `--artist` | none | Filter by a part of the primary artist name (case-insensitive). |
 | `--name` | none | Filter by a part of the track name (case-insensitive). |
 | `--source` | `all` | Filter by track source: `all`, `history` or `discovery`. |
@@ -66,7 +67,7 @@ museflow tracks delete [--email <email>] (--artist <name> | --name <name> | --pu
 | `--purge` | off | Delete all tracks, or only those matching `--source` and `--provider` (with `--provider`, as described above). Can't be combined with `--artist` or `--name`. |
 | `--yes`, `-y` | off | Skip confirmation prompt. |
 
-Give `--artist` and/or `--name`, or `--purge`.
+Give `--id`, `--artist` and/or `--name`, or `--purge`.
 
 **Example**
 

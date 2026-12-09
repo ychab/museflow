@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -24,9 +25,12 @@ class TracksDeleteResult:
     deleted_count: int = 0
 
 
-@app.command("delete", help="Delete tracks matching the given filters.")
+@app.command("delete", help="Delete one track by its ID, or the tracks matching the given filters.")
 def tracks_delete_command(
     email: EmailOption,
+    track_id: Annotated[
+        uuid.UUID | None, typer.Option("--id", help="The ID of the one track to delete, as the API gives it")
+    ] = None,
     artist: Annotated[
         str | None, typer.Option("--artist", help="Filter by a part of the primary artist name (case-insensitive)")
     ] = None,
@@ -43,8 +47,12 @@ def tracks_delete_command(
     ] = False,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip confirmation prompt")] = False,
 ) -> None:
-    if not purge and not artist and not name:
-        raise typer.BadParameter("Provide at least --artist or --name, or use --purge to delete all tracks.")
+    if not purge and not artist and not name and track_id is None:
+        raise typer.BadParameter("Provide --id, --artist or --name, or use --purge to delete all tracks.")
+    if track_id is not None and (artist or name or source != SourceFilter.ALL or purge):
+        raise typer.BadParameter(
+            "--id deletes one track: it can't be combined with --artist, --name, --source or --purge."
+        )
     if purge and (artist or name):
         raise typer.BadParameter("--purge deletes all tracks: it can't be combined with --artist or --name.")
 
@@ -56,6 +64,7 @@ def tracks_delete_command(
                 name=name,
                 source=to_track_source(source),
                 provider=provider,
+                track_id=track_id,
                 purge=purge,
                 yes=yes,
             )
@@ -82,6 +91,7 @@ async def tracks_delete_logic(
     name: str | None,
     source: TrackSource | None,
     provider: MusicProvider | None,
+    track_id: uuid.UUID | None = None,
     purge: bool = False,
     yes: bool = False,
 ) -> TracksDeleteResult:
@@ -90,7 +100,7 @@ async def tracks_delete_logic(
     user = await get_user(email=email, uow=uow)
 
     use_case = DeleteTracksUseCase(user_id=user.id, provider=provider, uow=uow)
-    tracks = await use_case.find(artist=artist, name=name, source=source)
+    tracks = await use_case.find(artist=artist, name=name, source=source, track_id=track_id)
 
     count = len(tracks)
     if count == 0:

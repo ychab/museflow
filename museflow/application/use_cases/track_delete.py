@@ -17,7 +17,13 @@ class DeleteTracksUseCase:
         self._provider = provider
         self._uow = uow
 
-    async def find(self, artist: str | None, name: str | None, source: TrackSource | None) -> list[Track]:
+    async def find(
+        self,
+        artist: str | None,
+        name: str | None,
+        source: TrackSource | None,
+        track_id: uuid.UUID | None = None,
+    ) -> list[Track]:
         """Lists the tracks matching the filters, sorted by name, so the caller can confirm before passing them to
         `delete`.
 
@@ -31,6 +37,7 @@ class DeleteTracksUseCase:
                 artist=artist,
                 name=name,
                 source=source,
+                track_id=track_id,
             )
 
         return tracks
