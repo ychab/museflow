@@ -4306,6 +4306,7 @@
         "properties": {
           "archive": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Archive",
             "description": "The zip archive of the extended streaming history, as Spotify delivers it"
