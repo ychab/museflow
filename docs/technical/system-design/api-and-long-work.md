@@ -65,7 +65,17 @@ any redeploy. The client gets an error, while the work may go on, or stop halfwa
 
 ### The jobs table (#298)
 
-A long flow can't run inside an HTTP request: the API records the job, answers at once, and the client polls it.
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> pending: POST, the job row is committed
+    pending --> running: a worker starts it, compare-and-swap
+    running --> running: resumed, after its attempt died
+    running --> done: result stored
+    running --> failed: error stored, after the retries
+    done --> [*]
+    failed --> [*]
+```
 
 - **`POST` answers `202 Accepted`** with the job ID. The client polls `GET /jobs/{id}` until the job is `done` or
   `failed`, at the pace of the `Retry-After` both answer while the job is not ended (#329); `GET /jobs` lists the
@@ -79,18 +89,6 @@ A long flow can't run inside an HTTP request: the API records the job, answers a
   token.
 - **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
   short enough to poll. A stream to a web client waits for one (#401).
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> pending: POST, the job row is committed
-    pending --> running: a worker starts it, compare-and-swap
-    running --> running: resumed, after its attempt died
-    running --> done: result stored
-    running --> failed: error stored, after the retries
-    done --> [*]
-    failed --> [*]
-```
 
 ### One job, end to end
 
@@ -159,12 +157,12 @@ flowchart TB
 | Queue | Tasks | Who waits |
 |---|---|---|
 | `museflow.batch` | History import (#265), enrichment (#262), taste profile build (#266) | No one: background work, long and paid |
-| `museflow.interactive` | Playlist creation (#267) | The user, in front of the screen |
+| `museflow.interactive` | Playlist creation (#267), the sweep (#299) | The user, in front of the screen; the sweep, short, must not wait behind a batch |
 
 - **Workers apart, not priorities.** A RabbitMQ priority reorders the waiting messages, never a running task: only a
   worker per queue keeps a playlist from waiting behind an enrichment.
-- **Routed by name**: `playlist.*` goes to the interactive queue, the rest to the batch one. A task is named
-  `<theme>.<object>_<verb>` (`track.history_import`).
+- **Routed by name**: `playlist.*` and `job.*` go to the interactive queue, the rest to the batch one. A task is
+  named `<theme>.<verb>`, with its object when it is not the theme (`track.enrich`, `track.history_import`).
 - **Named for good**: RabbitMQ refuses to change a queue's arguments, so a change takes a new queue.
 
 ### The sweep: what no attempt is left to do (#299)

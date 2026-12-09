@@ -60,8 +60,7 @@ holds it.
 A taste profile build calls the LLM for many minutes. Two builds of one profile would pay the LLM calls twice and
 overwrite each other's checkpoints. A build first claims a lease on the name, in a table of its own,
 `museflow_taste_profile_build` (`UNIQUE (user_id, name)`), since the profile row only exists after the first
-checkpoint ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/taste_build.py),
-#246):
+checkpoint (#246, [source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/taste_build.py)):
 
 - **The lease** (`lease_until`, on the database clock). The claim is one `INSERT … ON CONFLICT DO UPDATE … WHERE
   lease_until < now()`: it takes a free or expired lease, and leaves a held one untouched, so the second build stops

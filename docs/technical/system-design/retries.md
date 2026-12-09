@@ -82,7 +82,7 @@ flowchart TB
     SH -- "still invalid" --> D
     D --> U{"The use case:<br/>fatal for the run?"}
     U -- "yes" --> STOP["The run stops"]:::fail
-    U -- "no, one batch" --> NEXT["Batch skipped;<br/>3 in a row stop the run"]
+    U -- "no, one batch<br/>(the enrichment)" --> NEXT["Batch skipped;<br/>3 in a row stop the run"]
     DB["Database or network<br/>unreachable"] --> T["The task: retried,<br/>backoff to 600 s, jitter"]
     T -- "last try" --> F["The job failed,<br/>the message dead-lettered"]:::fail
     STOP --> J["The job failed, its code;<br/>the next job resumes"]:::fail
@@ -96,7 +96,7 @@ Each layer retries what it alone can fix, and hands the rest up:
 |---|---|---|---|
 | The HTTP call: tenacity `@retry` ([`http.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/http.py)) | A network error, a `429`, a `5xx` | Exponential, 2 to 60 s, no jitter; a `Retry-After` instead, if within the max wait | After 10 attempts for OpenRouter, 5 for Spotify; at once for a `Retry-After` past the max wait |
 | An LLM reply: `@self_heal` | Invalid JSON, a schema violation | None: the model is shown its error | After 2 more calls |
-| The use case | Nothing: a batch that fails is skipped | | After 3 failed batches in a row, or a fatal error |
+| The enrichment use case | Nothing: a batch that fails is skipped | | After 3 failed batches in a row, or a fatal error; the taste build [pauses](checkpoints.md#the-taste-build-an-explicit-checkpoint-322) at the first |
 | The Celery task (`MuseflowTask`, [`main.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/main.py), #296) | `TRANSIENT_ERRORS`: the database or the network unreachable | Exponential, capped at 600 s, with jitter | After 5 retries: the job failed, the message to the [dead-letter queue](message-queues.md#delivery-296) |
 
 - **No jitter at the HTTP layer**: a handful of processes call each service, and the Spotify calls are already spaced
@@ -115,7 +115,7 @@ sorts its failures by what can fix them:
 
 | Failure | Layer | Behaviour |
 |---|---|---|
-| Network error, HTTP 408, 429, 5xx | `tenacity` `@retry` on `OpenRouterClient.make_api_call` | Exponential backoff (2 s to 60 s), at most `OPENROUTER_HTTP_MAX_RETRIES` (10) attempts. A 429 with a `Retry-After` header within `OPENROUTER_HTTP_MAX_RETRY_WAIT` (120 s), or a 402 of the in-flight budget with one, waits that long instead of the backoff (`WaitRetryAfter`); a longer wait aborts with `LLMRateLimitError`, which the advisor and profiler turn into their domain `RateLimitExceededError`. The cap prevents a command from silently sleeping for hours. A predicate, `_is_retryable_error`, explicitly returns `False` for everything else, so it propagates instead of looping |
+| Network error, HTTP 408, 429, 5xx | `tenacity` `@retry` | The HTTP layer above; a 402 of the in-flight budget with a `Retry-After` is waited as a 429's. A wait past `OPENROUTER_HTTP_MAX_RETRY_WAIT` aborts with `LLMRateLimitError`, which the advisor and profiler turn into their domain `RateLimitExceededError`: a command never silently sleeps for hours |
 | Request rejected (400, 401, 402, 503 "no provider") | `LLMRequestError` | Not retried: a bad key, missing credits or routing rules no endpoint satisfies will not fix themselves. 503 is excluded from the retries for that reason. The error carries OpenRouter's own message; a budget of the account (the key's cap, the balance, a guardrail) raises its subclass `LLMCreditsExhaustedError`, logged as an `ERROR` for the operator |
 | Structurally invalid reply (bad JSON, schema violation) | `@self_heal` | Re-sends the conversation extended with the model's bad answer and the validation error, asking for corrected JSON ([Self-healing structured output](../llm-pipeline.md#self-healing-structured-output)) |
 | Unusable reply (no choices, provider error in a 200, refusal, truncated, empty) | `parse_completion` | Fails fast with a typed `LLMResponseError` (`no_choices`, `provider_error`, `refused`, `truncated`, `empty_response`); not retried, because showing the model its own error cannot fix them |

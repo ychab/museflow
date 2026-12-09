@@ -130,7 +130,6 @@ completion the row becomes `FINISHED` and the checkpoint columns are cleared.
 
 - **Pause, then resume.** A rate limit over the wait, or a reply still invalid after `@self_heal`, raises
   `TasteProfileBuildPausedError` instead of losing the run; `taste build --resume` continues from the next period.
-  `TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS` can space out periods to stay under a quota.
 - **The worker always resumes**: a try picks up after the last period saved, whether a pause, a dead worker or a
   transient error stopped the one before. A paused build fails its job with `TasteProfileBuildPausedError`: the same
   request queues the job that resumes it.

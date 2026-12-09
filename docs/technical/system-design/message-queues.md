@@ -95,7 +95,7 @@ flowchart LR
   its process every time.
 - **Unexpected failures go to a dead-letter queue**, `museflow.dead_letter`, read with `make broker-dead-letters`: a
   failed task is rejected without a requeue, and RabbitMQ moves it there. Only what needs an operator lands there:
-  an expected failure ends the task normally.
+  an [expected failure](retries.md#in-museflow) ends the task normally.
 - **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue (a first enrichment of
   10,000 tracks takes 35 minutes), 15 minutes for the interactive one.
 
