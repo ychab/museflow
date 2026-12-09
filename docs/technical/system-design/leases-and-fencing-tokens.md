@@ -80,8 +80,7 @@ No `SELECT … FOR UPDATE` or advisory lock held for the whole build: either wou
 open across the LLM calls, and a session advisory lock silently goes away with its connection (and does not survive a
 transaction-mode pooler such as PgBouncer).
 
-The lease length (`TASTE_PROFILE_BUILD_LEASE_MINUTES`) outlasts one period of the build, the longest gap between two
-renewals.
+Its length: [LLM pipeline](../llm-pipeline.md#profiler-periods-merge-reflect).
 
 ## At a larger scale
 

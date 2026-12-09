@@ -83,7 +83,7 @@ A long flow can't run inside an HTTP request: the API records the job, answers a
 stateDiagram-v2
     direction LR
     [*] --> pending: POST, the job row is committed
-    pending --> running: a worker starts it, compare-and-set
+    pending --> running: a worker starts it, compare-and-swap
     running --> running: resumed, after its attempt died
     running --> done: result stored
     running --> failed: error stored, after the retries
@@ -137,7 +137,7 @@ flowchart TB
         {"from": "relay", "to": "db", "text": "Block 2: <code>published_at = now()</code> for those confirmed"},
         {"phase": "Run, in a worker"},
         {"from": "mq", "to": "worker", "text": "Delivers the message", "detail": "One at a time per process (prefetch 1), acknowledged at the end (acks late)"},
-        {"from": "worker", "to": "db", "text": "Block: starts the job, <code>pending → running</code>, by a compare-and-set", "detail": "A message for a job already running is a duplicate, dropped, unless its attempt died: <a href=\"#a-message-for-a-job-already-running\">below</a>"},
+        {"from": "worker", "to": "db", "text": "Block: starts the job, <code>pending → running</code>, by a compare-and-swap", "detail": "A message for a job already running is a duplicate, dropped, unless its attempt died: <a href=\"#a-message-for-a-job-already-running\">below</a>"},
         {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time, stores each"},
         {"note": "worker", "text": "The import use case, on the files extracted, as on the CLI", "detail": "A block per chunk of tracks; a play already saved is skipped, so a second run creates none"},
         {"from": "worker", "to": "db", "text": "Block: <code>done</code>, the report as the result"},
@@ -156,7 +156,7 @@ flowchart TB
 ### Delivery and retries
 
 - **At least once.** A message is acknowledged once its task is over (`acks_late`): a worker that dies leaves it to
-  another, and a task whose broker connection drops is cancelled, as its message comes back to another worker. A task may then run twice, so **every task is idempotent**: it starts its job by a compare-and-set, and the
+  another, and a task whose broker connection drops is cancelled, as its message comes back to another worker. A task may then run twice, so **every task is idempotent**: it starts its job by a compare-and-swap, and the
   use cases resume from their checkpoints.
 - **Transient errors only are retried** (database or network unreachable), 5 times with backoff. A domain error would
   fail the same way again.
@@ -192,7 +192,7 @@ publishes the jobs whose `published_at` is empty, then sets it: the pattern is c
 - **Publishes out of any transaction**, each message confirmed by RabbitMQ. A failed publish waits for the next round.
 - **Under the trace of the request**, saved with the job: the outbox would break it otherwise
   ([Traces](logging.md#traces)).
-- **A single relay** (the `relay` service, `make run-relay`). Several would need a lease (the pattern of #246); at a
+- **A single relay** (the `relay` service, `make run-relay`). Several would need a [lease](system-design/leases-and-fencing-tokens.md); at a
   much larger scale, change data capture (Debezium).
 
 ```mermaid
@@ -240,7 +240,7 @@ flowchart TB
 
 ### A message for a job already running
 
-A worker starts its job by a compare-and-set, `UPDATE … SET status = 'running' WHERE status = 'pending'`: of two
+A worker starts its job by a [compare-and-swap](system-design/compare-and-swap.md), `UPDATE … SET status = 'running' WHERE status = 'pending'`: of two
 workers, only one wins. But a `running` job may be alive, or left by a worker that died. The message tells:
 
 | Job | Message | The worker |

@@ -52,26 +52,24 @@ blocks.
 | **Ambient transaction**: a context variable carries the current transaction (Django's `atomic()`) | The outermost block | Yes | No, if blocks are short |
 | **Unit of work**: the use case opens explicit `async with uow:` blocks, one session each | The block, on a clean exit | Yes, within a block | No |
 
-The first pattern is the safest default for simple CRUD: no connection outlives a call. Its limit is the one MuseFlow
-hit first: writes that must succeed or fail together (a discovery playlist and its tracks) cannot share a
-transaction when every repository method commits on its own.
+The first pattern is the safest default for simple CRUD: no connection outlives a call. Its limit: writes that must
+succeed or fail together (an order and its lines) cannot share a transaction when every repository method commits on
+its own.
 
 The **unit of work** (Martin Fowler, *Patterns of Enterprise Application Architecture*) keeps track of what a business
-operation changes and writes it as one transaction. Its rules, as MuseFlow applies them:
+operation changes and writes it as one transaction. The business operation, not the repository, decides where each
+transaction starts and ends:
 
-1. Reads that feed a remote call sit in a block closed **before** the call: never a remote call, a user prompt or a
-   long wait inside a block.
-2. A step that must survive a later failure (paid LLM batch, checkpoint, import chunk) gets its own block.
-3. Writes that must succeed or fail together (a partial state would be *wrong*, not merely incomplete) share one
-   block.
-4. When a flow mixes a remote side effect with local writes, call the remote side first, so a provider failure
-   leaves nothing behind locally.
-5. Blocks don't nest; one instance serves one flow at a time.
+- **No remote call, user prompt or long wait inside a transaction**: the reads that feed it commit first.
+- **A step that must survive a later failure commits on its own.**
+- **Writes that would be *wrong*, not merely incomplete, apart share one transaction.**
+- **The remote side effect first, then the local writes**: a remote failure leaves nothing behind locally.
 
 ## In MuseFlow
 
-MuseFlow answered the question three times before getting it right; the rules above come from the third answer
-(`AGENTS.md`, *The use case owns the transactions*).
+MuseFlow answered the question three times before getting it right. The third answer is a rule of the code
+([`AGENTS.md`](https://github.com/ychab/museflow/blob/main/AGENTS.md), *The use case owns the transactions*): one
+short `async with uow:` block per step, never nested.
 
 ### The first answer, and why it was wrong
 
@@ -125,7 +123,7 @@ transaction outlives the block. Repositories never commit. Most of them run SQL 
 `delete`, upserts), which reach the database at once, so SQL and integrity errors surface inside the method; the few
 that stage ORM objects with `session.add` flush them for the same reason.
 
-The port gives the use cases access to every repository:
+The port gives the use cases access to every repository (an excerpt):
 
 ```python
 class UnitOfWorkPort(ABC):
@@ -136,6 +134,7 @@ class UnitOfWorkPort(ABC):
     taste_profiles: TasteProfileRepository
     blacklist: BlacklistRepository
     playlists: PlaylistRepository
+    ...
 
     @abstractmethod
     async def __aenter__(self) -> Self: ...
@@ -148,7 +147,7 @@ class UnitOfWorkPort(ABC):
         """Discard the writes made so far in the block; the block then exits without committing."""
 ```
 
-The SQL adapter is about forty lines
+The SQL adapter
 ([`unit_of_work.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/unit_of_work.py)):
 
 ```python

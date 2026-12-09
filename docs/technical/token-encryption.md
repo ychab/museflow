@@ -12,7 +12,7 @@ repository encrypts them right before the SQL and decrypts them right after: the
 
 <div class="seq-legend">
   <span><i></i>Call between programs</span>
-  <span><i class="fail"></i>Fails, or loses the race</span>
+  <span><i class="fail"></i>Fails</span>
 </div>
 
 ## Hash, sign, encrypt
