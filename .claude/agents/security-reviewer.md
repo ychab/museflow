@@ -18,8 +18,8 @@ documents as accepted (a comment, `docs/technical/privacy-and-data.md`) is not a
 
 ## Context
 
-- **API:** FastAPI, JWT verified by the `get_current_user` dependency; sessions, refresh tokens, links sent by email:
-  `docs/technical/api-authentication.md`.
+- **API:** FastAPI, JWT verified by the `get_current_user` dependency; sessions and refresh tokens:
+  `docs/system-design/tokens-and-sessions.md`; links sent by email: `docs/technical/api-authentication.md`.
 - **OAuth:** Spotify flow with single-use state tokens. The provider redirects to the client (an allowed
   `SPOTIFY_REDIRECT_URIS` entry, or the CLI's loopback address), which ends the flow through `connect/complete` with its
   Bearer token; `consume_oauth_state` checks the state was issued to that user.
