@@ -19,8 +19,9 @@ The CLI is available as `museflow` when installed in the environment, or as `uv 
 repository. Run `museflow --help` or `museflow <group> <command> --help` at any time.
 
 Commands act on the user set by `MUSEFLOW_CLI_DEFAULT_EMAIL`, in the environment or in `.env`; the examples below
-assume it is set. `--email` overrides it, and a command fails if neither is given. Two exceptions: the `users` commands
-never use the setting, and `llm usage` without `--email` sums all the users.
+assume it is set. `--email` overrides it, and a command fails if neither is given. Three exceptions: the `users`
+commands never use the setting, the `enrich` commands work on the catalog all the users share, and `llm usage` without
+`--email` sums all the users.
 
 ## The flow
 

@@ -3,17 +3,19 @@
 Add genre, mood and language metadata to tracks with an LLM, and back it up. Enrichment powers the `--genre`,
 `--mood` and `--locale` filters of [`playlist history`](playlist.md#playlist-history).
 
+These commands take no `--email`: the tags belong to the [shared catalog](../../../technical/data-model.md), not to a
+user. The service pays for them, in no user's budget ([`llm budget view --service`](llm.md#llm-budget-view)).
+
 ## `enrich tracks`
 
-Enriches tracks with AI-inferred genre, mood and locales (sung languages) metadata.
+Enriches the tracks of the catalog with AI-inferred genre, mood and locales (sung languages) metadata.
 
 ```bash
-museflow enrich tracks [--email <email>] [OPTIONS]
+museflow enrich tracks [OPTIONS]
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--only-genre` | off | Enrich genre tags only. |
 | `--only-mood` | off | Enrich mood labels only. |
 | `--only-locale` | off | Enrich locales (sung languages) only. |
@@ -50,7 +52,7 @@ museflow enrich tracks --input sample.yaml --force --model openai/gpt-5-mini
 **Output.** While it runs, a progress bar on stderr counts the tracks gone through, with the time left; a failed or
 partial batch prints its warning above it, and a `✓ Tracks enriched` line ends it. Then `Enriched N track(s).`, plus a
 warning when some batches failed (a re-run processes the missing tracks), or `No tracks to enrich.`. With `--input`, a
-warning counts the fingerprints that match none of the user's tracks. When every batch failed, it prints
+warning counts the fingerprints that match no track of the catalog. When every batch failed, it prints
 `No track enriched: N batch(es) failed` and exits with code 1. Last, one line gives the LLM calls, their cost and the
 elapsed time, whatever the outcome; with `--verbose`, an `LLM usage` table details the calls, tokens, cost and time.
 
@@ -68,15 +70,15 @@ before the stop are saved: fix the cause, then run the same command again; track
 
 ## `enrich export`
 
-Exports the genres, moods and locales of all enriched tracks to a YAML file, keyed by track fingerprint.
+Exports the genres, moods and locales of all the enriched tracks of the catalog to a YAML file, keyed by track
+fingerprint.
 
 ```bash
-museflow enrich export [--email <email>] --output <path>
+museflow enrich export --output <path>
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--output` | required | Path to the output YAML file. |
 
 **Output.** `Exported enrichment for N track(s) to <path>`.
@@ -86,15 +88,15 @@ museflow enrich export [--email <email>] --output <path>
 Restores genres, moods and locales from a YAML file produced by `enrich export`, without calling the LLM.
 
 ```bash
-museflow enrich import [--email <email>] --input <path>
+museflow enrich import --input <path>
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--input` | required | Path to the input YAML file. |
 
-Tracks must already exist in the library. A file holding a value over its bound is refused whole:
+Tracks must already exist in the catalog. Their tags are replaced, for every listener, but never
+emptied: a tag missing from the file leaves the one there. A file holding a value over its bound is refused whole:
 [Imported files](../index.md#imported-files).
 
 **Output.** `Imported enrichment for N track(s) (K fingerprints not found in DB).`.

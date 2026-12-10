@@ -335,6 +335,8 @@ flowchart TB
   library, and a paid plan may come to change the budgets.
 - **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
   owner runs it.
+- **The enrichment counts in no user's budget** (#474): the service pays it, under a budget of its own
+  ([LLM usage](data-model.md#llm-usage)).
 
 **A taste build checks it again before each paid step** (#333): each period and the reflection, the first included, as
 a job queued under the budget may start once another one spent it. Over it, the job stops with what it paid saved and

@@ -13,7 +13,7 @@ erDiagram
     USER ||--o{ AUTH_TOKEN : owns
     USER ||--o{ AUTH_STATE : owns
     USER ||--o{ USER_SESSION : logs_in
-    USER ||--o{ LLM_USAGE : spent
+    USER |o--o{ LLM_USAGE : spent
     USER ||--o{ LLM_BUDGET : capped_by
     USER ||--o{ JOB : queues
     USER ||--o{ TASTE_PROFILE_BUILD : leases
@@ -322,6 +322,11 @@ entity to carry it: an enrichment, a dry-run discovery, a failed one, a build pa
 `profile_id` and `playlist_id` are nullable and use `ON DELETE SET NULL`, so deleting a profile or a playlist keeps
 its cost history. An index on `(user_id, created_at)` serves the per-user overview.
 
+A null `user_id` is the service, which pays the enrichment (#474): the tags serve every listener, so charging them to a
+user would bill the first one for all the next. The unique key is `NULLS NOT DISTINCT`: by default PostgreSQL holds two
+nulls as different, and each batch of the service would add a row instead of adding to its run's. Deleting a user
+deletes their rows (`CASCADE`), which never turn into the service's.
+
 ## Blacklist and authentication
 
 - **Blacklist.** Two tables, `museflow_blacklist_artist` and `museflow_blacklist_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
@@ -337,8 +342,9 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
   The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
 - **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
   without a row takes the default of the settings:
-  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget). The service
+  has no row: its budgets are a setting (`MUSEFLOW_LLM_SERVICE_BUDGETS`).
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry a user's paid and hand-made data across a reset. Two things are not kept: the LLM budgets, to set again, and a discovery track in no playlist and never rated, which a later discovery can suggest again.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry the paid and hand-made data across a reset. Two things are not kept: the LLM budgets, to set again, and a discovery track in no playlist and never rated, which a later discovery can suggest again.
