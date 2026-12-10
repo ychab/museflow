@@ -260,9 +260,9 @@ class TestPlaylistSQLRepository:
             user_id=other_user_track_db.user_id, type=PlaylistType.HISTORY, user_track_ids=[other_user_track_db.id]
         )
 
-        track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
+        user_track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
 
-        assert track_ids == frozenset({history_track_db.id})
+        assert user_track_ids == frozenset({history_track_db.id})
 
     async def test__get_user_track_ids__distinct_across_playlists(
         self,
@@ -278,17 +278,17 @@ class TestPlaylistSQLRepository:
             user_id=user.id, type=PlaylistType.HISTORY, user_track_ids=[user_track_db.id]
         )
 
-        track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
+        user_track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
 
-        assert track_ids == frozenset({user_track_db.id})
+        assert user_track_ids == frozenset({user_track_db.id})
 
     async def test__get_user_track_ids__empty_when_no_match(
         self,
         user: User,
         playlist_repository: PlaylistRepository,
     ) -> None:
-        track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
-        assert track_ids == frozenset()
+        user_track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
+        assert user_track_ids == frozenset()
 
     async def test__delete__deletes_playlist_and_returns_true(
         self,

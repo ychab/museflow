@@ -712,7 +712,8 @@ class TestTrackSQLRepository:
             batch_size=int(len(tracks_update) / 5),
         )
 
-        assert len(tracks_saved) == len(tracks_update) == len(tracks) == 10
+        assert len(tracks_saved) == len(tracks) == 10
+        assert tracks_saved == {t.track.fingerprint: t for t in tracks_update}
         assert create_count == 0
 
         stmt = select(TrackModel).where(TrackModel.id.in_([t.id for t in tracks_saved.values()]))
@@ -1003,9 +1004,9 @@ class TestTrackSQLRepository:
     async def test__delete__more_ids_than_bind_params(self, user: User, track_repository: TrackRepository) -> None:
         # asyncpg caps a query at 32767 bind parameters: a whole library must fit in one.
         user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
-        track_ids = [user_track_db.id, *(uuid.uuid4() for _ in range(40_000))]
+        user_track_ids = [user_track_db.id, *(uuid.uuid4() for _ in range(40_000))]
 
-        count = await track_repository.delete(user_id=user.id, user_track_ids=track_ids)
+        count = await track_repository.delete(user_id=user.id, user_track_ids=user_track_ids)
 
         assert count == 1
 
