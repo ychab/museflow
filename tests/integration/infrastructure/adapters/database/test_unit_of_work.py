@@ -69,7 +69,10 @@ class TestSQLUnitOfWork:
         assert await self.count_rows(user.id) == (2, 1)
 
     async def test__exception__rolls_back(
-        self, unit_of_work: SQLUnitOfWork, user: User, tracks: list[UserTrack]
+        self,
+        unit_of_work: SQLUnitOfWork,
+        user: User,
+        tracks: list[UserTrack],
     ) -> None:
         with pytest.raises(ValueError, match="boom"):
             async with unit_of_work as uow:

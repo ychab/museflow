@@ -6,7 +6,7 @@ from pydantic import EmailStr
 
 import typer
 
-from museflow.application.mappers.track import to_track_entry
+from museflow.application.mappers.track import to_track_entry_input
 from museflow.application.use_cases.track_ratings_export import export_ratings
 from museflow.application.use_cases.user_get import get_user
 from museflow.domain.exceptions import UserNotFoundError
@@ -48,10 +48,11 @@ async def rate_export_logic(email: EmailStr) -> list[dict[str, Any]]:
 
     # The shape the import reads, so an export always imports back.
     result: list[dict[str, Any]] = [
-        {**to_track_entry(user_track).model_dump(mode="json"), "score": user_track.score}
+        {**to_track_entry_input(user_track).model_dump(mode="json"), "score": user_track.score}
         for user_track in ratings.rated
     ]
     result += [
-        {**to_track_entry(user_track).model_dump(mode="json"), "score_skipped": True} for user_track in ratings.skipped
+        {**to_track_entry_input(user_track).model_dump(mode="json"), "score_skipped": True}
+        for user_track in ratings.skipped
     ]
     return result

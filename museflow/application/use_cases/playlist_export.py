@@ -1,7 +1,7 @@
 import uuid
 
 from museflow.application.inputs.playlist import PlaylistEntryInput
-from museflow.application.mappers.track import to_track_entry
+from museflow.application.mappers.track import to_track_entry_input
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 
 
@@ -33,7 +33,7 @@ async def export_playlists(
             prompt=playlist.prompt,
             focus=playlist.focus,
             created_at=playlist.created_at,
-            tracks=[to_track_entry(user_track) for user_track in playlist.tracks],
+            tracks=[to_track_entry_input(user_track) for user_track in playlist.tracks],
         )
         for playlist in playlists
     ]
