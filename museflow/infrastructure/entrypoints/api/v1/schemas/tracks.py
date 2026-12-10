@@ -1,7 +1,6 @@
 import uuid
 
 from pydantic import BaseModel
-from pydantic import ConfigDict
 from pydantic import Field
 
 from museflow.domain.enums import GenreTag
@@ -11,15 +10,11 @@ from museflow.infrastructure.entrypoints.api.const import TRACK_BATCH_DELETE_MAX
 
 
 class TrackProviderLinkResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     provider: MusicProvider
     provider_id: str = Field(description="The track's ID at the provider: a client opens it there to listen")
 
 
 class TrackResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
     name: str
     artists: list[str]

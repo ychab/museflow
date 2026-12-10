@@ -196,7 +196,7 @@ class CreateExplorationPlaylistUseCase:
             job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
-        return CreateExplorationPlaylistResult(playlist=playlist, tracks=playlist.tracks)
+        return CreateExplorationPlaylistResult(playlist=playlist, tracks=tracks)
 
     @staticmethod
     def _draw_artists(

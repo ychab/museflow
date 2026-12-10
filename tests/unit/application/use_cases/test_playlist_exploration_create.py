@@ -276,4 +276,4 @@ class TestCreateExplorationPlaylistUseCase:
         assert mock_uow.__aenter__.await_count == 3
         assert result.playlist is not None
         # Saved as discoveries, so that the next runs exclude them
-        assert result.tracks == [replace(track, source=TrackSource.DISCOVERY)]
+        assert result.playlist.tracks == [replace(track, source=TrackSource.DISCOVERY)]

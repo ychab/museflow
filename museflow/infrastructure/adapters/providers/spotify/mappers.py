@@ -56,7 +56,6 @@ def to_domain_playlist(
     spotify_playlist: SpotifyPlaylist,
     user_id: uuid.UUID,
     type: PlaylistType,
-    tracks: list[Track],
 ) -> Playlist:
     return Playlist(
         user_id=user_id,
@@ -64,7 +63,6 @@ def to_domain_playlist(
         provider=MusicProvider.SPOTIFY,
         provider_id=spotify_playlist.id,
         snapshot_id=spotify_playlist.snapshot_id,
-        tracks=tracks,
         type=type,
     )
 

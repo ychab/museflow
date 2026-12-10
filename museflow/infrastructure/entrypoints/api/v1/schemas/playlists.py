@@ -24,8 +24,6 @@ class PlaylistSummaryResponse(BaseModel):
 
 
 class PlaylistTrackResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
     name: str
     artists: list[str]

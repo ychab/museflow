@@ -25,6 +25,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.mappers.playlists import to_playlist_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
@@ -170,7 +171,7 @@ async def view_playlist(
 ) -> PlaylistResponse:
     """A playlist with its tracks, in its order."""
     playlist = await get_playlist(user=current_user, playlist_id=playlist_id, uow=uow)
-    return PlaylistResponse.model_validate(playlist)
+    return to_playlist_response(playlist)
 
 
 @router.delete(
