@@ -15,7 +15,7 @@ class LLMUsageRecord:
     """What one command run spent on one step and model."""
 
     id: uuid.UUID = field(default_factory=uuid.uuid4)
-    user_id: uuid.UUID
+    user_id: uuid.UUID | None  # None: paid by the service, not by a user
     run_id: uuid.UUID
     operation: LLMOperation
     usage: LLMUsage
