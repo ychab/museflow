@@ -30,17 +30,13 @@ def to_domain_token_payload(
     )
 
 
-def to_domain_track(
-    spotify_track: SpotifyTrack,
-    user_id: uuid.UUID,
-) -> Track:
+def to_domain_track(spotify_track: SpotifyTrack) -> Track:
     """Leaves out a featuring or an album whose name is too long, rather than the track: neither keys it."""
     names = [artist.name for artist in spotify_track.artists]
     artists = names[:1] + [name for name in names[1:] if not is_track_name_too_long(name)]
     album_name = spotify_track.album.name if spotify_track.album else None
 
     return Track(
-        user_id=user_id,
         name=spotify_track.name,
         provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=spotify_track.id)],
         artists=artists[:TRACK_ARTISTS_MAX],

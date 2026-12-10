@@ -100,14 +100,12 @@ class TestSpotifyLibraryLive:
         return SpotifyLibraryAdapter(user=user, session_client=spotify_session_live)
 
     @pytest.fixture
-    def tracks(self, user: User) -> list[Track]:
+    def tracks(self) -> list[Track]:
         filepath = ASSETS_DIR / "wiremock" / "spotify" / "__files" / "top_tracks_page_1.json"
         top_tracks_response = json.loads(filepath.read_text())
         top_track_page = SpotifyPage[SpotifyTrack].model_validate(top_tracks_response)
 
-        return [
-            to_domain_track(SpotifyTrack.model_validate(item), user_id=user.id) for item in top_track_page.items[:3]
-        ]
+        return [to_domain_track(SpotifyTrack.model_validate(item)) for item in top_track_page.items[:3]]
 
     async def test__search(self, spotify_library_live: SpotifyLibraryAdapter) -> None:
         tracks = await spotify_library_live.search_artist_tracks(artist="Grupo Niche", max_pages=1)

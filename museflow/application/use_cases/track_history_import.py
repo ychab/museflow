@@ -138,7 +138,6 @@ class ImportStreamingHistoryUseCase:
                 UserTrack(
                     user_id=user.id,
                     track=Track(
-                        user_id=user.id,
                         provider_links=[
                             ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_metadata[fp].provider_id)
                         ],
