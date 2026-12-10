@@ -11,6 +11,7 @@ from sqlalchemy import Boolean
 from sqlalchemy import ColumnElement
 from sqlalchemy import Integer
 from sqlalchemy import Row
+from sqlalchemy import String
 from sqlalchemy import TextClause
 from sqlalchemy import Uuid
 from sqlalchemy import and_
@@ -434,13 +435,20 @@ class TrackSQLRepository(TrackRepository):
         return tracks_saved, created_count
 
     async def bulk_update(self, tracks: list[Track], fields: frozenset[EnrichField]) -> None:
-        columns = {self._ENRICH_FIELD_TO_COLUMN[f] for f in fields}
+        columns = {self._ENRICH_FIELD_TO_COLUMN[field] for field in fields}
 
-        await self.session.execute(
-            update(TrackModel),
+        stmt = (
+            update(TrackModel)
+            .where(TrackModel.id == bindparam("track_id"))
+            .values({column: self._tags_unless_missing(column) for column in columns})
+        )
+        # On the connection: the session takes an UPDATE of many rows by primary key only, without SQL expressions
+        connection = await self.session.connection()
+        await connection.execute(
+            stmt,
             [
-                {"id": t.id, **{col: getattr(t, col) for col in columns}}
-                for t in sorted(tracks, key=self._by_fingerprint)
+                {"track_id": track.id, **{f"new_{column}": getattr(track, column) for column in columns}}
+                for track in sorted(tracks, key=self._by_fingerprint)
             ],
         )
 
@@ -553,6 +561,18 @@ class TrackSQLRepository(TrackRepository):
         )
 
         return (await self.session.execute(upsert_stmt)).all()
+
+    @staticmethod
+    def _tags_unless_missing(column: str) -> ColumnElement[list[str]]:
+        """The new tags of a track, or those it has when there is no new one.
+
+        Decided by the statement, not from the track read earlier: another run may have tagged it since.
+        """
+        new_tags: ColumnElement[Any] = bindparam(f"new_{column}", type_=ARRAY(String))
+        if column != "locales":
+            new_tags = func.nullif(new_tags, literal_column("'{}'"))
+
+        return func.coalesce(new_tags, getattr(TrackModel, column))
 
     @staticmethod
     def _by_fingerprint(track: Track) -> str:

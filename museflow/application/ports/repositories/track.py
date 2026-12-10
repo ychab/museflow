@@ -172,7 +172,11 @@ class TrackRepository(ABC):
 
     @abstractmethod
     async def bulk_update(self, tracks: list[Track], fields: frozenset[EnrichField]) -> None:
-        """Writes only `fields` of the catalog's tracks, found by their id, for all their listeners."""
+        """Writes only `fields` of the catalog's tracks, found by their id, for all their listeners.
+
+        A tag is replaced, never emptied: no genre, no mood or None locales leave those the track has, paid for. Empty
+        locales are an answer (no sung language), and are written. Of two runs at once, the last one wins.
+        """
         ...
 
     @abstractmethod

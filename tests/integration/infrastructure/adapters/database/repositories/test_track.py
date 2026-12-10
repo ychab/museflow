@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import func
 from sqlalchemy import select
@@ -28,6 +29,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
+from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
@@ -1150,6 +1152,34 @@ class TestTrackSQLRepository:
 
         with pytest.raises(TrackNotFoundError):
             await track_repository.skip(user_id=uuid.uuid4(), user_track_id=user_track_db.id)
+
+    @pytest.mark.parametrize(
+        ("tags", "expected_tags"),
+        [
+            pytest.param(
+                {"genres": [GenreTag.FOLK], "moods": [MoodTag.CHILL], "locales": ["fr"]},
+                (["folk"], ["chill"], ["fr"]),
+                id="replaced",
+            ),
+            pytest.param({"genres": [], "moods": [], "locales": None}, (["rock"], ["energetic"], ["en"]), id="kept"),
+            # No sung language is an answer, unlike no genre
+            pytest.param({"genres": [], "moods": [], "locales": []}, (["rock"], ["energetic"], []), id="instrumental"),
+        ],
+    )
+    async def test__bulk_update__never_emptied(
+        self,
+        async_session_db: AsyncSession,
+        track_repository: TrackRepository,
+        tags: dict[str, Any],
+        expected_tags: tuple[list[str], list[str], list[str]],
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(genres=["rock"], moods=["energetic"], locales=["en"])
+        track = dataclasses.replace(track_db.to_entity(), **tags)
+
+        await track_repository.bulk_update([track], fields=frozenset(EnrichField))
+
+        stmt = select(TrackModel.genres, TrackModel.moods, TrackModel.locales).where(TrackModel.id == track_db.id)
+        assert (await async_session_db.execute(stmt)).one() == expected_tags
 
 
 class TestTrackSQLRepositoryConcurrency:
