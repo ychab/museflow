@@ -102,7 +102,7 @@ class TestTasteImportCommand:
     ) -> None:
         mock_taste_import_logic.side_effect = UserNotFoundError()
         valid_yaml = tmp_path / "profile.yaml"
-        valid_yaml.write_text("name: test-profile\n")
+        valid_yaml.write_text("- name: test-profile\n")
 
         result = runner.invoke(
             app,
@@ -122,7 +122,7 @@ class TestTasteImportCommand:
     ) -> None:
         mock_taste_import_logic.side_effect = Exception("Boom")
         valid_yaml = tmp_path / "profile.yaml"
-        valid_yaml.write_text("name: test-profile\n")
+        valid_yaml.write_text("- name: test-profile\n")
 
         result = runner.invoke(
             app,
@@ -142,7 +142,7 @@ class TestTasteImportCommand:
         taste_profile = TasteProfileFactory.build(name="my-profile")
         mock_taste_import_logic.return_value = [taste_profile]
         valid_yaml = tmp_path / "profile.yaml"
-        valid_yaml.write_text("name: my-profile\n")
+        valid_yaml.write_text("- name: my-profile\n")
 
         result = runner.invoke(
             app,
@@ -164,7 +164,7 @@ class TestTasteImportLogic:
         mock_user_repository.get_by_email.return_value = None
 
         with pytest.raises(UserNotFoundError):
-            await taste_import_logic(email="test@example.com", data={})
+            await taste_import_logic(email="test@example.com", data=[])
 
     async def test__invalid_data(
         self,
@@ -173,4 +173,4 @@ class TestTasteImportLogic:
         mock_user_repository.get_by_email.return_value = UserFactory.build()
 
         with pytest.raises(ValidationError):
-            await taste_import_logic(email="test@example.com", data={"invalid": "data"})
+            await taste_import_logic(email="test@example.com", data=[{"invalid": "data"}])
