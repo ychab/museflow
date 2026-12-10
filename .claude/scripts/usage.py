@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Final
 
 LOG: Final = Path(".logs/usage.csv")
-FIELDS: Final = ("session", "date", "main_m", "subagents_m", "subagents", "peak_k", "turns", "models")
+FIELDS: Final = ("session", "date", "main_m", "subagents_m", "subagents", "peak_k", "turns", "models", "subagent_models")
 
 
 def main() -> int:
@@ -40,39 +40,35 @@ def _read_log() -> list[dict[str, str]]:
 
 
 def _summarize(transcript: Path) -> dict[str, Any]:
-    main_usage, date = _usages(transcript)
-    subagents = [_usages(path)[0] for path in sorted((transcript.with_suffix("") / "subagents").glob("*.jsonl"))]
+    main_usage, date, models = _read(transcript)
+    subagents = [_read(path) for path in sorted((transcript.with_suffix("") / "subagents").glob("*.jsonl"))]
     return {
         "session": transcript.stem[:8],
         "date": date[:10],
         "main_m": round(sum(map(_weight, main_usage.values())) / 1e6, 2),
-        "subagents_m": round(sum(_weight(usage) for usages in subagents for usage in usages.values()) / 1e6, 2),
+        "subagents_m": round(sum(_weight(usage) for usages, _, _ in subagents for usage in usages.values()) / 1e6, 2),
         "subagents": len(subagents),
         "peak_k": max(map(_context, main_usage.values()), default=0) // 1000,
         "turns": len(main_usage),
-        "models": "+".join(sorted({model for model in _models(transcript) if model.startswith("claude")})),
+        "models": "+".join(sorted(models)),
+        "subagent_models": "+".join(sorted({model for _, _, found in subagents for model in found})),
     }
 
 
-def _usages(path: Path) -> tuple[dict[str, dict[str, int]], str]:
+def _read(path: Path) -> tuple[dict[str, dict[str, int]], str, set[str]]:
     # A message is written once per content block: the last usage of an id is the one that counts
     usages: dict[str, dict[str, int]] = {}
+    models: set[str] = set()
     date = ""
     for line in path.read_text().splitlines():
-        message = json.loads(line).get("message")
+        entry = json.loads(line)
+        message = entry.get("message")
         if isinstance(message, dict) and "usage" in message:
             usages[message["id"]] = message["usage"]
-            date = date or json.loads(line).get("timestamp", "")
-    return usages, date
-
-
-def _models(path: Path) -> set[str]:
-    models = set()
-    for line in path.read_text().splitlines():
-        message = json.loads(line).get("message")
-        if isinstance(message, dict) and "model" in message:
-            models.add(message["model"])
-    return models
+            date = date or entry.get("timestamp", "")
+            if message.get("model", "").startswith("claude"):
+                models.add(message["model"])
+    return usages, date, models
 
 
 def _weight(usage: dict[str, int]) -> float:
