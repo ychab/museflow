@@ -21,6 +21,10 @@ async def import_llm_usage(
     # One block: the import is saved as a whole, or not at all.
     async with uow:
         profile_ids = {profile.name: profile.id for profile in await uow.taste_profiles.get_list(user_id=user_id)}
+        playlist_ids = {
+            (playlist.provider, playlist.provider_id): playlist.id
+            for playlist in await uow.playlists.get_list(user_id=user_id)
+        }
 
         records = [
             LLMUsageRecord(
@@ -38,8 +42,13 @@ async def import_llm_usage(
                     cost=entry.cost,
                     duration=entry.duration,
                 ),
-                # The profile link survives when a profile of that name was imported first.
+                # A link survives when its profile or its playlist was imported first.
                 profile_id=profile_ids.get(entry.profile_name) if entry.profile_name else None,
+                playlist_id=(
+                    playlist_ids.get((entry.playlist_link.provider, entry.playlist_link.provider_id))
+                    if entry.playlist_link
+                    else None
+                ),
                 created_at=entry.created_at,
             )
             for entry in entries

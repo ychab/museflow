@@ -8,6 +8,7 @@ from sqlalchemy import Text
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import PLAYLIST_NAME_MAX_LENGTH
 from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.entities.playlist import Playlist as PlaylistEntity
 from museflow.domain.enums import DiscoveryFocus
@@ -32,11 +33,13 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     # Provider
     provider: Mapped[MusicProvider] = mapped_column(Enum(MusicProvider), nullable=False, sort_order=-48)
     provider_id: Mapped[str] = mapped_column(String(PROVIDER_ID_MAX_LENGTH), nullable=False, sort_order=-47)
-    snapshot_id: Mapped[str | None] = mapped_column(String(512), nullable=True, default=None, sort_order=-46)
+    snapshot_id: Mapped[str | None] = mapped_column(
+        String(PROVIDER_ID_MAX_LENGTH), nullable=True, default=None, sort_order=-46
+    )
 
     # Content
     type: Mapped[PlaylistType] = mapped_column(Enum(PlaylistType), nullable=False)
-    name: Mapped[str] = mapped_column(String(512), nullable=False)
+    name: Mapped[str] = mapped_column(String(PLAYLIST_NAME_MAX_LENGTH), nullable=False)
 
     # Advisor playlists only (discovery, explore) — nullable
     # (profile_id is set to NULL when the taste profile is deleted: indexed, as Postgres indexes no foreign key)
@@ -59,7 +62,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
     @classmethod
     def from_entity(cls, entity: PlaylistEntity) -> PlaylistModel:
-        return cls(
+        playlist_db = cls(
             id=entity.id,
             user_id=entity.user_id,
             provider=entity.provider,
@@ -73,6 +76,9 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             focus=entity.focus,
             job_id=entity.job_id,
         )
+        # Not an init field: set it so that an imported playlist keeps its date.
+        playlist_db.created_at = entity.created_at
+        return playlist_db
 
     def to_entity(self) -> PlaylistEntity:
         return PlaylistEntity(

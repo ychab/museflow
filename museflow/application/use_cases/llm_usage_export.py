@@ -1,6 +1,7 @@
 import uuid
 
 from museflow.application.inputs.llm import LLMUsageEntryInput
+from museflow.application.inputs.track import ProviderLinkEntryInput
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 
 
@@ -11,8 +12,10 @@ async def export_llm_usage(
     async with uow:
         records = await uow.llm_usage.get_list(user_id=user_id)
         profiles = await uow.taste_profiles.get_list(user_id=user_id)
+        playlists = await uow.playlists.get_list(user_id=user_id)
 
     profile_names = {profile.id: profile.name for profile in profiles}
+    playlist_links = {playlist.id: ProviderLinkEntryInput.model_validate(playlist) for playlist in playlists}
 
     # The entries have the shape the import reads, so an export always imports back.
     return [
@@ -20,6 +23,7 @@ async def export_llm_usage(
             run_id=record.run_id,
             operation=record.operation,
             profile_name=profile_names.get(record.profile_id) if record.profile_id else None,
+            playlist_link=playlist_links.get(record.playlist_id) if record.playlist_id else None,
             step=record.usage.step,
             model=record.usage.model,
             reasoning_effort=record.usage.reasoning_effort,

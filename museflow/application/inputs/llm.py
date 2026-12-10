@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 from pydantic import Field
 
+from museflow.application.inputs.track import ProviderLinkEntryInput
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ReasoningEffort
 
@@ -13,13 +14,13 @@ from museflow.domain.enums import ReasoningEffort
 class LLMUsageEntryInput(BaseModel):
     """One exported LLM usage row.
 
-    The profile travels by name, as its id changes across databases; the playlist link is dropped, as playlists are not
-    exported.
+    The profile travels by name and the playlist by its ID at the provider, as our own IDs change across databases.
     """
 
     run_id: uuid.UUID
     operation: LLMOperation
     profile_name: str | None = None
+    playlist_link: ProviderLinkEntryInput | None = None
     step: str
     model: str
     reasoning_effort: ReasoningEffort

@@ -11,6 +11,8 @@ and manage them.
 | [`playlist list`](#playlist-list) | No | List playlists. |
 | [`playlist view`](#playlist-view) | No | Show a playlist and its ratings. |
 | [`playlist delete`](#playlist-delete) | No | Delete one or many playlists. |
+| [`playlist export`](#playlist-export) | No | Save the playlists and their tracks to a YAML file. |
+| [`playlist import`](#playlist-import) | No | Restore them, after a database reset. |
 
 ## `playlist discover`
 
@@ -295,3 +297,44 @@ Using `--include-remote` requires a connected account on the provider of each pl
 
 !!! note
     Deleting history playlists makes their tracks eligible again for the next `playlist history` run.
+
+## `playlist export`
+
+Exports the playlists MuseFlow created, of every type, to a YAML file: their metadata and their tracks, in order. Each
+track holds what recreates it, as in [`rate export`](rate.md#rate-export). The taste profile travels by name.
+
+```bash
+museflow playlist export [--email <email>] --output <path>
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--output` | required | Path to the output YAML file. |
+
+**Output.** `Exported N playlist(s) to <path>`.
+
+## `playlist import`
+
+Restores the playlists from a file produced by `playlist export`, in one transaction. It only writes to the local
+database, never to the provider.
+
+```bash
+museflow playlist import [--email <email>] --input <path>
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--input` | required | Path to the input YAML file. |
+
+- **A playlist already there** (same provider ID) is skipped, so importing twice adds nothing.
+- **A track missing from the library** is recreated, so the next discovery excludes it. One already there keeps its
+  rating and its tags.
+- **The profile link** is restored when a profile of that name exists: import the profiles first
+  ([`taste import`](taste.md#taste-import)).
+- **The enrichment** comes after, as it only tags the tracks already there ([`enrich import`](enrich.md#enrich-import)).
+
+A file holding a value over its bound is refused whole: [Imported files](../index.md#imported-files).
+
+**Output.** `Imported N playlist(s) (M already there), recreated C missing track(s).`.

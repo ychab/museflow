@@ -58,7 +58,7 @@ With `--by run`, each row is one run: the runs column is left out and the total 
 ## `llm export`
 
 Exports the user's LLM usage history to a YAML file, one entry per row: run, operation, step, model, reasoning effort,
-tokens, cost, time and date. The profile travels by name, the playlist link is dropped (playlists are not exported).
+tokens, cost, time and date. The profile travels by name, the playlist by its provider ID.
 
 ```bash
 museflow llm export [--email <email>] --output <path>
@@ -75,8 +75,8 @@ museflow llm export [--email <email>] --output <path>
 
 Imports a file produced by `llm export`, in one transaction. A row already there (same run, step and model) is
 skipped, so importing twice adds nothing. Each row keeps its date, so `--by month` and `--since` give the same
-figures as before the export. The profile link is restored when a profile of that name exists: import the profiles
-first ([`taste import`](taste.md#taste-import)).
+figures as before the export. The links to the profile and the playlist are restored when both exist: import them
+first ([`taste import`](taste.md#taste-import), [`playlist import`](playlist.md#playlist-import)).
 
 ```bash
 museflow llm import [--email <email>] --input <path>
