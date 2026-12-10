@@ -13,8 +13,8 @@ from museflow.domain.enums import JobKind
 # How long RabbitMQ lets a consumer hold a message unacknowledged before it closes its channel (30 minutes by default).
 # A task acknowledges its message once it ends (acks late): the timeout of a queue must outlast its longest task, and
 # the shorter it is, the sooner a consumer that hangs for good is caught.
-# A first enrichment, the longest job, took 35 minutes for 10,000 tracks (51 LLM batches of 200, one at a time): 2
-# hours leave room for a larger library and for the LLM retries.
+# No taste build was measured: an enrichment run from the CLI, 51 LLM calls one at a time, took 35 minutes. 2 hours
+# leave room for a longer job and for the LLM retries.
 BATCH_CONSUMER_TIMEOUT: Final[timedelta] = timedelta(hours=2)
 # A playlist takes a minute or two (estimated, not measured): several times that, LLM retries included.
 INTERACTIVE_CONSUMER_TIMEOUT: Final[timedelta] = timedelta(minutes=15)
@@ -29,10 +29,10 @@ DEAD_LETTER_QUEUE: Final[Queue] = Queue(
 
 # The task queues, split by who waits for the result, each consumed by workers of its own: the slots of a worker are
 # shared by all its queues, and a priority never stops a task already running, so only workers apart keep a playlist
-# from waiting behind an enrichment. A queue is never renamed, nor its arguments changed: RabbitMQ refuses to declare
+# from waiting behind a taste build. A queue is never renamed, nor its arguments changed: RabbitMQ refuses to declare
 # it again with other ones (PRECONDITION_FAILED); it takes a new queue, drained, then the old one deleted.
 TASK_EXCHANGE: Final[Exchange] = Exchange("museflow", type="direct")
-# Background work no one watches, long and paid: history import, enrichment, taste profile build
+# Background work no one watches, long and paid: history import, taste profile build
 BATCH_QUEUE: Final[Queue] = Queue(
     "museflow.batch",
     TASK_EXCHANGE,
@@ -68,7 +68,6 @@ TRANSIENT_ERRORS: Final[tuple[type[Exception], ...]] = (
 # The task each kind of job runs: `<theme>.<verb>`, which routes it to its queue (`task_routes`)
 JOB_TASK_NAMES: Final[dict[JobKind, str]] = {
     JobKind.TRACK_HISTORY_IMPORT: "track.history_import",
-    JobKind.TRACK_ENRICH: "track.enrich",
     JobKind.TASTE_BUILD: "taste.build",
     JobKind.PLAYLIST_DISCOVERY_CREATE: "playlist.discovery_create",
     JobKind.PLAYLIST_EXPLORATION_CREATE: "playlist.exploration_create",

@@ -198,15 +198,6 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def reset_enrichment(self, user_id: uuid.UUID, fields: frozenset[EnrichField]) -> int:
-        """Clears the enrichment fields of every track of a user, so that an enrichment fills them all again.
-
-        Returns:
-            The number of tracks of the user.
-        """
-        ...
-
-    @abstractmethod
     async def unlink_provider(
         self,
         user_id: uuid.UUID,

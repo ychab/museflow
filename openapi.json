@@ -980,9 +980,6 @@
                       "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
                     },
                     {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
                       "$ref": "#/components/schemas/TasteBuildJobResponse"
                     },
                     {
@@ -1000,7 +997,6 @@
                     "propertyName": "kind",
                     "mapping": {
                       "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                       "taste_build": "#/components/schemas/TasteBuildJobResponse",
                       "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
                       "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
@@ -1116,9 +1112,6 @@
                       "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
                     },
                     {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
                       "$ref": "#/components/schemas/TasteBuildJobResponse"
                     },
                     {
@@ -1136,7 +1129,6 @@
                     "propertyName": "kind",
                     "mapping": {
                       "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                       "taste_build": "#/components/schemas/TasteBuildJobResponse",
                       "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
                       "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
@@ -1242,9 +1234,6 @@
                       "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
                     },
                     {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
                       "$ref": "#/components/schemas/TasteBuildJobResponse"
                     },
                     {
@@ -1262,7 +1251,6 @@
                     "propertyName": "kind",
                     "mapping": {
                       "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                       "taste_build": "#/components/schemas/TasteBuildJobResponse",
                       "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
                       "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
@@ -1560,7 +1548,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_Annotated_Union_TrackHistoryImportJobResponse__TrackEnrichJobResponse__TasteBuildJobResponse__PlaylistDiscoveryCreateJobResponse__PlaylistExplorationCreateJobResponse__PlaylistHistoryCreateJobResponse___FieldInfo_annotation_NoneType__required_True__discriminator__kind____"
+                  "$ref": "#/components/schemas/PageResponse_Annotated_Union_TrackHistoryImportJobResponse__TasteBuildJobResponse__PlaylistDiscoveryCreateJobResponse__PlaylistExplorationCreateJobResponse__PlaylistHistoryCreateJobResponse___FieldInfo_annotation_NoneType__required_True__discriminator__kind____"
                 }
               }
             }
@@ -1634,9 +1622,6 @@
                       "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
                     },
                     {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
                       "$ref": "#/components/schemas/TasteBuildJobResponse"
                     },
                     {
@@ -1653,7 +1638,6 @@
                     "propertyName": "kind",
                     "mapping": {
                       "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                       "taste_build": "#/components/schemas/TasteBuildJobResponse",
                       "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
                       "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
@@ -1957,9 +1941,6 @@
                       "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
                     },
                     {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
                       "$ref": "#/components/schemas/TasteBuildJobResponse"
                     },
                     {
@@ -1977,7 +1958,6 @@
                     "propertyName": "kind",
                     "mapping": {
                       "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                       "taste_build": "#/components/schemas/TasteBuildJobResponse",
                       "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
                       "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
@@ -2044,132 +2024,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/tracks/enrichment": {
-      "post": {
-        "tags": [
-          "tracks"
-        ],
-        "summary": "Track Enrich",
-        "description": "Queues the enrichment of the tracks missing a field (genres, moods, sung languages) by an LLM: poll the job it\nanswers until it is done or failed.\n\nA job that failed midway left the tracks it enriched saved: queue another one, which enriches the rest.\n\nWith `reset`, every track loses the fields asked for when the job is queued, and is enriched again: until the job\nis done, those tracks have no tags (a taste profile built meanwhile sees them empty), and the old tags are lost.\nQueue it with budget ahead: a job stopped by the LLM quota leaves the rest empty until the next period.",
-        "operationId": "track_enrich_api_v1_tracks_enrichment_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnrichTracksJobInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "title": "Response Track Enrich Api V1 Tracks Enrichment Post",
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The access token is missing, invalid or expired, or its session has ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The account is inactive",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "An enrichment is already running, or no track lacks the fields",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "The user's LLM quota of the period is used up",
-            "headers": {
-              "Retry-After": {
-                "description": "When the quota is renewed, as an HTTP date",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2981,9 +2835,6 @@
                       "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
                     },
                     {
-                      "$ref": "#/components/schemas/TrackEnrichJobResponse"
-                    },
-                    {
                       "$ref": "#/components/schemas/TasteBuildJobResponse"
                     },
                     {
@@ -3000,7 +2851,6 @@
                     "propertyName": "kind",
                     "mapping": {
                       "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                       "taste_build": "#/components/schemas/TasteBuildJobResponse",
                       "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
                       "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
@@ -4808,34 +4658,6 @@
         ],
         "title": "EnrichField"
       },
-      "EnrichTracksJobInput": {
-        "properties": {
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/EnrichField"
-            },
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "title": "Fields",
-            "description": "The fields to fill on the tracks that lack them, all by default",
-            "default": [
-              "genre",
-              "locale",
-              "mood"
-            ]
-          },
-          "reset": {
-            "type": "boolean",
-            "title": "Reset",
-            "description": "Clear the fields on every track first, so that all are enriched again: the old tags are lost, and the tracks have none until the job is done",
-            "default": false
-          }
-        },
-        "type": "object",
-        "title": "EnrichTracksJobInput",
-        "description": "What an enrichment job runs on, kept as its input: the fields to fill on the tracks that lack them.\n\nA Pydantic model: the API validates it as the request body, the job keeps it as JSON (`model_dump(mode=\"json\")`),\nread back with `model_validate`. Neither `force` nor `limit`: a try that resumes after its worker died finds the\ntracks left to enrich from the fields still missing, which both would defeat, paying the tracks done again. A\n`reset` clears the fields when the job is queued, not when it runs, for the same reason: the job then resumes as\nany other."
-      },
       "GenreTag": {
         "type": "string",
         "enum": [
@@ -5040,7 +4862,6 @@
           "archive_invalid",
           "history_files_not_found",
           "history_invalid_format",
-          "enrichment_aborted",
           "taste_build_paused",
           "taste_build_failed",
           "taste_build_in_progress",
@@ -5183,16 +5004,13 @@
         ],
         "title": "MusicProvider"
       },
-      "PageResponse_Annotated_Union_TrackHistoryImportJobResponse__TrackEnrichJobResponse__TasteBuildJobResponse__PlaylistDiscoveryCreateJobResponse__PlaylistExplorationCreateJobResponse__PlaylistHistoryCreateJobResponse___FieldInfo_annotation_NoneType__required_True__discriminator__kind____": {
+      "PageResponse_Annotated_Union_TrackHistoryImportJobResponse__TasteBuildJobResponse__PlaylistDiscoveryCreateJobResponse__PlaylistExplorationCreateJobResponse__PlaylistHistoryCreateJobResponse___FieldInfo_annotation_NoneType__required_True__discriminator__kind____": {
         "properties": {
           "items": {
             "items": {
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                },
-                {
-                  "$ref": "#/components/schemas/TrackEnrichJobResponse"
                 },
                 {
                   "$ref": "#/components/schemas/TasteBuildJobResponse"
@@ -5214,7 +5032,6 @@
                   "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
                   "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse",
                   "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                  "track_enrich": "#/components/schemas/TrackEnrichJobResponse",
                   "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse"
                 }
               }
@@ -5243,7 +5060,7 @@
           "limit",
           "offset"
         ],
-        "title": "PageResponse[Annotated[Union[TrackHistoryImportJobResponse, TrackEnrichJobResponse, TasteBuildJobResponse, PlaylistDiscoveryCreateJobResponse, PlaylistExplorationCreateJobResponse, PlaylistHistoryCreateJobResponse], FieldInfo(annotation=NoneType, required=True, discriminator='kind')]]"
+        "title": "PageResponse[Annotated[Union[TrackHistoryImportJobResponse, TasteBuildJobResponse, PlaylistDiscoveryCreateJobResponse, PlaylistExplorationCreateJobResponse, PlaylistHistoryCreateJobResponse], FieldInfo(annotation=NoneType, required=True, discriminator='kind')]]"
       },
       "PageResponse_BlacklistedArtistResponse_": {
         "properties": {
@@ -6878,132 +6695,6 @@
           "deleted_count"
         ],
         "title": "TrackBatchDeleteResponse"
-      },
-      "TrackEnrichJobInputResponse": {
-        "properties": {
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/EnrichField"
-            },
-            "type": "array",
-            "title": "Fields"
-          },
-          "reset": {
-            "type": "boolean",
-            "title": "Reset",
-            "description": "The fields were cleared on every track when the job was queued",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "fields"
-        ],
-        "title": "TrackEnrichJobInputResponse"
-      },
-      "TrackEnrichJobResponse": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "status": {
-            "$ref": "#/components/schemas/JobStatus"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/JobErrorResponse"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the job failed, once failed"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started At"
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finished At"
-          },
-          "kind": {
-            "type": "string",
-            "const": "track_enrich",
-            "title": "Kind"
-          },
-          "input": {
-            "$ref": "#/components/schemas/TrackEnrichJobInputResponse"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrackEnrichJobResultResponse"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What the job returned, once done"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "status",
-          "error",
-          "created_at",
-          "started_at",
-          "finished_at",
-          "kind",
-          "input",
-          "result"
-        ],
-        "title": "TrackEnrichJobResponse"
-      },
-      "TrackEnrichJobResultResponse": {
-        "properties": {
-          "enriched_count": {
-            "type": "integer",
-            "title": "Enriched Count"
-          },
-          "error_count": {
-            "type": "integer",
-            "title": "Error Count",
-            "description": "The batches of tracks that failed: their tracks are left for the next job"
-          }
-        },
-        "type": "object",
-        "required": [
-          "enriched_count",
-          "error_count"
-        ],
-        "title": "TrackEnrichJobResultResponse",
-        "description": "The report of the enrichment. A job resumed after its worker died counts the tracks enriched by its last try\nonly."
       },
       "TrackHistoryImportJobInputResponse": {
         "properties": {

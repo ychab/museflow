@@ -12,7 +12,6 @@ from pydantic import TypeAdapter
 from pydantic import computed_field
 
 from museflow.domain.enums import DiscoveryFocus
-from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobKind
@@ -25,8 +24,8 @@ from museflow.domain.enums import PlaylistHistoryOrderBy
 _JOB_ERROR_MESSAGES: Final[dict[JobErrorCode, str]] = {
     JobErrorCode.USER_NOT_FOUND: "The account was deleted",
     JobErrorCode.LLM_BUDGET_EXCEEDED: (
-        "The LLM budget of the period is spent: post the job again from retry_at, an enrichment or a taste build "
-        "resumes where it stopped"
+        "The LLM budget of the period is spent: post the job again from retry_at, a taste build resumes "
+        "where it stopped"
     ),
     JobErrorCode.RATE_LIMITED: "A service refused too many calls: post the job again in a few minutes",
     JobErrorCode.PROVIDER_NOT_CONNECTED: "The music provider is not connected: connect it, then post the job again",
@@ -35,9 +34,6 @@ _JOB_ERROR_MESSAGES: Final[dict[JobErrorCode, str]] = {
         "The archive holds no streaming history file: upload the extended streaming history export"
     ),
     JobErrorCode.HISTORY_INVALID_FORMAT: "A streaming history file is not in the provider's format",
-    JobErrorCode.ENRICHMENT_ABORTED: (
-        "The enrichment stopped: post the job again later, it resumes with the tracks left"
-    ),
     JobErrorCode.TASTE_BUILD_PAUSED: "The build stopped: post the job again later, it resumes where it stopped",
     JobErrorCode.TASTE_BUILD_FAILED: "The profile could not be built from the answer of the LLM: post the job again",
     JobErrorCode.TASTE_BUILD_IN_PROGRESS: "Another build of this profile runs: wait for it to end",
@@ -77,20 +73,6 @@ class TrackHistoryImportJobResultResponse(BaseModel):
     plays_created: int
     tracks_created: int
     tracks_purged: int
-
-
-class TrackEnrichJobInputResponse(BaseModel):
-    fields: list[EnrichField]
-    # A default: the jobs queued before the reset existed have none in their JSON
-    reset: bool = Field(default=False, description="The fields were cleared on every track when the job was queued")
-
-
-class TrackEnrichJobResultResponse(BaseModel):
-    """The report of the enrichment. A job resumed after its worker died counts the tracks enriched by its last try
-    only."""
-
-    enriched_count: int
-    error_count: int = Field(description="The batches of tracks that failed: their tracks are left for the next job")
 
 
 class TasteBuildJobInputResponse(BaseModel):
@@ -181,12 +163,6 @@ class TrackHistoryImportJobResponse(BaseJobResponse):
     result: TrackHistoryImportJobResultResponse | None = Field(description="What the job returned, once done")
 
 
-class TrackEnrichJobResponse(BaseJobResponse):
-    kind: Literal[JobKind.TRACK_ENRICH]
-    input: TrackEnrichJobInputResponse
-    result: TrackEnrichJobResultResponse | None = Field(description="What the job returned, once done")
-
-
 class TasteBuildJobResponse(BaseJobResponse):
     kind: Literal[JobKind.TASTE_BUILD]
     input: TasteBuildJobInputResponse
@@ -214,7 +190,6 @@ class PlaylistHistoryCreateJobResponse(BaseJobResponse):
 # A job of any kind, its input and result typed by its `kind`
 JobResponse = Annotated[
     TrackHistoryImportJobResponse
-    | TrackEnrichJobResponse
     | TasteBuildJobResponse
     | PlaylistDiscoveryCreateJobResponse
     | PlaylistExplorationCreateJobResponse

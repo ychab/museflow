@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 39a5ae8e19d7
+Revision ID: 4ba49d36b114
 Revises:
-Create Date: 2026-12-07 23:30:15.382892
+Create Date: 2026-12-10 12:10:06.389283
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '39a5ae8e19d7'
+revision: str = '4ba49d36b114'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -57,11 +57,11 @@ def upgrade() -> None:
     op.create_table('museflow_job',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
-    sa.Column('kind', sa.Enum('TRACK_HISTORY_IMPORT', 'TRACK_ENRICH', 'TASTE_BUILD', 'PLAYLIST_DISCOVERY_CREATE', 'PLAYLIST_EXPLORATION_CREATE', 'PLAYLIST_HISTORY_CREATE', name='jobkind'), nullable=False),
+    sa.Column('kind', sa.Enum('TRACK_HISTORY_IMPORT', 'TASTE_BUILD', 'PLAYLIST_DISCOVERY_CREATE', 'PLAYLIST_EXPLORATION_CREATE', 'PLAYLIST_HISTORY_CREATE', name='jobkind'), nullable=False),
     sa.Column('status', sa.Enum('PENDING', 'RUNNING', 'DONE', 'FAILED', name='jobstatus'), nullable=False),
     sa.Column('input', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('result', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
-    sa.Column('error_code', sa.Enum('USER_NOT_FOUND', 'LLM_BUDGET_EXCEEDED', 'RATE_LIMITED', 'PROVIDER_NOT_CONNECTED', 'ARCHIVE_INVALID', 'HISTORY_FILES_NOT_FOUND', 'HISTORY_INVALID_FORMAT', 'ENRICHMENT_ABORTED', 'TASTE_BUILD_PAUSED', 'TASTE_BUILD_FAILED', 'TASTE_BUILD_IN_PROGRESS', 'TASTE_PROFILE_NOT_FOUND', 'TASTE_PROFILE_NOT_READY', 'TASTE_PROFILE_RATED_ONLY_MISMATCH', 'TASTE_NO_SEED', 'DISCOVERY_NO_NEW_TRACKS', 'DISCOVERY_STRATEGY_FAILED', 'PLAYLIST_NO_TRACKS', 'STALLED', 'UNAVAILABLE', 'UNEXPECTED', name='joberrorcode'), nullable=True),
+    sa.Column('error_code', sa.Enum('USER_NOT_FOUND', 'LLM_BUDGET_EXCEEDED', 'RATE_LIMITED', 'PROVIDER_NOT_CONNECTED', 'ARCHIVE_INVALID', 'HISTORY_FILES_NOT_FOUND', 'HISTORY_INVALID_FORMAT', 'TASTE_BUILD_PAUSED', 'TASTE_BUILD_FAILED', 'TASTE_BUILD_IN_PROGRESS', 'TASTE_PROFILE_NOT_FOUND', 'TASTE_PROFILE_NOT_READY', 'TASTE_PROFILE_RATED_ONLY_MISMATCH', 'TASTE_NO_SEED', 'DISCOVERY_NO_NEW_TRACKS', 'DISCOVERY_STRATEGY_FAILED', 'PLAYLIST_NO_TRACKS', 'STALLED', 'UNAVAILABLE', 'UNEXPECTED', name='joberrorcode'), nullable=True),
     sa.Column('error_retry_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('trace_context', sa.String(length=55), nullable=True),
     sa.Column('published_at', sa.DateTime(timezone=True), nullable=True),

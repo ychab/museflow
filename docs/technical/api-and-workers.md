@@ -1,8 +1,8 @@
 # API and workers
 
 Epic #271 opens MuseFlow, a CLI, to a few users through an API: five at most, the cap Spotify puts on an app in
-development mode. The long flows (enrichment, taste profile build, playlist creation, history import) run as
-background jobs on Celery workers. It is a learning showcase: a production-like stack rather than the leanest one.
+development mode. The long flows (taste profile build, playlist creation, history import) run as background jobs on
+Celery workers. It is a learning showcase: a production-like stack rather than the leanest one.
 
 This page holds the decisions every sub-issue relies on; each section names the issue that builds it. The
 [API conventions](api-conventions.md) have their own page; the principles behind the choices are taught in
@@ -55,7 +55,7 @@ flowchart LR
 | Job state | A `jobs` table (#261), [polled](../system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
 | Publishing a job | A relay reads the `jobs` table (#261), [the outbox](../system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |
-| Task queues | Two, [by who waits](../system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind an enrichment |
+| Task queues | Two, [by who waits](../system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind a taste build |
 | In front of the API | An nginx reverse proxy (#304): the only service a client reaches, capping the request bodies | Uvicorn facing the clients: it receives a body whole before any check |
 | Services | One application, three entrypoints | Microservices: out of scope, see [lessons learned](../product/lessons-learned.md#if-it-grew-services-not-one-app) |
 
@@ -170,34 +170,12 @@ address, which a proxy resolving it once at startup would keep calling, answerin
 A try that dies leaves what it saved, and the next one resumes from there:
 [Checkpoints](../system-design/checkpoints.md#in-museflow).
 
-### The enrichment
-
-The enrichment (#262) is the first job that pays an LLM: `POST /tracks/enrichment` queues it, with the fields to fill
-(genres, moods, sung languages, all by default). It runs the use case of `museflow enrich tracks`.
-
-- **No `force`, no `limit`** through the API: both would break the resume
-  ([Checkpoints](../system-design/checkpoints.md#the-enrichment-the-data-is-the-checkpoint-314)).
-- **A `reset` redoes the enrichment** (#313): the fields asked for are cleared on every track of the user when the job
-  is queued, in the transaction of its insert. A job already active fails the insert (`409`) and the tags stay as they
-  were; once queued, the job resumes from the tracks still empty, like any other, and the reset is paid once. Until
-  the job is done the tracks have no tags, and a taste build run meanwhile sees them empty; the old tags are lost,
-  short of `museflow enrich export` before. **Accepted risk**: a job stopped by the
-  [budget](#a-paid-job-is-capped-by-the-users-budget) leaves the tracks it did not reach empty until a job after the
-  period; the route asks to queue a reset with budget ahead.
-- **Neither the model nor the batch size**: they set the cost, the owner's call, in the settings.
-- **A job with nothing to enrich** is refused (`409`): no track lacks the fields asked, short of a `reset`.
-
-**The cost stays with the owner.** The job's result counts the tracks enriched and the batches failed, never an
-amount: the worker logs the cost of each try, and records it in `museflow_llm_usage`, read with
-`museflow llm usage`. A process killed loses at most the batch in flight: the usage is saved with each batch (#312),
-and the [budget](#a-paid-job-is-capped-by-the-users-budget) sums it.
-
 ### The taste profile build
 
-The build (#266) is the second paid job: `POST /taste-profiles` queues it, with the title, the name (the title as a
-slug by default) and whether to seed it with rated tracks only. It resumes from its checkpoint, and a lease keeps two
-builds off one profile ([Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)).
-The state of the profile tells what the request does:
+The build (#266) pays an LLM: `POST /taste-profiles` queues it, with the title, the name (the title as a slug by
+default) and whether to seed it with rated tracks only. It resumes from its checkpoint, and a lease keeps two builds
+off one profile ([Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)). The state
+of the profile tells what the request does:
 
 ```mermaid
 flowchart TB
@@ -332,7 +310,7 @@ job is queued, the API sums what the user spent over each period that has a budg
 
 ```mermaid
 flowchart TB
-    P["POST of a paid job<br/>enrichment, taste build, discovery, exploration"] --> S["Sum the user's LLM usage<br/>since the start of each period"]
+    P["POST of a paid job<br/>taste build, discovery, exploration"] --> S["Sum the user's LLM usage<br/>since the start of each period"]
     S --> C{"Spend below<br/>every budget?"}
     C -- yes --> J["Job inserted: 202"]:::ok
     C -- no --> R["429 + Retry-After<br/>nothing queued"]:::fail
@@ -351,23 +329,22 @@ flowchart TB
 - **`429`, not `402`**: no payment lifts the cap, only time does, and `Retry-After` is the header a client already
   reads for that.
 - **The user never sees an amount**: the answer only says the quota is used up. The spend and the budget go to a
-  WARNING log; the owner reads the usage with `museflow llm usage`.
+  WARNING log. The worker logs the cost of each try, and the owner reads the usage with `museflow llm usage`.
 - **The user sees the share used beforehand** (#436): `GET /llm-budgets` gives, per capped period, the share of the
   budget spent and when it resets. A share, not an estimate such as playlists left: a job's cost varies with the
   library, and a paid plan may come to change the budgets.
 - **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
   owner runs it.
 
-**The long jobs check it again before each paid step** (#333): an enrichment before each batch, a taste build before
-each period and the reflection, the first included, as a job queued under the budget may start once another one spent
-it. Over it, the job stops with what it paid saved and fails with `LLMBudgetExceededError`, the name of the `429`: the
-client tells a spent quota from a failure, and the job queued again gets the `Retry-After`. A build keeps its
-checkpoint, so that job resumes it; an enrichment is not queued again on its own. A playlist, a few cents, runs to its
-end. The CLI passes no budget: the owner runs it.
+**A taste build checks it again before each paid step** (#333): each period and the reflection, the first included, as
+a job queued under the budget may start once another one spent it. Over it, the job stops with what it paid saved and
+fails with `LLMBudgetExceededError`, the name of the `429`: the client tells a spent quota from a failure, and the job
+queued again gets the `Retry-After`. The build keeps its checkpoint, so that job resumes it. A playlist, a few cents,
+runs to its end.
 
-**Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one batch of an
-enrichment, one step of a build, or one playlist, as only one job of each kind runs at a time. Two requests at once
-read the same spend: the same bound holds.
+**Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one step of a
+build, or one playlist, as only one job of each kind runs at a time. Two requests at once read the same spend: the
+same bound holds.
 
 Each LLM step also caps the tokens of one reply (`OPENROUTER_<STEP>__MAX_TOKENS`), so that a single runaway answer
 cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-choice-per-step).

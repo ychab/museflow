@@ -29,7 +29,7 @@ JOB_CHANNEL: Final[str] = "museflow_job"
 class JobModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_job"
     __table_args__ = (
-        # One active job of a kind per user: two enrichments at once would pay the LLM twice. The enum is stored by
+        # One active job of a kind per user: two taste builds at once would pay the LLM twice. The enum is stored by
         # name.
         Index(
             "uq_museflow_job_user_kind_active",
