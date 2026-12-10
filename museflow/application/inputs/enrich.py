@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from datetime import datetime
+from datetime import timedelta
 
 from pydantic import BaseModel
 from pydantic import Field
@@ -8,6 +10,7 @@ from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
+from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.types import LocaleCode
 from museflow.domain.utils.text import validate_locales
 
@@ -22,6 +25,14 @@ class EnrichTracksConfigInput:
     limit: int | None = None
     # Each failed batch may still be billed (e.g. truncated replies): stop after this many failures in a row
     max_consecutive_failures: int = 3
+    # Only the tracks among each listener's most played; None: every track, those without a listener last
+    max_tracks_per_listener: int | None = None
+    # The service's, checked before each batch; None: uncapped, its spend still counts
+    budgets: LLMBudgetAmounts | None = None
+    # No batch starts past it
+    deadline: datetime | None = None
+    # How long a batch holds its tracks: far longer than a batch, and as long a wait for a track left without an answer
+    retry_after: timedelta = timedelta(days=1)
 
 
 class EnrichmentEntryInput(BaseModel):

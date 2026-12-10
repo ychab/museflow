@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC
 from datetime import datetime
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func
@@ -167,6 +168,92 @@ class TestTrackSQLRepository:
 
         result = await track_repository.get_catalog(missing_fields=frozenset({EnrichField.LOCALE}))
         assert [track.id for track in result] == [never_enriched_db.id]
+
+    async def test__rank_for_enrichment__score_order(self, track_repository: TrackRepository) -> None:
+        first_db, second_db = [await UserModelFactory.create_async() for _ in range(2)]
+        tracks_db = [await TrackModelFactory.create_async() for _ in range(5)]
+        # (listener, track, plays): track 2 is first's 3rd and second's 1st, so it scores 1/3 + 1
+        for user_db, index, played_count in [
+            (first_db, 0, 3),
+            (first_db, 1, 2),
+            (first_db, 2, 1),
+            (second_db, 2, 5),
+            (second_db, 3, 1),
+        ]:
+            await UserTrackModelFactory.create_async(
+                user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
+            )
+
+        result = await track_repository.rank_for_enrichment()
+
+        # Tracks 1 and 3 both score 1/2: the oldest first; track 4 has no listener
+        assert result == [tracks_db[index].id for index in (2, 0, 1, 3, 4)]
+
+    async def test__rank_for_enrichment__max_tracks_per_listener(self, track_repository: TrackRepository) -> None:
+        first_db, second_db = [await UserModelFactory.create_async() for _ in range(2)]
+        tracks_db = [await TrackModelFactory.create_async() for _ in range(4)]
+        for user_db, index, played_count in [
+            (first_db, 0, 3),
+            (first_db, 1, 2),
+            (second_db, 1, 5),
+            (second_db, 2, 1),
+        ]:
+            await UserTrackModelFactory.create_async(
+                user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
+            )
+
+        result = await track_repository.rank_for_enrichment(max_tracks_per_listener=1)
+
+        # Each listener's favourite; neither the 2nd ones nor the track without a listener
+        assert result == [tracks_db[0].id, tracks_db[1].id]
+
+    async def test__rank_for_enrichment__claimed__left_out(self, track_repository: TrackRepository) -> None:
+        free_db = await TrackModelFactory.create_async()
+        expired_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) - timedelta(minutes=1))
+        await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) + timedelta(hours=1))
+
+        result = await track_repository.rank_for_enrichment()
+
+        assert result == [free_db.id, expired_db.id]
+
+    async def test__rank_for_enrichment__filters(self, track_repository: TrackRepository) -> None:
+        missing_db, tagged_db = [await TrackModelFactory.create_async(locales=locales) for locales in (None, ["fr"])]
+        await TrackModelFactory.create_async(locales=None)
+
+        result = await track_repository.rank_for_enrichment(
+            missing_fields=frozenset({EnrichField.LOCALE}),
+            fingerprints=[missing_db.fingerprint, tagged_db.fingerprint],
+            limit=1,
+        )
+
+        assert result == [missing_db.id]
+
+    async def test__claim_for_enrichment__nominal(
+        self,
+        async_session_db: AsyncSession,
+        track_repository: TrackRepository,
+    ) -> None:
+        free_db = await TrackModelFactory.create_async()
+        held_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) + timedelta(hours=1))
+        until = datetime.now(UTC) + timedelta(days=1)
+
+        result = await track_repository.claim_for_enrichment([free_db.id, held_db.id], until=until)
+
+        assert result == [free_db.to_entity()]
+        stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == free_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() == until
+
+    async def test__release_for_enrichment__nominal(
+        self,
+        async_session_db: AsyncSession,
+        track_repository: TrackRepository,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) + timedelta(hours=1))
+
+        await track_repository.release_for_enrichment([track_db.id])
+
+        stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == track_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() is None
 
     async def test__get_list__filtering__locales__overlap(
         self,
@@ -1245,6 +1332,26 @@ class TestTrackSQLRepositoryConcurrency:
 
         genres = (await async_session_trans.execute(select(TrackModel.genres))).scalars().all()
         assert genres == [["rock"], ["rock"]]
+
+    async def test__claim_for_enrichment__held_by_an_open_transaction__skipped(
+        self,
+        tracks: list[UserTrack],
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        track_a, track_b = tracks[0].track, tracks[1].track
+        until = datetime.now(UTC) + timedelta(days=1)
+
+        async with async_session_factory() as first_session, async_session_factory() as second_session:
+            await TrackSQLRepository(first_session).claim_for_enrichment([track_a.id], until=until)
+
+            # Not committed yet: the second run takes what is left, without waiting
+            async with asyncio.timeout(5):
+                claimed = await TrackSQLRepository(second_session).claim_for_enrichment(
+                    [track_a.id, track_b.id], until=until
+                )
+            await first_session.commit()
+
+        assert [track.id for track in claimed] == [track_b.id]
 
     async def _wait_until_blocking(self, session: AsyncSession) -> None:
         """Waits until another transaction waits for a lock the session holds."""

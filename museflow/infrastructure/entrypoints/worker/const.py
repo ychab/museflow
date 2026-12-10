@@ -32,7 +32,7 @@ DEAD_LETTER_QUEUE: Final[Queue] = Queue(
 # from waiting behind a taste build. A queue is never renamed, nor its arguments changed: RabbitMQ refuses to declare
 # it again with other ones (PRECONDITION_FAILED); it takes a new queue, drained, then the old one deleted.
 TASK_EXCHANGE: Final[Exchange] = Exchange("museflow", type="direct")
-# Background work no one watches, long and paid: history import, taste profile build
+# Background work no one watches, long and paid: history import, taste profile build, enrichment of the catalog
 BATCH_QUEUE: Final[Queue] = Queue(
     "museflow.batch",
     TASK_EXCHANGE,

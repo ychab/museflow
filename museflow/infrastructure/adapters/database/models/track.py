@@ -53,6 +53,9 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     genres: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default_factory=list)
     moods: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default_factory=list)
     locales: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True, default=None)
+    # Until when no enrichment picks the track: a run claims it for its batch, and one left without an answer waits
+    # as long before its next try. NULL: free.
+    enrich_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
 
     @classmethod
     def from_entity(cls, entity: TrackEntity) -> TrackModel:

@@ -54,8 +54,8 @@ class LLMBudgetService:
 
         return statuses
 
-    async def check(self, user_id: uuid.UUID, default_budgets: LLMBudgetAmounts, now: datetime) -> None:
-        """Refuses a paid job to a user who spent their budget of a period.
+    async def check(self, user_id: uuid.UUID | None, default_budgets: LLMBudgetAmounts, now: datetime) -> None:
+        """Refuses a paid job to a user, or to the service (None), who spent their budget of a period.
 
         Called when a paid job is queued, then by the long jobs before each batch: the batch that crosses the budget is
         paid, and a playlist accepted just under it runs to its end, so the spend may end a little over it.
@@ -69,9 +69,9 @@ class LLMBudgetService:
 
         for status in exceeded:
             logger.warning(
-                f"LLM budget exceeded: user {user_id}, {status.period} spend {status.spent} of {status.amount} USD",
+                f"LLM budget exceeded: {f'user {user_id}' if user_id else 'the service'}, {status.period} spend {status.spent} of {status.amount} USD",
                 extra={
-                    "user_id": str(user_id),
+                    "user_id": str(user_id) if user_id else None,
                     "period": status.period.value,
                     "spent": str(status.spent),
                     "amount": str(status.amount),

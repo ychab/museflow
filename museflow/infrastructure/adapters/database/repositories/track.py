@@ -3,6 +3,7 @@ import itertools
 import uuid
 from collections.abc import Sequence
 from datetime import date
+from datetime import datetime
 from typing import Any
 from typing import Final
 
@@ -11,6 +12,7 @@ from sqlalchemy import Boolean
 from sqlalchemy import ColumnElement
 from sqlalchemy import Integer
 from sqlalchemy import Row
+from sqlalchemy import Select
 from sqlalchemy import String
 from sqlalchemy import TextClause
 from sqlalchemy import Uuid
@@ -53,6 +55,7 @@ from museflow.domain.types import LocaleCode
 from museflow.domain.types import TrackOrdering
 from museflow.domain.value_objects.track import TrackKnownIdentifiers
 from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import TrackPlayModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 
@@ -189,19 +192,81 @@ class TrackSQLRepository(TrackRepository):
         missing_fields: frozenset[EnrichField] | None = None,
         limit: int | None = None,
     ) -> list[Track]:
-        stmt = select(TrackModel).order_by(TrackModel.created_at, TrackModel.id).limit(limit)
-
-        if fingerprints is not None:
-            # One array, not one parameter each: the file of a whole catalog goes past what a statement takes
-            stmt = stmt.where(
-                TrackModel.fingerprint == any_(bindparam("fingerprints", fingerprints, type_=ARRAY(String)))
-            )
-        if missing_fields is not None:
-            stmt = stmt.where(
-                or_(*(self._missing_condition(field) for field in EnrichField if field in missing_fields))
-            )
+        stmt = (
+            select(TrackModel)
+            .where(*self._catalog_conditions(fingerprints, missing_fields))
+            .order_by(TrackModel.created_at, TrackModel.id)
+            .limit(limit)
+        )
 
         return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
+
+    async def rank_for_enrichment(
+        self,
+        missing_fields: frozenset[EnrichField] | None = None,
+        fingerprints: list[str] | None = None,
+        max_tracks_per_listener: int | None = None,
+        limit: int | None = None,
+    ) -> list[uuid.UUID]:
+        listener_ranks = (
+            select(
+                UserTrackModel.track_id,
+                func.row_number()
+                .over(
+                    partition_by=UserTrackModel.user_id,
+                    order_by=(func.count(TrackPlayModel.id).desc(), UserTrackModel.track_id),
+                )
+                .label("rank"),
+            )
+            .outerjoin(TrackPlayModel, TrackPlayModel.user_track_id == UserTrackModel.id)
+            .group_by(UserTrackModel.id)
+            .subquery()
+        )
+
+        scores = select(
+            listener_ranks.c.track_id,
+            func.sum(1.0 / listener_ranks.c.rank).label("score"),
+        ).group_by(listener_ranks.c.track_id)
+        if max_tracks_per_listener is not None:
+            scores = scores.where(listener_ranks.c.rank <= max_tracks_per_listener)
+        scores_sq = scores.subquery()
+
+        stmt = (
+            select(TrackModel.id)
+            .outerjoin(scores_sq, scores_sq.c.track_id == TrackModel.id)
+            .where(self._unclaimed_condition(), *self._catalog_conditions(fingerprints, missing_fields))
+            .order_by(func.coalesce(scores_sq.c.score, 0).desc(), TrackModel.created_at, TrackModel.id)
+            .limit(limit)
+        )
+
+        if max_tracks_per_listener is not None:
+            stmt = stmt.where(scores_sq.c.score.is_not(None))
+
+        return list((await self.session.execute(stmt)).scalars())
+
+    async def claim_for_enrichment(self, track_ids: list[uuid.UUID], until: datetime) -> list[Track]:
+        # A track another run holds is skipped, not waited for: it is that run's to pay
+        locked = self._locked_by_fingerprint(track_ids, skip_locked=True).where(self._unclaimed_condition()).cte()
+
+        stmt = (
+            update(TrackModel)
+            .where(TrackModel.id == locked.c.id)
+            .values(enrich_retry_at=until)
+            .returning(TrackModel)
+            .execution_options(synchronize_session=False)
+        )
+
+        return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
+
+    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
+        locked = self._locked_by_fingerprint(track_ids, skip_locked=False).cte()
+
+        await self.session.execute(
+            update(TrackModel)
+            .where(TrackModel.id == locked.c.id)
+            .values(enrich_retry_at=None)
+            .execution_options(synchronize_session=False)
+        )
 
     async def count(
         self,
@@ -592,6 +657,39 @@ class TrackSQLRepository(TrackRepository):
         """The order of every write to the catalog: two transactions writing the same tracks lock them in the same
         order, so that one waits for the other, where opposite orders would end in a deadlock."""
         return track.fingerprint
+
+    @classmethod
+    def _catalog_conditions(
+        cls,
+        fingerprints: list[str] | None,
+        missing_fields: frozenset[EnrichField] | None,
+    ) -> list[ColumnElement[bool]]:
+        conditions = []
+        if fingerprints is not None:
+            # One array, not one parameter each: the file of a whole catalog goes past what a statement takes
+            conditions.append(
+                TrackModel.fingerprint == any_(bindparam("fingerprints", fingerprints, type_=ARRAY(String)))
+            )
+        if missing_fields is not None:
+            conditions.append(
+                or_(*(cls._missing_condition(field) for field in EnrichField if field in missing_fields))
+            )
+
+        return conditions
+
+    @staticmethod
+    def _unclaimed_condition() -> ColumnElement[bool]:
+        return or_(TrackModel.enrich_retry_at.is_(None), TrackModel.enrich_retry_at <= func.now())
+
+    @staticmethod
+    def _locked_by_fingerprint(track_ids: list[uuid.UUID], skip_locked: bool) -> Select[uuid.UUID]:
+        """The tracks, locked in the order of `_by_fingerprint`, for a write by a statement rather than by entity."""
+        return (
+            select(TrackModel.id)
+            .where(TrackModel.id == any_(bindparam("track_ids", track_ids, type_=ARRAY(Uuid))))
+            .order_by(TrackModel.fingerprint)
+            .with_for_update(skip_locked=skip_locked)
+        )
 
     @classmethod
     def _track_linked_to(cls, provider: MusicProvider) -> ColumnElement[bool]:

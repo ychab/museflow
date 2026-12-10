@@ -1,0 +1,73 @@
+import asyncio
+import logging
+import uuid
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import pytest
+
+from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
+
+from tests.integration.factories.models.llm import LLMUsageModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
+from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
+
+
+@pytest.mark.wiremock("openrouter")
+class TestTrackEnrichTask:
+    async def test__nominal(self, worker: CeleryWorker, async_session_trans: AsyncSession) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
+
+        track_enrich_task.apply_async()
+
+        assert await self._wait_for_genres(async_session_trans, user_track_db.track_id) == ["folk", "indie-folk"]
+
+    async def _wait_for_genres(self, session: AsyncSession, track_id: uuid.UUID) -> list[str]:
+        """Polls the track the worker enriches until it has genres."""
+        stmt = select(TrackModel.genres).where(TrackModel.id == track_id).execution_options(populate_existing=True)
+
+        async with asyncio.timeout(30):
+            while not (genres := (await session.execute(stmt)).scalar_one()):
+                await session.commit()  # a new snapshot for the next read
+                await asyncio.sleep(0.2)
+
+        return genres
+
+
+@pytest.mark.wiremock("openrouter")
+@pytest.mark.usefixtures("worker_wiring", "openrouter_settings_wiremock")
+class TestTrackEnrichWork:
+    async def test__nominal(self, async_session_db: AsyncSession, caplog: pytest.LogCaptureFixture) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
+        # No listener: never among a listener's most played
+        orphan_db = await TrackModelFactory.create_async(genres=[], moods=[])
+
+        with caplog.at_level(logging.INFO):
+            await track_enrich_work()
+
+        genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
+        assert genres == {user_track_db.track_id: ["folk", "indie-folk"], orphan_db.id: []}
+        assert "Scheduled enrichment: 1 track(s) enriched, 0 batch(es) failed" in caplog.messages
+
+    async def test__service_budget__spent__stopped(
+        self,
+        async_session_db: AsyncSession,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # The default budget of the service is 2 USD a week
+        await LLMUsageModelFactory.create_async(user_id=None, cost=Decimal(2))
+        user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
+
+        with caplog.at_level(logging.INFO):
+            await track_enrich_work()
+
+        stmt = select(TrackModel.genres).where(TrackModel.id == user_track_db.track_id)
+        assert (await async_session_db.execute(stmt)).scalar_one() == []
+        assert (
+            "Scheduled enrichment: 0 track(s) enriched, 0 batch(es) failed, stopped by its budget" in caplog.messages
+        )
