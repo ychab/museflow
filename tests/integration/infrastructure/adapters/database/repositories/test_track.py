@@ -8,7 +8,9 @@ from datetime import datetime
 
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import pytest
 
@@ -23,6 +25,7 @@ from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
@@ -32,7 +35,9 @@ from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.value_objects.track import TrackPlay
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
+from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.track import TrackFactory
@@ -1126,3 +1131,77 @@ class TestTrackSQLRepository:
 
         with pytest.raises(TrackNotFoundError):
             await track_repository.skip(user_id=uuid.uuid4(), user_track_id=user_track_db.id)
+
+
+class TestTrackSQLRepositoryConcurrency:
+    """Two transactions writing the same tracks of the catalog, given in opposite orders."""
+
+    @pytest.fixture
+    async def tracks(self, async_session_trans: AsyncSession) -> list[UserTrack]:
+        """Two tracks of the catalog, in fingerprint order, each in the library of both users: first one's, then the
+        other's."""
+        users_db = [await UserModelFactory.create_async() for _ in range(2)]
+        tracks_db = [await TrackModelFactory.create_async(fingerprint=fingerprint) for fingerprint in ("a", "b")]
+        tracks = [
+            await UserTrackModelFactory.create_entity_async(user_id=user_db.id, track_id=track_db.id)
+            for user_db in users_db
+            for track_db in tracks_db
+        ]
+        await async_session_trans.commit()
+        return tracks
+
+    async def test__bulk_upsert__opposite_orders__no_deadlock(
+        self,
+        tracks: list[UserTrack],
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        first_a, first_b, second_a, second_b = tracks
+
+        async with async_session_factory() as first_session, async_session_factory() as second_session:
+            await TrackSQLRepository(first_session).bulk_upsert([first_a], batch_size=1)
+            second = asyncio.create_task(
+                TrackSQLRepository(second_session).bulk_upsert([second_b, second_a], batch_size=1)
+            )
+            await self._wait_until_blocking(first_session)
+
+            # The second one waits for `a` without holding `b`: the first one can go on
+            await TrackSQLRepository(first_session).bulk_upsert([first_b], batch_size=1)
+            await first_session.commit()
+            tracks_saved, _ = await second
+
+        assert tracks_saved.keys() == {"a", "b"}
+
+    async def test__bulk_update__opposite_orders__no_deadlock(
+        self,
+        tracks: list[UserTrack],
+        async_session_trans: AsyncSession,
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        first_a, first_b, *_ = tracks
+        enriched = [dataclasses.replace(t.track, genres=[GenreTag.ROCK]) for t in (first_b, first_a)]
+
+        async with async_session_factory() as first_session, async_session_factory() as second_session:
+            await TrackSQLRepository(first_session).bulk_upsert([first_a], batch_size=1)
+            second = asyncio.create_task(
+                TrackSQLRepository(second_session).bulk_update(enriched, fields=frozenset({EnrichField.GENRE}))
+            )
+            await self._wait_until_blocking(first_session)
+
+            await TrackSQLRepository(first_session).bulk_upsert([first_b], batch_size=1)
+            await first_session.commit()
+            await second
+            await second_session.commit()
+
+        genres = (await async_session_trans.execute(select(TrackModel.genres))).scalars().all()
+        assert genres == [["rock"], ["rock"]]
+
+    async def _wait_until_blocking(self, session: AsyncSession) -> None:
+        """Waits until another transaction waits for a lock the session holds."""
+        stmt = text(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks "
+            "WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+        )
+
+        async with asyncio.timeout(5):
+            while not (await session.execute(stmt)).scalar_one():
+                await asyncio.sleep(0.01)
