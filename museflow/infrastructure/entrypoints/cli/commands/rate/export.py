@@ -9,7 +9,6 @@ import typer
 from museflow.application.inputs.track import TrackEntryInput
 from museflow.application.use_cases.track_ratings_export import export_ratings
 from museflow.application.use_cases.user_get import get_user
-from museflow.domain.entities.track import Track
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.rate import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
@@ -47,11 +46,13 @@ async def rate_export_logic(email: EmailStr) -> list[dict[str, Any]]:
 
     ratings = await export_ratings(user_id=user.id, uow=uow)
 
-    result: list[dict[str, Any]] = [{**_dump_track(t), "score": t.score} for t in ratings.rated]
-    result += [{**_dump_track(t), "score_skipped": True} for t in ratings.skipped]
-    return result
-
-
-def _dump_track(track: Track) -> dict[str, Any]:
     # The shape the import reads, so an export always imports back.
-    return TrackEntryInput.model_validate(track).model_dump(mode="json")
+    result: list[dict[str, Any]] = [
+        {**TrackEntryInput.model_validate(track).model_dump(mode="json"), "score": track.score}
+        for track in ratings.rated
+    ]
+    result += [
+        {**TrackEntryInput.model_validate(track).model_dump(mode="json"), "score_skipped": True}
+        for track in ratings.skipped
+    ]
+    return result
