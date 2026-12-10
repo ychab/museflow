@@ -42,7 +42,6 @@ async def import_playlists(
         tracks_saved, tracks_created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
 
         profile_ids = {profile.name: profile.id for profile in profiles}
-
         for entry in entries_new:
             await uow.playlists.create(
                 Playlist(
