@@ -11,6 +11,7 @@ from museflow.application.utils.discovery import is_live_or_medley
 from museflow.application.utils.discovery import keep_new_tracks
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import PlaylistType
@@ -129,14 +130,18 @@ class DiscoveryService:
         # Remote first: if the provider call fails, nothing has been written locally.
         playlist = await self._provider_library.create_playlist(name=name, type=type, tracks=tracks)
 
-        discovery_tracks = [replace(track, source=TrackSource.DISCOVERY) for track in tracks]
+        discovery_tracks = [
+            UserTrack(user_id=playlist.user_id, track=track, source=TrackSource.DISCOVERY) for track in tracks
+        ]
 
         # One block: the discovery tracks and their local playlist are saved together, or not at all.
         async with self._uow as uow:
             track_ids, _ = await uow.tracks.bulk_upsert(discovery_tracks, batch_size=100)
 
             # The DB IDs are needed for the join table FK (an existing row keeps its own ID).
-            tracks_with_ids = [replace(track, id=track_ids[track.fingerprint]) for track in discovery_tracks]
+            tracks_with_ids = [
+                replace(user_track, id=track_ids[user_track.track.fingerprint]) for user_track in discovery_tracks
+            ]
 
             playlist = replace(
                 playlist,
@@ -177,7 +182,7 @@ class DiscoveryService:
         if not tracks:
             return []
 
-        library_tracks: list[Track] = []
+        library_tracks: list[UserTrack] = []
 
         async with self._uow as uow:
             known_identifiers = await uow.tracks.get_known_identifiers(
@@ -201,4 +206,7 @@ class DiscoveryService:
                     titles=sorted({get_fingerprint_title(track.fingerprint) for track in tracks_unknown}),
                 )
 
-        return drop_tracks_known_by_credits(tracks=tracks_unknown, library_tracks=library_tracks)
+        return drop_tracks_known_by_credits(
+            tracks=tracks_unknown,
+            library_tracks=[user_track.track for user_track in library_tracks],
+        )

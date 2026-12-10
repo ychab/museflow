@@ -164,11 +164,11 @@ class TrackPlaySQLRepository(TrackPlayRepository):
                 row.period,
                 ListeningPeriod(start=row.start, end=row.end, plays=row.period_plays, tracks=[]),
             )
-            track_entity = row.track.to_entity(
+            user_track = row.track.to_entity(
                 played_count=row.played_count,
                 played_at_first=row.played_at_first,
                 played_at_last=row.played_at_last,
             )
-            listening_period.tracks.append(PeriodTrack(track=track_entity, plays=row.plays))
+            listening_period.tracks.append(PeriodTrack(user_track=user_track, plays=row.plays))
 
         return list(listening_periods.values())

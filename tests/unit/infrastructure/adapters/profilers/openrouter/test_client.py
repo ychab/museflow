@@ -16,7 +16,7 @@ from museflow.infrastructure.adapters.profilers.openrouter.schemas import split_
 
 from tests.integration.factories.models.taste import TasteProfileDataFactory
 from tests.unit.factories.entities.taste import TasteEraFactory
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.value_objects.taste import ListeningPeriodFactory
 from tests.unit.factories.value_objects.taste import PeriodTrackFactory
 
@@ -226,13 +226,13 @@ class TestOpenRouterTasteProfileAdapter:
 
 class TestFormatTracks:
     def test__unrated_track__no_score_field(self) -> None:
-        period_track = PeriodTrackFactory.build(track=TrackFactory.build(score=None))
+        period_track = PeriodTrackFactory.build(user_track=UserTrackFactory.build(score=None))
         assert "score:" not in _format_tracks([period_track])
 
     def test__score_zero__shown(self) -> None:
-        period_track = PeriodTrackFactory.build(track=TrackFactory.build(score=0))
+        period_track = PeriodTrackFactory.build(user_track=UserTrackFactory.build(score=0))
         assert "score:0" in _format_tracks([period_track])
 
     def test__period_plays__shown_not_total(self) -> None:
-        period_track = PeriodTrackFactory.build(plays=7, track=TrackFactory.build(score=8, played_count=40))
+        period_track = PeriodTrackFactory.build(plays=7, user_track=UserTrackFactory.build(score=8, played_count=40))
         assert _format_tracks([period_track]).startswith("plays:7 | score:8 | ")

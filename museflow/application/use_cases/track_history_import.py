@@ -14,6 +14,7 @@ from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ProgressStep
@@ -134,26 +135,31 @@ class ImportStreamingHistoryUseCase:
         for offset in range(0, len(fingerprints), config.batch_size):
             chunk_fps = fingerprints[offset : offset + config.batch_size]
             chunk_tracks = [
-                Track(
+                UserTrack(
                     user_id=user.id,
-                    provider_links=[
-                        ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_metadata[fp].provider_id)
-                    ],
-                    name=track_metadata[fp].name,
-                    artists=[track_metadata[fp].artist],
-                    album_name=track_metadata[fp].album_name,
+                    track=Track(
+                        user_id=user.id,
+                        provider_links=[
+                            ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_metadata[fp].provider_id)
+                        ],
+                        name=track_metadata[fp].name,
+                        artists=[track_metadata[fp].artist],
+                        album_name=track_metadata[fp].album_name,
+                    ),
                 )
                 for fp in chunk_fps
             ]
 
             # One block per chunk: an interrupted import keeps the chunks already saved, each with its plays.
             async with self._uow as uow:
-                track_ids, created = await uow.tracks.bulk_upsert(tracks=chunk_tracks, batch_size=config.batch_size)
+                track_ids, created = await uow.tracks.bulk_upsert(
+                    user_tracks=chunk_tracks, batch_size=config.batch_size
+                )
                 plays_created += await uow.track_plays.bulk_create(
                     [
-                        TrackPlay(track_id=track_ids[track.fingerprint], played_at=played_at)
-                        for track in chunk_tracks
-                        for played_at in track_play_times[track.fingerprint]
+                        TrackPlay(track_id=track_ids[user_track.track.fingerprint], played_at=played_at)
+                        for user_track in chunk_tracks
+                        for played_at in track_play_times[user_track.track.fingerprint]
                     ]
                 )
 

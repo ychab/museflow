@@ -48,7 +48,10 @@ async def rate_export_logic(email: EmailStr) -> list[dict[str, Any]]:
 
     # The shape the import reads, so an export always imports back.
     result: list[dict[str, Any]] = [
-        {**to_track_entry(track).model_dump(mode="json"), "score": track.score} for track in ratings.rated
+        {**to_track_entry(user_track).model_dump(mode="json"), "score": user_track.score}
+        for user_track in ratings.rated
     ]
-    result += [{**to_track_entry(track).model_dump(mode="json"), "score_skipped": True} for track in ratings.skipped]
+    result += [
+        {**to_track_entry(user_track).model_dump(mode="json"), "score_skipped": True} for user_track in ratings.skipped
+    ]
     return result

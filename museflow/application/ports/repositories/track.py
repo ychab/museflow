@@ -8,6 +8,7 @@ from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
@@ -46,7 +47,7 @@ class TrackRepository(ABC):
         order: TrackOrdering | None = None,
         offset: int | None = None,
         limit: int | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         """Returns the user's tracks matching every filter given; a filter left to None filters nothing.
 
         Args:
@@ -83,7 +84,7 @@ class TrackRepository(ABC):
         track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         """Searches a user's tracks, sorted by name then ID.
 
         Args:
@@ -157,7 +158,7 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def bulk_upsert(self, tracks: list[Track], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
+    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
         """Inserts the tracks, or updates the user's track of the same fingerprint.
 
         The enrichment and the user's decisions (skip) are never overwritten, so that a re-import keeps them:

@@ -18,6 +18,7 @@ from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track as TrackEntity
+from museflow.domain.entities.track import UserTrack as UserTrackEntity
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
@@ -97,9 +98,9 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         played_count: int,
         played_at_first: datetime | None,
         played_at_last: datetime | None,
-    ) -> TrackEntity:
+    ) -> UserTrackEntity:
         """The play data is not on the track: the query that loads it computes it from the plays."""
-        return TrackEntity(
+        track = TrackEntity(
             id=self.id,
             user_id=self.user_id,
             name=self.name,
@@ -110,13 +111,18 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             artists=self.artists,
             album_name=self.album_name,
             fingerprint=self.fingerprint,
-            played_at_first=played_at_first,
-            played_at_last=played_at_last,
-            played_count=played_count,
-            source=TrackSource(self.source),
-            score=self.score,
-            score_skipped=self.score_skipped,
             genres=[GenreTag(g) for g in self.genres],
             moods=[MoodTag(m) for m in self.moods],
             locales=self.locales,
+        )
+        return UserTrackEntity(
+            id=self.id,
+            user_id=self.user_id,
+            track=track,
+            source=TrackSource(self.source),
+            score=self.score,
+            score_skipped=self.score_skipped,
+            played_at_first=played_at_first,
+            played_at_last=played_at_last,
+            played_count=played_count,
         )

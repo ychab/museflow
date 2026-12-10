@@ -74,7 +74,7 @@ class CreateExplorationPlaylistUseCase:
         """
         async with self._uow as uow:
             blacklist = await uow.blacklist.get(user.id)
-            liked_tracks = await uow.tracks.get_list(
+            liked = await uow.tracks.get_list(
                 user_id=user.id,
                 min_score=config.liked_tracks_score_threshold,
                 limit=config.liked_tracks_limit,
@@ -86,7 +86,14 @@ class CreateExplorationPlaylistUseCase:
         # Each attempt saves what the advisor spent; an attempt cut short is saved here, its calls were billed too.
         run_id = uuid.uuid4()
         try:
-            result = await self._explore(user, config, run_id, artists, blacklist, liked_tracks)
+            result = await self._explore(
+                user,
+                config,
+                run_id,
+                artists,
+                blacklist,
+                liked_tracks=[user_track.track for user_track in liked],
+            )
         finally:
             if usages := self._advisor.pop_usages():
                 await self._llm_usage.save(

@@ -13,7 +13,7 @@ from polyfactory import Use
 
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.entities.track import Track as TrackEntity
+from museflow.domain.entities.track import UserTrack as UserTrackEntity
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import TrackPlayModel
@@ -91,7 +91,7 @@ class TrackModelFactory(BaseModelFactory[TrackModel]):
         return track
 
     @classmethod
-    async def create_entity_async(cls, **kwargs: Any) -> TrackEntity:
+    async def create_entity_async(cls, **kwargs: Any) -> UserTrackEntity:
         """Creates the track and its plays, as `create_async`, and returns it as the repositories load it."""
         track = await cls.create_async(**kwargs)
         session = cast(AsyncSession, cls.__async_session__)

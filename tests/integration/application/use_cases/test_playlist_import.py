@@ -132,15 +132,16 @@ class TestImportPlaylistsUseCase:
             source_playlist.reasoning,
             DiscoveryFocus.EXPANSION,
         )
-        fingerprints = [tracks[2].fingerprint, tracks[0].fingerprint, tracks[1].fingerprint]
-        assert [track.fingerprint for track in playlist.tracks] == fingerprints
-        assert [(track.name, track.artists, track.album_name, track.provider_links) for track in playlist.tracks] == [
-            (track.name, track.artists, "Fictional Album", track.provider_links)
-            for track in (tracks[2], tracks[0], tracks[1])
+        source_tracks = [tracks[2].track, tracks[0].track, tracks[1].track]
+        fingerprints = [track.fingerprint for track in source_tracks]
+        imported_tracks = [user_track.track for user_track in playlist.tracks]
+        assert [track.fingerprint for track in imported_tracks] == fingerprints
+        assert [(track.name, track.artists, track.album_name, track.provider_links) for track in imported_tracks] == [
+            (track.name, track.artists, "Fictional Album", track.provider_links) for track in source_tracks
         ]
-        assert [track.source for track in playlist.tracks] == [TrackSource.DISCOVERY] * 3
+        assert [user_track.source for user_track in playlist.tracks] == [TrackSource.DISCOVERY] * 3
         # The tracks recreated get back the tags paid for.
-        assert [track.genres for track in playlist.tracks] == [[GenreTag.ROCK]] * 3
+        assert [track.genres for track in imported_tracks] == [[GenreTag.ROCK]] * 3
         # What a discovery reads to exclude the tracks already known.
         known = await track_repository.get_known_identifiers(user_id=user.id, fingerprints=fingerprints)
         assert known.fingerprints == frozenset(fingerprints)
@@ -172,7 +173,7 @@ class TestImportPlaylistsUseCase:
         [track] = await track_repository.get_list(user_id=user.id)
         assert track.id == track_db.id
         assert (track.score, track.score_skipped, track.played_count) == (9, True, 2)
-        assert (track.genres, track.locales) == ([GenreTag.ROCK], ["en"])
+        assert (track.track.genres, track.track.locales) == ([GenreTag.ROCK], ["en"])
         assert track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
 
     async def test__track_shared__created_once(

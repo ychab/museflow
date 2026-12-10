@@ -33,7 +33,7 @@ async def export_playlists(
             prompt=playlist.prompt,
             focus=playlist.focus,
             created_at=playlist.created_at,
-            tracks=[to_track_entry(track) for track in playlist.tracks],
+            tracks=[to_track_entry(user_track) for user_track in playlist.tracks],
         )
         for playlist in playlists
     ]

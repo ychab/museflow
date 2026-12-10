@@ -21,7 +21,7 @@ from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.entities.track import ProviderLink
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTier
@@ -36,33 +36,34 @@ from museflow.infrastructure.adapters.database.models import TrackModel
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 
 
 class TestTrackSQLRepository:
     @pytest.fixture
-    async def tracks(self, user: User) -> list[Track]:
+    async def tracks(self, user: User) -> list[UserTrack]:
         return [await TrackModelFactory.create_entity_async(user_id=user.id) for _ in range(10)]
 
     @pytest.fixture
-    async def tracks_other(self) -> list[Track]:
+    async def tracks_other(self) -> list[UserTrack]:
         other_user_db = await UserModelFactory.create_async()
         return [await TrackModelFactory.create_entity_async(user_id=other_user_db.id) for _ in range(2)]
 
     @pytest.fixture
-    def tracks_create(self, user: User) -> list[Track]:
-        return TrackFactory.batch(size=10, user_id=user.id)
+    def tracks_create(self, user: User) -> list[UserTrack]:
+        return UserTrackFactory.batch(size=10, user_id=user.id)
 
     @pytest.fixture
-    def tracks_update(self, tracks: list[Track]) -> list[Track]:
-        return [dataclasses.replace(track, artists=["SCH"]) for track in tracks]
+    def tracks_update(self, tracks: list[UserTrack]) -> list[UserTrack]:
+        return [dataclasses.replace(t, track=dataclasses.replace(t.track, artists=["SCH"])) for t in tracks]
 
     @pytest.fixture
-    def tracks_mix(self, user: User, tracks: list[Track]) -> list[Track]:
+    def tracks_mix(self, user: User, tracks: list[UserTrack]) -> list[UserTrack]:
         return [
             # 5 created
-            *TrackFactory.batch(size=5, user_id=user.id),
+            *UserTrackFactory.batch(size=5, user_id=user.id),
             # 5 updated
-            *[dataclasses.replace(track, artists=["SCH"]) for track in tracks[:5]],
+            *[dataclasses.replace(t, track=dataclasses.replace(t.track, artists=["SCH"])) for t in tracks[:5]],
         ]
 
     async def test__get_list__none(self, user: User, track_repository: TrackRepository) -> None:
@@ -72,8 +73,8 @@ class TestTrackSQLRepository:
     async def test__get_list__filtering__user(
         self,
         user: User,
-        tracks: list[Track],
-        tracks_other: list[Track],
+        tracks: list[UserTrack],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         track_list = await track_repository.get_list(user.id)
@@ -85,15 +86,15 @@ class TestTrackSQLRepository:
     async def test__get_list__filtering__provider(
         self,
         user: User,
-        tracks: list[Track],
-        tracks_other: list[Track],
+        tracks: list[UserTrack],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         track_list = await track_repository.get_list(user.id, provider=MusicProvider.SPOTIFY)
 
         assert len(track_list) == len(tracks)
         assert {t.id for t in track_list} == {t.id for t in tracks}
-        assert all(any(link.provider == MusicProvider.SPOTIFY for link in t.provider_links) for t in track_list)
+        assert all(any(link.provider == MusicProvider.SPOTIFY for link in t.track.provider_links) for t in track_list)
 
     async def test__get_list__filtering__source(
         self,
@@ -287,7 +288,7 @@ class TestTrackSQLRepository:
         user: User,
         order_by: TrackOrderBy,
         sort_order: SortOrder,
-        tracks_other: list[Track],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         # Play counts in another order than the creation, so each ordering gives a different list
@@ -324,7 +325,7 @@ class TestTrackSQLRepository:
     async def test__get_list__ordering__random(
         self,
         user: User,
-        tracks_other: list[Track],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         tracks = await TrackModelFactory.create_batch_async(size=10, user_id=user.id)
@@ -342,7 +343,7 @@ class TestTrackSQLRepository:
     async def test__get_list__ordering__nullable(
         self,
         user: User,
-        tracks_other: list[Track],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         t1 = await TrackModelFactory.create_async(user_id=user.id, played_at_last=datetime(2023, 1, 1, tzinfo=UTC))
@@ -362,8 +363,8 @@ class TestTrackSQLRepository:
         user: User,
         offset: int | None,
         limit: int | None,
-        tracks: list[Track],
-        tracks_other: list[Track],
+        tracks: list[UserTrack],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         tracks_expected = tracks[offset : offset + limit] if offset is not None and limit is not None else tracks
@@ -371,11 +372,11 @@ class TestTrackSQLRepository:
         track_list = await track_repository.get_list(user.id, offset=offset, limit=limit)
 
         assert len(track_list) == len(tracks_expected)
-        assert set([t.provider_links[0].provider_id for t in track_list]).issubset(
-            [t.provider_links[0].provider_id for t in tracks]
+        assert set([t.track.provider_links[0].provider_id for t in track_list]).issubset(
+            [t.track.provider_links[0].provider_id for t in tracks]
         )
-        assert sorted([t.provider_links[0].provider_id for t in track_list]) == sorted(
-            [t.provider_links[0].provider_id for t in tracks_expected]
+        assert sorted([t.track.provider_links[0].provider_id for t in track_list]) == sorted(
+            [t.track.provider_links[0].provider_id for t in tracks_expected]
         )
         assert set([t.user_id for t in track_list]) == {user.id}
 
@@ -671,7 +672,7 @@ class TestTrackSQLRepository:
         self,
         async_session_db: AsyncSession,
         user: User,
-        tracks_create: list[Track],
+        tracks_create: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         track_ids, create_count = await track_repository.bulk_upsert(
@@ -680,7 +681,7 @@ class TestTrackSQLRepository:
         )
 
         assert len(track_ids) == len(tracks_create) == create_count == 10
-        assert track_ids == {t.fingerprint: t.id for t in tracks_create}
+        assert track_ids == {t.track.fingerprint: t.id for t in tracks_create}
 
         stmt = select(TrackModel).where(TrackModel.id.in_(track_ids.values()))
         results = await async_session_db.execute(stmt)
@@ -689,15 +690,15 @@ class TestTrackSQLRepository:
         assert len(tracks_db) == len(track_ids)
         assert set([t.user_id for t in tracks_db]) == {user.id}
         assert sorted([t.provider_links[0]["provider_id"] for t in tracks_db]) == sorted(
-            [t.provider_links[0].provider_id for t in tracks_create]
+            [t.track.provider_links[0].provider_id for t in tracks_create]
         )
 
     async def test__bulk_upsert__update(
         self,
         async_session_db: AsyncSession,
         user: User,
-        tracks: list[Track],
-        tracks_update: list[Track],
+        tracks: list[UserTrack],
+        tracks_update: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         track_ids, create_count = await track_repository.bulk_upsert(
@@ -721,7 +722,7 @@ class TestTrackSQLRepository:
 
     async def test__bulk_upsert__conflict__returns_existing_id(
         self,
-        tracks: list[Track],
+        tracks: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         existing = tracks[0]
@@ -731,21 +732,21 @@ class TestTrackSQLRepository:
             batch_size=10,
         )
 
-        assert track_ids == {existing.fingerprint: existing.id}
+        assert track_ids == {existing.track.fingerprint: existing.id}
         assert create_count == 0
 
     async def test__bulk_upsert__both(
         self,
         async_session_db: AsyncSession,
         user: User,
-        tracks_mix: list[Track],
+        tracks_mix: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         track_ids, create_count = await track_repository.bulk_upsert(tracks_mix, 300)
 
         assert len(track_ids) == len(tracks_mix) == 10
         assert create_count == 5
-        assert track_ids == {t.fingerprint: t.id for t in tracks_mix}
+        assert track_ids == {t.track.fingerprint: t.id for t in tracks_mix}
 
         stmt = select(TrackModel).where(TrackModel.id.in_(track_ids.values())).order_by(TrackModel.created_at.asc())
         results = await async_session_db.execute(stmt)
@@ -754,7 +755,7 @@ class TestTrackSQLRepository:
         assert set([t.user_id for t in tracks_db]) == {user.id}
 
         assert sorted([t.provider_links[0]["provider_id"] for t in tracks_db[:5]]) == sorted(
-            [t.provider_links[0].provider_id for t in tracks_mix[:5]]
+            [t.track.provider_links[0].provider_id for t in tracks_mix[:5]]
         )
         artists = [track_db.artists[0] for track_db in tracks_db[5:]]
         expected_artists = ["SCH" for _ in range(len(tracks_db[5:]))]
@@ -766,11 +767,13 @@ class TestTrackSQLRepository:
         track_repository: TrackRepository,
         track_play_repository: TrackPlayRepository,
     ) -> None:
-        track = TrackFactory.build(user_id=user.id, played_count=7, played_at_last=datetime(2023, 1, 1, tzinfo=UTC))
-        track_ids, _ = await track_repository.bulk_upsert([track], batch_size=1)
+        user_track = UserTrackFactory.build(
+            user_id=user.id, played_count=7, played_at_last=datetime(2023, 1, 1, tzinfo=UTC)
+        )
+        track_ids, _ = await track_repository.bulk_upsert([user_track], batch_size=1)
         first, last = datetime(2024, 1, 1, tzinfo=UTC), datetime(2024, 6, 1, tzinfo=UTC)
         await track_play_repository.bulk_create(
-            [TrackPlay(track_id=track_ids[track.fingerprint], played_at=moment) for moment in (first, last)]
+            [TrackPlay(track_id=track_ids[user_track.track.fingerprint], played_at=moment) for moment in (first, last)]
         )
 
         [track_loaded] = await track_repository.get_list(user_id=user.id)
@@ -790,14 +793,15 @@ class TestTrackSQLRepository:
     ) -> None:
         """The same song under two Spotify IDs (single, album) across imports is one row holding both links, once each,
         in the order they came."""
-        first = TrackFactory.build(
-            user_id=user.id,
+        single = TrackFactory.build(
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="single_version")],
         )
-        second = dataclasses.replace(
-            first,
+        album = dataclasses.replace(
+            single,
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="album_version")],
         )
+        first = UserTrackFactory.build(user_id=user.id, track=single)
+        second = dataclasses.replace(first, track=album)
 
         _, created_first = await track_repository.bulk_upsert([first], batch_size=10)
         _, created_second = await track_repository.bulk_upsert([second], batch_size=10)
@@ -807,7 +811,7 @@ class TestTrackSQLRepository:
 
         stmt = select(TrackModel).where(
             TrackModel.user_id == user.id,
-            TrackModel.fingerprint == first.fingerprint,
+            TrackModel.fingerprint == single.fingerprint,
         )
         rows = (await async_session_db.execute(stmt)).scalars().all()
         assert len(rows) == 1
@@ -823,11 +827,11 @@ class TestTrackSQLRepository:
         track_repository: TrackRepository,
     ) -> None:
         name = "𝔞" * TRACK_NAME_MAX_LENGTH  # 4 bytes in UTF-8, the most a character takes
-        track = TrackFactory.build(user_id=user.id, name=name, album_name=name)
+        user_track = UserTrackFactory.build(user_id=user.id, track=TrackFactory.build(name=name, album_name=name))
 
-        await track_repository.bulk_upsert([track], batch_size=1)
+        await track_repository.bulk_upsert([user_track], batch_size=1)
 
-        stmt = select(TrackModel).where(TrackModel.id == track.id)
+        stmt = select(TrackModel).where(TrackModel.id == user_track.id)
         track_db = (await async_session_db.execute(stmt)).scalar_one()
         assert (track_db.name, track_db.album_name) == (name, name)
 
@@ -837,15 +841,15 @@ class TestTrackSQLRepository:
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        track = TrackFactory.build(user_id=user.id, score_skipped=False)
-        await track_repository.bulk_upsert([track], batch_size=1)
+        user_track = UserTrackFactory.build(user_id=user.id, score_skipped=False)
+        await track_repository.bulk_upsert([user_track], batch_size=1)
 
-        await track_repository.skip(user_id=user.id, track_id=track.id)
+        await track_repository.skip(user_id=user.id, track_id=user_track.id)
 
-        track_not_skipped = dataclasses.replace(track, score_skipped=False)
+        track_not_skipped = dataclasses.replace(user_track, score_skipped=False)
         await track_repository.bulk_upsert([track_not_skipped], batch_size=1)
 
-        stmt = select(TrackModel).where(TrackModel.id == track.id)
+        stmt = select(TrackModel).where(TrackModel.id == user_track.id)
         track_db = (await async_session_db.execute(stmt)).scalar_one()
         assert track_db.score_skipped is True
 
@@ -1003,8 +1007,8 @@ class TestTrackSQLRepository:
         self,
         async_session_db: AsyncSession,
         user: User,
-        tracks: list[Track],
-        tracks_other: list[Track],
+        tracks: list[UserTrack],
+        tracks_other: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         count = await track_repository.purge(user_id=user.id)

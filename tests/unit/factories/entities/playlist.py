@@ -7,7 +7,7 @@ from polyfactory.factories.dataclass_factory import DataclassFactory
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.enums import PlaylistType
 
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 
 
 class PlaylistFactory(DataclassFactory[Playlist]):
@@ -17,7 +17,7 @@ class PlaylistFactory(DataclassFactory[Playlist]):
 
     name = Use(DataclassFactory.__faker__.sentence)
     type = PlaylistType.DISCOVERY
-    tracks = Use(lambda: TrackFactory.batch(3))
+    tracks = Use(lambda: UserTrackFactory.batch(3))
 
     @post_generated
     @classmethod

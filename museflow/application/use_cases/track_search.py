@@ -3,7 +3,7 @@ import uuid
 from museflow.application.outputs.pagination import CursorPage
 from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 
@@ -17,7 +17,7 @@ async def search_tracks(
     after: TrackPageKey | None,
     limit: int,
     uow: UnitOfWorkPort,
-) -> CursorPage[Track, TrackPageKey]:
+) -> CursorPage[UserTrack, TrackPageKey]:
     """One page of the user's tracks matching the filters, sorted by name: pass its `next_key` back for the next one.
 
     A track added or deleted between two pages shifts none of them: a page starts after the key of the last track
@@ -39,4 +39,4 @@ async def search_tracks(
         return CursorPage(items=tracks)
 
     last = tracks[limit - 1]
-    return CursorPage(items=tracks[:limit], next_key=TrackPageKey(name=last.name, id=last.id))
+    return CursorPage(items=tracks[:limit], next_key=TrackPageKey(name=last.track.name, id=last.id))

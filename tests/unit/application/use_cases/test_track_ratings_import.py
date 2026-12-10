@@ -1,10 +1,11 @@
 from unittest import mock
 
 from museflow.application.inputs.rate import RatingEntryInput
+from museflow.application.mappers.track import to_track_entry
 from museflow.application.use_cases.track_ratings_import import import_ratings
 from museflow.domain.entities.user import User
 
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 
 
 class TestImportRatingsUseCase:
@@ -14,12 +15,13 @@ class TestImportRatingsUseCase:
         mock_uow: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
-        track = TrackFactory.build(user_id=user.id, score=None, score_skipped=False)
-        mock_track_repository.bulk_upsert.return_value = ({track.fingerprint: track.id}, 0)
+        user_track = UserTrackFactory.build(user_id=user.id)
+        entry = RatingEntryInput(**to_track_entry(user_track).model_dump(), score=None, score_skipped=False)
+        mock_track_repository.bulk_upsert.return_value = ({entry.fingerprint: user_track.id}, 0)
 
         result = await import_ratings(
             user_id=user.id,
-            entries=[RatingEntryInput.model_validate(track)],
+            entries=[entry],
             uow=mock_uow,
         )
 

@@ -72,7 +72,7 @@ class EnrichTracksUseCase:
         not_found_count = 0
 
         async with self._uow as uow:
-            tracks = await uow.tracks.get_list(
+            user_tracks = await uow.tracks.get_list(
                 user_id=user.id,
                 fingerprints=config.fingerprints,
                 missing_fields=missing_fields,
@@ -82,6 +82,7 @@ class EnrichTracksUseCase:
                 known = await uow.tracks.get_known_identifiers(user.id, config.fingerprints)
                 not_found_count = len(set(config.fingerprints) - known.fingerprints)
 
+        tracks = [user_track.track for user_track in user_tracks]
         if not tracks:
             return EnrichTracksReport(enriched_count=0, error_count=0, not_found_count=not_found_count)
 

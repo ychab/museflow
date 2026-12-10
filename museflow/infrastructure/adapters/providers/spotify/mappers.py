@@ -6,7 +6,6 @@ from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
-from museflow.domain.enums import TrackSource
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyPlaylist
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
@@ -48,7 +47,6 @@ def to_domain_track(
         # An accepted risk: the album also spots a live recording, missed for a name no real album has
         album_name=None if is_track_name_too_long(album_name) else album_name,
         album_year=_to_year(spotify_track.album.release_date) if spotify_track.album else None,
-        source=TrackSource.HISTORY,
     )
 
 

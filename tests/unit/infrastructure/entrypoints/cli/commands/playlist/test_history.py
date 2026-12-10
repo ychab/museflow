@@ -19,7 +19,7 @@ from museflow.infrastructure.entrypoints.cli.commands.playlist.history import pl
 from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.playlist import PlaylistFactory
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.playlist.history"
@@ -328,9 +328,9 @@ class TestPlaylistHistoryCommand:
         runner: CliRunner,
         clean_typer_text: TextCleaner,
     ) -> None:
-        track = TrackFactory.build(played_count=7)
-        playlist = PlaylistFactory.build(name="History Playlist", tracks=[track])
-        mock_playlist_history_logic.return_value = CreateHistoryPlaylistResult(playlist=playlist, tracks=[track])
+        user_track = UserTrackFactory.build(played_count=7)
+        playlist = PlaylistFactory.build(name="History Playlist", tracks=[user_track])
+        mock_playlist_history_logic.return_value = CreateHistoryPlaylistResult(playlist=playlist, tracks=[user_track])
 
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com"])
         assert result.exit_code == 0
@@ -346,8 +346,8 @@ class TestPlaylistHistoryCommand:
         runner: CliRunner,
         clean_typer_text: TextCleaner,
     ) -> None:
-        track_scored = TrackFactory.build(score=8)
-        track_unscored = TrackFactory.build(score=None)
+        track_scored = UserTrackFactory.build(score=8)
+        track_unscored = UserTrackFactory.build(score=None)
         playlist = PlaylistFactory.build(tracks=[track_scored, track_unscored])
         mock_playlist_history_logic.return_value = CreateHistoryPlaylistResult(
             playlist=playlist, tracks=[track_scored, track_unscored]
@@ -380,8 +380,8 @@ class TestPlaylistHistoryCommand:
         runner: CliRunner,
         clean_typer_text: TextCleaner,
     ) -> None:
-        track = TrackFactory.build(played_count=7)
-        mock_playlist_history_logic.return_value = CreateHistoryPlaylistResult(playlist=None, tracks=[track])
+        user_track = UserTrackFactory.build(played_count=7)
+        mock_playlist_history_logic.return_value = CreateHistoryPlaylistResult(playlist=None, tracks=[user_track])
 
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--dry-run"])
         assert result.exit_code == 0
@@ -424,7 +424,7 @@ class TestPlaylistHistoryLogic:
         mock_history_use_case: mock.AsyncMock,
     ) -> None:
         mock_user_repository.get_by_email.return_value = user
-        expected = CreateHistoryPlaylistResult(playlist=None, tracks=[TrackFactory.build()])
+        expected = CreateHistoryPlaylistResult(playlist=None, tracks=[UserTrackFactory.build()])
         mock_history_use_case.return_value = expected
 
         result = await playlist_history_logic(

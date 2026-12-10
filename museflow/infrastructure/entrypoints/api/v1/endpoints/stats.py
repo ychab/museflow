@@ -168,7 +168,7 @@ async def view_top_tracks(
         limit=limit,
         uow=uow,
     )
-    return TopTracksResponse(items=[to_track_response(track) for track in tracks])
+    return TopTracksResponse(items=[to_track_response(user_track) for user_track in tracks])
 
 
 @router.get("/artist-candidates", name="stats_artist_candidates_get")
