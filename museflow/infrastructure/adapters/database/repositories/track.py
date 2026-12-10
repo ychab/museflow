@@ -399,7 +399,9 @@ class TrackSQLRepository(TrackRepository):
         tracks_saved: dict[str, UserTrack] = {}
         created_count: int = 0
 
-        for chunk in itertools.batched(user_tracks, batch_size, strict=False):
+        # In fingerprint order, across the batches too: see _by_fingerprint
+        tracks_sorted = sorted(user_tracks, key=lambda user_track: self._by_fingerprint(user_track.track))
+        for chunk in itertools.batched(tracks_sorted, batch_size, strict=False):
             track_ids = await self._upsert_tracks([user_track.track for user_track in chunk])
             # The user's tracks point to the catalog's rows, which may be older than the entities
             linked = {
@@ -422,7 +424,10 @@ class TrackSQLRepository(TrackRepository):
 
         await self.session.execute(
             update(TrackModel),
-            [{"id": t.id, **{col: getattr(t, col) for col in columns}} for t in tracks],
+            [
+                {"id": t.id, **{col: getattr(t, col) for col in columns}}
+                for t in sorted(tracks, key=self._by_fingerprint)
+            ],
         )
 
     async def rate(self, user_id: uuid.UUID, user_track_id: uuid.UUID, score: int) -> None:
@@ -531,6 +536,12 @@ class TrackSQLRepository(TrackRepository):
             literal_column("xmax = 0", Boolean).label("was_created"),
         )
         return (await self.session.execute(upsert_stmt)).all()
+
+    @staticmethod
+    def _by_fingerprint(track: Track) -> str:
+        """The order of every write to the catalog: two transactions writing the same tracks lock them in the same
+        order, so that one waits for the other, where opposite orders would end in a deadlock."""
+        return track.fingerprint
 
     @classmethod
     def _track_linked_to(cls, provider: MusicProvider) -> ColumnElement[bool]:
