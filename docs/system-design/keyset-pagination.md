@@ -75,8 +75,10 @@ flowchart TB
 ```
 
 - **One more than asked**: 21 rows read for a page of 20, no `COUNT`.
-- **The index `(user_id, name, id)`** gives the sort: a page starts at its key, instead of sorting all of the user's
-  tracks each time.
+- **No index holds the sort any more**, an accepted cost: the name is in the shared catalog, the user in their own
+  table (#473), and an index covers one table. Each page sorts the user's tracks: about 20 ms instead of 1, measured
+  with 10,000 tracks each for 5 users. A copy of the name next to the user would bring the index back. The pages still
+  never shift.
 - **Opaque, unsigned**: the client only sends it back. It holds the user's own values, and every query keeps its
   `user_id`: a forged one only moves where their own search starts; an unreadable one is a `422`. The filters are not
   in it: the client sends the same ones from page to page.
