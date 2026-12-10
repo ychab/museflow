@@ -15,25 +15,43 @@ from tests.integration.factories.models.track import TrackModelFactory
 
 class TestImportRatingsUseCase:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort, async_session_db: AsyncSession) -> None:
-        rated_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
+        rated_db = await TrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=False
+        )
         skipped_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
         entries = [
-            RatingEntryInput(fingerprint=rated_db.fingerprint, score=9),
-            RatingEntryInput(fingerprint=skipped_db.fingerprint, score_skipped=True),
-            RatingEntryInput(fingerprint="unknown-fp", score=5),
+            RatingEntryInput.model_validate(rated_db).model_copy(update={"score": 9, "source": TrackSource.DISCOVERY}),
+            RatingEntryInput.model_validate(skipped_db).model_copy(update={"score_skipped": True}),
         ]
 
         result = await import_ratings(user_id=user.id, entries=entries, uow=uow)
 
-        assert result.imported_count == 1
-        assert result.skipped_count == 1
-        assert result.created_count == 0
-        assert result.not_found_count == 1
+        assert (result.imported_count, result.skipped_count, result.created_count) == (1, 1, 0)
 
-        stmt = select(TrackModel).where(TrackModel.id.in_([rated_db.id, skipped_db.id]))
+        stmt = select(TrackModel).where(TrackModel.user_id == user.id).execution_options(populate_existing=True)
         tracks_db = {track.id: track for track in (await async_session_db.execute(stmt)).scalars()}
+        assert tracks_db.keys() == {rated_db.id, skipped_db.id}
         assert tracks_db[rated_db.id].score == 9
+        # Discovered, then played: the history alone gives back one source of the two.
+        assert tracks_db[rated_db.id].source == TrackSource.HISTORY | TrackSource.DISCOVERY
         assert tracks_db[skipped_db.id].score_skipped is True
+
+    async def test__rated_and_skipped__both_kept(
+        self,
+        user: User,
+        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
+        entry = RatingEntryInput.model_validate(track_db)
+        entries = [entry.model_copy(update={"score": 4}), entry.model_copy(update={"score_skipped": True})]
+
+        result = await import_ratings(user_id=user.id, entries=entries, uow=uow)
+
+        assert (result.imported_count, result.skipped_count, result.created_count) == (1, 1, 0)
+
+        stmt = select(TrackModel.score, TrackModel.score_skipped).where(TrackModel.user_id == user.id)
+        assert (await async_session_db.execute(stmt)).one() == (4, True)
 
     async def test__missing_track__recreated(
         self,
@@ -60,6 +78,7 @@ class TestImportRatingsUseCase:
                 score_skipped=True,
                 name="Other Song",
                 artists=["Other Artist"],
+                source=TrackSource.HISTORY,
                 provider_links=[ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="other-id")],
             ),
         ]
@@ -69,7 +88,6 @@ class TestImportRatingsUseCase:
         assert result.imported_count == 1
         assert result.skipped_count == 1
         assert result.created_count == 2
-        assert result.not_found_count == 0
 
         stmt = select(TrackModel).where(TrackModel.user_id == user.id)
         tracks_db = {track.fingerprint: track for track in (await async_session_db.execute(stmt)).scalars()}

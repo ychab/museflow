@@ -52,7 +52,7 @@ museflow/
 │   ├── utils/       # pure helpers shared by use cases
 │   ├── inputs/      # command/input schemas
 │   ├── outputs/     # shapes handed to the entrypoints for display, by theme (stats, LLM usage, progress events)
-│   ├── mappers/     # pure functions from a domain shape to an input schema
+│   ├── mappers/     # pure functions between a domain shape and an input schema
 │   └── ports/       # ABC interfaces (unit of work, repositories, providers, advisors, security, file storage,
 │                    # archive)
 └── infrastructure/  # Implements ports

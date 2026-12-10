@@ -1,6 +1,10 @@
+from typing import Any
+
 from sqlalchemy import delete
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+import pytest
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import TrackSource
@@ -13,45 +17,49 @@ from tests.integration.factories.models.track import TrackModelFactory
 
 
 class TestRateImportLogic:
-    async def test__nominal(self, user: User, async_session_db: AsyncSession) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
-        data = [{"fingerprint": track_db.fingerprint, "score": 9}]
+    @pytest.fixture
+    def entry(self) -> dict[str, Any]:
+        return {
+            "fingerprint": "fictional song|fictional artist",
+            "name": "Fictional Song",
+            "artists": ["Fictional Artist"],
+            "album_name": None,
+            "source": 1,
+            "provider_links": [{"provider": "spotify", "provider_id": "track-id"}],
+        }
 
-        result = await rate_import_logic(email=user.email, data=data)
+    async def test__nominal(self, user: User, async_session_db: AsyncSession, entry: dict[str, Any]) -> None:
+        result = await rate_import_logic(email=user.email, data=[{**entry, "score": 9}])
 
-        assert result.imported_count == 1
-        assert result.not_found_count == 0
+        assert (result.imported_count, result.created_count) == (1, 1)
 
-        stmt = select(TrackModel).where(TrackModel.id == track_db.id)
-        updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert updated.score == 9
+        stmt = select(TrackModel.score).where(TrackModel.user_id == user.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() == 9
 
-    async def test__reimport_overrides(self, user: User, async_session_db: AsyncSession) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score=3)
+    async def test__reimport_overrides(
+        self,
+        user: User,
+        async_session_db: AsyncSession,
+        entry: dict[str, Any],
+    ) -> None:
+        await rate_import_logic(email=user.email, data=[{**entry, "score": 9}])
+        await rate_import_logic(email=user.email, data=[{**entry, "score": 5}])
 
-        await rate_import_logic(email=user.email, data=[{"fingerprint": track_db.fingerprint, "score": 9}])
-        await rate_import_logic(email=user.email, data=[{"fingerprint": track_db.fingerprint, "score": 5}])
-
-        stmt = select(TrackModel).where(TrackModel.id == track_db.id)
-        updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert updated.score == 5
+        stmt = select(TrackModel.score).where(TrackModel.user_id == user.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() == 5
 
     async def test__score_skipped_entry__persists_flag(
         self,
         user: User,
         async_session_db: AsyncSession,
+        entry: dict[str, Any],
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
-        data = [{"fingerprint": track_db.fingerprint, "score_skipped": True}]
+        result = await rate_import_logic(email=user.email, data=[{**entry, "score_skipped": True}])
 
-        result = await rate_import_logic(email=user.email, data=data)
+        assert (result.imported_count, result.skipped_count) == (0, 1)
 
-        assert result.skipped_count == 1
-        assert result.imported_count == 0
-
-        stmt = select(TrackModel).where(TrackModel.id == track_db.id)
-        updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert updated.score_skipped is True
+        stmt = select(TrackModel.score_skipped).where(TrackModel.user_id == user.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() is True
 
     async def test__reset__discovery_track_kept(self, user: User, async_session_db: AsyncSession) -> None:
         # A discovery rated but never played: the streaming history import does not bring it back after a reset
@@ -68,7 +76,6 @@ class TestRateImportLogic:
 
         assert result.created_count == 1
         assert result.imported_count == 1
-        assert result.not_found_count == 0
         assert enrichment.imported_count == 1
 
         stmt = select(TrackModel).where(TrackModel.user_id == user.id)

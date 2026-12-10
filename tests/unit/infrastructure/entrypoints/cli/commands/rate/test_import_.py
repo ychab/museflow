@@ -22,9 +22,7 @@ class TestRateImportParserCommand:
     def mock_rate_import_logic(self) -> Iterable[mock.AsyncMock]:
         target_path = "museflow.infrastructure.entrypoints.cli.commands.rate.import_.rate_import_logic"
         with mock.patch(target_path, autospec=True) as patched:
-            patched.return_value = ImportRatingsResult(
-                imported_count=0, skipped_count=0, created_count=0, not_found_count=0
-            )
+            patched.return_value = ImportRatingsResult(imported_count=0, skipped_count=0, created_count=0)
             yield patched
 
     @pytest.mark.parametrize(
@@ -146,9 +144,7 @@ class TestRateImportCommand:
         tmp_path: Path,
         clean_typer_text: TextCleaner,
     ) -> None:
-        mock_rate_import_logic.return_value = ImportRatingsResult(
-            imported_count=3, skipped_count=0, created_count=2, not_found_count=1
-        )
+        mock_rate_import_logic.return_value = ImportRatingsResult(imported_count=3, skipped_count=0, created_count=2)
         valid_yaml = tmp_path / "rates.yaml"
         valid_yaml.write_text("- fingerprint: abc\n  score: 5\n")
 
@@ -157,9 +153,8 @@ class TestRateImportCommand:
             ["rate", "import", "--email", "test@example.com", "--input", str(valid_yaml)],
         )
         assert result.exit_code == 0
-        assert (
-            "Imported 3 score(s) and 0 permanent skip(s), recreated 2 missing track(s) "
-            "(1 fingerprints not found in DB)." in clean_typer_text(result.output)
+        assert "Imported 3 score(s) and 0 permanent skip(s), recreated 2 missing track(s)." in clean_typer_text(
+            result.output
         )
 
 
@@ -171,29 +166,33 @@ class TestRateImportCommand:
 class TestRateImportLogic:
     TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.rate.import_"
 
+    @pytest.fixture
+    def entry(self) -> dict[str, object]:
+        return {
+            "fingerprint": "fictional song|fictional artist",
+            "name": "Fictional Song",
+            "artists": ["Fictional Artist"],
+            "source": 1,
+            "provider_links": [{"provider": "spotify", "provider_id": "track-id"}],
+            "score": 7,
+        }
+
     @pytest.mark.parametrize(
-        "entry",
+        ("field", "value"),
         [
-            pytest.param({"fingerprint": "abc", "score": 99}, id="score"),
-            pytest.param({"fingerprint": "abc", "score": 7, "name": "x" * 513}, id="name_too_long"),
-            pytest.param({"fingerprint": "abc", "score": 7, "artists": ["x" * 513]}, id="artist_too_long"),
-            pytest.param({"fingerprint": "abc", "score": 7, "album_name": "x" * 513}, id="album_too_long"),
-            pytest.param({"fingerprint": "x" * 2_049, "score": 7}, id="fingerprint_too_long"),
-            pytest.param({"fingerprint": "abc", "score": 7, "artists": ["Some Artist"] * 21}, id="too_many_artists"),
+            pytest.param("score", 99, id="score"),
+            pytest.param("name", "x" * 513, id="name_too_long"),
+            pytest.param("artists", ["x" * 513], id="artist_too_long"),
+            pytest.param("artists", ["Some Artist"] * 21, id="too_many_artists"),
+            pytest.param("artists", [], id="no_artist"),
+            pytest.param("album_name", "x" * 513, id="album_too_long"),
+            pytest.param("fingerprint", "x" * 2_049, id="fingerprint_too_long"),
             pytest.param(
-                {
-                    "fingerprint": "abc",
-                    "score": 7,
-                    "provider_links": [{"provider": "spotify", "provider_id": "x" * 513}],
-                },
-                id="provider_id_too_long",
+                "provider_links", [{"provider": "spotify", "provider_id": "x" * 513}], id="provider_id_too_long"
             ),
             pytest.param(
-                {
-                    "fingerprint": "abc",
-                    "score": 7,
-                    "provider_links": [{"provider": "spotify", "provider_id": "abc"}] * (TRACK_PROVIDER_LINKS_MAX + 1),
-                },
+                "provider_links",
+                [{"provider": "spotify", "provider_id": "abc"}] * (TRACK_PROVIDER_LINKS_MAX + 1),
                 id="too_many_provider_links",
             ),
         ],
@@ -201,10 +200,12 @@ class TestRateImportLogic:
     async def test__invalid_data(
         self,
         entry: dict[str, object],
+        field: str,
+        value: object,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
-        with pytest.raises(ValidationError):
-            await rate_import_logic(email="test@example.com", data=[{"fingerprint": "def", "score": 5}, entry])
+        with pytest.raises(ValidationError, match=field):
+            await rate_import_logic(email="test@example.com", data=[entry, {**entry, field: value}])
 
         # The whole file is refused: not even its valid entries are written
         assert mock_track_repository.mock_calls == []
