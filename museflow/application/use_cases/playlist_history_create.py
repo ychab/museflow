@@ -89,6 +89,6 @@ async def create_history_playlist(
     )
 
     async with uow:
-        playlist = await uow.playlists.create(replace(playlist, job_id=config.job_id))
+        playlist = await uow.playlists.create(replace(playlist, tracks=tracks, job_id=config.job_id))
 
     return CreateHistoryPlaylistResult(playlist=playlist, tracks=tracks)

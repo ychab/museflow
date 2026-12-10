@@ -200,5 +200,5 @@ class TestSpotifyLibrary:
         assert playlist.provider == MusicProvider.SPOTIFY
         assert playlist.provider_id == "5ta70oLZcXLReU7bEEXQXy"
         assert playlist.snapshot_id == "AAAAAsNYTkn8k2rpWWck/VOdy+GiqV1c"
-        assert playlist.tracks == playlist_tracks
+        assert playlist.tracks == []
         assert playlist.type == PlaylistType.DISCOVERY

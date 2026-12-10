@@ -29,13 +29,13 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.stats import to_artist_ranking_response
 from museflow.infrastructure.entrypoints.api.v1.mappers.stats import to_tag_ranking_response
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.stats import ArtistCandidateResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.stats import ArtistCandidatesResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.stats import ScoreRange
 from museflow.infrastructure.entrypoints.api.v1.schemas.stats import TopArtistsResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.stats import TopTagsResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.stats import TopTracksResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
 # Accepted risk: no rate limit. A ranking aggregates all of the user's tracks: a user flooding these routes loads the
 # shared database. A per-user limit, as on the login, would close it.
@@ -168,7 +168,7 @@ async def view_top_tracks(
         limit=limit,
         uow=uow,
     )
-    return TopTracksResponse(items=[TrackResponse.model_validate(track) for track in tracks])
+    return TopTracksResponse(items=[to_track_response(track) for track in tracks])
 
 
 @router.get("/artist-candidates", name="stats_artist_candidates_get")

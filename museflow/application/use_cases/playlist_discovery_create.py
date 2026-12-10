@@ -280,4 +280,4 @@ class CreateDiscoveryPlaylistUseCase:
             job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
-        return CreateDiscoveryPlaylistResult(playlist=playlist, strategy=strategy, tracks=playlist.tracks)
+        return CreateDiscoveryPlaylistResult(playlist=playlist, strategy=strategy, tracks=tracks)
