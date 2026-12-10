@@ -192,7 +192,7 @@ Three words of the login stay apart, so that a search finds one thing:
 - A standalone mapper is named `to_<target>`: its module names the source (`spotify/mappers.py`:
   `to_domain_track`). When two sources of one module give the same target, it adds `_from_<source>`
   (`to_domain_track_from_episode`). A bare `from_<source>` is a classmethod, whose class names the target
-  (`TrackModel.from_entity`).
+  (`PlaylistModel.from_entity`).
 - Every constant is `Final[T]`: in a class body too, where `Final` alone already makes it a class variable. A constant
   only one class uses lives in that class (`_`-prefixed when private); module level is for one several members of the
   module share, one imported elsewhere, or one only a Pydantic model uses (in a model body, `Final` turns into a field

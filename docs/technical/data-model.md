@@ -175,6 +175,10 @@ when it was played, unique on `(track_id, played_at)`).
 | Track | ~11,300 after filtering | Everything about a song: identity, rating, enrichment, playlists |
 | Play | ~118,000 after filtering (~237,000 read) | When each track was listened to: play counts, first and last play, listening per period |
 
+The track row holds two things, which the domain keeps apart: the song (`Track`: name, artists, provider links, tags)
+and what its user did with it (`UserTrack`: source, score, skip, and the play data). A provider or the enricher only
+ever sees a `Track`.
+
 The figures come from the author's own export (see [What my data taught me](../product/insights.md)). Two
 import filters shrink the data: plays shorter than the minimum duration (`--min-duration-played`, default 90 seconds)
 are skipped, and so are entries with no timestamp or no Spotify track id (counted in the import report).
@@ -183,7 +187,7 @@ are skipped, and so are entries with no timestamp or no Spotify track id (counte
 `TrackPlaySQLRepository.plays_summary()` ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track_play.py)),
 a `JOIN LATERAL` subquery that counts each track's plays and takes the first and last, in one pass over the
 `(track_id, played_at)` index; its columns also serve the date filters and the ordering. The model's `to_entity`
-requires the three values, so a query that forgets the join does not type-check. The `Track` entity carries them as
+requires the three values, so a query that forgets the join does not type-check. The `UserTrack` entity carries them as
 read-only fields: computed when loaded, never written. An earlier design stored them as columns, merged at each import: two sources of truth, and a timeline reduced
 to the last play, which dated a track replayed years later by its last listen only (#139). A track with no play,
 such as a discovery never listened to, has a count of 0 and no dates.
