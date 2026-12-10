@@ -98,7 +98,7 @@ flowchart LR
   an [expected failure](retries.md#in-museflow) ends the task normally.
 - **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue, 15 minutes for the
   interactive one. An enrichment run from the CLI, 51 LLM calls in a row, took 35 minutes: 2 hours leave room for a
-  longer job and its retries.
+  longer job and its retries. A scheduled enrichment starts no batch after an hour.
 
 ### A message for a job already running (#298)
 
