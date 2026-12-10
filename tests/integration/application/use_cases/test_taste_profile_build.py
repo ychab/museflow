@@ -27,8 +27,8 @@ from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRou
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import TrackPlayModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.unit.factories.inputs.taste import BuildTasteProfileConfigInputFactory
 
 
@@ -64,16 +64,16 @@ class TestBuildTasteProfileUseCase:
         progress_output: io.StringIO,
     ) -> None:
         # 6 plays in 2 periods of 3: the replayed track seeds both periods, the never-played one none.
-        replayed, early, late, _ = [await TrackModelFactory.create_async(user_id=user.id) for _ in range(4)]
+        replayed, early, late, _ = [await UserTrackModelFactory.create_async(user_id=user.id) for _ in range(4)]
 
-        for track_db, day in [(replayed, 1), (replayed, 2), (early, 3)]:
+        for user_track_db, day in [(replayed, 1), (replayed, 2), (early, 3)]:
             await TrackPlayModelFactory.create_async(
-                track_id=track_db.id, played_at=datetime(2020, 1, day, tzinfo=UTC)
+                track_id=user_track_db.id, played_at=datetime(2020, 1, day, tzinfo=UTC)
             )
 
-        for track_db, day in [(replayed, 1), (replayed, 2), (late, 3)]:
+        for user_track_db, day in [(replayed, 1), (replayed, 2), (late, 3)]:
             await TrackPlayModelFactory.create_async(
-                track_id=track_db.id, played_at=datetime(2022, 1, day, tzinfo=UTC)
+                track_id=user_track_db.id, played_at=datetime(2022, 1, day, tzinfo=UTC)
             )
 
         profile = await use_case.build_profile(user=user, config=config)
@@ -125,7 +125,7 @@ class TestBuildTasteProfileUseCase:
         async_session_db: AsyncSession,
     ) -> None:
         # 2 periods of 2 tracks
-        await TrackModelFactory.create_batch_async(size=4, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=4, user_id=user.id, played_count=1)
 
         with pytest.raises(LLMBudgetExceededError):
             await use_case.build_profile(
@@ -147,7 +147,7 @@ class TestBuildTasteProfileUseCase:
         async_session_db: AsyncSession,
     ) -> None:
         # 1 period of 2 tracks
-        await TrackModelFactory.create_batch_async(size=2, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=2, user_id=user.id, played_count=1)
 
         with pytest.raises(LLMBudgetExceededError):
             await use_case.build_profile(
@@ -166,7 +166,7 @@ class TestBuildTasteProfileUseCase:
         config: BuildTasteProfileConfigInput,
         async_session_db: AsyncSession,
     ) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
 
         await use_case.build_profile(user=user, config=config)
         await use_case.build_profile(user=user, config=config)
@@ -182,7 +182,7 @@ class TestBuildTasteProfileUseCase:
         config: BuildTasteProfileConfigInput,
         async_session_db: AsyncSession,
     ) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
         await TasteProfileBuildModelFactory.create_async(
             user_id=user.id,
             name=config.name,
@@ -204,7 +204,7 @@ class TestBuildTasteProfileUseCase:
         config: BuildTasteProfileConfigInput,
         async_session_db: AsyncSession,
     ) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
         # A build killed without releasing its lease.
         await TasteProfileBuildModelFactory.create_async(
             user_id=user.id,

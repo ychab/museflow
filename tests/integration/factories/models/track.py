@@ -27,7 +27,7 @@ class TrackPlayModelFactory(BaseModelFactory[TrackPlayModel]):
     __model__ = TrackPlayModel
 
 
-class TrackModelFactory(BaseModelFactory[TrackModel]):
+class UserTrackModelFactory(BaseModelFactory[TrackModel]):
     __model__ = TrackModel
 
     name = Use(BaseModelFactory.__faker__.name)

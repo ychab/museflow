@@ -26,7 +26,7 @@ from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.llm import LLMUsageRecordFactory
 from tests.unit.factories.entities.playlist import PlaylistFactory
@@ -69,7 +69,7 @@ class TestImportPlaylistsUseCase:
         source_profile_db = await TasteProfileModelFactory.create_async(user_id=source_user_db.id, name="my-profile")
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
         tracks = [
-            await TrackModelFactory.create_entity_async(
+            await UserTrackModelFactory.create_entity_async(
                 user_id=source_user_db.id,
                 source=TrackSource.DISCOVERY,
                 album_name="Fictional Album",
@@ -156,7 +156,7 @@ class TestImportPlaylistsUseCase:
         entry: PlaylistEntryInput,
         track_entry: TrackEntryInput,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(
+        user_track_db = await UserTrackModelFactory.create_async(
             user_id=user.id,
             fingerprint=track_entry.fingerprint,
             source=TrackSource.HISTORY,
@@ -171,7 +171,7 @@ class TestImportPlaylistsUseCase:
 
         assert (result.imported_count, result.tracks_created_count) == (1, 0)
         [user_track] = await track_repository.get_list(user_id=user.id)
-        assert user_track.id == track_db.id
+        assert user_track.id == user_track_db.id
         assert (user_track.score, user_track.score_skipped, user_track.played_count) == (9, True, 2)
         assert (user_track.track.genres, user_track.track.locales) == ([GenreTag.ROCK], ["en"])
         assert user_track.source == TrackSource.HISTORY | TrackSource.DISCOVERY

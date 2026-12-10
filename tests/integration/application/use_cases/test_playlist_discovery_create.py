@@ -20,7 +20,7 @@ from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.unit.factories.entities.track import TrackFactory
 
 
@@ -148,7 +148,7 @@ class TestCreateDiscoveryPlaylistUseCase:
     ) -> None:
         await TasteProfileModelFactory.create_async(user_id=user.id)
         known = TrackFactory.build(name="Mi Pueblo", artists=["Grupo Niche"])
-        await TrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint)
+        await UserTrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint)
 
         result = await use_case.create_playlist(
             user=user,
@@ -170,7 +170,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         """A song the library credits in another order has another fingerprint: caught by its title and artists."""
         await TasteProfileModelFactory.create_async(user_id=user.id)
         known = TrackFactory.build(name="Mi Pueblo", artists=["The Fictional Orchestra", "Grupo Niche"])
-        await TrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint, artists=known.artists)
+        await UserTrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint, artists=known.artists)
 
         result = await use_case.create_playlist(
             user=user,

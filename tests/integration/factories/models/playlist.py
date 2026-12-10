@@ -10,7 +10,7 @@ from museflow.infrastructure.adapters.database.models.playlist import PlaylistTr
 
 from tests.integration.factories.models.base import BaseModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
@@ -41,7 +41,7 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
 
     @classmethod
     async def create_async(cls, **kwargs: Any) -> PlaylistModel:
-        track_ids: list[uuid.UUID] | None = kwargs.pop("track_ids", None)
+        user_track_ids: list[uuid.UUID] | None = kwargs.pop("user_track_ids", None)
         playlist_type: PlaylistType = kwargs.get("type", PlaylistType.DISCOVERY)
 
         if "user_id" not in kwargs:
@@ -52,17 +52,17 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
             taste_profile = await TasteProfileModelFactory.create_async(user_id=kwargs["user_id"])
             kwargs["profile_id"] = taste_profile.id
 
-        if track_ids is None:
-            tracks = await TrackModelFactory.create_batch_async(3, user_id=kwargs["user_id"])
-            track_ids = [track.id for track in tracks]
+        if user_track_ids is None:
+            tracks = await UserTrackModelFactory.create_batch_async(3, user_id=kwargs["user_id"])
+            user_track_ids = [track.id for track in tracks]
 
         playlist = await super().create_async(**kwargs)
 
-        if track_ids:
+        if user_track_ids:
             session = cls.__async_session__
 
-            for i, track_id in enumerate(track_ids):
-                session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=track_id, position=i))  # type: ignore[union-attr]
+            for i, user_track_id in enumerate(user_track_ids):
+                session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=user_track_id, position=i))  # type: ignore[union-attr]
 
             await session.flush()  # type: ignore[union-attr]
 

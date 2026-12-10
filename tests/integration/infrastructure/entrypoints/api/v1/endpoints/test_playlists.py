@@ -30,7 +30,7 @@ from museflow.infrastructure.entrypoints.api.main import app
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.utils.wiremock import WireMockContext
 
@@ -236,7 +236,7 @@ class TestPlaylistExplorationCreate:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)
+        await UserTrackModelFactory.create_async(user_id=user.id)
 
         response = await async_client.post(
             app.url_path_for("playlist_exploration_create"), json={"prompt": "calm and acoustic"}
@@ -282,7 +282,7 @@ class TestPlaylistHistoryCreate:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
 
         response = await async_client.post(
             url, json={"genres": ["jazz"], "locales": ["fr"], "played_first_min": "2020-01-01", "limit": 50}
@@ -360,7 +360,7 @@ class TestPlaylistHistoryCreate:
     ) -> None:
         # No LLM call: the budget does not apply.
         await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
 
         response = await async_client.post(url, json={})
 
@@ -388,12 +388,12 @@ class TestPlaylistGet:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        first_db = await TrackModelFactory.create_async(user_id=user.id, score=8)
-        second_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
+        first_db = await UserTrackModelFactory.create_async(user_id=user.id, score=8)
+        second_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None)
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id,
             type=PlaylistType.DISCOVERY,
-            track_ids=[second_db.id, first_db.id],
+            user_track_ids=[second_db.id, first_db.id],
         )
 
         response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
@@ -412,13 +412,13 @@ class TestPlaylistGet:
             "profile_id": str(playlist_db.profile_id),
             "tracks": [
                 {
-                    "id": str(track_db.id),
-                    "name": track_db.name,
-                    "artists": track_db.artists,
-                    "album_name": track_db.album_name,
+                    "id": str(user_track_db.id),
+                    "name": user_track_db.name,
+                    "artists": user_track_db.artists,
+                    "album_name": user_track_db.album_name,
                     "score": score,
                 }
-                for track_db, score in ((second_db, None), (first_db, 8))
+                for user_track_db, score in ((second_db, None), (first_db, 8))
             ],
         }
 

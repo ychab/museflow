@@ -19,7 +19,7 @@ from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.job import JobModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
@@ -40,13 +40,13 @@ class TestTrackSearch:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        airbag_db = await TrackModelFactory.create_async(user_id=user.id, name="Airbag", played_count=2)
-        creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
-        lucky_db = await TrackModelFactory.create_async(user_id=user.id, name="Lucky")
+        airbag_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Airbag", played_count=2)
+        creep_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Creep")
+        lucky_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Lucky")
 
         first_response = await async_client.get(url, params={"provider": "spotify", "limit": 2})
         # Sorted before the first page: an offset would answer Creep again
-        await TrackModelFactory.create_async(user_id=user.id, name="Abc")
+        await UserTrackModelFactory.create_async(user_id=user.id, name="Abc")
         next_response = await async_client.get(
             url, params={"provider": "spotify", "limit": 2, "cursor": first_response.json()["next_cursor"]}
         )
@@ -72,16 +72,16 @@ class TestTrackSearch:
         assert next_data["next_cursor"] is None
 
     async def test__filters(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        rain_db = await TrackModelFactory.create_async(
+        rain_db = await UserTrackModelFactory.create_async(
             user_id=user.id, name="Purple Rain", artists=["Nina Vale"], source=TrackSource.HISTORY
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, name="Purple Rain", artists=["Nina Vale"], source=TrackSource.DISCOVERY
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, name="Purple Rain", artists=["Otto Brune"], source=TrackSource.HISTORY
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, name="Sunny Day", artists=["Nina Vale"], source=TrackSource.HISTORY
         )
 
@@ -93,21 +93,23 @@ class TestTrackSearch:
         assert [item["id"] for item in response.json()["items"]] == [str(rain_db.id)]
 
     async def test__tags(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             name="Airbag",
             genres=[GenreTag.ROCK, GenreTag.POST_ROCK],
             moods=[MoodTag.DARK],
             locales=["en", "fr"],
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             name="Instrumental",
             genres=[GenreTag.JAZZ, GenreTag.BEBOP],
             moods=[MoodTag.DARK],
             locales=[],
         )
-        await TrackModelFactory.create_async(user_id=user.id, name="Not enriched", genres=[], moods=[], locales=None)
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, name="Not enriched", genres=[], moods=[], locales=None
+        )
 
         response = await async_client.get(url, params={"provider": "spotify"})
 
@@ -139,7 +141,7 @@ class TestTrackSearch:
 
     async def test__other_user(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id)
 
         response = await async_client.get(url, params={"provider": "spotify"})
 
@@ -165,21 +167,24 @@ class TestTrackBatchDelete:
         async_client: AsyncClient,
         async_session_db: AsyncSession,
     ) -> None:
-        tracks_db = await TrackModelFactory.create_batch_async(size=2, user_id=user.id)
-        kept_db = await TrackModelFactory.create_async(user_id=user.id)
+        tracks_db = await UserTrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        kept_db = await UserTrackModelFactory.create_async(user_id=user.id)
         other_user_db = await UserModelFactory.create_async()
-        other_db = await TrackModelFactory.create_async(user_id=other_user_db.id)
+        other_db = await UserTrackModelFactory.create_async(user_id=other_user_db.id)
 
         response = await async_client.post(
             url,
-            json={"provider": "spotify", "track_ids": [str(track_db.id) for track_db in [*tracks_db, other_db]]},
+            json={
+                "provider": "spotify",
+                "track_ids": [str(user_track_db.id) for user_track_db in [*tracks_db, other_db]],
+            },
         )
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"deleted_count": 2}
         remaining_ids = set((await async_session_db.execute(select(TrackModel.id))).scalars())
         assert {kept_db.id, other_db.id} <= remaining_ids
-        assert not {track_db.id for track_db in tracks_db} & remaining_ids
+        assert not {user_track_db.id for user_track_db in tracks_db} & remaining_ids
 
     @pytest.mark.parametrize(
         "body",

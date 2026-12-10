@@ -32,7 +32,7 @@ from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileDataFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 from tests.integration.utils.wiremock import WireMockContext
@@ -62,7 +62,7 @@ class TestTasteBuildTask:
         job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
 
         taste_build_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
 
@@ -107,7 +107,7 @@ class TestTasteBuildWork:
             required_state="Started",
             new_state="reflect",
         )
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
 
         with pytest.raises(TasteProfileBuildPausedError):
             await taste_build_work(job)
@@ -129,7 +129,7 @@ class TestTasteBuildWork:
         await LLMBudgetModelFactory.create_async(
             user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal("0.000001")
         )
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, played_count=1)
 
         with pytest.raises(LLMBudgetExceededError):
             await taste_build_work(job)
@@ -150,7 +150,7 @@ class TestTasteBuildWork:
     ) -> None:
         # Its first try died after the only period, its lease still unexpired: the job is left running. It cut one
         # period of 3 tracks; 5 are played by now.
-        await TrackModelFactory.create_batch_async(size=5, user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_batch_async(size=5, user_id=user.id, played_count=1)
         period = ListeningPeriodFactory.build(tracks=PeriodTrackFactory.batch(size=3))
         await TasteProfileModelFactory.create_async(
             user_id=user.id,

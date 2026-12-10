@@ -27,7 +27,7 @@ from museflow.infrastructure.adapters.providers.spotify.history import SpotifySt
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 
 from tests import ASSETS_DIR
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 HISTORY_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "samples"
 REIMPORT_HISTORY_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "reimport"
@@ -127,7 +127,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         upload: HistoryUploader,
     ) -> None:
         # Create 3 HISTORY tracks for the user to purge.
-        tracks = await TrackModelFactory.create_batch_async(
+        tracks = await UserTrackModelFactory.create_batch_async(
             size=3,
             user_id=user.id,
         )
@@ -178,7 +178,7 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         # Create tracks with fingerprints matching the history files so they are recognised as known.
         for provider_id, fingerprint in sample_fingerprints.items():
-            await TrackModelFactory.create_async(
+            await UserTrackModelFactory.create_async(
                 user_id=user.id,
                 provider_links=[{"provider": MusicProvider.SPOTIFY.value, "provider_id": provider_id}],
                 fingerprint=fingerprint,

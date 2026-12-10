@@ -13,7 +13,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.database.models import TrackModel
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestDeleteTracksUseCase:
@@ -21,27 +21,27 @@ class TestDeleteTracksUseCase:
     async def multi_linked_track_id(self, user: User, async_session_db: AsyncSession) -> uuid.UUID:
         # No second provider exists yet: a raw link stands for one. The entity can't load it, so the tests read it
         # back with SQL, not with `find`.
-        track_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Massive Attack"])
-        provider_links = [*track_db.provider_links, {"provider": "other", "provider_id": "other-id"}]
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Massive Attack"])
+        provider_links = [*user_track_db.provider_links, {"provider": "other", "provider_id": "other-id"}]
         await async_session_db.execute(
-            update(TrackModel).where(TrackModel.id == track_db.id).values(provider_links=provider_links)
+            update(TrackModel).where(TrackModel.id == user_track_db.id).values(provider_links=provider_links)
         )
-        return track_db.id
+        return user_track_db.id
 
     async def test__find__by_artist_name_and_source(self, uow: UnitOfWorkPort, user: User) -> None:
-        creep_db = await TrackModelFactory.create_async(
+        creep_db = await UserTrackModelFactory.create_async(
             user_id=user.id,
             artists=["Radiohead"],
             name="Creep",
             source=TrackSource.HISTORY,
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             artists=["Radiohead"],
             name="Creep",
             source=TrackSource.DISCOVERY,
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             artists=["Radiohead"],
             name="Karma Police",
@@ -54,8 +54,8 @@ class TestDeleteTracksUseCase:
         assert [track.id for track in tracks] == [creep_db.id]
 
     async def test__delete__by_ids(self, uow: UnitOfWorkPort, user: User) -> None:
-        creep_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"], name="Creep")
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"], name="Karma Police")
+        creep_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"], name="Creep")
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"], name="Karma Police")
         use_case = DeleteTracksUseCase(user_id=user.id, provider=None, uow=uow)
 
         deleted = await use_case.delete(user_track_ids=[creep_db.id])
@@ -71,8 +71,8 @@ class TestDeleteTracksUseCase:
         async_session_db: AsyncSession,
         multi_linked_track_id: uuid.UUID,
     ) -> None:
-        radiohead_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"])
-        portishead_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Portishead"])
+        radiohead_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"])
+        portishead_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Portishead"])
         use_case = DeleteTracksUseCase(user_id=user.id, provider=MusicProvider.SPOTIFY, uow=uow)
         tracks = await use_case.find(artist="Radiohead", name=None, source=None)
 
@@ -86,8 +86,8 @@ class TestDeleteTracksUseCase:
         assert radiohead_db.id not in remaining_ids
 
     async def test__purge__no_provider(self, uow: UnitOfWorkPort, user: User) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id)
-        other_track_db = await TrackModelFactory.create_async()
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id)
+        other_track_db = await UserTrackModelFactory.create_async()
         use_case = DeleteTracksUseCase(user_id=user.id, provider=None, uow=uow)
 
         deleted = await use_case.purge()
@@ -103,8 +103,8 @@ class TestDeleteTracksUseCase:
         async_session_db: AsyncSession,
         multi_linked_track_id: uuid.UUID,
     ) -> None:
-        await TrackModelFactory.create_batch_async(size=2, user_id=user.id)
-        other_track_db = await TrackModelFactory.create_async()
+        await UserTrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        other_track_db = await UserTrackModelFactory.create_async()
         use_case = DeleteTracksUseCase(user_id=user.id, provider=MusicProvider.SPOTIFY, uow=uow)
 
         deleted = await use_case.purge()
