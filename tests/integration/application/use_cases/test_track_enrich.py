@@ -16,7 +16,7 @@ from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 @pytest.mark.wiremock("openrouter")
@@ -39,7 +39,7 @@ class TestEnrichTracksUseCase:
         openrouter_enricher: OpenRouterTrackEnricherAdapter,
         progress_output: io.StringIO,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
 
         result = await use_case.enrich(
             user,
@@ -54,7 +54,7 @@ class TestEnrichTracksUseCase:
             tracks = await uow.tracks.get_list(user_id=user.id)
         assert len(tracks) == 1
         enriched = tracks[0]
-        assert enriched.id == track_db.id
+        assert enriched.id == user_track_db.id
         assert enriched.track.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
         assert enriched.track.moods == ["chill"]
 
@@ -70,8 +70,8 @@ class TestEnrichTracksUseCase:
         user: User,
         openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        sample_db = await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
-        other_db = await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+        sample_db = await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+        other_db = await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
 
         result = await use_case.enrich(
             user,
@@ -91,8 +91,10 @@ class TestEnrichTracksUseCase:
         user: User,
         openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=["hip-hop"], moods=["energetic"], locales=["en"])
-        await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, genres=["hip-hop"], moods=["energetic"], locales=["en"]
+        )
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
 
         result = await use_case.enrich(
             user,
@@ -108,7 +110,7 @@ class TestEnrichTracksUseCase:
         user: User,
         openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=["hip-hop"], moods=["energetic"])
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=["hip-hop"], moods=["energetic"])
 
         result = await use_case.enrich(
             user,
@@ -128,7 +130,7 @@ class TestEnrichTracksUseCase:
         user: User,
         openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)
+        await UserTrackModelFactory.create_async(user_id=user.id)
 
         result = await use_case.enrich(
             user,

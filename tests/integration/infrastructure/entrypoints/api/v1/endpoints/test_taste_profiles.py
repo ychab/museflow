@@ -20,7 +20,7 @@ from museflow.infrastructure.entrypoints.api.main import app
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestTasteProfileBuild:
@@ -34,7 +34,7 @@ class TestTasteProfileBuild:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__nominal(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, score=7, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, score=7, played_count=1)
 
         response = await async_client.post(url, json={"title": "Soirées d'hiver", "rated_only": True})
 

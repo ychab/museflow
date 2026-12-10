@@ -18,7 +18,7 @@ from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.unit.factories.entities.track import TrackFactory
 
 
@@ -44,7 +44,7 @@ class TestCreateExplorationPlaylistUseCase:
         progress_output: io.StringIO,
     ) -> None:
         """The favourite artist comes from the user's ratings, with no taste profile: its catalogue is searched."""
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, name="Cali Pachanguero", artists=["Grupo Niche"], score=9
         )
 
@@ -88,7 +88,7 @@ class TestCreateExplorationPlaylistUseCase:
         use_case: CreateExplorationPlaylistUseCase,
         user: User,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Grupo Niche"], played_count=3)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Grupo Niche"], played_count=3)
 
         result = await use_case.create_playlist(
             user=user,
@@ -109,10 +109,10 @@ class TestCreateExplorationPlaylistUseCase:
         progress_output: io.StringIO,
     ) -> None:
         """A song the library credits in another order has another fingerprint: caught by its title and artists."""
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Grupo Niche"], score=9)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Grupo Niche"], score=9)
         known = TrackFactory.build(name="Mi Pueblo", artists=["The Fictional Orchestra", "Grupo Niche"])
         # Neither rated nor played: its first artist is no favourite to explore.
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, fingerprint=known.fingerprint, artists=known.artists, score=None
         )
 

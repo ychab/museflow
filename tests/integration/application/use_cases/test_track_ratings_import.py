@@ -10,15 +10,15 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.database.models import TrackModel
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestImportRatingsUseCase:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort, async_session_db: AsyncSession) -> None:
-        rated_db = await TrackModelFactory.create_async(
+        rated_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=False
         )
-        skipped_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
+        skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
         entries = [
             RatingEntryInput.model_validate(rated_db).model_copy(update={"score": 9, "source": TrackSource.DISCOVERY}),
             RatingEntryInput.model_validate(skipped_db).model_copy(update={"score_skipped": True}),
@@ -42,8 +42,8 @@ class TestImportRatingsUseCase:
         uow: UnitOfWorkPort,
         async_session_db: AsyncSession,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
-        entry = RatingEntryInput.model_validate(track_db)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
+        entry = RatingEntryInput.model_validate(user_track_db)
         entries = [entry.model_copy(update={"score": 4}), entry.model_copy(update={"score_skipped": True})]
 
         result = await import_ratings(user_id=user.id, entries=entries, uow=uow)

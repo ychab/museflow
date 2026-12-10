@@ -7,8 +7,8 @@ from museflow.application.ports.repositories.track_play import TrackPlayReposito
 from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.models import TrackModel
 
-from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import TrackPlayModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
@@ -20,7 +20,7 @@ class TestTrackPlaySQLRepository:
         Sorted, the 8 plays split into 2 periods of 4: replayed ×2, early, rated | replayed ×2, late ×2.
         """
         tracks_db = {
-            name: await TrackModelFactory.create_async(user_id=user.id, score=score)
+            name: await UserTrackModelFactory.create_async(user_id=user.id, score=score)
             for name, score in [("replayed", None), ("early", None), ("rated", 9), ("late", None), ("silent", None)]
         }
         plays = [
@@ -39,7 +39,7 @@ class TestTrackPlaySQLRepository:
 
         # Another user's plays stay out
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, played_count=5)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, played_count=5)
         return tracks_db
 
     async def test__count_played_tracks(
@@ -59,7 +59,7 @@ class TestTrackPlaySQLRepository:
     ) -> None:
         periods = await track_play_repository.get_periods(user_id=user.id, periods=2, tracks_per_period=2)
 
-        names = {track_db.id: name for name, track_db in tracks_db.items()}
+        names = {user_track_db.id: name for name, user_track_db in tracks_db.items()}
         assert [
             (period.start, period.end, period.plays, [(names[pt.user_track.id], pt.plays) for pt in period.tracks])
             for period in periods

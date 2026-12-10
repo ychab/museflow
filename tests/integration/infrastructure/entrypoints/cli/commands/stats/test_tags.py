@@ -4,14 +4,14 @@ from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
 from museflow.infrastructure.entrypoints.cli.commands.stats.tags import stats_tags_logic
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestStatsTagsLogic:
     async def test__nominal(self, user: User) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, moods=["chill", "dreamy"], score=8, played_count=2)
-        await TrackModelFactory.create_async(user_id=user.id, moods=["chill"], score=6, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, moods=[], score=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, moods=["chill", "dreamy"], score=8, played_count=2)
+        await UserTrackModelFactory.create_async(user_id=user.id, moods=["chill"], score=6, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, moods=[], score=None)
 
         result = await stats_tags_logic(
             email=user.email,

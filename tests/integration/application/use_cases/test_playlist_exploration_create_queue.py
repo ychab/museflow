@@ -15,12 +15,12 @@ from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.infrastructure.adapters.database.models import JobModel
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestQueuePlaylistExplorationCreate:
     async def test__nominal(self, user: User, auth_token: OAuthProviderUserToken, uow: UnitOfWorkPort) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)
+        await UserTrackModelFactory.create_async(user_id=user.id)
         job_in = CreateExplorationPlaylistJobInput(title="Deep cuts", playlist_limit=5)
 
         job = await queue_playlist_exploration_create(user=user, job_in=job_in, default_budgets={}, uow=uow)

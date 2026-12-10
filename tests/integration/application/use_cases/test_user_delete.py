@@ -24,7 +24,7 @@ from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
@@ -42,14 +42,14 @@ class TestDeleteUserUseCase:
             await BlacklistedArtistModelFactory.create_async(user_id=user_id)
             await BlacklistedTrackModelFactory.create_async(user_id=user_id)
 
-            track_db = await TrackModelFactory.create_async(user_id=user_id, played_count=1)
+            user_track_db = await UserTrackModelFactory.create_async(user_id=user_id, played_count=1)
             profile_db = await TasteProfileModelFactory.create_async(user_id=user_id)
             await TasteProfileBuildModelFactory.create_async(user_id=user_id)
             playlist_db = await PlaylistModelFactory.create_async(
                 user_id=user_id,
                 type=PlaylistType.DISCOVERY,
                 profile_id=profile_db.id,
-                track_ids=[track_db.id],
+                user_track_ids=[user_track_db.id],
             )
             await LLMUsageModelFactory.create_async(
                 user_id=user_id, profile_id=profile_db.id, playlist_id=playlist_db.id
