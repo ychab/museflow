@@ -1,5 +1,4 @@
 import uuid
-from dataclasses import replace
 
 from sqlalchemy import func
 from sqlalchemy import select
@@ -59,11 +58,12 @@ class TestSQLUnitOfWork:
         tracks: list[UserTrack],
     ) -> None:
         async with unit_of_work as uow:
-            track_ids, _ = await uow.tracks.bulk_upsert(tracks, batch_size=100)
+            tracks_saved, _ = await uow.tracks.bulk_upsert(tracks, batch_size=100)
             assert await self.count_rows(user.id) == (0, 0)
 
-            tracks_with_ids = [replace(t, id=track_ids[t.track.fingerprint]) for t in tracks]
-            await uow.playlists.create(PlaylistFactory.build(user_id=user.id, profile_id=None, tracks=tracks_with_ids))
+            await uow.playlists.create(
+                PlaylistFactory.build(user_id=user.id, profile_id=None, tracks=list(tracks_saved.values()))
+            )
             assert await self.count_rows(user.id) == (0, 0)
 
         assert await self.count_rows(user.id) == (2, 1)

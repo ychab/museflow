@@ -1,4 +1,3 @@
-import uuid
 from unittest import mock
 
 from museflow.application.inputs.rate import RatingEntryInput
@@ -7,6 +6,8 @@ from museflow.application.use_cases.track_ratings_import import import_ratings
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
+
+from tests.unit.factories.entities.track import UserTrackFactory
 
 
 class TestImportRatingsUseCase:
@@ -25,7 +26,10 @@ class TestImportRatingsUseCase:
             score=None,
             score_skipped=False,
         )
-        mock_track_repository.bulk_upsert.return_value = ({entry.fingerprint: uuid.uuid4()}, 0)
+        mock_track_repository.bulk_upsert.return_value = (
+            {entry.fingerprint: UserTrackFactory.build(user_id=user.id)},
+            0,
+        )
 
         result = await import_ratings(
             user_id=user.id,

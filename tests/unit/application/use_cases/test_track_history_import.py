@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 from datetime import UTC
 from datetime import datetime
 from typing import Final
@@ -33,17 +34,17 @@ class TestImportStreamingHistorySpotifyUseCase:
         return mock_file_storage
 
     @pytest.fixture(autouse=True)
-    def track_ids(self, mock_track_repository: mock.AsyncMock) -> dict[str, uuid.UUID]:
-        """The upsert returns an id per fingerprint, as the repository does; the fixture keeps them by fingerprint."""
-        track_ids: dict[str, uuid.UUID] = {}
+    def tracks_saved(self, mock_track_repository: mock.AsyncMock) -> dict[str, UserTrack]:
+        """The upsert returns the tracks with the IDs of their rows, as the repository does: kept here."""
+        tracks_saved: dict[str, UserTrack] = {}
 
-        def upsert(user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
-            ids = {user_track.track.fingerprint: uuid.uuid4() for user_track in user_tracks}
-            track_ids.update(ids)
-            return ids, len(user_tracks)
+        def upsert(user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
+            saved = {user_track.track.fingerprint: replace(user_track, id=uuid.uuid4()) for user_track in user_tracks}
+            tracks_saved.update(saved)
+            return saved, len(user_tracks)
 
         mock_track_repository.bulk_upsert.side_effect = upsert
-        return track_ids
+        return tracks_saved
 
     @pytest.fixture
     def use_case(
@@ -207,12 +208,11 @@ class TestImportStreamingHistorySpotifyUseCase:
         self,
         user: User,
         use_case: ImportStreamingHistoryUseCase,
-        mock_track_repository: mock.AsyncMock,
         mock_track_play_repository: mock.AsyncMock,
         mock_streaming_history: mock.AsyncMock,
         mock_file_storage: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
-        track_ids: dict[str, uuid.UUID],
+        tracks_saved: dict[str, UserTrack],
     ) -> None:
         mock_file_storage.list_keys.return_value = [
             f"{self.PREFIX}/Streaming_History_Audio_1.json",
@@ -273,13 +273,12 @@ class TestImportStreamingHistorySpotifyUseCase:
             config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
         )
 
-        upserted: list[UserTrack] = mock_track_repository.bulk_upsert.call_args.kwargs["user_tracks"]
         plays: list[TrackPlay] = mock_track_play_repository.bulk_create.call_args.args[0]
         plays_by_provider_id = {
             user_track.track.get_provider_id(MusicProvider.SPOTIFY): sorted(
-                play.played_at.day for play in plays if play.user_track_id == track_ids[user_track.track.fingerprint]
+                play.played_at.day for play in plays if play.user_track_id == user_track.id
             )
-            for user_track in upserted
+            for user_track in tracks_saved.values()
         }
         # The plays of a track in both files are all saved, on the same track
         assert plays_by_provider_id == {"track_1": [1, 3], "track_2": [4, 5], "track_3": [2], "track_4": [1]}
