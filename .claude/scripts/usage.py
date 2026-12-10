@@ -14,7 +14,17 @@ from pathlib import Path
 from typing import Any, Final
 
 LOG: Final = Path(".logs/usage.csv")
-FIELDS: Final = ("session", "date", "main_m", "subagents_m", "subagents", "peak_k", "turns", "models", "subagent_models")
+FIELDS: Final = (
+    "session",
+    "date",
+    "main_m",
+    "subagents_m",
+    "subagents",
+    "peak_k",
+    "turns",
+    "models",
+    "subagent_models",
+)
 
 
 def main() -> int:
