@@ -80,7 +80,6 @@ class TestRateImportLogic:
         result = await rate_import_logic(email=user.email, data=data)
         # The enrichment import then finds the recreated track
         enrichment = await enrich_import_logic(
-            email=user.email,
             data=[{"fingerprint": lost.track.fingerprint, "genres": ["folk"]}],
         )
 

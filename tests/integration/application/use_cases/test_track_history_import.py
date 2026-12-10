@@ -236,7 +236,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         # New to the user, though already in the catalog
         assert (report.tracks_created, report.tracks_already_known) == (4, 0)
         async with uow:
-            [shared] = await uow.tracks.get_list(user_id=user.id, fingerprints=[other.track.fingerprint])
+            [shared] = await uow.tracks.get_list(user_id=user.id, titles=["no type"])
             [other_after] = await uow.tracks.get_list(user_id=other.user_id)
         assert shared.track.id == other.track.id
         assert (shared.track.name, shared.track.genres) == ("No Type (Remastered)", [GenreTag.HIP_HOP])

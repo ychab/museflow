@@ -10,7 +10,6 @@ from typer.testing import CliRunner
 from museflow.application.use_cases.track_enrich import EnrichTracksReport
 from museflow.domain.enums import EnrichField
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
-from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.entrypoints.cli.commands.enrich.tracks import enrich_tracks_logic
 from museflow.infrastructure.entrypoints.cli.main import app
@@ -28,43 +27,38 @@ class TestEnrichTracksParserCommand:
             patched.return_value = EnrichTracksReport(enriched_count=0, error_count=0)
             yield patched
 
-    def test__email__invalid(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "notanemail"])
-        assert result.exit_code != 0
-        assert "An email address must have an @-sign" in clean_typer_text(result.output)
-
     def test__batch_size__defaults_to_200(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        runner.invoke(app, ["enrich", "tracks"])
         call_kwargs = mock_enrich_tracks_logic.call_args.kwargs
         assert call_kwargs["batch_size"] == 200
 
     def test__limit__optional(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        runner.invoke(app, ["enrich", "tracks"])
         call_kwargs = mock_enrich_tracks_logic.call_args.kwargs
         assert call_kwargs["limit"] is None
 
     def test__force__defaults_to_false(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        runner.invoke(app, ["enrich", "tracks"])
         call_kwargs = mock_enrich_tracks_logic.call_args.kwargs
         assert call_kwargs["force"] is False
 
     def test__only_genre__parsed(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com", "--only-genre"])
+        runner.invoke(app, ["enrich", "tracks", "--only-genre"])
         call_kwargs = mock_enrich_tracks_logic.call_args.kwargs
         assert call_kwargs["only_genre"] is True
         assert call_kwargs["only_mood"] is False
         assert call_kwargs["only_locale"] is False
 
     def test__model__defaults_to_none(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        runner.invoke(app, ["enrich", "tracks"])
         assert mock_enrich_tracks_logic.call_args.kwargs["model"] is None
 
     def test__model__parsed(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com", "--model", "openai/gpt-5-mini"])
+        runner.invoke(app, ["enrich", "tracks", "--model", "openai/gpt-5-mini"])
         assert mock_enrich_tracks_logic.call_args.kwargs["model"] == "openai/gpt-5-mini"
 
     def test__input__defaults_to_none(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        runner.invoke(app, ["enrich", "tracks"])
         assert mock_enrich_tracks_logic.call_args.kwargs["data"] is None
 
     def test__input__read(
@@ -76,7 +70,7 @@ class TestEnrichTracksParserCommand:
         sample = tmp_path / "sample.yaml"
         sample.write_text("- fingerprint: abc\n  genres: [folk]\n- fingerprint: def\n")
 
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com", "--input", str(sample)])
+        result = runner.invoke(app, ["enrich", "tracks", "--input", str(sample)])
 
         assert result.exit_code == 0
         assert mock_enrich_tracks_logic.call_args.kwargs["data"] == [
@@ -87,7 +81,7 @@ class TestEnrichTracksParserCommand:
     def test__only_flags__all_default_to_false(
         self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock
     ) -> None:
-        runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        runner.invoke(app, ["enrich", "tracks"])
         call_kwargs = mock_enrich_tracks_logic.call_args.kwargs
         assert call_kwargs["only_genre"] is False
         assert call_kwargs["only_mood"] is False
@@ -102,7 +96,7 @@ class TestEnrichTracksCommand:
             yield patched
 
     def test__nominal(self, runner: CliRunner) -> None:
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code == 0
         assert "Enriched 5 track(s)" in result.output
 
@@ -115,7 +109,7 @@ class TestEnrichTracksCommand:
 
         mock_enrich_tracks_logic.side_effect = enrich
 
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com", "--verbose"])
+        result = runner.invoke(app, ["enrich", "tracks", "--verbose"])
         assert result.exit_code == 0
         # --verbose: the table per step and model
         assert result.output.index("Enriched 5 track(s)") < result.output.index("LLM usage")
@@ -128,14 +122,14 @@ class TestEnrichTracksCommand:
 
         mock_enrich_tracks_logic.side_effect = enrich
 
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code == 1
         assert result.output.index("Enrichment stopped") < result.output.index("LLM call(s) · $0.0123")
         assert "$0.0123" in result.output
 
     def test__no_tracks(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
         mock_enrich_tracks_logic.return_value = EnrichTracksReport(enriched_count=0, error_count=0)
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code == 0
         assert "No tracks to enrich" in result.output
 
@@ -143,14 +137,14 @@ class TestEnrichTracksCommand:
         self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock
     ) -> None:
         mock_enrich_tracks_logic.return_value = EnrichTracksReport(enriched_count=3, error_count=0, not_found_count=2)
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code == 0
         assert "2 fingerprint(s) of the input match no track." in result.output
         assert "Enriched 3 track(s)" in result.output
 
     def test__error_count__shows_warning(self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock) -> None:
         mock_enrich_tracks_logic.return_value = EnrichTracksReport(enriched_count=3, error_count=2)
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code == 0
         assert "2 batch(es) failed" in result.output
 
@@ -158,20 +152,9 @@ class TestEnrichTracksCommand:
         self, runner: CliRunner, mock_enrich_tracks_logic: mock.AsyncMock
     ) -> None:
         mock_enrich_tracks_logic.return_value = EnrichTracksReport(enriched_count=0, error_count=1)
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code == 1
         assert "No track enriched: 1 batch(es) failed" in result.output
-
-    def test__user_not_found(
-        self,
-        runner: CliRunner,
-        mock_enrich_tracks_logic: mock.AsyncMock,
-        clean_typer_text: TextCleaner,
-    ) -> None:
-        mock_enrich_tracks_logic.side_effect = UserNotFoundError()
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
-        assert result.exit_code != 0
-        assert "User not found with email: test@example.com" in clean_typer_text(result.output)
 
     @pytest.mark.parametrize(
         ("args", "expected_hint"),
@@ -189,7 +172,7 @@ class TestEnrichTracksCommand:
         expected_hint: str,
     ) -> None:
         mock_enrich_tracks_logic.side_effect = TrackEnrichmentAbortedError(4, 12, 600, reason="Insufficient credits")
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com", *args])
+        result = runner.invoke(app, ["enrich", "tracks", *args])
         assert result.exit_code == 1
 
         output = clean_typer_text(result.stderr)
@@ -203,19 +186,14 @@ class TestEnrichTracksCommand:
         clean_typer_text: TextCleaner,
     ) -> None:
         mock_enrich_tracks_logic.side_effect = Exception("OpenRouter down")
-        result = runner.invoke(app, ["enrich", "tracks", "--email", "test@example.com"])
+        result = runner.invoke(app, ["enrich", "tracks"])
         assert result.exit_code != 0
         assert "Error: OpenRouter down" in clean_typer_text(result.stderr)
 
 
-@pytest.mark.usefixtures("mock_wiring", "mock_user_repository", "mock_track_repository", "mock_build_enricher")
+@pytest.mark.usefixtures("mock_wiring", "mock_track_repository", "mock_build_enricher")
 class TestEnrichTracksLogic:
     TARGET_PATH: Final[str] = TARGET_PATH
-
-    async def test__user_not_found(self, mock_user_repository: mock.AsyncMock, mock_progress: mock.AsyncMock) -> None:
-        mock_user_repository.get_by_email.return_value = None
-        with pytest.raises(UserNotFoundError):
-            await enrich_tracks_logic(progress=mock_progress, email="unknown@example.com")
 
     async def test__model_and_meter__forwarded_to_enricher(
         self,
@@ -223,33 +201,28 @@ class TestEnrichTracksLogic:
         mock_build_enricher: mock.MagicMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = []
+        mock_track_repository.get_catalog.return_value = []
         meter = LLMUsageMeter()
 
-        await enrich_tracks_logic(
-            progress=mock_progress, email="test@example.com", model="openai/gpt-5-mini", meter=meter
-        )
+        await enrich_tracks_logic(progress=mock_progress, model="openai/gpt-5-mini", meter=meter)
 
         mock_build_enricher.assert_called_once_with(model="openai/gpt-5-mini", meter=meter)
 
     async def test__passes_config_to_use_case(
         self,
-        mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = []
+        mock_track_repository.get_catalog.return_value = []
 
         await enrich_tracks_logic(
             progress=mock_progress,
-            email="test@example.com",
             force=True,
             batch_size=10,
             limit=100,
         )
 
-        mock_track_repository.get_list.assert_awaited_once_with(
-            user_id=mock_user_repository.get_by_email.return_value.id,
+        mock_track_repository.get_catalog.assert_awaited_once_with(
             fingerprints=None,
             missing_fields=None,
             limit=100,
@@ -257,20 +230,17 @@ class TestEnrichTracksLogic:
 
     async def test__data__fingerprints_deduplicated(
         self,
-        mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = []
+        mock_track_repository.get_catalog.return_value = []
 
         await enrich_tracks_logic(
             progress=mock_progress,
-            email="test@example.com",
             data=[{"fingerprint": "abc", "genres": ["folk"]}, {"fingerprint": "def"}, {"fingerprint": "abc"}],
         )
 
-        mock_track_repository.get_list.assert_awaited_once_with(
-            user_id=mock_user_repository.get_by_email.return_value.id,
+        mock_track_repository.get_catalog.assert_any_await(
             fingerprints=["abc", "def"],
             missing_fields=frozenset(EnrichField),
             limit=None,
@@ -278,20 +248,17 @@ class TestEnrichTracksLogic:
 
     async def test__only_locale__missing_fields_scoped_to_locale(
         self,
-        mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = []
+        mock_track_repository.get_catalog.return_value = []
 
         await enrich_tracks_logic(
             progress=mock_progress,
-            email="test@example.com",
             only_locale=True,
         )
 
-        mock_track_repository.get_list.assert_awaited_once_with(
-            user_id=mock_user_repository.get_by_email.return_value.id,
+        mock_track_repository.get_catalog.assert_awaited_once_with(
             fingerprints=None,
             missing_fields=frozenset({EnrichField.LOCALE}),
             limit=None,
@@ -299,16 +266,14 @@ class TestEnrichTracksLogic:
 
     async def test__no_flags__defaults_to_all_fields(
         self,
-        mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = []
+        mock_track_repository.get_catalog.return_value = []
 
-        await enrich_tracks_logic(progress=mock_progress, email="test@example.com")
+        await enrich_tracks_logic(progress=mock_progress)
 
-        mock_track_repository.get_list.assert_awaited_once_with(
-            user_id=mock_user_repository.get_by_email.return_value.id,
+        mock_track_repository.get_catalog.assert_awaited_once_with(
             fingerprints=None,
             missing_fields=frozenset(EnrichField),
             limit=None,

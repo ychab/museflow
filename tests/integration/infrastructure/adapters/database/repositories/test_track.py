@@ -131,17 +131,42 @@ class TestTrackSQLRepository:
         unrated_list = await track_repository.get_list(user.id, unrated_only=True)
         assert [t.id for t in unrated_list] == [unrated_db.id]
 
-    async def test__get_list__missing_fields__locale__null_eligible_empty_list_not(
+    async def test__get_catalog__whoever_listens(self, track_repository: TrackRepository) -> None:
+        shared_db = await TrackModelFactory.create_async()
+        await UserTrackModelFactory.create_async(track_id=shared_db.id)
+        await UserTrackModelFactory.create_async(track_id=shared_db.id)
+        orphan_db = await TrackModelFactory.create_async()
+
+        result = await track_repository.get_catalog()
+
+        assert {track.id for track in result} == {shared_db.id, orphan_db.id}
+        assert len(result) == 2
+
+    async def test__get_catalog__fingerprints(self, track_repository: TrackRepository) -> None:
+        track_db = await TrackModelFactory.create_async()
+        await TrackModelFactory.create_async()
+
+        assert await track_repository.get_catalog(fingerprints=[track_db.fingerprint, "unknown"]) == [
+            track_db.to_entity()
+        ]
+        assert await track_repository.get_catalog(fingerprints=[]) == []
+
+    async def test__get_catalog__limit(self, track_repository: TrackRepository) -> None:
+        for _ in range(2):
+            await TrackModelFactory.create_async()
+
+        assert len(await track_repository.get_catalog(limit=1)) == 1
+
+    async def test__get_catalog__missing_fields__locale__null_eligible_empty_list_not(
         self,
-        user: User,
         track_repository: TrackRepository,
     ) -> None:
-        never_enriched_db = await UserTrackModelFactory.create_async(user_id=user.id, locales=None)
-        await UserTrackModelFactory.create_async(user_id=user.id, locales=[])
-        await UserTrackModelFactory.create_async(user_id=user.id, locales=["fr"])
+        never_enriched_db = await TrackModelFactory.create_async(locales=None)
+        await TrackModelFactory.create_async(locales=[])
+        await TrackModelFactory.create_async(locales=["fr"])
 
-        result = await track_repository.get_list(user.id, missing_fields=frozenset({EnrichField.LOCALE}))
-        assert [t.id for t in result] == [never_enriched_db.id]
+        result = await track_repository.get_catalog(missing_fields=frozenset({EnrichField.LOCALE}))
+        assert [track.id for track in result] == [never_enriched_db.id]
 
     async def test__get_list__filtering__locales__overlap(
         self,
@@ -197,29 +222,6 @@ class TestTrackSQLRepository:
         result = await track_repository.get_list(user.id, exclude_ids=[excluded.id])
 
         assert [t.id for t in result] == [kept.id]
-
-    async def test__get_list__fingerprints(
-        self,
-        user: User,
-        track_repository: TrackRepository,
-    ) -> None:
-        kept = await UserTrackModelFactory.create_entity_async(user_id=user.id)
-        await UserTrackModelFactory.create_async(user_id=user.id)
-
-        result = await track_repository.get_list(user.id, fingerprints=[kept.track.fingerprint, "unknown"])
-
-        assert [t.id for t in result] == [kept.id]
-
-    async def test__get_list__fingerprints__empty(
-        self,
-        user: User,
-        track_repository: TrackRepository,
-    ) -> None:
-        await UserTrackModelFactory.create_async(user_id=user.id)
-
-        result = await track_repository.get_list(user.id, fingerprints=[])
-
-        assert result == []
 
     async def test__get_list__titles(
         self,
