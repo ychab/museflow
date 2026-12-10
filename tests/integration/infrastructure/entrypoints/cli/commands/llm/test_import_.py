@@ -24,3 +24,14 @@ class TestLlmImportLogic:
         assert sorted((record.run_id, record.operation, record.usage) for record in imported) == sorted(
             (record.run_id, record.operation, record.usage) for record in records
         )
+
+    async def test__service(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
+        record = LLMUsageRecordFactory.build(user_id=user.id, operation=LLMOperation.ENRICH)
+        await llm_usage_repository.bulk_create([record])
+        data = [entry.model_dump(mode="json") for entry in await llm_export_logic(email=user.email)]
+
+        result = await llm_import_logic(email=None, data=data)
+
+        assert (result.imported_count, result.skipped_count) == (1, 0)
+        [imported] = await llm_usage_repository.get_list(user_id=None)
+        assert (imported.run_id, imported.operation, imported.usage) == (record.run_id, record.operation, record.usage)

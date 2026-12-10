@@ -12,15 +12,21 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.llm import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.options import PayerEmailOption
+from museflow.infrastructure.entrypoints.cli.options import ServiceOption
+from museflow.infrastructure.entrypoints.cli.options import resolve_payer_email
 from museflow.infrastructure.entrypoints.cli.utils.files import write_yaml
 
 
-@app.command("export", help="Export the LLM usage history to a YAML file.")
+@app.command("export", help="Export the LLM usage history of a user, or of the service, to a YAML file.")
 def llm_export_command(
-    email: EmailOption,
+    *,
+    email: PayerEmailOption = None,
+    service: ServiceOption = False,
     output: Annotated[Path, typer.Option(help="Path to the output YAML file")],
 ) -> None:
+    email = resolve_payer_email(email, service)
+
     try:
         entries = run_logic(llm_export_logic(email=email))
     except UserNotFoundError as e:
@@ -34,8 +40,12 @@ def llm_export_command(
     typer.secho(f"Exported {len(entries)} LLM usage row(s) to {output}", fg=typer.colors.GREEN)
 
 
-async def llm_export_logic(email: EmailStr) -> list[LLMUsageEntryInput]:
+async def llm_export_logic(email: EmailStr | None) -> list[LLMUsageEntryInput]:
     uow = get_wiring().build_unit_of_work()
-    user = await get_user(email=email, uow=uow)
 
-    return await export_llm_usage(user_id=user.id, uow=uow)
+    user_id = None
+    if email is not None:
+        user = await get_user(email=email, uow=uow)
+        user_id = user.id
+
+    return await export_llm_usage(user_id=user_id, uow=uow)

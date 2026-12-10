@@ -57,6 +57,11 @@ class TestLlmImportParserCommand:
         output = clean_typer_text(result.output)
         assert f"Invalid value for '--email': value is not a valid email address: {expected_msg}" in output
 
+    def test__service(self, mock_llm_import_logic: mock.AsyncMock, runner: CliRunner, llm_usage_yaml: Path) -> None:
+        result = runner.invoke(app, ["llm", "import", "--service", "--input", str(llm_usage_yaml)])
+        assert result.exit_code == 0
+        assert mock_llm_import_logic.call_args.kwargs["email"] is None
+
 
 class TestLlmImportCommand:
     @pytest.fixture(autouse=True)

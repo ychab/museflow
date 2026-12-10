@@ -6,13 +6,14 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 
 
 async def export_llm_usage(
-    user_id: uuid.UUID,
+    user_id: uuid.UUID | None,
     uow: UnitOfWorkPort,
 ) -> list[LLMUsageEntryInput]:
+    """Exports what the user paid, or the service when None: its rows have no profile nor playlist."""
     async with uow:
         records = await uow.llm_usage.get_list(user_id=user_id)
-        profiles = await uow.taste_profiles.get_list(user_id=user_id)
-        playlists = await uow.playlists.get_list(user_id=user_id)
+        profiles = await uow.taste_profiles.get_list(user_id=user_id) if user_id else []
+        playlists = await uow.playlists.get_list(user_id=user_id) if user_id else []
 
     profile_names = {profile.id: profile.name for profile in profiles}
     playlist_links = {playlist.id: ProviderLinkEntryInput.model_validate(playlist) for playlist in playlists}

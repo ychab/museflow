@@ -14,17 +14,18 @@ class ImportLLMUsageResult:
 
 
 async def import_llm_usage(
-    user_id: uuid.UUID,
+    user_id: uuid.UUID | None,
     entries: list[LLMUsageEntryInput],
     uow: UnitOfWorkPort,
 ) -> ImportLLMUsageResult:
+    """Imports what the user paid, or the service when None: its rows have no profile nor playlist."""
     # One block: the import is saved as a whole, or not at all.
     async with uow:
-        profile_ids = {profile.name: profile.id for profile in await uow.taste_profiles.get_list(user_id=user_id)}
-        playlist_ids = {
-            (playlist.provider, playlist.provider_id): playlist.id
-            for playlist in await uow.playlists.get_list(user_id=user_id)
-        }
+        profiles = await uow.taste_profiles.get_list(user_id=user_id) if user_id else []
+        playlists = await uow.playlists.get_list(user_id=user_id) if user_id else []
+
+        profile_ids = {profile.name: profile.id for profile in profiles}
+        playlist_ids = {(playlist.provider, playlist.provider_id): playlist.id for playlist in playlists}
 
         records = [
             LLMUsageRecord(
