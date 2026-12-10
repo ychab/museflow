@@ -196,22 +196,31 @@ db-restore: down up-db  ## Restore the latest dump, same schema only (or FILE=pa
 
 .PHONY: backup-export backup-import
 
-backup-export: db-dump  ## Dump the database, then export ratings, blacklist, enrichment, taste profiles and LLM usage next to it
+backup-export: db-dump  ## Dump the database, then export ratings, blacklist, taste profiles, playlists, enrichment and LLM usage next to it
 	@uv run museflow rate export --output "$(NEW_BACKUP_DIR)/ratings.yaml"
 	@uv run museflow blacklist export --output "$(NEW_BACKUP_DIR)/blacklist.yaml"
-	@uv run museflow enrich export --output "$(NEW_BACKUP_DIR)/enrichment.yaml"
 	@uv run museflow taste export --output "$(NEW_BACKUP_DIR)/taste.yaml"
+	@uv run museflow playlist export --output "$(NEW_BACKUP_DIR)/playlists.yaml"
+	@uv run museflow enrich export --output "$(NEW_BACKUP_DIR)/enrichment.yaml"
 	@uv run museflow llm export --output "$(NEW_BACKUP_DIR)/llm-usage.yaml"
 	@echo "Backup written to $(NEW_BACKUP_DIR)"
 
+# The order matters: a playlist finds its profile by name, the enrichment only tags the tracks there, those the playlists
+# recreate included, and the LLM usage finds its profile and its playlist.
 backup-import: db-upgrade  ## Migrate, import the streaming history (HISTORY_DIR), then the latest backup (or BACKUP_DIR)
 	@test -n "$(LATEST_BACKUP_DIR)" || (echo "No backup found in $(BACKUPS_ROOT)/" && exit 1)
 	@echo "Importing $(LATEST_BACKUP_DIR)"
 	uv run museflow tracks history --directory "$(HISTORY_DIR)"
 	uv run museflow rate import --input "$(LATEST_BACKUP_DIR)/ratings.yaml"
 	uv run museflow blacklist import --input "$(LATEST_BACKUP_DIR)/blacklist.yaml"
-	uv run museflow enrich import --input "$(LATEST_BACKUP_DIR)/enrichment.yaml"
 	uv run museflow taste import --input "$(LATEST_BACKUP_DIR)/taste.yaml"
+	@# A backup made before the playlists had an export has no such file
+	@if [ -f "$(LATEST_BACKUP_DIR)/playlists.yaml" ]; then \
+		uv run museflow playlist import --input "$(LATEST_BACKUP_DIR)/playlists.yaml"; \
+	else \
+		echo "No playlists.yaml in this backup: playlists skipped"; \
+	fi
+	uv run museflow enrich import --input "$(LATEST_BACKUP_DIR)/enrichment.yaml"
 	uv run museflow llm import --input "$(LATEST_BACKUP_DIR)/llm-usage.yaml"
 
 

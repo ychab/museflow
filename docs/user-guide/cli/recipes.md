@@ -76,31 +76,34 @@ See [`blacklist`](commands/blacklist.md).
 
 ## Back up and restore your data
 
-Ratings, the blacklist, LLM results and their cost history are the only data that cannot be recomputed from the Spotify export for free.
+Ratings, the blacklist, playlists, LLM results and their cost history are the only data that cannot be recomputed from the Spotify export for free.
 Ratings and the blacklist are your own work, and the taste profile is the most expensive export: recreating it means a
 full paid build. Export them to YAML:
 
 ```bash
 museflow rate export      --output backup/ratings.yaml
 museflow blacklist export --output backup/blacklist.yaml
-museflow enrich export    --output backup/enrichment.yaml
 museflow taste export     --output backup/taste.yaml
+museflow playlist export  --output backup/playlists.yaml
+museflow enrich export    --output backup/enrichment.yaml
 museflow llm export       --output backup/llm-usage.yaml
 ```
 
-After a database reset, re-import the history first, then restore (no LLM call, no cost):
+After a database reset, re-import the history first, then restore in this order (no LLM call, no cost):
 
 ```bash
 museflow tracks history   --archive ~/Downloads/my_spotify_data.zip
 museflow rate import      --input backup/ratings.yaml
 museflow blacklist import --input backup/blacklist.yaml
-museflow enrich import    --input backup/enrichment.yaml
 museflow taste import     --input backup/taste.yaml
+museflow playlist import  --input backup/playlists.yaml
+museflow enrich import    --input backup/enrichment.yaml
 museflow llm import       --input backup/llm-usage.yaml
 ```
 
-Ratings and enrichment are matched by track fingerprint, so tracks missing from the library are reported as
-"not found" and skipped. The blacklist needs no track in the library: it is stored by name.
+Tracks are matched by fingerprint. Ratings and playlists recreate the ones missing from the library; the enrichment
+reports them as "not found" and skips them, so it comes after. The profiles come before the playlists, and both before
+the LLM usage, which links to them. The blacklist needs no track in the library: it is stored by name.
 
 !!! warning "Export before upgrading"
     A new MuseFlow version may require a database reset. Run the exports with the version you have installed,
@@ -109,7 +112,7 @@ Ratings and enrichment are matched by track fingerprint, so tracks missing from 
 
 From a clone of the repository, the Make targets chain this:
 
-1. `make backup-export`, with the code you have installed: a full SQL dump (`db.sql`) and the five exports above,
+1. `make backup-export`, with the code you have installed: a full SQL dump (`db.sql`) and the six exports above,
    in a new dated directory under `external_data/backups/` (or `BACKUP_DIR=path`).
 2. Switch to the new code, then `make reset` and `make up`, which recreate an empty database and start the API.
 3. `museflow users create --email <email>`.
@@ -121,7 +124,7 @@ If an import fails, go back to the previous code and run `make db-restore`: it r
 `FILE=path`), user and provider token included. A dump only fits the schema it was taken from, so it is the way
 back, never the way forward.
 
-Saved playlists are not backed up: they stay on Spotify.
+A discovered track in no saved playlist and never rated is not backed up: a later discovery can suggest it again.
 
 ### Upgrade PostgreSQL to a new major version
 

@@ -220,6 +220,8 @@ provider IDs, stored as JSON, which no column bounds, have the checks of the ent
 | The fingerprint | 2,048 characters |
 | A provider ID | 512 characters |
 | The artists of a track | 20 |
+| The provider links of a track | 100 |
+| A playlist's name | 512 characters |
 
 | Entry | A value over its bound |
 |---|---|
@@ -313,4 +315,4 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, enrichment, taste profiles, blacklist, LLM usage) carry a user's paid and hand-made data across a reset; the discovery playlists are not kept yet (#410).
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry a user's paid and hand-made data across a reset. A discovery track in no playlist and never rated is not kept: a later discovery can suggest it again.
