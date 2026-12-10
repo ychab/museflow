@@ -3,7 +3,6 @@ name: docs-reviewer
 description: Reviews changed MuseFlow documentation and instruction files (docs/, AGENTS.md files, README, skills) against docs/AGENTS.md and the privacy rule. Read-only; reports, never fixes. Run by /pre-pr, or on demand.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
-maxTurns: 40
 color: purple
 ---
 

@@ -3,7 +3,6 @@ name: perf-reviewer
 description: Reviews changed MuseFlow code for performance: every I/O (database, HTTP, SMTP, Redis, files), the async flow and the order of the steps, sized for a handful of users. Read-only; runs EXPLAIN on new queries. Run by /pre-pr when the diff does I/O or changes a flow, or on demand.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
-maxTurns: 60
 color: orange
 ---
 

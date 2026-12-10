@@ -3,7 +3,6 @@ name: security-reviewer
 description: Reviews changed MuseFlow code for security vulnerabilities (auth, endpoints, adapters, settings, dependencies) and audits the dependencies. Read-only; reports, never fixes. Run by /pre-pr when the diff touches those areas, or on demand.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
-maxTurns: 60
 color: red
 ---
 
