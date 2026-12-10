@@ -13,7 +13,7 @@ from museflow.application.ports.security import TokenCipherPort
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
-from museflow.infrastructure.adapters.database.models.track import TrackModel
+from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 
 from tests.unit.factories.entities.playlist import PlaylistFactory
@@ -44,7 +44,7 @@ class TestSQLUnitOfWork:
         # A separate session only sees committed rows.
         async with self.session_factory() as session:
             tracks_count = await session.scalar(
-                select(func.count()).select_from(TrackModel).where(TrackModel.user_id == user_id)
+                select(func.count()).select_from(UserTrackModel).where(UserTrackModel.user_id == user_id)
             )
             playlists_count = await session.scalar(
                 select(func.count()).select_from(PlaylistModel).where(PlaylistModel.user_id == user_id)

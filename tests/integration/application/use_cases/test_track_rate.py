@@ -5,7 +5,7 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.track_rate import RateTrackUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import TrackSource
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
@@ -80,7 +80,7 @@ class TestRateTrackUseCase:
         await use_case.rate(user_track_id=user_track_db.id, score=8)
 
         score = (
-            await async_session_db.execute(select(TrackModel.score).where(TrackModel.id == user_track_db.id))
+            await async_session_db.execute(select(UserTrackModel.score).where(UserTrackModel.id == user_track_db.id))
         ).scalar()
         assert score == 8
 
@@ -90,7 +90,7 @@ class TestRateTrackUseCase:
 
         await use_case.skip(user_track_id=user_track_db.id)
 
-        stmt = select(TrackModel.score_skipped).where(TrackModel.id == user_track_db.id)
+        stmt = select(UserTrackModel.score_skipped).where(UserTrackModel.id == user_track_db.id)
         assert (await async_session_db.execute(stmt)).scalar() is True
 
     async def test__reset_scores(self, uow: UnitOfWorkPort, user: User) -> None:

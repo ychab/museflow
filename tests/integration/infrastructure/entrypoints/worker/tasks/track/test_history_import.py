@@ -15,7 +15,7 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.tasks.track.history_import import track_history_import_task
@@ -70,7 +70,7 @@ class TestTrackHistoryImportTask:
             "tracks_created": 4,
             "tracks_purged": 0,
         }
-        assert await async_session_trans.scalar(select(func.count()).select_from(TrackModel)) == 4
+        assert await async_session_trans.scalar(select(func.count()).select_from(UserTrackModel)) == 4
         assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
 
 
@@ -138,7 +138,7 @@ class TestTrackHistoryImportWork:
         with pytest.raises(ArchiveTooLargeError):
             await track_history_import_work(job)
 
-        assert await async_session_db.scalar(select(func.count()).select_from(TrackModel)) == 0
+        assert await async_session_db.scalar(select(func.count()).select_from(UserTrackModel)) == 0
         assert await file_storage.list_keys(user_id=job.user_id, prefix="history") == []
 
     @pytest.mark.parametrize("zip_archive", [{"Spotify Account Data/Userdata.json": b"{}"}], indirect=True)

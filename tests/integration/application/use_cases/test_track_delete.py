@@ -6,7 +6,7 @@ from museflow.application.use_cases.track_delete import DeleteTracksUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 
 from tests.integration.factories.models.track import UserTrackModelFactory
 
@@ -84,5 +84,5 @@ class TestDeleteTracksUseCase:
         deleted = await use_case.purge()
 
         assert deleted == 2
-        stmt = select(TrackModel.id).where(TrackModel.user_id == user.id)
+        stmt = select(UserTrackModel.id).where(UserTrackModel.user_id == user.id)
         assert list((await async_session_db.execute(stmt)).scalars()) == [other_db.id]

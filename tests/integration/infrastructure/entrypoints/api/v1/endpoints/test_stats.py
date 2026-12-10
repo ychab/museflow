@@ -10,6 +10,7 @@ from museflow.domain.enums import TrackSource
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
@@ -202,8 +203,9 @@ class TestStatsTopTracks:
         otto_db = await UserTrackModelFactory.create_async(
             user_id=user.id, artists=["Otto Brune"], score=8, played_count=1
         )
+        track_db = await TrackModelFactory.create_async(artists=["Nina Vale"])
         nina_db = await UserTrackModelFactory.create_async(
-            user_id=user.id, artists=["Nina Vale"], score=8, played_count=2
+            user_id=user.id, track_id=track_db.id, score=8, played_count=2
         )
         await UserTrackModelFactory.create_async(user_id=user.id, score=None)
         other_user_db = await UserModelFactory.create_async()
@@ -217,15 +219,15 @@ class TestStatsTopTracks:
         assert [item["id"] for item in data["items"]] == [str(nina_db.id), str(otto_db.id)]
         assert data["items"][0] == {
             "id": str(nina_db.id),
-            "name": nina_db.name,
+            "name": track_db.name,
             "artists": ["Nina Vale"],
-            "album_name": nina_db.album_name,
+            "album_name": track_db.album_name,
             "played_count": 2,
             "score": 8,
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": nina_db.provider_links,
+            "provider_links": track_db.provider_links,
         }
 
     async def test__sort_and_limit(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:

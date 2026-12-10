@@ -5,7 +5,7 @@ import pytest
 
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.domain.entities.user import User
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 
 from tests.integration.factories.models.track import TrackPlayModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
@@ -14,7 +14,7 @@ from tests.integration.factories.models.user import UserModelFactory
 
 class TestTrackPlaySQLRepository:
     @pytest.fixture
-    async def tracks_db(self, user: User) -> dict[str, TrackModel]:
+    async def tracks_db(self, user: User) -> dict[str, UserTrackModel]:
         """Plays: `replayed` in 2020 and 2022, `early` and `rated` in 2020, `late` in 2022, `silent` never.
 
         Sorted, the 8 plays split into 2 periods of 4: replayed ×2, early, rated | replayed ×2, late ×2.
@@ -35,7 +35,7 @@ class TestTrackPlaySQLRepository:
         ]
 
         for name, played_at in plays:
-            await TrackPlayModelFactory.create_async(track_id=tracks_db[name].id, played_at=played_at)
+            await TrackPlayModelFactory.create_async(user_track_id=tracks_db[name].id, played_at=played_at)
 
         # Another user's plays stay out
         other_user_db = await UserModelFactory.create_async()
@@ -45,7 +45,7 @@ class TestTrackPlaySQLRepository:
     async def test__count_played_tracks(
         self,
         user: User,
-        tracks_db: dict[str, TrackModel],
+        tracks_db: dict[str, UserTrackModel],
         track_play_repository: TrackPlayRepository,
     ) -> None:
         assert await track_play_repository.count_played_tracks(user_id=user.id) == 4
@@ -54,7 +54,7 @@ class TestTrackPlaySQLRepository:
     async def test__get_periods__nominal(
         self,
         user: User,
-        tracks_db: dict[str, TrackModel],
+        tracks_db: dict[str, UserTrackModel],
         track_play_repository: TrackPlayRepository,
     ) -> None:
         periods = await track_play_repository.get_periods(user_id=user.id, periods=2, tracks_per_period=2)
@@ -90,7 +90,7 @@ class TestTrackPlaySQLRepository:
     async def test__get_periods__min_score(
         self,
         user: User,
-        tracks_db: dict[str, TrackModel],
+        tracks_db: dict[str, UserTrackModel],
         track_play_repository: TrackPlayRepository,
     ) -> None:
         periods = await track_play_repository.get_periods(user_id=user.id, periods=2, tracks_per_period=2, min_score=0)

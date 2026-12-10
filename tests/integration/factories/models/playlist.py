@@ -62,7 +62,7 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
             session = cls.__async_session__
 
             for i, user_track_id in enumerate(user_track_ids):
-                session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=user_track_id, position=i))  # type: ignore[union-attr]
+                session.add(PlaylistTrackModel(playlist_id=playlist.id, user_track_id=user_track_id, position=i))  # type: ignore[union-attr]
 
             await session.flush()  # type: ignore[union-attr]
 

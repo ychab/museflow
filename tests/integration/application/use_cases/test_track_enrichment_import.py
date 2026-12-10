@@ -9,15 +9,17 @@ from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.infrastructure.adapters.database.models import TrackModel
 
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestImportEnrichmentUseCase:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort, async_session_db: AsyncSession) -> None:
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[], locales=None)
+        track_db = await TrackModelFactory.create_async(genres=[], moods=[], locales=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
         entries = [
             EnrichmentEntryInput(
-                fingerprint=user_track_db.fingerprint,
+                fingerprint=track_db.fingerprint,
                 genres=[GenreTag.FOLK],
                 moods=[MoodTag.MELANCHOLIC],
                 locales=["fr"],
@@ -30,7 +32,7 @@ class TestImportEnrichmentUseCase:
         assert result.imported_count == 1
         assert result.not_found_count == 1
 
-        stmt = select(TrackModel).where(TrackModel.id == user_track_db.id)
+        stmt = select(TrackModel).where(TrackModel.id == track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
         assert updated.genres == ["folk"]
         assert updated.moods == ["melancholic"]

@@ -20,8 +20,9 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MusicProvider
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
@@ -155,7 +156,7 @@ class TestImportStreamingHistorySpotifyUseCase:
             tracks_purged=3,
         )
 
-        stmt = select(func.count()).select_from(TrackModel).where(TrackModel.id.in_(track_ids))
+        stmt = select(func.count()).select_from(UserTrackModel).where(UserTrackModel.id.in_(track_ids))
         count = (await async_session_db.execute(stmt)).scalar()
         assert count == 0
 
@@ -209,6 +210,37 @@ class TestImportStreamingHistorySpotifyUseCase:
                 old_played_at,
                 expected,
             ), f"Wrong play data for {track_id}"
+
+    async def test__track_of_another_user__shared(
+        self,
+        user: User,
+        uow: UnitOfWorkPort,
+        use_case: ImportStreamingHistoryUseCase,
+        upload: HistoryUploader,
+    ) -> None:
+        other = await UserTrackModelFactory.create_entity_async(
+            fingerprint="no type|rae sremmurd",
+            name="No Type (Remastered)",
+            genres=["hip-hop"],
+            score=9,
+            played_count=3,
+        )
+
+        report = await use_case.import_history(
+            user=user,
+            config=ImportStreamingHistoryConfigInput(prefix=await upload(HISTORY_DIR), min_ms_played=30_000),
+        )
+
+        # New to the user, though already in the catalog
+        assert (report.tracks_created, report.tracks_already_known) == (4, 0)
+        async with uow:
+            [shared] = await uow.tracks.get_list(user_id=user.id, fingerprints=[other.track.fingerprint])
+            [other_after] = await uow.tracks.get_list(user_id=other.user_id)
+        assert shared.track.id == other.track.id
+        assert (shared.track.name, shared.track.genres) == ("No Type (Remastered)", [GenreTag.HIP_HOP])
+        # Each listener keeps their own plays and rating
+        assert (shared.played_count, shared.score) == (1, None)
+        assert (other_after.played_count, other_after.score) == (3, 9)
 
     async def test__reimport__plays_not_doubled(
         self,

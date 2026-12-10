@@ -10,12 +10,13 @@ from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.entrypoints.cli.commands.rate.playlist import rate_playlist_logic
 from museflow.infrastructure.entrypoints.cli.commands.rate.playlist import rate_playlist_reset_logic
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 
 
@@ -39,7 +40,7 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist_db.id)
 
-        stmt = select(TrackModel).where(TrackModel.id == user_track_db.id)
+        stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
         assert updated.score == 8
 
@@ -58,7 +59,7 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=None)
 
-        stmt = select(TrackModel).where(TrackModel.id == user_track_db.id)
+        stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
         assert updated.score == 6
 
@@ -71,16 +72,17 @@ class TestRatePlaylistLogic:
         mock_typer_confirm: mock.Mock,
         mock_play_track: mock.AsyncMock,
     ) -> None:
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        track_db = await TrackModelFactory.create_async()
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[user_track_db.id])
         mock_typer_prompt.return_value = "8"
         mock_typer_confirm.return_value = False
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist_db.id, provider=MusicProvider.SPOTIFY)
 
-        mock_play_track.assert_awaited_once_with(user_track_db.provider_links[0]["provider_id"])
+        mock_play_track.assert_awaited_once_with(track_db.provider_links[0]["provider_id"])
 
-        stmt = select(TrackModel).where(TrackModel.id == user_track_db.id)
+        stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
         assert updated.score == 8
 
@@ -96,7 +98,7 @@ class TestRatePlaylistResetLogic:
         count = await rate_playlist_reset_logic(email=user.email)
 
         assert count == 2
-        stmt = select(TrackModel.id, TrackModel.score).where(TrackModel.user_id == user.id)
+        stmt = select(UserTrackModel.id, UserTrackModel.score).where(UserTrackModel.user_id == user.id)
         scores = {track_id: score for track_id, score in (await async_session_db.execute(stmt)).all()}
         assert all(scores[user_track_db.id] is None for user_track_db in discovery_dbs)
         assert scores[history_db.id] == 7

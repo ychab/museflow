@@ -1,6 +1,6 @@
-import uuid
+from sqlalchemy.ext.asyncio import AsyncSession
 
-import pytest
+from museflow.infrastructure.adapters.database.models import TrackModel
 
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
@@ -16,37 +16,16 @@ class TestUserTrackModelFactory:
         user_track_db = await UserTrackModelFactory.create_async(user_id=user_db.id)
         assert user_track_db.user_id == user_db.id
 
-    async def test__get_or_create__get(self) -> None:
-        user_track_existing_db = await UserTrackModelFactory.create_async()
+    async def test__track__fields_given(self, async_session_db: AsyncSession) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(name="Creep")
 
-        user_track_db, created = await UserTrackModelFactory.get_or_create(
-            user_id=user_track_existing_db.user_id,
-            fingerprint=user_track_existing_db.fingerprint,
-        )
-        assert user_track_db.id == user_track_existing_db.id
-        assert user_track_db.fingerprint == user_track_existing_db.fingerprint
-        assert created is False
+        track_db = await async_session_db.get_one(TrackModel, user_track_db.track_id)
+        assert track_db.name == "Creep"
 
-    async def test__get_or_create__create(self) -> None:
-        user_db = await UserModelFactory.create_async()
-        fingerprint = str(uuid.uuid4())
+    async def test__track__shared(self) -> None:
+        user_track_db = await UserTrackModelFactory.create_async()
 
-        user_track_db, created = await UserTrackModelFactory.get_or_create(
-            user_id=user_db.id,
-            fingerprint=fingerprint,
-        )
-        assert user_track_db.id is not None
-        assert user_track_db.fingerprint == fingerprint
-        assert created is True
+        other_db = await UserTrackModelFactory.create_async(track_id=user_track_db.track_id)
 
-    @pytest.mark.parametrize(
-        ("user_id", "fingerprint"),
-        [
-            ("", ""),
-            ("foo-bar-baz", ""),
-            ("", "foo-bar-baz"),
-        ],
-    )
-    async def test__get_or_create__exception(self, user_id: uuid.UUID, fingerprint: str) -> None:
-        with pytest.raises(ValueError, match="You must provide 'user_id' and 'fingerprint' for uniqueness."):
-            await UserTrackModelFactory.get_or_create(user_id=user_id, fingerprint=fingerprint)
+        assert other_db.track_id == user_track_db.track_id
+        assert other_db.user_id != user_track_db.user_id
