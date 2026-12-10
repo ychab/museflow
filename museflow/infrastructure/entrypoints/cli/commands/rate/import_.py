@@ -39,8 +39,7 @@ def rate_import_command(
 
     typer.secho(
         f"Imported {result.imported_count} score(s) and {result.skipped_count} permanent skip(s), "
-        f"recreated {result.created_count} missing track(s) "
-        f"({result.not_found_count} fingerprints not found in DB).",
+        f"recreated {result.created_count} missing track(s).",
         fg=typer.colors.GREEN,
     )
 

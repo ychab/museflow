@@ -14,13 +14,12 @@ class TestImportRatingsUseCase:
         mock_uow: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
-        track = TrackFactory.build(user_id=user.id, fingerprint="test-fingerprint-noop", score_skipped=False)
-        mock_track_repository.get_list.return_value = [track]
-        mock_track_repository.bulk_upsert.return_value = ({}, 0)
+        track = TrackFactory.build(user_id=user.id, score=None, score_skipped=False)
+        mock_track_repository.bulk_upsert.return_value = ({track.fingerprint: track.id}, 0)
 
         result = await import_ratings(
             user_id=user.id,
-            entries=[RatingEntryInput(fingerprint=track.fingerprint)],
+            entries=[RatingEntryInput.model_validate(track)],
             uow=mock_uow,
         )
 
@@ -28,4 +27,3 @@ class TestImportRatingsUseCase:
         mock_track_repository.rate.assert_not_awaited()
         assert result.skipped_count == 0
         assert result.imported_count == 0
-        assert result.not_found_count == 0

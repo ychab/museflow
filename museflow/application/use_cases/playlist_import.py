@@ -3,11 +3,9 @@ from dataclasses import dataclass
 from dataclasses import replace
 
 from museflow.application.inputs.playlist import PlaylistEntryInput
-from museflow.application.inputs.track import TrackEntryInput
+from museflow.application.mappers.track import to_track
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.playlist import Playlist
-from museflow.domain.entities.track import ProviderLink
-from museflow.domain.entities.track import Track
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -36,7 +34,7 @@ async def import_playlists(
 
         # Keyed by fingerprint: playlists share tracks, and an upsert takes each one once.
         tracks = {
-            track_entry.fingerprint: _to_track(user_id, track_entry)
+            track_entry.fingerprint: to_track(track_entry, user_id=user_id)
             for entry in entries_new
             for track_entry in entry.tracks
         }
@@ -70,18 +68,4 @@ async def import_playlists(
         imported_count=len(entries_new),
         skipped_count=len(entries) - len(entries_new),
         tracks_created_count=tracks_created_count,
-    )
-
-
-def _to_track(user_id: uuid.UUID, entry: TrackEntryInput) -> Track:
-    return Track(
-        user_id=user_id,
-        name=entry.name,
-        artists=entry.artists,
-        album_name=entry.album_name,
-        fingerprint=entry.fingerprint,
-        provider_links=[
-            ProviderLink(provider=link.provider, provider_id=link.provider_id) for link in entry.provider_links
-        ],
-        source=entry.source,
     )

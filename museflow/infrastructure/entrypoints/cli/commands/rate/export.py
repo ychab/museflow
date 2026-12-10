@@ -6,6 +6,7 @@ from pydantic import EmailStr
 
 import typer
 
+from museflow.application.inputs.track import TrackEntryInput
 from museflow.application.use_cases.track_ratings_export import export_ratings
 from museflow.application.use_cases.user_get import get_user
 from museflow.domain.entities.track import Track
@@ -52,14 +53,5 @@ async def rate_export_logic(email: EmailStr) -> list[dict[str, Any]]:
 
 
 def _dump_track(track: Track) -> dict[str, Any]:
-    # What recreates the track on import when the library lacks it (e.g. a discovery never played, after a reset)
-    return {
-        "fingerprint": track.fingerprint,
-        "name": track.name,
-        "artists": track.artists,
-        "album_name": track.album_name,
-        "source": int(track.source),
-        "provider_links": [
-            {"provider": link.provider.value, "provider_id": link.provider_id} for link in track.provider_links
-        ],
-    }
+    # The shape the import reads, so an export always imports back.
+    return TrackEntryInput.model_validate(track).model_dump(mode="json")
