@@ -3,19 +3,14 @@ from typing import Annotated
 from pydantic import BaseModel
 from pydantic import Field
 
-from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
+from museflow.application.inputs.track import ProviderLinkEntryInput
 from museflow.domain.const import TRACK_ARTISTS_MAX
 from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
+from museflow.domain.const import TRACK_PROVIDER_LINKS_MAX
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
-
-
-class ProviderLinkEntryInput(BaseModel):
-    provider: MusicProvider
-    provider_id: str = Field(max_length=PROVIDER_ID_MAX_LENGTH)
 
 
 class RatingEntryInput(BaseModel):
@@ -32,5 +27,4 @@ class RatingEntryInput(BaseModel):
     )
     album_name: str | None = Field(default=None, max_length=TRACK_NAME_MAX_LENGTH)
     source: TrackSource = TrackSource.HISTORY
-    # One link a provider at most, stored as JSON too
-    provider_links: list[ProviderLinkEntryInput] = Field(default_factory=list, max_length=len(MusicProvider))
+    provider_links: list[ProviderLinkEntryInput] = Field(default_factory=list, max_length=TRACK_PROVIDER_LINKS_MAX)
