@@ -136,12 +136,7 @@ class DiscoveryService:
 
         # One block: the discovery tracks and their local playlist are saved together, or not at all.
         async with self._uow as uow:
-            track_ids, _ = await uow.tracks.bulk_upsert(discovery_tracks, batch_size=100)
-
-            # The DB IDs are needed for the join table FK (an existing row keeps its own ID).
-            tracks_with_ids = [
-                replace(user_track, id=track_ids[user_track.track.fingerprint]) for user_track in discovery_tracks
-            ]
+            tracks_saved, _ = await uow.tracks.bulk_upsert(discovery_tracks, batch_size=100)
 
             playlist = replace(
                 playlist,
@@ -150,7 +145,7 @@ class DiscoveryService:
                 prompt=prompt,
                 focus=focus,
                 job_id=job_id,
-                tracks=tracks_with_ids,
+                tracks=[tracks_saved[track.fingerprint] for track in tracks],
             )
 
             playlist = await uow.playlists.create(playlist)

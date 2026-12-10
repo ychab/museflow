@@ -151,14 +151,14 @@ class ImportStreamingHistoryUseCase:
 
             # One block per chunk: an interrupted import keeps the chunks already saved, each with its plays.
             async with self._uow as uow:
-                track_ids, created = await uow.tracks.bulk_upsert(
+                tracks_saved, created = await uow.tracks.bulk_upsert(
                     user_tracks=chunk_tracks, batch_size=config.batch_size
                 )
                 plays_created += await uow.track_plays.bulk_create(
                     [
-                        TrackPlay(user_track_id=track_ids[user_track.track.fingerprint], played_at=played_at)
-                        for user_track in chunk_tracks
-                        for played_at in track_play_times[user_track.track.fingerprint]
+                        TrackPlay(user_track_id=user_track.id, played_at=played_at)
+                        for fp, user_track in tracks_saved.items()
+                        for played_at in track_play_times[fp]
                     ]
                 )
 

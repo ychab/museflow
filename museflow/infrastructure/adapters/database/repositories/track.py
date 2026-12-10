@@ -374,9 +374,10 @@ class TrackSQLRepository(TrackRepository):
             unenriched_count=row.unenriched_count,
         )
 
-    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
+    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
         # Keyed by fingerprint: PostgreSQL does not guarantee that RETURNING follows the VALUES order.
-        track_ids: dict[str, uuid.UUID] = {}
+        tracks_by_fingerprint = {user_track.track.fingerprint: user_track for user_track in user_tracks}
+        tracks_saved: dict[str, UserTrack] = {}
         created_count: int = 0
 
         index_elements: list[str] = ["user_id", "fingerprint"]
@@ -424,10 +425,16 @@ class TrackSQLRepository(TrackRepository):
             results = await self.session.execute(upsert_stmt)
             rows = results.all()
 
-            track_ids.update({row.fingerprint: row.id for row in rows})
-            created_count += sum(row.was_created for row in rows)
+            for row in rows:
+                user_track = tracks_by_fingerprint[row.fingerprint]
+                tracks_saved[row.fingerprint] = dataclasses.replace(
+                    user_track,
+                    id=row.id,
+                    track=dataclasses.replace(user_track.track, id=row.id),
+                )
+                created_count += row.was_created
 
-        return track_ids, created_count
+        return tracks_saved, created_count
 
     async def bulk_update(self, tracks: list[Track], fields: frozenset[EnrichField]) -> None:
         columns = {self._ENRICH_FIELD_TO_COLUMN[f] for f in fields}

@@ -208,8 +208,7 @@ any block. Then the discovery tracks and the local playlist are saved together, 
 
 ```python
 async with self._uow as uow:
-    track_ids, _ = await uow.tracks.bulk_upsert(discovery_tracks, batch_size=100)
-    tracks_with_ids = [replace(t, id=track_ids[t.fingerprint]) for t in discovery_tracks]
+    tracks_saved, _ = await uow.tracks.bulk_upsert(discovery_tracks, batch_size=100)
     ...
     playlist_db = await uow.playlists.create(playlist)
 ```

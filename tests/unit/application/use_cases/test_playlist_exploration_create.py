@@ -225,7 +225,7 @@ class TestCreateExplorationPlaylistUseCase:
     ) -> None:
         mock_track_repository.get_artist_stats.return_value = ArtistStatsFactory.batch(1)
         mock_track_repository.bulk_upsert.side_effect = lambda user_tracks, **_: (
-            {t.track.fingerprint: t.id for t in user_tracks},
+            {t.track.fingerprint: t for t in user_tracks},
             1,
         )
         mock_provider_library.create_playlist.return_value = PlaylistFactory.build(user_id=user.id)
@@ -255,7 +255,10 @@ class TestCreateExplorationPlaylistUseCase:
         artist = "The Fictional Band"
         track = TrackFactory.build(artists=[artist])
         mock_track_repository.get_artist_stats.return_value = [ArtistStatsFactory.build(artist=artist)]
-        mock_track_repository.bulk_upsert.return_value = ({track.fingerprint: track.id}, 1)
+        mock_track_repository.bulk_upsert.side_effect = lambda user_tracks, **_: (
+            {t.track.fingerprint: t for t in user_tracks},
+            1,
+        )
         mock_playlist_repository.create.side_effect = lambda playlist: playlist
 
         # Each remote call records whether a unit of work block was open while it ran.
