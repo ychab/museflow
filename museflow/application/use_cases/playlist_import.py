@@ -1,6 +1,5 @@
 import uuid
 from dataclasses import dataclass
-from dataclasses import replace
 
 from museflow.application.inputs.playlist import PlaylistEntryInput
 from museflow.application.mappers.track import to_user_track
@@ -40,12 +39,8 @@ async def import_playlists(
         }
 
         # Upserted, not created: the library may already hold some of them (the history, the ratings)
-        track_ids, tracks_created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
+        tracks_saved, tracks_created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
 
-        user_tracks = {
-            fingerprint: replace(user_track, id=track_ids[fingerprint])
-            for fingerprint, user_track in user_tracks.items()
-        }
         profile_ids = {profile.name: profile.id for profile in profiles}
 
         for entry in entries_new:
@@ -63,7 +58,7 @@ async def import_playlists(
                     prompt=entry.prompt,
                     focus=entry.focus,
                     created_at=entry.created_at,
-                    tracks=[user_tracks[track_entry.fingerprint] for track_entry in entry.tracks],
+                    tracks=[tracks_saved[track_entry.fingerprint] for track_entry in entry.tracks],
                 )
             )
 

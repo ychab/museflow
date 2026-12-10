@@ -27,10 +27,10 @@ async def import_ratings(
     # One block: the import is saved as a whole, or not at all.
     async with uow:
         # Upserted: the library may lack some of them (e.g. a rated discovery never played, after a reset)
-        track_ids, created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
+        tracks_saved, created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
 
         for entry in entries:
-            user_track_id = track_ids[entry.fingerprint]
+            user_track_id = tracks_saved[entry.fingerprint].id
             if entry.score_skipped:
                 await uow.tracks.skip(user_id=user_id, user_track_id=user_track_id)
                 skipped_count += 1

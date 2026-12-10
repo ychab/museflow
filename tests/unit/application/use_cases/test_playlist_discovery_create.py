@@ -1,6 +1,5 @@
 import itertools
 import logging
-import uuid
 from collections.abc import Callable
 from collections.abc import Iterator
 from unittest import mock
@@ -44,14 +43,14 @@ from tests.unit.factories.value_objects.llm import LLMUsageFactory
 class TestCreateDiscoveryPlaylistUseCase:
     @pytest.fixture
     def track_roundtrip(self, mock_track_repository: mock.AsyncMock) -> None:
-        """No liked tracks, no known track, and bulk_upsert returns the row IDs keyed by fingerprint."""
+        """No liked tracks, no known track, and bulk_upsert returns the tracks keyed by fingerprint."""
 
         async def _bulk_upsert(
             user_tracks: list[UserTrack],
             *,
             batch_size: int = 100,
-        ) -> tuple[dict[str, uuid.UUID], int]:
-            return {t.track.fingerprint: t.id for t in user_tracks}, len(user_tracks)
+        ) -> tuple[dict[str, UserTrack], int]:
+            return {t.track.fingerprint: t for t in user_tracks}, len(user_tracks)
 
         mock_track_repository.get_list.return_value = []
         mock_track_repository.get_covered_artists.return_value = {}

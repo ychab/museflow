@@ -158,14 +158,15 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
+    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
         """Inserts the tracks, or updates the user's track of the same fingerprint.
 
         The enrichment and the user's decisions (skip) are never overwritten, so that a re-import keeps them:
         `bulk_update` writes them.
 
         Returns:
-            The row ID of each track by fingerprint, the existing row's on a conflict, and how many rows were created.
+            The tracks given, by fingerprint, with the IDs they are saved under (the existing row's on a conflict),
+            and how many are new to the user.
         """
         ...
 

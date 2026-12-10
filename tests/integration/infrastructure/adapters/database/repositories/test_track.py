@@ -675,19 +675,19 @@ class TestTrackSQLRepository:
         tracks_create: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
-        track_ids, create_count = await track_repository.bulk_upsert(
+        tracks_saved, create_count = await track_repository.bulk_upsert(
             tracks_create,
             batch_size=int(len(tracks_create) / 5),
         )
 
-        assert len(track_ids) == len(tracks_create) == create_count == 10
-        assert track_ids == {t.track.fingerprint: t.id for t in tracks_create}
+        assert len(tracks_saved) == len(tracks_create) == create_count == 10
+        assert {fp: t.id for fp, t in tracks_saved.items()} == {t.track.fingerprint: t.id for t in tracks_create}
 
-        stmt = select(TrackModel).where(TrackModel.id.in_(track_ids.values()))
+        stmt = select(TrackModel).where(TrackModel.id.in_([t.id for t in tracks_saved.values()]))
         results = await async_session_db.execute(stmt)
         tracks_db = results.scalars().all()
 
-        assert len(tracks_db) == len(track_ids)
+        assert len(tracks_db) == len(tracks_saved)
         assert set([t.user_id for t in tracks_db]) == {user.id}
         assert sorted([t.provider_links[0]["provider_id"] for t in tracks_db]) == sorted(
             [t.track.provider_links[0].provider_id for t in tracks_create]
@@ -701,15 +701,15 @@ class TestTrackSQLRepository:
         tracks_update: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
-        track_ids, create_count = await track_repository.bulk_upsert(
+        tracks_saved, create_count = await track_repository.bulk_upsert(
             tracks_update,
             batch_size=int(len(tracks_update) / 5),
         )
 
-        assert len(track_ids) == len(tracks_update) == len(tracks) == 10
+        assert len(tracks_saved) == len(tracks_update) == len(tracks) == 10
         assert create_count == 0
 
-        stmt = select(TrackModel).where(TrackModel.id.in_(track_ids.values()))
+        stmt = select(TrackModel).where(TrackModel.id.in_([t.id for t in tracks_saved.values()]))
         results = await async_session_db.execute(stmt)
         tracks_db = results.scalars().all()
 
@@ -720,19 +720,24 @@ class TestTrackSQLRepository:
         expected_artists = ["SCH" for _ in range(len(tracks_db))]
         assert artists == expected_artists
 
-    async def test__bulk_upsert__conflict__returns_existing_id(
+    async def test__bulk_upsert__conflict__returns_existing_ids(
         self,
         tracks: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
         existing = tracks[0]
-        # Same user and fingerprint, but a new entity ID: the row already in the DB wins.
-        track_ids, create_count = await track_repository.bulk_upsert(
-            [dataclasses.replace(existing, id=uuid.uuid4())],
+        # Same user and fingerprint, but new entity IDs: the row already in the DB wins.
+        tracks_saved, create_count = await track_repository.bulk_upsert(
+            [
+                dataclasses.replace(
+                    existing, id=uuid.uuid4(), track=dataclasses.replace(existing.track, id=uuid.uuid4())
+                )
+            ],
             batch_size=10,
         )
 
-        assert track_ids == {existing.track.fingerprint: existing.id}
+        user_track = tracks_saved[existing.track.fingerprint]
+        assert (user_track.id, user_track.track.id) == (existing.id, existing.track.id)
         assert create_count == 0
 
     async def test__bulk_upsert__both(
@@ -742,13 +747,17 @@ class TestTrackSQLRepository:
         tracks_mix: list[UserTrack],
         track_repository: TrackRepository,
     ) -> None:
-        track_ids, create_count = await track_repository.bulk_upsert(tracks_mix, 300)
+        tracks_saved, create_count = await track_repository.bulk_upsert(tracks_mix, 300)
 
-        assert len(track_ids) == len(tracks_mix) == 10
+        assert len(tracks_saved) == len(tracks_mix) == 10
         assert create_count == 5
-        assert track_ids == {t.track.fingerprint: t.id for t in tracks_mix}
+        assert {fp: t.id for fp, t in tracks_saved.items()} == {t.track.fingerprint: t.id for t in tracks_mix}
 
-        stmt = select(TrackModel).where(TrackModel.id.in_(track_ids.values())).order_by(TrackModel.created_at.asc())
+        stmt = (
+            select(TrackModel)
+            .where(TrackModel.id.in_([t.id for t in tracks_saved.values()]))
+            .order_by(TrackModel.created_at.asc())
+        )
         results = await async_session_db.execute(stmt)
         tracks_db = results.scalars().all()
         assert len(tracks_db) == len(tracks_mix)
@@ -770,11 +779,11 @@ class TestTrackSQLRepository:
         user_track = UserTrackFactory.build(
             user_id=user.id, played_count=7, played_at_last=datetime(2023, 1, 1, tzinfo=UTC)
         )
-        track_ids, _ = await track_repository.bulk_upsert([user_track], batch_size=1)
+        tracks_saved, _ = await track_repository.bulk_upsert([user_track], batch_size=1)
         first, last = datetime(2024, 1, 1, tzinfo=UTC), datetime(2024, 6, 1, tzinfo=UTC)
         await track_play_repository.bulk_create(
             [
-                TrackPlay(user_track_id=track_ids[user_track.track.fingerprint], played_at=moment)
+                TrackPlay(user_track_id=tracks_saved[user_track.track.fingerprint].id, played_at=moment)
                 for moment in (first, last)
             ]
         )
