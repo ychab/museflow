@@ -43,14 +43,14 @@ A Spotify extended streaming-history export contains much more than listening da
 
 | Kept | Used for |
 |---|---|
-| `ts` | Play timestamp, aggregated into first / last played |
+| `ts` | Play timestamp, one row per play |
 | `ms_played` | Only to apply the minimum-duration filter; not stored |
 | `spotify_track_uri` | Track id (entries without a valid `spotify:track:` URI are skipped, which also drops podcast episodes and audiobooks) |
 | `master_metadata_track_name` | Track name |
 | `master_metadata_album_artist_name` | Artist |
 | `master_metadata_album_album_name` | Album |
 
-IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Each play keeps its timestamp alone; a track also keeps their count and its first and last play.
+IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Each play keeps its timestamp alone.
 
 ## What leaves the server
 
@@ -106,4 +106,4 @@ The listening history is **not** read from Spotify's API; it comes only from the
 8. **The track catalog is shared, and outlives the accounts (#473).** A track stays once its last listener is gone, as its tags were paid for. Three accepted risks, with a handful of users who know each other:
     - whoever reads the database can guess whose tracks were left by a deleted account;
     - tags present right after an import tell a user that someone had the track before them;
-    - the first import of a track gives its name and its Spotify ID to everyone, unchecked, as checking each one would exhaust Spotify's rate limit: a forged export could make a track play another one for the others.
+    - the first import of a track gives its name and its Spotify ID to everyone, unchecked, as checking each one would exhaust Spotify's rate limit: a forged export could make a track play another one for the others, or put instructions in its name, which goes into the prompts of its other listeners.

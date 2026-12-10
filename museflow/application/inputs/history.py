@@ -11,7 +11,7 @@ from museflow.domain.enums import MusicProvider
 class ImportStreamingHistoryConfigInput:
     prefix: str  # where the export files are, in the user's file storage
     min_ms_played: int = 90_000
-    batch_size: int = 20
+    batch_size: int = 200
     purge: bool = False
 
 

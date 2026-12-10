@@ -8,7 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -133,6 +132,10 @@ class TestImportStreamingHistorySpotifyUseCase:
             user_id=user.id,
         )
         track_ids = [track.id for track in tracks]
+        # No second provider exists yet: a raw link stands for one, which the entity can't load
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
+        )
 
         report = await use_case.import_history(
             user=user,
@@ -156,9 +159,8 @@ class TestImportStreamingHistorySpotifyUseCase:
             tracks_purged=3,
         )
 
-        stmt = select(func.count()).select_from(UserTrackModel).where(UserTrackModel.id.in_(track_ids))
-        count = (await async_session_db.execute(stmt)).scalar()
-        assert count == 0
+        stmt = select(UserTrackModel.id).where(UserTrackModel.id.in_([*track_ids, other_db.id]))
+        assert (await async_session_db.execute(stmt)).scalars().all() == [other_db.id]
 
     async def test__known_tracks__plays_added(
         self,
@@ -282,7 +284,7 @@ class TestImportStreamingHistorySpotifyUseCase:
                         "master_metadata_track_name": "Duplicate Song",
                         "master_metadata_album_artist_name": "Duplicate Artist",
                         "master_metadata_album_album_name": "Album A",
-                        "spotify_track_uri": "spotify:track:single_version",
+                        "spotify_track_uri": "spotify:track:singleversion000000000",
                     },
                     {
                         "ts": "2024-01-02T10:00:00Z",
@@ -290,7 +292,7 @@ class TestImportStreamingHistorySpotifyUseCase:
                         "master_metadata_track_name": "Duplicate Song",
                         "master_metadata_album_artist_name": "Duplicate Artist",
                         "master_metadata_album_album_name": "Album B",
-                        "spotify_track_uri": "spotify:track:album_version",
+                        "spotify_track_uri": "spotify:track:albumversion0000000000",
                     },
                 ]
             ).encode(),

@@ -86,6 +86,9 @@ class UserTrackModelFactory(BaseModelFactory[UserTrackModel]):
             kwargs["user_id"] = user.id
 
         track_fields = {field: kwargs.pop(field) for field in cls._TRACK_FIELDS & kwargs.keys()}
+        if "track_id" in kwargs and track_fields:
+            raise ValueError(f"The shared track has its own {', '.join(sorted(track_fields))}: set them on it")
+
         if "track_id" not in kwargs:
             track_db = await TrackModelFactory.create_async(**track_fields)
             kwargs["track_id"] = track_db.id

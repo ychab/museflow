@@ -18,7 +18,7 @@ museflow tracks history [--email <email>] (--archive <file> | --directory <path>
 | `--directory` | | Directory containing streaming history JSON files. |
 | `--provider` | `spotify` | Music provider to import streaming history from. |
 | `--min-duration-played` | `90` | Minimum duration played in seconds to include. |
-| `--batch-size` | `20` | Number of tracks to upsert per batch (1 to 500). |
+| `--batch-size` | `200` | Number of tracks to upsert per batch (1 to 500). |
 | `--purge` / `--no-purge` | `--no-purge` | Purge existing tracks before import. |
 
 **Prerequisites**

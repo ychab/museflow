@@ -48,14 +48,24 @@ class TestDeleteTracksUseCase:
         remaining = await use_case.find(artist=None, name=None, source=None)
         assert [user_track.track.name for user_track in remaining] == ["Karma Police"]
 
-    async def test__delete__by_provider(self, uow: UnitOfWorkPort, user: User) -> None:
+    async def test__delete__by_provider(
+        self,
+        uow: UnitOfWorkPort,
+        user: User,
+        async_session_db: AsyncSession,
+    ) -> None:
         spotify_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        # No second provider exists yet: a raw link stands for one, which the entity can't load
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
+        )
         use_case = DeleteTracksUseCase(user_id=user.id, provider=MusicProvider.SPOTIFY, uow=uow)
 
-        deleted = await use_case.delete(user_track_ids=[spotify_db.id])
+        deleted = await use_case.delete(user_track_ids=[spotify_db.id, other_db.id])
 
         assert deleted == 1
-        assert await use_case.find(artist=None, name=None, source=None) == []
+        stmt = select(UserTrackModel.id).where(UserTrackModel.user_id == user.id)
+        assert list((await async_session_db.execute(stmt)).scalars()) == [other_db.id]
 
     async def test__purge__no_provider(self, uow: UnitOfWorkPort, user: User) -> None:
         await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id)

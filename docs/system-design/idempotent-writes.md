@@ -61,7 +61,7 @@ protects something:
 |---|---|---|---|
 | Plays of an import | `(user_track_id, played_at)` | nothing | The same files sent again add no play |
 | Tracks of an import, in the shared catalog (#473) | `fingerprint` | keep the first write, add the provider links | No user changes a track for the others |
-| The user's link to them | `(user_id, track_id)` | merge, column by column (below) | A re-import never overwrites a rating |
+| The user's tracks (`museflow_user_track`) | `(user_id, track_id)` | merge, column by column (below) | A re-import never overwrites a rating |
 | LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
 | LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
@@ -71,7 +71,7 @@ One exception, an accepted risk: `playlist import` reads the playlists already t
 unique key on their provider ID. Importing twice adds nothing, but two imports at once could duplicate a playlist: only
 the owner runs them, from the CLI.
 
-An import writes its tracks in two statements, the catalog first, whose IDs the user's links need
+An import writes its tracks in two statements, the catalog first, whose IDs the user's tracks need
 (`TrackRepository.bulk_upsert`,
 [source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 
@@ -79,7 +79,7 @@ An import writes its tracks in two statements, the catalog first, whose IDs the 
 |---|---|---|
 | Catalog | `name`, `artists`, `album_name` | **never updated**: the first write stays, for every listener |
 | Catalog | `genres`, `moods`, `locales` | **never updated**, so the enrichment survives a re-import |
-| Catalog | `provider_links` | the new ones added, none removed |
+| Catalog | `provider_links` | the new ones added, up to 100, none removed |
 | User | `source` | bitwise OR, so a track found in history and later suggested keeps both flags |
 | User | `score` | keep existing unless null (`COALESCE`) |
 | User | `score_skipped` | **never updated** |
@@ -88,7 +88,7 @@ The restore path for ratings and enrichment is the `rate` and `enrich` export / 
 
 An upsert also tells whether it created the row: `RETURNING (xmax = 0)`, true for a row this statement inserted, as
 PostgreSQL leaves `xmax` empty on a fresh row. The import report counts the new tracks that way, with no second
-query, on the user's links: a track already in the catalog is still new to the user.
+query, on the user's tracks: a track already in the catalog is still new to the user.
 
 **Rows shared by the users are written in one order**, their fingerprint's. An upsert locks each row until the commit:
 two imports at once, one holding track A and asking for B, the other holding B and asking for A, would wait for each
