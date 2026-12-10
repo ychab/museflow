@@ -91,26 +91,6 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     moods: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default_factory=list)
     locales: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True, default=None)
 
-    @classmethod
-    def from_entity(cls, entity: TrackEntity) -> TrackModel:
-        return cls(
-            id=entity.id,
-            user_id=entity.user_id,
-            name=entity.name,
-            provider_links=[
-                {"provider": link.provider.value, "provider_id": link.provider_id} for link in entity.provider_links
-            ],
-            artists=entity.artists,
-            album_name=entity.album_name,
-            fingerprint=entity.fingerprint,
-            source=int(entity.source),
-            score=entity.score,
-            score_skipped=entity.score_skipped,
-            genres=[g.value for g in entity.genres],
-            moods=[m.value for m in entity.moods],
-            locales=entity.locales,
-        )
-
     def to_entity(
         self,
         *,

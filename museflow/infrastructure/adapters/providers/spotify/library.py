@@ -138,7 +138,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
 
         spotify_playlist.snapshot_id = data["snapshot_id"]
 
-        return to_domain_playlist(spotify_playlist, user_id=self.user.id, type=type, tracks=tracks)
+        return to_domain_playlist(spotify_playlist, user_id=self.user.id, type=type)
 
     async def delete_playlist(self, provider_playlist_id: str) -> None:
         await self._execute_request(

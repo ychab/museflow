@@ -27,6 +27,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
@@ -99,7 +100,7 @@ async def find_tracks(
     )
 
     return CursorPageResponse[TrackResponse](
-        items=[TrackResponse.model_validate(track) for track in page.items],
+        items=[to_track_response(track) for track in page.items],
         next_cursor=to_cursor(page.next_key) if page.next_key is not None else None,
     )
 
