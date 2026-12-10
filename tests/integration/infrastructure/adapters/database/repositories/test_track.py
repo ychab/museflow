@@ -217,12 +217,14 @@ class TestTrackSQLRepository:
         assert result == [free_db.id, expired_db.id]
 
     async def test__rank_for_enrichment__filters(self, track_repository: TrackRepository) -> None:
-        missing_db, tagged_db = [await TrackModelFactory.create_async(locales=locales) for locales in (None, ["fr"])]
+        missing_db, missing_later_db, tagged_db = [
+            await TrackModelFactory.create_async(locales=locales) for locales in (None, None, ["fr"])
+        ]
         await TrackModelFactory.create_async(locales=None)
 
         result = await track_repository.rank_for_enrichment(
             missing_fields=frozenset({EnrichField.LOCALE}),
-            fingerprints=[missing_db.fingerprint, tagged_db.fingerprint],
+            fingerprints=[missing_db.fingerprint, missing_later_db.fingerprint, tagged_db.fingerprint],
             limit=1,
         )
 
@@ -242,6 +244,21 @@ class TestTrackSQLRepository:
         assert result == [free_db.to_entity()]
         stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == free_db.id)
         assert (await async_session_db.execute(stmt)).scalar_one() == until
+
+    async def test__claim_for_enrichment__enriched_since_the_ranking__skipped(
+        self,
+        track_repository: TrackRepository,
+    ) -> None:
+        # Another run enriched it and freed it
+        track_db = await TrackModelFactory.create_async(locales=["fr"])
+
+        result = await track_repository.claim_for_enrichment(
+            [track_db.id],
+            until=datetime.now(UTC) + timedelta(days=1),
+            missing_fields=frozenset({EnrichField.LOCALE}),
+        )
+
+        assert result == []
 
     async def test__release_for_enrichment__nominal(
         self,

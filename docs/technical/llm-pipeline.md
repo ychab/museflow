@@ -176,21 +176,19 @@ The match is a pure function, deterministic and cheap to test with table-driven 
 
 ## Enricher: closed vocabularies
 
-Given title and primary artist (nothing else), the enricher returns 2 to 3 genres ordered macro to micro, 2 to 3 moods (1 when a single mood clearly dominates), and the list of 2-letter language codes of the *lyrics* (`locales`, several when the lyrics mix languages, empty for an instrumental or when no signal is reliable) (the prompt explicitly separates lyrics language from artist nationality and lists script and title-vocabulary signals). The prompt lists the allowed values for each field, and the response schema constrains genres and moods to those values with enums. Genres come back as one field per tier (`genre_macro`, `genre_meso`, and `genre_micro`, which may be null), recombined into the track's ordered list, because a single enum of all 166 genres is larger than some providers accept; the response is validated and then **unknown values are dropped** rather than rejected: genres and moods not in `GenreTag` / `MoodTag` are filtered out, and a locale code that is not two letters is dropped from `locales` (duplicates are removed); if every returned code is invalid, `locales` stays `NULL` so the track remains eligible. A track is never written with an empty genres or moods list: the use case skips that field and logs a warning, so the track stays eligible. Dropping keeps a batch usable when the model invents one tag, at the cost of occasionally storing a shorter list. The field set is selectable (`genre`, `mood`, `locale`; the last one fills `locales`) and `--force` re-enriches already-tagged tracks, which is how a taxonomy change is rolled out. The profiler applies the same restriction to the profile: identity keys outside the vocabulary are removed during validation, and mood values are filtered per era.
+Given title and primary artist (nothing else), the enricher returns 2 to 3 genres ordered macro to micro, 2 to 3 moods (1 when a single mood clearly dominates), and the list of 2-letter language codes of the *lyrics* (`locales`, several when the lyrics mix languages, empty for an instrumental or when no signal is reliable) (the prompt explicitly separates lyrics language from artist nationality and lists script and title-vocabulary signals). The prompt lists the allowed values for each field, and the response schema constrains genres and moods to those values with enums. Genres come back as one field per tier (`genre_macro`, `genre_meso`, and `genre_micro`, which may be null), recombined into the track's ordered list, because a single enum of all 166 genres is larger than some providers accept; the response is validated and then **unknown values are dropped** rather than rejected: genres and moods not in `GenreTag` / `MoodTag` are filtered out, and a locale code that is not two letters is dropped from `locales` (duplicates are removed); if every returned code is invalid, `locales` stays `NULL` so the track remains eligible. A track is never written with an empty genres or moods list: the use case skips that field and logs a warning, so the track stays eligible, after a day ([Scheduled enrichment](#scheduled-enrichment)). Dropping keeps a batch usable when the model invents one tag, at the cost of occasionally storing a shorter list. The field set is selectable (`genre`, `mood`, `locale`; the last one fills `locales`) and `--force` re-enriches already-tagged tracks, which is how a taxonomy change is rolled out. The profiler applies the same restriction to the profile: identity keys outside the vocabulary are removed during validation, and mood values are filtered per era.
 
 ## Scheduled enrichment
 
 ```mermaid
 flowchart TB
-    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> R["Rank the tracks without tags:<br/>each listener's 3,000 most played"]
+    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> R["Rank the tracks without tags:<br/>each listener's most played"]
     R --> C{"Before each batch:<br/>budget left, time left?"}
     C -- no --> S["Stop: the next round goes on"]
-    C -- yes --> H["Hold the batch:<br/>enrich_retry_at = now + 1 day"]
+    C -- yes --> H["Hold the batch:<br/>enrich_retry_at"]
     H --> L["LLM call"]
-    L -- tags --> W["Write the tags, free the tracks"]
-    L -- "no answer" --> K["Keep them held:<br/>they wait a day"]
+    L --> W["Write the tags, free the tracks"]
     W --> C
-    K --> C
 ```
 
 Users never start an enrichment: the worker finds the tracks without tags by itself, on a schedule rather than at each
@@ -206,12 +204,13 @@ import, so that it also catches what an outage, a spent budget or an unusable re
   taste profile, and costs no LLM call.
 - **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call, in one statement that skips those
   another run holds: two runs, or a run and `enrich tracks`, never pay the same track. A track left without an answer
-  stays held for a day, so that it is not paid again at each run; an outage of the LLM frees the batch at once.
+  stays held for a day, so that it is not paid again at each run; an outage of the LLM frees the batch at once. The
+  hold is checked again with the missing tags: a track another run enriched since the ranking is not paid twice.
 - **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
 - **Off by default**: a `make up` or a `backup-import` never starts paid calls.
 
-**With many more users**, ranking the whole catalog at each run would no longer hold: the play counts would be kept
-up to date at import, and the rank read from them.
+**Accepted risk: the ranking counts every play of every listener at each run**, well under a second at a handful of
+users. With many more, the play counts would be kept up to date at import, and the rank read from them (#483).
 
 ## Resilience
 

@@ -17,14 +17,14 @@ class TestTrackEnrichWork:
             yield patched
 
     @pytest.fixture
-    def mock_use_case(self) -> Iterator[mock.AsyncMock]:
+    def mock_use_case(self) -> Iterator[mock.MagicMock]:
         with mock.patch(f"{TARGET_PATH}.EnrichTracksUseCase") as patched:
             yield patched.return_value
 
     async def test__aborted__logged_not_raised(
         self,
         mock_get_wiring: mock.MagicMock,
-        mock_use_case: mock.AsyncMock,
+        mock_use_case: mock.MagicMock,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         mock_use_case.enrich = mock.AsyncMock(
