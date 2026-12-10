@@ -1,14 +1,15 @@
 import asyncio
 import io
 import logging
+import re
 from datetime import datetime
+from typing import Final
 
 import ijson
 
 from museflow.application.inputs.history import StreamingHistoryEntryInput
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.providers.history import StreamingHistoryPort
-from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
 from museflow.infrastructure.utils.text import is_track_name_too_long
@@ -17,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 
 class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
+    _TRACK_URI_PATTERN: Final[re.Pattern[str]] = re.compile(r"spotify:track:(?P<track_id>[0-9A-Za-z]{22})")
+
     @property
     def file_pattern(self) -> str:
         # Spotify exports also contain video history and account files, which must not be parsed
@@ -33,8 +36,9 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
             min_ms_played=min_ms_played,
         )
 
-    @staticmethod
+    @classmethod
     def _parse_file_sync(
+        cls,
         content: bytes,
         min_ms_played: int,
     ) -> tuple[list[StreamingHistoryEntryInput], StreamingHistoryFileStats]:
@@ -65,13 +69,13 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     items_skipped_no_track_id += 1
                     continue
 
-                # An ID too long is no Spotify ID, and the only guard of the provider links, stored as JSON
-                parts = uri.split(":")
-                if len(parts) != 3 or parts[1] != "track" or len(parts[2]) > PROVIDER_ID_MAX_LENGTH:
+                # The link is shared with every listener of the track: a malformed one would break their playlists
+                match = cls._TRACK_URI_PATTERN.fullmatch(uri)
+                if match is None:
                     items_skipped_no_track_id += 1
                     continue
 
-                track_id = parts[2]
+                track_id = match["track_id"]
                 artist = item.get("master_metadata_album_artist_name") or ""
 
                 album_name = item.get("master_metadata_album_album_name") or None

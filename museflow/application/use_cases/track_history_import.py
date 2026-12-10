@@ -123,8 +123,7 @@ class ImportStreamingHistoryUseCase:
                 tracks_purged = await uow.tracks.purge(user_id=user.id, provider=MusicProvider.SPOTIFY)
             logger.debug("History tracks purged.")
 
-        # Upsert every track, known or not (its metadata and provider link are refreshed), then save its plays: a play
-        # already saved is skipped, so a re-import of the same files adds none.
+        # Known tracks too: their new plays need the ID each one is saved under
         logger.debug(f"Upserting {len(unique_fingerprints)} tracks and their plays from file metadata.")
         tracks_created = plays_created = 0
         fingerprints = sorted(unique_fingerprints)

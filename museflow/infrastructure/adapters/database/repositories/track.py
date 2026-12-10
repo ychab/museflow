@@ -9,6 +9,7 @@ from typing import Final
 from sqlalchemy import BigInteger
 from sqlalchemy import Boolean
 from sqlalchemy import ColumnElement
+from sqlalchemy import Integer
 from sqlalchemy import Row
 from sqlalchemy import TextClause
 from sqlalchemy import Uuid
@@ -35,6 +36,7 @@ from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
 from museflow.application.ports.repositories.track import TrackRepository
+from museflow.domain.const import TRACK_PROVIDER_LINKS_MAX
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import EnrichField
@@ -61,12 +63,14 @@ class TrackSQLRepository(TrackRepository):
         EnrichField.LOCALE: "locales",
     }
     # The links already held, then the incoming ones they don't hold yet: a re-import adds no duplicate, and the
-    # first link of a provider, the one a track plays from, stays first.
+    # first link of a provider, the one a track plays from, stays first. Bounded, as any user's import adds to a row
+    # every listener loads.
     _MERGE_PROVIDER_LINKS: Final[TextClause] = text(
-        "museflow_track.provider_links || (SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb) "
-        "FROM jsonb_array_elements(excluded.provider_links) AS elem "
-        "WHERE NOT museflow_track.provider_links @> jsonb_build_array(elem))"
-    )
+        "museflow_track.provider_links || (SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb) FROM ("
+        "SELECT elem FROM jsonb_array_elements(excluded.provider_links) AS elem "
+        "WHERE NOT museflow_track.provider_links @> jsonb_build_array(elem) "
+        "LIMIT GREATEST(0, :links_max - jsonb_array_length(museflow_track.provider_links))) AS added)"
+    ).bindparams(bindparam("links_max", TRACK_PROVIDER_LINKS_MAX, type_=Integer))
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -220,32 +224,41 @@ class TrackSQLRepository(TrackRepository):
         after: TrackPageKey | None = None,
         limit: int | None = None,
     ) -> list[UserTrack]:
+        # No index serves this sort, its columns being in two tables: a page sorts all of the user's tracks, about
+        # 15 ms for 10,000 of them. A copy of the name on the user's track would bring the index back.
+        order = (TrackModel.name, UserTrackModel.id)
+        page = (
+            select(UserTrackModel.id)
+            .join(TrackModel, TrackModel.id == UserTrackModel.track_id)
+            .where(UserTrackModel.user_id == user_id)
+            .order_by(*order)
+        )
+
+        if provider is not None:
+            page = page.where(self._filter_by_provider(provider))
+        # Escaped: a `%` or a `_` the user types is a character to find, not a wildcard
+        if artist is not None:
+            page = page.where(TrackModel.artists[0].as_string().icontains(artist, autoescape=True))
+        if name is not None:
+            page = page.where(TrackModel.name.icontains(name, autoescape=True))
+        if source is not None:
+            page = page.where(self._filter_by_source(source))
+        if user_track_id is not None:
+            page = page.where(UserTrackModel.id == user_track_id)
+        if after is not None:
+            page = page.where(tuple_(TrackModel.name, UserTrackModel.id) > tuple_(after.name, after.id))
+        if limit is not None:
+            page = page.limit(limit)
+
+        # The page first, then its plays: joined at once, PostgreSQL may count those of the whole library
         plays = TrackPlaySQLRepository.plays_summary(UserTrackModel)
         stmt = (
             select(UserTrackModel, TrackModel, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
             .join(TrackModel, TrackModel.id == UserTrackModel.track_id)
             .join(plays, true())
-            .where(UserTrackModel.user_id == user_id)
-            # No index serves this sort, its columns being in two tables: a page sorts all of the user's tracks, about
-            # 20 ms for 10,000 of them. A copy of the name on the user's track would bring the index back.
-            .order_by(TrackModel.name, UserTrackModel.id)
+            .where(UserTrackModel.id.in_(page))
+            .order_by(*order)
         )
-
-        if provider is not None:
-            stmt = stmt.where(self._filter_by_provider(provider))
-        # Escaped: a `%` or a `_` the user types is a character to find, not a wildcard
-        if artist is not None:
-            stmt = stmt.where(TrackModel.artists[0].as_string().icontains(artist, autoescape=True))
-        if name is not None:
-            stmt = stmt.where(TrackModel.name.icontains(name, autoescape=True))
-        if source is not None:
-            stmt = stmt.where(self._filter_by_source(source))
-        if user_track_id is not None:
-            stmt = stmt.where(UserTrackModel.id == user_track_id)
-        if after is not None:
-            stmt = stmt.where(tuple_(TrackModel.name, UserTrackModel.id) > tuple_(after.name, after.id))
-        if limit is not None:
-            stmt = stmt.limit(limit)
 
         rows = (await self.session.execute(stmt)).all()
         return [
@@ -403,6 +416,7 @@ class TrackSQLRepository(TrackRepository):
         tracks_sorted = sorted(user_tracks, key=lambda user_track: self._by_fingerprint(user_track.track))
         for chunk in itertools.batched(tracks_sorted, batch_size, strict=False):
             track_ids = await self._upsert_tracks([user_track.track for user_track in chunk])
+
             # The user's tracks point to the catalog's rows, which may be older than the entities
             linked = {
                 track_ids[user_track.track.fingerprint]: dataclasses.replace(
@@ -512,6 +526,7 @@ class TrackSQLRepository(TrackRepository):
             )
             .returning(TrackModel.fingerprint, TrackModel.id)
         )
+
         # Keyed by fingerprint: PostgreSQL does not guarantee that RETURNING follows the VALUES order.
         return {row.fingerprint: row.id for row in await self.session.execute(stmt)}
 
@@ -523,6 +538,7 @@ class TrackSQLRepository(TrackRepository):
         stmt = pg_insert(UserTrackModel).values(
             [{column.key: getattr(row, column.key) for column in columns} for row in rows]
         )
+
         upsert_stmt = stmt.on_conflict_do_update(
             index_elements=["user_id", "track_id"],
             # A re-import never overwrites the user's decisions: a rating is only filled in, a skip never touched
@@ -535,6 +551,7 @@ class TrackSQLRepository(TrackRepository):
             UserTrackModel.id,
             literal_column("xmax = 0", Boolean).label("was_created"),
         )
+
         return (await self.session.execute(upsert_stmt)).all()
 
     @staticmethod
@@ -549,11 +566,8 @@ class TrackSQLRepository(TrackRepository):
         return UserTrackModel.track_id.in_(select(TrackModel.id).where(cls._filter_by_provider(provider)))
 
     @staticmethod
-    def _filter_by_provider(provider: MusicProvider) -> TextClause:
-        return text(
-            "EXISTS (SELECT 1 FROM jsonb_array_elements(museflow_track.provider_links) AS elem "
-            "WHERE elem->>'provider' = :provider)"
-        ).bindparams(provider=provider.value)
+    def _filter_by_provider(provider: MusicProvider) -> ColumnElement[bool]:
+        return TrackModel.provider_links.contains([{"provider": provider.value}])
 
     @staticmethod
     def _filter_by_primary_artist(artist_name: str) -> ColumnElement[bool]:

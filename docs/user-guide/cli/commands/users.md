@@ -53,8 +53,9 @@ museflow users update 3f2b8c1e-0000-4000-8000-000000000000 --email new@example.c
 
 ## `users delete`
 
-Deletes a user account and all of its data: tracks, playlists, taste profiles, blacklist, provider tokens and LLM
-usage. Asks for confirmation first.
+Deletes a user account and all of its data: ratings, plays, playlists, taste profiles, blacklist, provider tokens and
+LLM usage. The tracks themselves stay, in the [catalog the users share](../../../technical/privacy-and-data.md#known-gaps).
+Asks for confirmation first.
 
 ```bash
 museflow users delete --email <email> [--yes]

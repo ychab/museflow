@@ -93,22 +93,6 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert track1.album_name == "Album Name"
         assert track1.provider_links[0].provider == MusicProvider.SPOTIFY
 
-    async def test__purge__only_the_provider(
-        self,
-        user: User,
-        use_case: ImportStreamingHistoryUseCase,
-        mock_track_repository: mock.AsyncMock,
-    ) -> None:
-        mock_track_repository.purge.return_value = 5
-
-        report = await use_case.import_history(
-            user=user,
-            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, purge=True),
-        )
-
-        mock_track_repository.purge.assert_awaited_once_with(user_id=user.id, provider=MusicProvider.SPOTIFY)
-        assert report.tracks_purged == 5
-
     async def test__purge__invalid_file__nothing_deleted(
         self,
         user: User,

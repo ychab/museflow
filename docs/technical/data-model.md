@@ -236,9 +236,9 @@ A name has no natural length, but a row has one: each word of the domain gets it
 ([`domain/const.py`](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)) because the rule would
 hold with another storage. Every entry checks it, as an outside value is never trusted. The columns of the names and
 the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
-provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. Two bounds
-guard the imported YAML files only: the provider links of a track, and the name of a playlist, which its column bounds
-too.
+provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. The
+provider links also grow from import to import, for every listener: the upsert stops adding at their bound. The bound
+of a playlist's name guards the imported YAML files, and its column.
 
 | Word | Bound |
 |---|---|

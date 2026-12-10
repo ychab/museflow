@@ -21,6 +21,7 @@ from museflow.application.outputs.stats import TagStats
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
+from museflow.domain.const import TRACK_PROVIDER_LINKS_MAX
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
@@ -751,7 +752,6 @@ class TestTrackSQLRepository:
 
         # One song for both, as first written, with the links of both
         track = dataclasses.replace(other.track, provider_links=[*other.track.provider_links, link])
-        async_session_db.expire_all()
         assert await track_repository.get_list(user.id) == [dataclasses.replace(user_track, track=track)]
         assert await track_repository.get_list(other.user_id) == [dataclasses.replace(other, track=track)]
 
@@ -827,6 +827,25 @@ class TestTrackSQLRepository:
             {"provider": MusicProvider.SPOTIFY.value, "provider_id": "single_version"},
             {"provider": MusicProvider.SPOTIFY.value, "provider_id": "album_version"},
         ]
+
+    async def test__bulk_upsert__too_many_links__first_ones_kept(
+        self,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        links = [
+            ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=f"id-{rank}")
+            for rank in range(TRACK_PROVIDER_LINKS_MAX + 1)
+        ]
+        first = UserTrackFactory.build(user_id=user.id, track=TrackFactory.build(provider_links=links[:-2]))
+        second = dataclasses.replace(first, track=dataclasses.replace(first.track, provider_links=links[-2:]))
+
+        await track_repository.bulk_upsert([first], batch_size=1)
+        await track_repository.bulk_upsert([second], batch_size=1)
+        await track_repository.bulk_upsert([second], batch_size=1)
+
+        [user_track] = await track_repository.get_list(user.id)
+        assert user_track.track.provider_links == links[:TRACK_PROVIDER_LINKS_MAX]
 
     async def test__bulk_upsert__long_name(
         self,

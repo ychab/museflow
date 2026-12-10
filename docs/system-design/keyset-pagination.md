@@ -41,14 +41,14 @@ it. And a row added or removed before the page shifts it, so the client sees a r
 ## The principle
 
 - **Keyset pagination** (the *seek method*): a page starts after the key of the last row read, `WHERE key > last`,
-  instead of skipping a count of rows. An index on the sort reaches the key at once, whatever the depth.
+  instead of skipping a count of rows. An index on the sort reaches the key at once, whatever the depth; without one,
+  each page sorts every row again, but still never shifts.
 - **A unique key**: the sort ends with a unique column (an ID), so that two rows of the same name still have an
   order, and none falls between two pages. Several columns compare as one value: `(name, id) > (…, …)`.
 - **A cursor**: the key of the last row, encoded for the client, which sends it back for the next page. **Opaque**,
   so the client never builds one, and the server may change what it holds.
 - **One more than asked**: reading 21 rows for 20 tells whether a next page exists, without a count.
-- **What a key can't do**: jump to page 50, or give a total, which only a count of every row knows. The sort must be
-  one an index holds.
+- **What a key can't do**: jump to page 50, or give a total, which only a count of every row knows.
 
 | Pagination | A deep page | A row added before the page | Fits |
 |---|---|---|---|
@@ -76,14 +76,14 @@ flowchart TB
 
 - **One more than asked**: 21 rows read for a page of 20, no `COUNT`.
 - **No index holds the sort any more**, an accepted cost: the name is in the shared catalog, the user in their own
-  table (#473), and an index covers one table. Each page sorts the user's tracks: about 20 ms instead of 1, measured
-  with 10,000 tracks each for 5 users. A copy of the name next to the user would bring the index back. The pages still
-  never shift.
+  table (#473), and an index covers one table. Each page sorts the user's tracks: about 15 ms instead of 1, measured
+  with 10,000 tracks each for 5 users. A copy of the name next to the user would bring the index back. The cursor stays
+  for its other half: a track added or deleted between two pages shifts none.
 - **Opaque, unsigned**: the client only sends it back. It holds the user's own values, and every query keeps its
   `user_id`: a forged one only moves where their own search starts; an unreadable one is a `422`. The filters are not
   in it: the client sends the same ones from page to page.
-- **No relevance order**: a sort by relevance depends on the search typed, so no index holds it; it would page by
-  offset instead.
+- **No relevance order**: its key would be a score of the search typed, computed again for each page; the name is a
+  key the track already has.
 - **A showcase choice, made knowingly**: a library of a few thousand tracks pages fine by offset. The cursor is
   built here to learn it, where it would matter first if the volume grew.
 

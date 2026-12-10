@@ -50,7 +50,7 @@
     "master_metadata_track_name": "Valid Track",
     "master_metadata_album_artist_name": "Artist",
     "master_metadata_album_album_name": "Album",
-    "spotify_track_uri": "spotify:track:real_track_id",
+    "spotify_track_uri": "spotify:track:realtrackid00000000000",
     "episode_name": null,
     "episode_show_name": null,
     "spotify_episode_uri": null,
