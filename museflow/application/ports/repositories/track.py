@@ -95,8 +95,17 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def claim_for_enrichment(self, track_ids: list[uuid.UUID], until: datetime) -> list[Track]:
-        """Holds the tracks no other run holds until `until`, and returns them: two runs never pay the same track."""
+    async def claim_for_enrichment(
+        self,
+        track_ids: list[uuid.UUID],
+        until: datetime,
+        missing_fields: frozenset[EnrichField] | None = None,
+    ) -> list[Track]:
+        """Holds the tracks no other run holds until `until`, and returns them: two runs never pay the same track.
+
+        Args:
+            missing_fields: When set, only the tracks still missing at least one of them, checked under the lock.
+        """
         ...
 
     @abstractmethod

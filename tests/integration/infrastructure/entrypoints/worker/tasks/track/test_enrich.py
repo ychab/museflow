@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
+from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 
@@ -39,10 +41,16 @@ class TestTrackEnrichTask:
         return genres
 
 
-@pytest.mark.wiremock("openrouter")
 @pytest.mark.usefixtures("worker_wiring", "openrouter_settings_wiremock")
 class TestTrackEnrichWork:
-    async def test__nominal(self, async_session_db: AsyncSession, caplog: pytest.LogCaptureFixture) -> None:
+    @pytest.mark.wiremock("openrouter")
+    async def test__nominal(
+        self,
+        async_session_db: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "ENRICH_MAX_TRACKS_PER_LISTENER", 1)
         user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
         # No listener: never among a listener's most played
         orphan_db = await TrackModelFactory.create_async(genres=[], moods=[])
@@ -57,9 +65,10 @@ class TestTrackEnrichWork:
     async def test__service_budget__spent__stopped(
         self,
         async_session_db: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        # The default budget of the service is 2 USD a week
+        monkeypatch.setattr(app_settings, "LLM_SERVICE_BUDGETS", {LLMBudgetPeriod.WEEK: Decimal(2)})
         await LLMUsageModelFactory.create_async(user_id=None, cost=Decimal(2))
         user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
 

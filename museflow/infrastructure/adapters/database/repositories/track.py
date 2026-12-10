@@ -214,7 +214,7 @@ class TrackSQLRepository(TrackRepository):
                 func.row_number()
                 .over(
                     partition_by=UserTrackModel.user_id,
-                    order_by=(func.count(TrackPlayModel.id).desc(), UserTrackModel.track_id),
+                    order_by=(func.count(TrackPlayModel.played_at).desc(), UserTrackModel.track_id),
                 )
                 .label("rank"),
             )
@@ -229,6 +229,7 @@ class TrackSQLRepository(TrackRepository):
         ).group_by(listener_ranks.c.track_id)
         if max_tracks_per_listener is not None:
             scores = scores.where(listener_ranks.c.rank <= max_tracks_per_listener)
+
         scores_sq = scores.subquery()
 
         stmt = (
@@ -238,15 +239,24 @@ class TrackSQLRepository(TrackRepository):
             .order_by(func.coalesce(scores_sq.c.score, 0).desc(), TrackModel.created_at, TrackModel.id)
             .limit(limit)
         )
-
         if max_tracks_per_listener is not None:
             stmt = stmt.where(scores_sq.c.score.is_not(None))
 
         return list((await self.session.execute(stmt)).scalars())
 
-    async def claim_for_enrichment(self, track_ids: list[uuid.UUID], until: datetime) -> list[Track]:
-        # A track another run holds is skipped, not waited for: it is that run's to pay
-        locked = self._locked_by_fingerprint(track_ids, skip_locked=True).where(self._unclaimed_condition()).cte()
+    async def claim_for_enrichment(
+        self,
+        track_ids: list[uuid.UUID],
+        until: datetime,
+        missing_fields: frozenset[EnrichField] | None = None,
+    ) -> list[Track]:
+        # A track another run holds is skipped, not waited for: it is that run's to pay. Checked again under the lock,
+        # with the fields: another run may have enriched and freed it since the ranking.
+        locked = (
+            self._locked_by_fingerprint(track_ids, skip_locked=True)
+            .where(self._unclaimed_condition(), *self._catalog_conditions(None, missing_fields))
+            .cte()
+        )
 
         stmt = (
             update(TrackModel)
@@ -665,11 +675,13 @@ class TrackSQLRepository(TrackRepository):
         missing_fields: frozenset[EnrichField] | None,
     ) -> list[ColumnElement[bool]]:
         conditions = []
+
         if fingerprints is not None:
             # One array, not one parameter each: the file of a whole catalog goes past what a statement takes
             conditions.append(
                 TrackModel.fingerprint == any_(bindparam("fingerprints", fingerprints, type_=ARRAY(String)))
             )
+
         if missing_fields is not None:
             conditions.append(
                 or_(*(cls._missing_condition(field) for field in EnrichField if field in missing_fields))

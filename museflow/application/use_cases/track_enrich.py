@@ -34,7 +34,7 @@ class EnrichTracksReport:
     enriched_count: int
     error_count: int
     not_found_count: int = 0  # fingerprints asked for that match no track of the catalog
-    stop_reason: EnrichStopReason | None = None  # None: the run went through every batch, or was aborted
+    stop_reason: EnrichStopReason | None = None  # None: the run went through every batch
 
 
 class EnrichTracksUseCase:
@@ -111,10 +111,14 @@ class EnrichTracksUseCase:
                 break
 
             async with self._uow as uow:
-                batch = await uow.tracks.claim_for_enrichment(chunk, until=datetime.now(UTC) + config.retry_after)
+                batch = await uow.tracks.claim_for_enrichment(
+                    chunk,
+                    until=datetime.now(UTC) + config.retry_after,
+                    missing_fields=missing_fields,
+                )
 
             tracks_done += len(chunk)
-            # Held by another run: it pays them
+            # Held, or enriched, by another run: it pays them
             if not batch:
                 continue
 

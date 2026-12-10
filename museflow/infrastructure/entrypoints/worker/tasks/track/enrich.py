@@ -32,6 +32,7 @@ async def track_enrich_work() -> None:
     time) is the next one's to do.
     """
     wiring = get_wiring()
+
     config = EnrichTracksConfigInput(
         max_tracks_per_listener=app_settings.ENRICH_MAX_TRACKS_PER_LISTENER,
         budgets=app_settings.LLM_SERVICE_BUDGETS,

@@ -32,9 +32,9 @@ come first, as in a [scheduled enrichment](#scheduled-enrichment), whose budget 
 
 Each batch holds its tracks before the call, so that a scheduled run going on at the same time never pays them again.
 A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it
-until then.
+until then, even with `--force`.
 
-With `--input` and `--force`, the same tracks are enriched again on every run: a fixed sample to compare models or
+With `--input` and `--force`, the same tracks are enriched again on every run, apart from those held: a fixed sample to compare models or
 reasoning efforts on, before reading the cost with `llm usage --by model --by effort`. Cut the sample from an
 `enrich export` file. Each run overwrites the sample's tags: export them between runs to keep each result.
 
@@ -56,7 +56,7 @@ museflow enrich tracks --input sample.yaml --force --model openai/gpt-5-mini
 
 **Output.** While it runs, a progress bar on stderr counts the tracks gone through, with the time left; a failed or
 partial batch prints its warning above it, and a `✓ Tracks enriched` line ends it. Then `Enriched N track(s).`, plus a
-warning when some batches failed (a re-run processes the missing tracks), or `No tracks to enrich.`. With `--input`, a
+warning when some batches failed (a re-run processes their tracks after a day), or `No tracks to enrich.`. With `--input`, a
 warning counts the fingerprints that match no track of the catalog. When every batch failed, it prints
 `No track enriched: N batch(es) failed` and exits with code 1. Last, one line gives the LLM calls, their cost and the
 elapsed time, whatever the outcome; with `--verbose`, an `LLM usage` table details the calls, tokens, cost and time.
@@ -70,8 +70,8 @@ succeed:
 - after 3 failed batches in a row, whatever the cause; the message names the last one.
 
 It prints `Enrichment stopped at batch N/M after X track(s): <reason>` and exits with code 1. The tracks enriched
-before the stop are saved: fix the cause, then run the same command again; tracks already enriched are skipped, and those of the failed batches
-wait a day. With `--force`, a new run starts over from the first track.
+before the stop are saved: fix the cause, then run the same command again; tracks already enriched are skipped, and
+those of the failed batches wait a day. With `--force`, a new run starts over from the first track not held.
 
 ## Scheduled enrichment
 

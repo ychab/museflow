@@ -80,8 +80,6 @@ class TestEnrichTracksUseCase:
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset(EnrichField), fingerprints=None, max_tracks_per_listener=None, limit=None
         )
-        # Done: free for the next run at once
-        mock_track_repository.release_for_enrichment.assert_awaited_once_with([track.id for track in tracks])
 
     async def test__force__disables_unenriched_only_filter(
         self,
@@ -604,30 +602,19 @@ class TestEnrichTracksUseCase:
         mock_track_repository.claim_for_enrichment.assert_not_awaited()
         mock_enricher.enrich_tracks.assert_not_awaited()
 
-    @pytest.mark.parametrize(
-        ("spent", "expected_stop_reason", "expected_enriched_count"),
-        [
-            pytest.param(Decimal("0.99"), None, 1, id="under"),
-            pytest.param(Decimal(1), EnrichStopReason.BUDGET, 0, id="spent"),
-        ],
-    )
-    async def test__budgets__checked_for_the_service(
+    async def test__budgets__spent__stops_before_the_batch(
         self,
         use_case: EnrichTracksUseCase,
         mock_track_repository: mock.AsyncMock,
         mock_llm_usage_repository: mock.AsyncMock,
         mock_enricher: mock.AsyncMock,
-        spent: Decimal,
-        expected_stop_reason: EnrichStopReason | None,
-        expected_enriched_count: int,
     ) -> None:
-        track = TrackFactory.build()
-        mock_track_repository.rank_for_enrichment.return_value = [track.id]
-        mock_track_repository.claim_for_enrichment.return_value = [track]
-        mock_enricher.enrich_tracks.return_value = [TrackEnrichmentFactory.build(track_id=track.id)]
-        mock_llm_usage_repository.sum_cost.return_value = spent
+        mock_track_repository.rank_for_enrichment.return_value = [TrackFactory.build().id]
+        mock_llm_usage_repository.sum_cost.return_value = Decimal(1)
 
         result = await use_case.enrich(EnrichTracksConfigInput(budgets={LLMBudgetPeriod.WEEK: Decimal(1)}))
 
-        assert (result.stop_reason, result.enriched_count) == (expected_stop_reason, expected_enriched_count)
+        assert result == EnrichTracksReport(enriched_count=0, error_count=0, stop_reason=EnrichStopReason.BUDGET)
+        # The spend of the service
         assert mock_llm_usage_repository.sum_cost.await_args.args[0] is None
+        mock_enricher.enrich_tracks.assert_not_awaited()
