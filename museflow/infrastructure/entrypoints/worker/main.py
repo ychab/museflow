@@ -41,7 +41,6 @@ celery_app = Celery(
     # The modules of the tasks, a package per theme, loaded by the worker: they import this app
     include=[
         "museflow.infrastructure.entrypoints.worker.tasks.track.history_import",
-        "museflow.infrastructure.entrypoints.worker.tasks.track.enrich",
         "museflow.infrastructure.entrypoints.worker.tasks.taste.build",
         "museflow.infrastructure.entrypoints.worker.tasks.playlist.create",
         "museflow.infrastructure.entrypoints.worker.tasks.job.sweep",

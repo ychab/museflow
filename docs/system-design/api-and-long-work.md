@@ -81,10 +81,10 @@ stateDiagram-v2
   `failed`, at the pace of the `Retry-After` both answer while the job is not ended (#329); `GET /jobs` lists the
   user's jobs.
 - **One job of a kind at a time per user**: a partial unique index refuses a second one (`409 Conflict`). Two
-  enrichments at once would pay the LLM twice.
-- **A job sure to fail is refused before it is queued** (#428, `409`, `422` for the archive): nothing to enrich, no
-  track to start from, no history file in the archive. The worker checks again: the data may change once the job is
-  queued, and the CLI, which queues nothing, relies on those checks.
+  taste builds at once would pay the LLM twice.
+- **A job sure to fail is refused before it is queued** (#428, `409`, `422` for the archive): no track to start from,
+  no history file in the archive. The worker checks again: the data may change once the job is queued, and the CLI,
+  which queues nothing, relies on those checks.
 - **A task message carries IDs only** (`job_id`, `user_id`): the task reloads what it needs, never stale data nor a
   token.
 - **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
@@ -156,13 +156,13 @@ flowchart TB
 
 | Queue | Tasks | Who waits |
 |---|---|---|
-| `museflow.batch` | History import (#265), enrichment (#262), taste profile build (#266) | No one: background work, long and paid |
+| `museflow.batch` | History import (#265), taste profile build (#266) | No one: background work, long and paid |
 | `museflow.interactive` | Playlist creation (#267), the sweep (#299) | The user, in front of the screen; the sweep, short, must not wait behind a batch |
 
 - **Workers apart, not priorities.** A RabbitMQ priority reorders the waiting messages, never a running task: only a
-  worker per queue keeps a playlist from waiting behind an enrichment.
+  worker per queue keeps a playlist from waiting behind a taste build.
 - **Routed by name**: `playlist.*` and `job.*` go to the interactive queue, the rest to the batch one. A task is
-  named `<theme>.<verb>`, with its object when it is not the theme (`track.enrich`, `track.history_import`).
+  named `<theme>.<verb>`, with its object when it is not the theme (`taste.build`, `track.history_import`).
 - **Named for good**: RabbitMQ refuses to change a queue's arguments, so a change takes a new queue.
 
 ### The sweep: what no attempt is left to do (#299)
@@ -185,8 +185,8 @@ flowchart TB
     classDef fail stroke:#b42318,stroke-width:2px
 ```
 
-- **A heartbeat, not a duration**: a long enrichment and a dead one look alike from their start time; only an attempt
-  still writing tells them apart. A heartbeat the database misses is skipped, the next one may pass.
+- **A heartbeat, not a duration**: a long build and a dead one look alike from their start time; only an attempt still
+  writing tells them apart. A heartbeat the database misses is skipped, the next one may pass.
 - **One hour of silence**: between two tries no one sends a heartbeat, through a retry's backoff and its wait in the queue.
   **Accepted risk**: a retry waiting longer in a busy queue is failed too; its next try finds the job failed and drops
   it, and the job the user queues again resumes from what the first one saved.

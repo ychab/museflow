@@ -39,7 +39,6 @@ from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfileStatusNotReadyError
 from museflow.domain.exceptions import TooManyAttemptsError
-from museflow.domain.exceptions import TrackEnrichmentNoTrackError
 from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.exceptions import UserAlreadyExistsError
@@ -242,10 +241,6 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     TasteProfileNoSeedError: Problem(
         status=status.HTTP_409_CONFLICT,
         detail="No played track to build from: import a streaming history first, or rate tracks with rated_only",
-    ),
-    TrackEnrichmentNoTrackError: Problem(
-        status=status.HTTP_409_CONFLICT,
-        detail="No track lacks these fields: import tracks, or send reset to enrich them again",
     ),
     TrackLibraryEmptyError: Problem(
         status=status.HTTP_409_CONFLICT,

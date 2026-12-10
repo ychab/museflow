@@ -2,8 +2,6 @@ import dataclasses
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import UTC
-from datetime import datetime
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.outputs.progress import StepAdvanced
@@ -12,7 +10,6 @@ from museflow.application.outputs.progress import StepStarted
 from museflow.application.ports.enrichers.track import TrackEnricherPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.application.services.llm_budget import LLMBudgetService
 from museflow.application.services.llm_usage import LLMUsageService
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
@@ -46,7 +43,6 @@ class EnrichTracksUseCase:
         self._track_enricher = track_enricher
         self._progress = progress
         self._llm_usage = LLMUsageService(uow=uow)
-        self._llm_budget = LLMBudgetService(uow=uow)
 
     async def enrich(self, user: User, config: EnrichTracksConfigInput) -> EnrichTracksReport:
         """Enriches the user's tracks batch by batch; each batch is saved at once with its cost, so a stop keeps both.
@@ -55,8 +51,6 @@ class EnrichTracksUseCase:
             TrackEnrichmentAbortedError: If the enricher cannot serve any batch (auth, credits, outage, rate
                 limit), or after `max_consecutive_failures` failed batches in a row, since a failed batch may still be
                 billed.
-            LLMBudgetExceededError: If the user's spend of a period reached its budget, before a batch: the batches
-                done stay saved, and the next run enriches the tracks left.
         """
         run_id = uuid.uuid4()
 
@@ -99,8 +93,6 @@ class EnrichTracksUseCase:
         await self._progress.publish(StepStarted(step=ProgressStep.ENRICH_TRACKS, total=len(tracks)))
 
         for i, batch in enumerate(batches, start=1):
-            await self._check_budget(user, config)
-
             try:
                 enrichments = await self._track_enricher.enrich_tracks(batch, fields=config.fields)
             except (EnricherRateLimitExceededError, EnricherUnavailableError) as e:
@@ -156,7 +148,7 @@ class EnrichTracksUseCase:
 
             # One block per batch: a paid batch survives a later failure, and a run that resumes skips its tracks.
             # Accepted risk: this write failing (the database unreachable), or the process dying before it, loses the
-            # batch and its cost, which the next try pays again; one batch at most.
+            # batch and its cost, which the next run pays again; one batch at most.
             async with self._uow as uow:
                 await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
                 await self._llm_usage.add_all(user.id, run_id, LLMOperation.ENRICH, usages, uow=uow)
@@ -177,15 +169,6 @@ class EnrichTracksUseCase:
             error_count=error_count,
             not_found_count=not_found_count,
         )
-
-    async def _check_budget(self, user: User, config: EnrichTracksConfigInput) -> None:
-        # Before each batch, the first included: a job queued under the budget may start once another one spent it.
-        # Accepted risk: the batch that crosses the budget is paid, so the spend may end one batch over it.
-        if config.default_budgets is None:
-            return
-
-        async with self._uow:
-            await self._llm_budget.check(user.id, config.default_budgets, now=datetime.now(UTC))
 
     def _apply_enrichments(
         self,

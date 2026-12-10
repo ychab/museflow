@@ -64,7 +64,7 @@ protects something:
 | LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
 | LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
-| A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two enrichments would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
+| A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two taste builds would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
 
 One exception, an accepted risk: `playlist import` reads the playlists already there, then creates the others, with no
 unique key on their provider ID. Importing twice adds nothing, but two imports at once could duplicate a playlist: only

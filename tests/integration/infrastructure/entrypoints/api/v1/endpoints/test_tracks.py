@@ -1,8 +1,4 @@
 import uuid
-from datetime import UTC
-from datetime import datetime
-from decimal import Decimal
-from email.utils import format_datetime
 
 from fastapi import status
 from httpx import AsyncClient
@@ -12,22 +8,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
-from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.domain.entities.user import User
 from museflow.domain.enums import GenreTag
-from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
-from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import TrackSource
-from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.job import JobModelFactory
-from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
@@ -367,126 +358,3 @@ class TestTrackStreamingHistoryImport:
         response = await async_client.post(url, files={"archive": ("export.zip", zip_archive, "application/zip")})
 
         assert response.status_code == status.HTTP_409_CONFLICT
-
-
-class TestTrackEnrich:
-    @pytest.fixture
-    def url(self) -> str:
-        return app.url_path_for("track_enrich")
-
-    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
-        response = await async_client.post(url, json={})
-
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-    async def test__nominal(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)
-
-        response = await async_client.post(url, json={"fields": ["mood", "genre", "mood"]})
-
-        assert response.status_code == status.HTTP_202_ACCEPTED
-        response_data = response.json()
-        assert response.headers["Location"] == app.url_path_for("job_get", job_id=response_data["id"])
-        assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
-        assert response_data["kind"] == "track_enrich"
-        assert response_data["status"] == JobStatus.PENDING
-        assert response_data["input"] == {"fields": ["genre", "mood"], "reset": False}
-        assert response_data["result"] is None
-
-    async def test__fields__default_all(
-        self,
-        url: str,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)
-
-        response = await async_client.post(url, json={})
-
-        assert response.status_code == status.HTTP_202_ACCEPTED
-        assert response.json()["input"] == {"fields": ["genre", "locale", "mood"], "reset": False}
-
-    async def test__reset(
-        self,
-        url: str,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-        async_session_db: AsyncSession,
-    ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, genres=[GenreTag.JAZZ])
-
-        response = await async_client.post(url, json={"fields": ["genre"], "reset": True})
-
-        assert response.status_code == status.HTTP_202_ACCEPTED
-        assert response.json()["input"] == {"fields": ["genre"], "reset": True}
-        await async_session_db.refresh(track_db)
-        assert track_db.genres == []
-
-    @pytest.mark.parametrize("fields", [[], ["tempo"]], ids=["empty", "unknown"])
-    async def test__fields__invalid(
-        self,
-        url: str,
-        fields: list[str],
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        response = await async_client.post(url, json={"fields": fields})
-
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-
-    async def test__llm_budget_exceeded(
-        self,
-        url: str,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        # The default budget of the week: $2.
-        await LLMUsageModelFactory.create_async(user_id=user.id, cost=Decimal("2.0625"))
-        _, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, datetime.now(UTC))
-
-        response = await async_client.post(url, json={})
-
-        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-        assert response.headers["Retry-After"] == format_datetime(week_end, usegmt=True)
-        assert (
-            response.json()["detail"]
-            == "The LLM quota of the period is used up: try again after the date in Retry-After"
-        )
-        assert "2.0625" not in response.text
-
-        response = await async_client.get(app.url_path_for("job_list"))
-        assert response.json()["items"] == []
-
-    async def test__already_active(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await JobModelFactory.create_async(
-            user_id=user.id,
-            kind=JobKind.TRACK_ENRICH,
-            status=JobStatus.PENDING,
-            input=EnrichTracksJobInput().model_dump(mode="json"),
-        )
-
-        response = await async_client.post(url, json={})
-
-        assert response.status_code == status.HTTP_409_CONFLICT
-
-    async def test__no_track_to_enrich(
-        self,
-        url: str,
-        user: User,
-        access_token: str,
-        async_client: AsyncClient,
-    ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=[GenreTag.JAZZ])
-
-        response = await async_client.post(url, json={"fields": ["genre"]})
-
-        assert response.status_code == status.HTTP_409_CONFLICT
-        assert (
-            response.json()["detail"]
-            == "No track lacks these fields: import tracks, or send reset to enrich them again"
-        )
-        response = await async_client.get(app.url_path_for("job_list"))
-        assert response.json()["items"] == []
