@@ -27,8 +27,8 @@ class PlaylistSQLRepository(PlaylistRepository):
         playlist_db = PlaylistModel.from_entity(playlist)
         self.session.add(playlist_db)
 
-        for i, track in enumerate(playlist.tracks):
-            self.session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=track.id, position=i))
+        for i, user_track in enumerate(playlist.tracks):
+            self.session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=user_track.id, position=i))
 
         await self.session.flush()
 

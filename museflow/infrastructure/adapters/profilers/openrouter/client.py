@@ -215,9 +215,10 @@ def _format_tracks(tracks: list[PeriodTrack]) -> str:
     lines = []
 
     for period_track in tracks:
-        track = period_track.track
+        track = period_track.user_track.track
+        score = period_track.user_track.score
         artists = " & ".join(track.artists)
-        score_part = f" | score:{track.score}" if track.score is not None else ""
+        score_part = f" | score:{score}" if score is not None else ""
         lines.append(f"plays:{period_track.plays}{score_part} | {artists} - {track.name}")
 
     return "\n".join(lines)

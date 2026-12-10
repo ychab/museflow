@@ -23,6 +23,7 @@ from museflow.domain.exceptions import TrackEnrichmentError
 from museflow.domain.value_objects.track import TrackEnrichment
 
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.value_objects.llm import LLMUsageFactory
 from tests.unit.factories.value_objects.track import TrackEnrichmentFactory
 
@@ -62,7 +63,7 @@ class TestEnrichTracksUseCase:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         tracks = TrackFactory.batch(3)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         enrichments = [TrackEnrichmentFactory.build(track_id=t.id) for t in tracks]
         mock_enricher.enrich_tracks.return_value = enrichments
 
@@ -117,7 +118,7 @@ class TestEnrichTracksUseCase:
         mock_track_repository: mock.AsyncMock,
         mock_enricher: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = TrackFactory.batch(4)
+        mock_track_repository.get_list.return_value = UserTrackFactory.batch(4)
         blocks_open: list[bool] = []
 
         async def enrich_tracks(batch: list[Track], fields: frozenset[EnrichField]) -> list[TrackEnrichment]:
@@ -141,7 +142,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         tracks = TrackFactory.batch(5)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         mock_enricher.enrich_tracks.side_effect = lambda batch, fields: [
             TrackEnrichmentFactory.build(track_id=t.id) for t in batch
         ]
@@ -160,7 +161,7 @@ class TestEnrichTracksUseCase:
         mock_progress: mock.AsyncMock,
     ) -> None:
         tracks = TrackFactory.batch(4)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
 
         mock_enricher.enrich_tracks.side_effect = [
             RuntimeError("OpenRouter 503"),
@@ -188,7 +189,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         tracks = TrackFactory.batch(4)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         # A reply the enricher rejected was billed all the same
         failed_usage, enriched_usage = LLMUsageFactory.batch(2)
         mock_enricher.pop_usages.side_effect = [[failed_usage], [enriched_usage], []]
@@ -230,7 +231,7 @@ class TestEnrichTracksUseCase:
         expected_traceback: bool,
     ) -> None:
         tracks = TrackFactory.batch(2)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         mock_enricher.enrich_tracks.side_effect = [error, [TrackEnrichmentFactory.build(track_id=tracks[1].id)]]
 
         with caplog.at_level(logging.WARNING):
@@ -257,7 +258,7 @@ class TestEnrichTracksUseCase:
         error: Exception,
     ) -> None:
         tracks = TrackFactory.batch(6)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         # The first batch's cost, then what the aborted batch was billed before it failed.
         batch_usage, abort_usage = LLMUsageFactory.batch(2)
         mock_enricher.pop_usages.side_effect = [[batch_usage], [abort_usage]]
@@ -288,7 +289,7 @@ class TestEnrichTracksUseCase:
         mock_track_repository: mock.AsyncMock,
         mock_enricher: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = TrackFactory.batch(5)
+        mock_track_repository.get_list.return_value = UserTrackFactory.batch(5)
         mock_enricher.enrich_tracks.side_effect = [[], [], TrackEnrichmentError("Flagged"), []]
 
         with pytest.raises(TrackEnrichmentAbortedError) as exc_info:
@@ -315,7 +316,7 @@ class TestEnrichTracksUseCase:
         last_outcome: list[TrackEnrichment] | Exception,
         expected_last: str,
     ) -> None:
-        mock_track_repository.get_list.return_value = TrackFactory.batch(2)
+        mock_track_repository.get_list.return_value = UserTrackFactory.batch(2)
         mock_enricher.enrich_tracks.side_effect = [TrackEnrichmentError("Flagged"), last_outcome]
 
         with pytest.raises(TrackEnrichmentAbortedError) as exc_info:
@@ -332,7 +333,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         tracks = TrackFactory.batch(5)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         mock_enricher.enrich_tracks.side_effect = [
             [],
             TrackEnrichmentError("Flagged"),
@@ -353,7 +354,7 @@ class TestEnrichTracksUseCase:
         mock_track_repository: mock.AsyncMock,
         mock_enricher: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_list.return_value = TrackFactory.batch(3)
+        mock_track_repository.get_list.return_value = UserTrackFactory.batch(3)
         mock_enricher.enrich_tracks.return_value = []
 
         result = await use_case.enrich(user, EnrichTracksConfigInput())
@@ -371,7 +372,7 @@ class TestEnrichTracksUseCase:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         tracks = TrackFactory.batch(3)
-        mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track) for track in tracks]
         mock_enricher.enrich_tracks.return_value = [TrackEnrichmentFactory.build(track_id=tracks[0].id)]
 
         with caplog.at_level(logging.WARNING):
@@ -390,7 +391,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         track = TrackFactory.build()
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track)]
         mock_enricher.enrich_tracks.return_value = [
             TrackEnrichmentFactory.build(
                 track_id=track.id,
@@ -419,7 +420,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         track = TrackFactory.build(genres=[GenreTag.HIP_HOP], moods=["chill"])
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track)]
         mock_enricher.enrich_tracks.return_value = [TrackEnrichmentFactory.build(track_id=track.id, locales=["fr"])]
 
         await use_case.enrich(user, EnrichTracksConfigInput(fields=frozenset({EnrichField.LOCALE})))
@@ -456,7 +457,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         track = TrackFactory.build(locales=["en"])
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track)]
         mock_enricher.enrich_tracks.return_value = [
             TrackEnrichmentFactory.build(track_id=track.id, genres=[GenreTag.HIP_HOP])
         ]
@@ -479,7 +480,7 @@ class TestEnrichTracksUseCase:
         mock_enricher: mock.AsyncMock,
     ) -> None:
         track = TrackFactory.build(locales=None)
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track)]
         mock_enricher.enrich_tracks.return_value = [TrackEnrichmentFactory.build(track_id=track.id, locales=[])]
 
         result = await use_case.enrich(user, EnrichTracksConfigInput(fields=frozenset({EnrichField.LOCALE})))
@@ -498,7 +499,7 @@ class TestEnrichTracksUseCase:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         track = TrackFactory.build(genres=[GenreTag.HIP_HOP])
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track)]
         mock_enricher.enrich_tracks.return_value = [
             TrackEnrichmentFactory.build(track_id=track.id, genres=[], moods=[MoodTag.CHILL], locales=["fr"])
         ]
@@ -523,7 +524,7 @@ class TestEnrichTracksUseCase:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         track = TrackFactory.build()
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build(track=track)]
         mock_enricher.enrich_tracks.return_value = [
             TrackEnrichmentFactory.build(track_id=track.id, moods=[], locales=None)
         ]

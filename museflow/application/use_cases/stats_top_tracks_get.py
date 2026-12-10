@@ -1,7 +1,7 @@
 import uuid
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
 from museflow.domain.enums import TrackSortBy
@@ -14,7 +14,7 @@ async def get_top_tracks(
     sort: TrackSortBy,
     limit: int,
     uow: UnitOfWorkPort,
-) -> list[Track]:
+) -> list[UserTrack]:
     async with uow:
         tracks = await uow.tracks.get_list(
             user_id=user_id,

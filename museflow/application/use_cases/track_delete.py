@@ -1,7 +1,7 @@
 import uuid
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 
@@ -23,7 +23,7 @@ class DeleteTracksUseCase:
         name: str | None,
         source: TrackSource | None,
         track_id: uuid.UUID | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         """Lists the tracks matching the filters, sorted by name, so the caller can confirm before passing them to
         `delete`.
 

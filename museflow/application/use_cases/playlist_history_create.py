@@ -8,7 +8,7 @@ from museflow.application.inputs.playlist import CreateHistoryPlaylistConfigInpu
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.playlist import Playlist
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
@@ -21,7 +21,7 @@ from museflow.domain.exceptions import PlaylistNoTracksError
 @dataclass(frozen=True, kw_only=True)
 class CreateHistoryPlaylistResult:
     playlist: Playlist | None
-    tracks: list[Track]
+    tracks: list[UserTrack]
 
 
 async def create_history_playlist(
@@ -60,19 +60,19 @@ async def create_history_playlist(
         raise PlaylistNoTracksError()
 
     if config.group_by_artists:
-        groups: dict[str, list[Track]] = defaultdict(list)
+        groups: dict[str, list[UserTrack]] = defaultdict(list)
 
-        for track in tracks:
-            groups[track.primary_artist].append(track)
+        for user_track in tracks:
+            groups[user_track.track.primary_artist].append(user_track)
 
-        def artist_sort_key(group_tracks: list[Track]) -> float:
+        def artist_sort_key(group_tracks: list[UserTrack]) -> float:
             if config.sort_by == PlaylistHistoryOrderBy.SCORE:
                 scores = [t.score for t in group_tracks if t.score is not None]
                 return float(max(scores)) if scores else -1.0
             return float(max(t.played_count for t in group_tracks))
 
         sorted_groups = sorted(groups.values(), key=artist_sort_key, reverse=True)
-        tracks = [track for group in sorted_groups for track in group]
+        tracks = [user_track for group in sorted_groups for user_track in group]
 
     if config.dry_run:
         return CreateHistoryPlaylistResult(playlist=None, tracks=tracks)
@@ -85,7 +85,7 @@ async def create_history_playlist(
     playlist = await provider_library.create_playlist(  # type: ignore[union-attr]
         name=f"{name_prefix} - {name_suffix}",
         type=PlaylistType.HISTORY,
-        tracks=tracks,
+        tracks=[user_track.track for user_track in tracks],
     )
 
     async with uow:

@@ -33,6 +33,7 @@ from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
@@ -91,7 +92,7 @@ class TrackSQLRepository(TrackRepository):
         order: TrackOrdering | None = None,
         offset: int | None = None,
         limit: int | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         plays = TrackPlaySQLRepository.plays_summary(TrackModel)
         stmt = (
             select(TrackModel, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
@@ -210,7 +211,7 @@ class TrackSQLRepository(TrackRepository):
         track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         plays = TrackPlaySQLRepository.plays_summary(TrackModel)
         stmt = (
             select(TrackModel, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
@@ -373,7 +374,7 @@ class TrackSQLRepository(TrackRepository):
             unenriched_count=row.unenriched_count,
         )
 
-    async def bulk_upsert(self, tracks: list[Track], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
+    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
         # Keyed by fingerprint: PostgreSQL does not guarantee that RETURNING follows the VALUES order.
         track_ids: dict[str, uuid.UUID] = {}
         created_count: int = 0
@@ -385,9 +386,13 @@ class TrackSQLRepository(TrackRepository):
         # The play data is computed from the plays, saved on their own, and the album year only comes from the
         # provider catalogue: a track never writes them.
         computed = ("played_at_first", "played_at_last", "played_count", "album_year")
-        tracks_dicts: list[dict[str, Any]] = [
-            {key: value for key, value in dataclasses.asdict(track).items() if key not in computed} for track in tracks
-        ]
+        tracks_dicts: list[dict[str, Any]] = []
+
+        for user_track in user_tracks:
+            user_values = dataclasses.asdict(user_track)
+            # One row holds the track and the user's link to it, under the link's ID: its plays and playlists use it
+            values = user_values.pop("track") | user_values
+            tracks_dicts.append({key: value for key, value in values.items() if key not in computed})
 
         total: int = len(tracks_dicts)
         for offset in range(0, total, batch_size):

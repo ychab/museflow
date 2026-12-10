@@ -6,6 +6,7 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
@@ -37,7 +38,7 @@ class RateTrackUseCase:
         async with self._uow as uow:
             return await uow.tracks.reset_score(user_id=self._user_id, source=source)
 
-    async def find_history_tracks(self, limit: int, artist: str | None, offset: int = 0) -> Page[Track]:
+    async def find_history_tracks(self, limit: int, artist: str | None, offset: int = 0) -> Page[UserTrack]:
         """Lists the unrated history tracks not skipped for good, most played first."""
         async with self._uow as uow:
             tracks = await uow.tracks.get_list(
@@ -60,7 +61,7 @@ class RateTrackUseCase:
 
         return Page(items=tracks, total=total, limit=limit, offset=offset)
 
-    async def find_discovery_tracks(self, limit: int, offset: int = 0) -> Page[Track]:
+    async def find_discovery_tracks(self, limit: int, offset: int = 0) -> Page[UserTrack]:
         """Lists the unrated discovery tracks, newest first."""
         async with self._uow as uow:
             tracks = await uow.tracks.get_list(
@@ -75,7 +76,7 @@ class RateTrackUseCase:
 
         return Page(items=tracks, total=total, limit=limit, offset=offset)
 
-    async def find_playlist_tracks(self, playlist_id: uuid.UUID) -> list[Track]:
+    async def find_playlist_tracks(self, playlist_id: uuid.UUID) -> list[UserTrack]:
         """Lists every track of the playlist, rated or not.
 
         Raises:

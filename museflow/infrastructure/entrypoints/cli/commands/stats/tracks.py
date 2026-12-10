@@ -9,7 +9,7 @@ from museflow.application.use_cases.stats_top_tracks_get import get_top_tracks
 from museflow.application.use_cases.user_get import get_user
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import TrackSortBy
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.stats import app
@@ -72,8 +72,11 @@ def stats_tracks_command(
     table.add_column("Track")
     table.add_column("Score", justify="center")
     table.add_column("Played", justify="center")
-    for i, track in enumerate(tracks, start=1):
-        table.add_row(str(i), ", ".join(track.artists), track.name, str(track.score), str(track.played_count))
+    for i, user_track in enumerate(tracks, start=1):
+        track = user_track.track
+        table.add_row(
+            str(i), ", ".join(track.artists), track.name, str(user_track.score), str(user_track.played_count)
+        )
     console.print(table)
 
 
@@ -83,7 +86,7 @@ async def stats_tracks_logic(
     score_min: int | None,
     score_max: int | None,
     sort: TrackSortBy,
-) -> list[Track]:
+) -> list[UserTrack]:
     uow = get_wiring().build_unit_of_work()
 
     user = await get_user(email=email, uow=uow)

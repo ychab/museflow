@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import TypedDict
 
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 
 
 class TechnicalFingerprint(TypedDict):
@@ -77,7 +78,7 @@ class TrackPicked:
 class PeriodTrack:
     """A track as listened to during one period."""
 
-    track: Track
+    user_track: UserTrack
     plays: int  # in the period, not over the whole history
 
 

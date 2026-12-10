@@ -61,7 +61,7 @@ class TestTrackPlaySQLRepository:
 
         names = {track_db.id: name for name, track_db in tracks_db.items()}
         assert [
-            (period.start, period.end, period.plays, [(names[pt.track.id], pt.plays) for pt in period.tracks])
+            (period.start, period.end, period.plays, [(names[pt.user_track.id], pt.plays) for pt in period.tracks])
             for period in periods
         ] == [
             # Most played first, then the cut: `early` and `rated` tie, only one fits (the lower id)
@@ -80,7 +80,7 @@ class TestTrackPlaySQLRepository:
             ),
         ]
         # The tracks carry their play data over the whole history, not the period's
-        replayed = periods[0].tracks[0].track
+        replayed = periods[0].tracks[0].user_track
         assert (replayed.played_count, replayed.played_at_first, replayed.played_at_last) == (
             4,
             datetime(2020, 1, 1, tzinfo=UTC),
@@ -96,6 +96,6 @@ class TestTrackPlaySQLRepository:
         periods = await track_play_repository.get_periods(user_id=user.id, periods=2, tracks_per_period=2, min_score=0)
 
         # A single rated play: fewer periods than asked
-        assert [(period.plays, [pt.track.id for pt in period.tracks]) for period in periods] == [
+        assert [(period.plays, [pt.user_track.id for pt in period.tracks]) for period in periods] == [
             (1, [tracks_db["rated"].id])
         ]

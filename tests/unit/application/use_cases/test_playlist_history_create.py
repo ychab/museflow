@@ -15,6 +15,7 @@ from museflow.domain.exceptions import PlaylistNoTracksError
 
 from tests.unit.factories.entities.playlist import PlaylistFactory
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.entities.user import UserFactory
 
 
@@ -72,8 +73,8 @@ class TestCreateHistoryPlaylistUseCase:
         mock_provider_library: mock.AsyncMock,
     ) -> None:
         user = UserFactory.build()
-        track = TrackFactory.build()
-        mock_track_repository.get_list.return_value = [track]
+        user_track = UserTrackFactory.build()
+        mock_track_repository.get_list.return_value = [user_track]
 
         result = await create_history_playlist(
             user=user,
@@ -83,7 +84,7 @@ class TestCreateHistoryPlaylistUseCase:
         )
 
         assert result.playlist is None
-        assert result.tracks == [track]
+        assert result.tracks == [user_track]
         mock_provider_library.create_playlist.assert_not_awaited()
         mock_playlist_repository.create.assert_not_awaited()
 
@@ -92,8 +93,8 @@ class TestCreateHistoryPlaylistUseCase:
         mock_uow: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
-        track = TrackFactory.build()
-        mock_track_repository.get_list.return_value = [track]
+        user_track = UserTrackFactory.build()
+        mock_track_repository.get_list.return_value = [user_track]
 
         result = await create_history_playlist(
             user=UserFactory.build(),
@@ -103,7 +104,7 @@ class TestCreateHistoryPlaylistUseCase:
         )
 
         assert result.playlist is None
-        assert result.tracks == [track]
+        assert result.tracks == [user_track]
 
     async def test__no_dry_run__without_provider_library__raises(
         self,
@@ -129,9 +130,9 @@ class TestCreateHistoryPlaylistUseCase:
     ) -> None:
         user = UserFactory.build()
         # Artist B has max played_count=8, Artist A has max played_count=5 — Artist B should come first.
-        track_a1 = TrackFactory.build(artists=["Artist A"], played_count=5)
-        track_a2 = TrackFactory.build(artists=["Artist A"], played_count=3)
-        track_b1 = TrackFactory.build(artists=["Artist B"], played_count=8)
+        track_a1 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]), played_count=5)
+        track_a2 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]), played_count=3)
+        track_b1 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist B"]), played_count=8)
         # DB returns tracks already sorted by played_count DESC
         mock_track_repository.get_list.return_value = [track_b1, track_a1, track_a2]
         playlist = PlaylistFactory.build(user_id=user.id)
@@ -146,7 +147,7 @@ class TestCreateHistoryPlaylistUseCase:
         )
 
         call_tracks = mock_provider_library.create_playlist.call_args.kwargs["tracks"]
-        assert call_tracks == [track_b1, track_a1, track_a2]
+        assert call_tracks == [track_b1.track, track_a1.track, track_a2.track]
 
     async def test__group_by_artists__score(
         self,
@@ -157,10 +158,10 @@ class TestCreateHistoryPlaylistUseCase:
     ) -> None:
         user = UserFactory.build()
         # Artist B has max score=9, Artist A has max score=7, Artist C has no score (→ -1).
-        track_b1 = TrackFactory.build(artists=["Artist B"], score=9)
-        track_a1 = TrackFactory.build(artists=["Artist A"], score=7)
-        track_a2 = TrackFactory.build(artists=["Artist A"], score=5)
-        track_c1 = TrackFactory.build(artists=["Artist C"], score=None)
+        track_b1 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist B"]), score=9)
+        track_a1 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]), score=7)
+        track_a2 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]), score=5)
+        track_c1 = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist C"]), score=None)
         # DB returns tracks sorted by score DESC NULLS LAST
         mock_track_repository.get_list.return_value = [track_b1, track_a1, track_a2, track_c1]
         playlist = PlaylistFactory.build(user_id=user.id)
@@ -175,7 +176,7 @@ class TestCreateHistoryPlaylistUseCase:
         )
 
         call_tracks = mock_provider_library.create_playlist.call_args.kwargs["tracks"]
-        assert call_tracks == [track_b1, track_a1, track_a2, track_c1]
+        assert call_tracks == [track_b1.track, track_a1.track, track_a2.track, track_c1.track]
 
     async def test__playlist_name__custom(
         self,
@@ -185,7 +186,7 @@ class TestCreateHistoryPlaylistUseCase:
         mock_provider_library: mock.AsyncMock,
     ) -> None:
         user = UserFactory.build()
-        mock_track_repository.get_list.return_value = [TrackFactory.build()]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build()]
         playlist = PlaylistFactory.build(user_id=user.id)
         mock_provider_library.create_playlist.return_value = playlist
         mock_playlist_repository.create.return_value = playlist
@@ -208,7 +209,7 @@ class TestCreateHistoryPlaylistUseCase:
         mock_provider_library: mock.AsyncMock,
     ) -> None:
         user = UserFactory.build()
-        mock_track_repository.get_list.return_value = [TrackFactory.build()]
+        mock_track_repository.get_list.return_value = [UserTrackFactory.build()]
         playlist = PlaylistFactory.build(user_id=user.id)
         mock_provider_library.create_playlist.return_value = playlist
         mock_playlist_repository.create.return_value = playlist

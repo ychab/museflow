@@ -12,7 +12,7 @@ from museflow.application.outputs.progress import StepAdvanced
 from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ProgressStep
@@ -37,10 +37,10 @@ class TestImportStreamingHistorySpotifyUseCase:
         """The upsert returns an id per fingerprint, as the repository does; the fixture keeps them by fingerprint."""
         track_ids: dict[str, uuid.UUID] = {}
 
-        def upsert(tracks: list[Track], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
-            ids = {track.fingerprint: uuid.uuid4() for track in tracks}
+        def upsert(user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
+            ids = {user_track.track.fingerprint: uuid.uuid4() for user_track in user_tracks}
             track_ids.update(ids)
-            return ids, len(tracks)
+            return ids, len(user_tracks)
 
         mock_track_repository.bulk_upsert.side_effect = upsert
         return track_ids
@@ -80,15 +80,16 @@ class TestImportStreamingHistorySpotifyUseCase:
             config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
         )
 
-        upserted: list[Track] = mock_track_repository.bulk_upsert.call_args.kwargs["tracks"]
+        upserted: list[UserTrack] = mock_track_repository.bulk_upsert.call_args.kwargs["user_tracks"]
         assert len(upserted) == 2
-        upserted_by_id = {t.get_provider_id(MusicProvider.SPOTIFY): t for t in upserted}
+        upserted_by_id = {t.track.get_provider_id(MusicProvider.SPOTIFY): t for t in upserted}
 
-        track1 = upserted_by_id["track1"]
+        user_track1 = upserted_by_id["track1"]
+        assert user_track1.user_id == user.id
+        track1 = user_track1.track
         assert track1.name == "Song Name"
         assert track1.artists == ["Artist Name"]
         assert track1.album_name == "Album Name"
-        assert track1.user_id == user.id
         assert track1.provider_links[0].provider == MusicProvider.SPOTIFY
 
     async def test__purge__deletes_the_unlinked_tracks(
@@ -272,13 +273,13 @@ class TestImportStreamingHistorySpotifyUseCase:
             config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
         )
 
-        upserted: list[Track] = mock_track_repository.bulk_upsert.call_args.kwargs["tracks"]
+        upserted: list[UserTrack] = mock_track_repository.bulk_upsert.call_args.kwargs["user_tracks"]
         plays: list[TrackPlay] = mock_track_play_repository.bulk_create.call_args.args[0]
         plays_by_provider_id = {
-            track.get_provider_id(MusicProvider.SPOTIFY): sorted(
-                play.played_at.day for play in plays if play.track_id == track_ids[track.fingerprint]
+            user_track.track.get_provider_id(MusicProvider.SPOTIFY): sorted(
+                play.played_at.day for play in plays if play.track_id == track_ids[user_track.track.fingerprint]
             )
-            for track in upserted
+            for user_track in upserted
         }
         # The plays of a track in both files are all saved, on the same track
         assert plays_by_provider_id == {"track_1": [1, 3], "track_2": [4, 5], "track_3": [2], "track_4": [1]}

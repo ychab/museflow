@@ -12,6 +12,7 @@ from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import enri
 from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.entities.user import UserFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
@@ -178,7 +179,7 @@ class TestEnrichImportLogic:
         fingerprint = "test-fingerprint-xyz"
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = [
-            TrackFactory.build(user_id=user.id, fingerprint=fingerprint, genres=[], moods=[])
+            UserTrackFactory.build(track=TrackFactory.build(fingerprint=fingerprint, genres=[], moods=[]))
         ]
 
         result = await enrich_import_logic(

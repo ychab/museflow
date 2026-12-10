@@ -62,7 +62,7 @@ class TestDeleteTracksUseCase:
 
         assert deleted == 1
         remaining = await use_case.find(artist=None, name=None, source=None)
-        assert [track.name for track in remaining] == ["Karma Police"]
+        assert [user_track.track.name for user_track in remaining] == ["Karma Police"]
 
     async def test__delete__by_provider__keeps_the_other_filters(
         self,

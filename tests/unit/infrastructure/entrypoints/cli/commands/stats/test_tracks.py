@@ -11,6 +11,7 @@ from museflow.infrastructure.entrypoints.cli.commands.stats.tracks import stats_
 from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.stats.tracks"
@@ -81,8 +82,10 @@ class TestStatsTracksCommand:
         assert "No rated tracks found." in result.output
 
     def test__with_tracks_table(self, mock_stats_tracks_logic: mock.AsyncMock, runner: CliRunner) -> None:
-        track = TrackFactory.build(name="Song A", artists=["Artist X"], score=9, played_count=42)
-        mock_stats_tracks_logic.return_value = [track]
+        user_track = UserTrackFactory.build(
+            track=TrackFactory.build(name="Song A", artists=["Artist X"]), score=9, played_count=42
+        )
+        mock_stats_tracks_logic.return_value = [user_track]
 
         result = runner.invoke(app, ["stats", "tracks", "--email", "test@example.com"])
 

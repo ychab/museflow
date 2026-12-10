@@ -17,12 +17,12 @@ def to_playlist_response(playlist: Playlist) -> PlaylistResponse:
         profile_id=playlist.profile_id,
         tracks=[
             PlaylistTrackResponse(
-                id=track.id,
-                name=track.name,
-                artists=track.artists,
-                album_name=track.album_name,
-                score=track.score,
+                id=user_track.id,
+                name=user_track.track.name,
+                artists=user_track.track.artists,
+                album_name=user_track.track.album_name,
+                score=user_track.score,
             )
-            for track in playlist.tracks
+            for user_track in playlist.tracks
         ],
     )

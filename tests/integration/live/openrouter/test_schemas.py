@@ -10,6 +10,7 @@ from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.infrastructure.entrypoints.wiring import Wiring
 
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.value_objects.taste import ListeningPeriodFactory
 from tests.unit.factories.value_objects.taste import PeriodTrackFactory
 
@@ -28,7 +29,9 @@ def tracks() -> list[Track]:
 
 @pytest.fixture
 def period(tracks: list[Track]) -> ListeningPeriod:
-    return ListeningPeriodFactory.build(tracks=[PeriodTrackFactory.build(track=track) for track in tracks])
+    return ListeningPeriodFactory.build(
+        tracks=[PeriodTrackFactory.build(user_track=UserTrackFactory.build(track=track)) for track in tracks]
+    )
 
 
 @pytest.mark.openrouter_live
