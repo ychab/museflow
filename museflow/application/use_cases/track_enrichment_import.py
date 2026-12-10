@@ -22,6 +22,7 @@ async def import_enrichment(
     # One block: the import is saved as a whole, or not at all.
     async with uow:
         user_tracks = await uow.tracks.get_list(user_id=user_id)
+
         matches = match_fingerprints(entries, [user_track.track for user_track in user_tracks])
 
         updated_tracks = [

@@ -170,11 +170,11 @@ class TestImportPlaylistsUseCase:
         result = await import_playlists(user_id=user.id, entries=[entry], uow=uow)
 
         assert (result.imported_count, result.tracks_created_count) == (1, 0)
-        [track] = await track_repository.get_list(user_id=user.id)
-        assert track.id == track_db.id
-        assert (track.score, track.score_skipped, track.played_count) == (9, True, 2)
-        assert (track.track.genres, track.track.locales) == ([GenreTag.ROCK], ["en"])
-        assert track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
+        [user_track] = await track_repository.get_list(user_id=user.id)
+        assert user_track.id == track_db.id
+        assert (user_track.score, user_track.score_skipped, user_track.played_count) == (9, True, 2)
+        assert (user_track.track.genres, user_track.track.locales) == ([GenreTag.ROCK], ["en"])
+        assert user_track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
 
     async def test__track_shared__created_once(
         self,

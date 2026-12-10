@@ -224,7 +224,7 @@ class TestTracksDeleteLogic:
         mock_track_repository.delete.assert_not_awaited()
         output = capsys.readouterr().out
         for user_track in tracks:
-            assert user_track.track.name not in output
+            assert user_track.track.name not in output, f"Track {user_track.id} shown"
 
     async def test__purge__with_provider__unlinks_the_whole_library(
         self,

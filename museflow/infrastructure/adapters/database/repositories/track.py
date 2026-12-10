@@ -387,7 +387,6 @@ class TrackSQLRepository(TrackRepository):
         # provider catalogue: a track never writes them.
         computed = ("played_at_first", "played_at_last", "played_count", "album_year")
         tracks_dicts: list[dict[str, Any]] = []
-
         for user_track in user_tracks:
             user_values = dataclasses.asdict(user_track)
             # One row holds the track and the user's link to it, under the link's ID: its plays and playlists use it

@@ -20,7 +20,7 @@ def to_user_track(entry: TrackEntryInput, user_id: uuid.UUID) -> UserTrack:
     return UserTrack(user_id=user_id, track=track, source=entry.source)
 
 
-def to_track_entry(user_track: UserTrack) -> TrackEntryInput:
+def to_track_entry_input(user_track: UserTrack) -> TrackEntryInput:
     track = user_track.track
     return TrackEntryInput(
         fingerprint=track.fingerprint,
