@@ -1,6 +1,7 @@
 ---
 name: code-reviewer
 description: Reviews changed MuseFlow source files (Python, migrations, config, scripts) against the rules of AGENTS.md and the nested AGENTS.md of their layer. Read-only; reports violations, never fixes them. Run by /pre-pr, or on demand for a diff.
+model: opus
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 color: blue

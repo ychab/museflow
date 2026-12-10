@@ -1,6 +1,7 @@
 ---
 name: test-reviewer
 description: Reviews changed MuseFlow test files against tests/AGENTS.md (file mirror, fixtures, factories, mocks, naming, integration first). Read-only; reports violations, never fixes them. Run by /pre-pr, or on demand.
+model: opus
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 color: green
