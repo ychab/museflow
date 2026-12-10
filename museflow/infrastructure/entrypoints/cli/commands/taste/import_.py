@@ -40,12 +40,10 @@ def taste_import_command(
     typer.secho(f"Imported {len(taste_profiles)} taste profile(s): {names}", fg=typer.colors.GREEN)
 
 
-async def taste_import_logic(email: EmailStr, data: list[dict[str, Any]] | dict[str, Any]) -> list[TasteProfile]:
+async def taste_import_logic(email: EmailStr, data: list[dict[str, Any]]) -> list[TasteProfile]:
     uow = get_wiring().build_unit_of_work()
     user = await get_user(email=email, uow=uow)
 
-    # A file exported before the multi-profile export holds a single profile, not a list.
-    entries = data if isinstance(data, list) else [data]
     # No bound on a profile's data, stored as JSON: the size cap of the file is its only guard
-    taste_profiles = TasteProfilesAdapter.validate_python(entries)
+    taste_profiles = TasteProfilesAdapter.validate_python(data)
     return await import_taste_profiles(user_id=user.id, taste_profiles=taste_profiles, uow=uow)

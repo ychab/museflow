@@ -33,20 +33,12 @@ class TestTasteImportLogic:
         saved_db = (await async_session_db.execute(stmt)).scalar_one_or_none()
         assert saved_db is not None
 
-    async def test__single_profile_file(self, user: User) -> None:
-        taste_profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
-        profile_data: dict[str, Any] = TypeAdapter(TasteProfile).dump_python(taste_profile_db.to_entity(), mode="json")
-
-        result = await taste_import_logic(email=user.email, data=profile_data)
-
-        assert [profile.name for profile in result] == ["my-profile"]
-
     async def test__reimport_overwrites(self, user: User, async_session_db: AsyncSession) -> None:
         taste_profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
         original_tracks_count = taste_profile_db.to_entity().tracks_count
         profile_data: dict[str, Any] = TypeAdapter(TasteProfile).dump_python(taste_profile_db.to_entity(), mode="json")
 
-        await taste_import_logic(email=user.email, data=profile_data)
+        await taste_import_logic(email=user.email, data=[profile_data])
 
         stmt = select(TasteProfileModel).where(
             TasteProfileModel.user_id == user.id,

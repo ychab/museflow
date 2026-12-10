@@ -140,8 +140,7 @@ museflow taste export [--email <email>] [--name <name>] --output <path>
 ## `taste import`
 
 Imports the profiles of a YAML file produced by `taste export`, in one transaction: all of them or none. A profile with
-the same name is overwritten. A file holding a single profile (exported before the multi-profile export) is accepted
-too.
+the same name is overwritten.
 
 ```bash
 museflow taste import [--email <email>] --input <path>
