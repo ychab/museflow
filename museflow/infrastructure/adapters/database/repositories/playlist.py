@@ -101,7 +101,7 @@ class PlaylistSQLRepository(PlaylistRepository):
         playlist_id = (await self.session.execute(stmt)).scalar_one_or_none()
         return await self.get(user_id, playlist_id) if playlist_id is not None else None
 
-    async def get_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
+    async def get_user_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
         stmt = (
             select(PlaylistTrackModel.track_id)
             .join(PlaylistModel, PlaylistModel.id == PlaylistTrackModel.playlist_id)

@@ -58,7 +58,7 @@ class TestDeleteTracksUseCase:
         await TrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"], name="Karma Police")
         use_case = DeleteTracksUseCase(user_id=user.id, provider=None, uow=uow)
 
-        deleted = await use_case.delete(track_ids=[creep_db.id])
+        deleted = await use_case.delete(user_track_ids=[creep_db.id])
 
         assert deleted == 1
         remaining = await use_case.find(artist=None, name=None, source=None)
@@ -76,7 +76,7 @@ class TestDeleteTracksUseCase:
         use_case = DeleteTracksUseCase(user_id=user.id, provider=MusicProvider.SPOTIFY, uow=uow)
         tracks = await use_case.find(artist="Radiohead", name=None, source=None)
 
-        deleted = await use_case.delete(track_ids=[track.id for track in tracks] + [multi_linked_track_id])
+        deleted = await use_case.delete(user_track_ids=[track.id for track in tracks] + [multi_linked_track_id])
 
         # The track still linked to another provider is unlinked from Spotify, not deleted.
         assert deleted == 1

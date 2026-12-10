@@ -100,7 +100,7 @@ async def tracks_delete_logic(
     user = await get_user(email=email, uow=uow)
 
     use_case = DeleteTracksUseCase(user_id=user.id, provider=provider, uow=uow)
-    tracks = await use_case.find(artist=artist, name=name, source=source, track_id=track_id)
+    tracks = await use_case.find(artist=artist, name=name, source=source, user_track_id=track_id)
 
     count = len(tracks)
     if count == 0:
@@ -120,6 +120,6 @@ async def tracks_delete_logic(
     if purge and source is None:
         deleted = await use_case.purge()
     else:
-        deleted = await use_case.delete(track_ids=[user_track.id for user_track in tracks])
+        deleted = await use_case.delete(user_track_ids=[user_track.id for user_track in tracks])
 
     return TracksDeleteResult(deleted_count=deleted)

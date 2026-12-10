@@ -52,10 +52,10 @@ class TrackPlayModel(NumericIdMixin, Base, kw_only=True):
 
     @classmethod
     def from_entity(cls, entity: TrackPlayEntity) -> TrackPlayModel:
-        return cls(track_id=entity.track_id, played_at=entity.played_at)
+        return cls(track_id=entity.user_track_id, played_at=entity.played_at)
 
     def to_entity(self) -> TrackPlayEntity:
-        return TrackPlayEntity(track_id=self.track_id, played_at=self.played_at)
+        return TrackPlayEntity(user_track_id=self.track_id, played_at=self.played_at)
 
 
 class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):

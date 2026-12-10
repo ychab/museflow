@@ -29,7 +29,7 @@ class TestCreateHistoryPlaylistUseCase:
     ) -> None:
         user = UserFactory.build()
         excluded_id = uuid.uuid4()
-        mock_playlist_repository.get_track_ids.return_value = frozenset({excluded_id})
+        mock_playlist_repository.get_user_track_ids.return_value = frozenset({excluded_id})
         mock_track_repository.get_list.return_value = []
 
         with pytest.raises(PlaylistNoTracksError):
@@ -40,7 +40,7 @@ class TestCreateHistoryPlaylistUseCase:
                 provider_library=mock_provider_library,
             )
 
-        mock_playlist_repository.get_track_ids.assert_awaited_once_with(user.id, type=PlaylistType.HISTORY)
+        mock_playlist_repository.get_user_track_ids.assert_awaited_once_with(user.id, type=PlaylistType.HISTORY)
         assert mock_track_repository.get_list.call_args.kwargs["exclude_ids"] == [excluded_id]
         mock_provider_library.create_playlist.assert_not_awaited()
 
@@ -62,7 +62,7 @@ class TestCreateHistoryPlaylistUseCase:
                 provider_library=mock_provider_library,
             )
 
-        mock_playlist_repository.get_track_ids.assert_not_awaited()
+        mock_playlist_repository.get_user_track_ids.assert_not_awaited()
         assert mock_track_repository.get_list.call_args.kwargs["exclude_ids"] is None
 
     async def test__dry_run__skips_playlist_creation(

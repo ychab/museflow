@@ -118,7 +118,7 @@ async def batch_delete_tracks(
     provider.
     """
     use_case = DeleteTracksUseCase(user_id=current_user.id, provider=tracks_in.provider, uow=uow)
-    deleted_count = await use_case.delete(track_ids=tracks_in.track_ids)
+    deleted_count = await use_case.delete(user_track_ids=tracks_in.track_ids)
 
     return TrackBatchDeleteResponse(deleted_count=deleted_count)
 

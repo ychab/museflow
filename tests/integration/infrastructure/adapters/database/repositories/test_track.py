@@ -466,7 +466,7 @@ class TestTrackSQLRepository:
         creep_db = await TrackModelFactory.create_async(user_id=user.id, name="Creep")
         await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
 
-        tracks = await track_repository.search(user.id, track_id=creep_db.id)
+        tracks = await track_repository.search(user.id, user_track_id=creep_db.id)
 
         assert [track.id for track in tracks] == [creep_db.id]
 
@@ -474,7 +474,7 @@ class TestTrackSQLRepository:
         other_user_db = await UserModelFactory.create_async()
         other_track_db = await TrackModelFactory.create_async(user_id=other_user_db.id)
 
-        tracks = await track_repository.search(user.id, track_id=other_track_db.id)
+        tracks = await track_repository.search(user.id, user_track_id=other_track_db.id)
 
         assert tracks == []
 
@@ -773,7 +773,10 @@ class TestTrackSQLRepository:
         track_ids, _ = await track_repository.bulk_upsert([user_track], batch_size=1)
         first, last = datetime(2024, 1, 1, tzinfo=UTC), datetime(2024, 6, 1, tzinfo=UTC)
         await track_play_repository.bulk_create(
-            [TrackPlay(track_id=track_ids[user_track.track.fingerprint], played_at=moment) for moment in (first, last)]
+            [
+                TrackPlay(user_track_id=track_ids[user_track.track.fingerprint], played_at=moment)
+                for moment in (first, last)
+            ]
         )
 
         [track_loaded] = await track_repository.get_list(user_id=user.id)
@@ -844,7 +847,7 @@ class TestTrackSQLRepository:
         user_track = UserTrackFactory.build(user_id=user.id, score_skipped=False)
         await track_repository.bulk_upsert([user_track], batch_size=1)
 
-        await track_repository.skip(user_id=user.id, track_id=user_track.id)
+        await track_repository.skip(user_id=user.id, user_track_id=user_track.id)
 
         track_not_skipped = dataclasses.replace(user_track, score_skipped=False)
         await track_repository.bulk_upsert([track_not_skipped], batch_size=1)
@@ -861,7 +864,7 @@ class TestTrackSQLRepository:
     ) -> None:
         track_db = await TrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=True)
 
-        await track_repository.rate(user_id=user.id, track_id=track_db.id, score=7)
+        await track_repository.rate(user_id=user.id, user_track_id=track_db.id, score=7)
 
         stmt = select(TrackModel).where(TrackModel.id == track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
@@ -873,7 +876,7 @@ class TestTrackSQLRepository:
         track_repository: TrackRepository,
     ) -> None:
         with pytest.raises(TrackNotFoundError):
-            await track_repository.rate(user_id=user.id, track_id=uuid.uuid4(), score=5)
+            await track_repository.rate(user_id=user.id, user_track_id=uuid.uuid4(), score=5)
 
     async def test__rate__raises_when_wrong_user(
         self,
@@ -883,7 +886,7 @@ class TestTrackSQLRepository:
         track_db = await TrackModelFactory.create_async(user_id=other_user_db.id)
 
         with pytest.raises(TrackNotFoundError):
-            await track_repository.rate(user_id=uuid.uuid4(), track_id=track_db.id, score=5)
+            await track_repository.rate(user_id=uuid.uuid4(), user_track_id=track_db.id, score=5)
 
     async def test__reset_score__clears_rated_and_skipped_of_the_source(
         self,
@@ -968,7 +971,7 @@ class TestTrackSQLRepository:
         target = await TrackModelFactory.create_async(user_id=user.id)
         other = await TrackModelFactory.create_async(user_id=user.id)
 
-        count = await track_repository.delete(user_id=user.id, track_ids=[target.id])
+        count = await track_repository.delete(user_id=user.id, user_track_ids=[target.id])
 
         assert count == 1
         assert (
@@ -983,7 +986,7 @@ class TestTrackSQLRepository:
         track_db = await TrackModelFactory.create_async(user_id=user.id)
         track_ids = [track_db.id, *(uuid.uuid4() for _ in range(40_000))]
 
-        count = await track_repository.delete(user_id=user.id, track_ids=track_ids)
+        count = await track_repository.delete(user_id=user.id, user_track_ids=track_ids)
 
         assert count == 1
 
@@ -996,7 +999,7 @@ class TestTrackSQLRepository:
         other_user_db = await UserModelFactory.create_async()
         other_track = await TrackModelFactory.create_async(user_id=other_user_db.id)
 
-        count = await track_repository.delete(user_id=user.id, track_ids=[other_track.id])
+        count = await track_repository.delete(user_id=user.id, user_track_ids=[other_track.id])
 
         assert count == 0
         assert (
@@ -1038,7 +1041,7 @@ class TestTrackSQLRepository:
         orphan_ids = await track_repository.unlink_provider(
             user_id=user.id,
             provider=MusicProvider.SPOTIFY,
-            track_ids=[orphan_db.id, multi_db.id],
+            user_track_ids=[orphan_db.id, multi_db.id],
         )
 
         assert orphan_ids == [orphan_db.id]
@@ -1072,7 +1075,7 @@ class TestTrackSQLRepository:
     ) -> None:
         track_db = await TrackModelFactory.create_async(user_id=user.id, score_skipped=False)
 
-        await track_repository.skip(user_id=user.id, track_id=track_db.id)
+        await track_repository.skip(user_id=user.id, user_track_id=track_db.id)
 
         stmt = select(TrackModel).where(TrackModel.id == track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
@@ -1084,7 +1087,7 @@ class TestTrackSQLRepository:
         track_repository: TrackRepository,
     ) -> None:
         with pytest.raises(TrackNotFoundError):
-            await track_repository.skip(user_id=user.id, track_id=uuid.uuid4())
+            await track_repository.skip(user_id=user.id, user_track_id=uuid.uuid4())
 
     async def test__skip__raises_when_wrong_user(
         self,
@@ -1094,4 +1097,4 @@ class TestTrackSQLRepository:
         track_db = await TrackModelFactory.create_async(user_id=other_user_db.id)
 
         with pytest.raises(TrackNotFoundError):
-            await track_repository.skip(user_id=uuid.uuid4(), track_id=track_db.id)
+            await track_repository.skip(user_id=uuid.uuid4(), user_track_id=track_db.id)

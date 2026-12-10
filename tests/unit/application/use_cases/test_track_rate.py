@@ -88,6 +88,6 @@ class TestRateTrackUseCase:
         score: int,
     ) -> None:
         with pytest.raises(RateScoreInvalidError):
-            await use_case.rate(track_id=uuid.uuid4(), score=score)
+            await use_case.rate(user_track_id=uuid.uuid4(), score=score)
 
         mock_track_repository.rate.assert_not_awaited()

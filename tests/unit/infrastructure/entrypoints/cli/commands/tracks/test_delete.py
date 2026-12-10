@@ -273,7 +273,7 @@ class TestTracksDeleteLogic:
         mock_track_repository.purge.assert_not_awaited()
         mock_track_repository.delete.assert_awaited_once_with(
             user_id=user.id,
-            track_ids=[user_track.id for user_track in tracks],
+            user_track_ids=[user_track.id for user_track in tracks],
         )
 
     async def test__confirmation_accepted(
@@ -303,7 +303,7 @@ class TestTracksDeleteLogic:
         )
         mock_track_repository.delete.assert_awaited_once_with(
             user_id=user.id,
-            track_ids=[user_track.id for user_track in tracks],
+            user_track_ids=[user_track.id for user_track in tracks],
         )
 
     async def test__confirmation_declined__aborts(

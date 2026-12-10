@@ -321,7 +321,7 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=user_track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__saves_each_answer_before_the_next_prompt(
         self,
@@ -340,7 +340,7 @@ class TestRatePlaylistLogic:
         with pytest.raises(typer.Abort):
             await rate_playlist_logic(email=user.email, playlist_id=playlist.id)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=first.id, score=8)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=first.id, score=8)
 
     async def test__skips_track_on_s_input(
         self,
@@ -473,7 +473,7 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=None)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=user_track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__play__calls_play_track(
         self,
@@ -539,7 +539,7 @@ class TestRatePlaylistLogic:
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id, provider=MusicProvider.SPOTIFY)
 
         assert mock_provider_library.play_track.await_count == 2
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=user_track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__play__no_active_device__retry_fails__stops_loop(
         self,

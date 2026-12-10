@@ -281,7 +281,7 @@ class TestRateHistoryLogic:
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=user_track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
         assert result.rated_count == 1
 
     async def test__saves_each_answer_before_the_next_prompt(
@@ -299,8 +299,8 @@ class TestRateHistoryLogic:
         with pytest.raises(typer.Abort):
             await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=first.id, score=8)
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, track_id=second.id)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=first.id, score=8)
+        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=second.id)
 
     async def test__skips_track_on_s_input(
         self,
@@ -452,7 +452,7 @@ class TestRateHistoryLogic:
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
         assert mock_provider_library.play_track.await_count == 2
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=user_track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__artist_filter__passes_to_repository(
         self,
@@ -534,7 +534,7 @@ class TestRateHistoryLogic:
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, track_id=user_track.id)
+        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
         assert result.skipped_count == 1
 
@@ -552,6 +552,6 @@ class TestRateHistoryLogic:
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, track_id=user_track.id)
+        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
         assert result.skipped_count == 1

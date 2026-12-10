@@ -103,15 +103,15 @@ class RateTrackUseCase:
         if track_provider_id is not None:
             await self._provider_library.play_track(track_provider_id)
 
-    async def rate(self, track_id: uuid.UUID, score: int) -> None:
+    async def rate(self, user_track_id: uuid.UUID, score: int) -> None:
         if not TRACK_SCORE_MIN <= score <= TRACK_SCORE_MAX:
             raise RateScoreInvalidError(f"Score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}, got {score}")
         async with self._uow as uow:
-            await uow.tracks.rate(user_id=self._user_id, track_id=track_id, score=score)
+            await uow.tracks.rate(user_id=self._user_id, user_track_id=user_track_id, score=score)
 
-    async def skip(self, track_id: uuid.UUID) -> None:
+    async def skip(self, user_track_id: uuid.UUID) -> None:
         async with self._uow as uow:
-            await uow.tracks.skip(user_id=self._user_id, track_id=track_id)
+            await uow.tracks.skip(user_id=self._user_id, user_track_id=user_track_id)
 
     async def blacklist_track(self, name: str, artist_name: str) -> None:
         async with self._uow as uow:
