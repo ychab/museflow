@@ -40,7 +40,7 @@ def tracks_delete_command(
     source: Annotated[SourceFilter, typer.Option("--source", help="Filter by track source")] = SourceFilter.ALL,
     provider: Annotated[
         MusicProvider | None,
-        typer.Option("--provider", help="Filter by music provider: unlink it, delete tracks left with none"),
+        typer.Option("--provider", help="Filter by music provider: only the tracks linked to it"),
     ] = None,
     purge: Annotated[
         bool, typer.Option("--purge", help="Delete all tracks, or only those matching --source/--provider")

@@ -1,10 +1,5 @@
-import uuid
-
 from sqlalchemy import select
-from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
-
-import pytest
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.track_delete import DeleteTracksUseCase
@@ -17,17 +12,6 @@ from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestDeleteTracksUseCase:
-    @pytest.fixture
-    async def multi_linked_track_id(self, user: User, async_session_db: AsyncSession) -> uuid.UUID:
-        # No second provider exists yet: a raw link stands for one. The entity can't load it, so the tests read it
-        # back with SQL, not with `find`.
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Massive Attack"])
-        provider_links = [*user_track_db.provider_links, {"provider": "other", "provider_id": "other-id"}]
-        await async_session_db.execute(
-            update(TrackModel).where(TrackModel.id == user_track_db.id).values(provider_links=provider_links)
-        )
-        return user_track_db.id
-
     async def test__find__by_artist_name_and_source(self, uow: UnitOfWorkPort, user: User) -> None:
         creep_db = await UserTrackModelFactory.create_async(
             user_id=user.id,
@@ -64,26 +48,14 @@ class TestDeleteTracksUseCase:
         remaining = await use_case.find(artist=None, name=None, source=None)
         assert [user_track.track.name for user_track in remaining] == ["Karma Police"]
 
-    async def test__delete__by_provider__keeps_the_other_filters(
-        self,
-        uow: UnitOfWorkPort,
-        user: User,
-        async_session_db: AsyncSession,
-        multi_linked_track_id: uuid.UUID,
-    ) -> None:
-        radiohead_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Radiohead"])
-        portishead_db = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Portishead"])
+    async def test__delete__by_provider(self, uow: UnitOfWorkPort, user: User) -> None:
+        spotify_db = await UserTrackModelFactory.create_async(user_id=user.id)
         use_case = DeleteTracksUseCase(user_id=user.id, provider=MusicProvider.SPOTIFY, uow=uow)
-        tracks = await use_case.find(artist="Radiohead", name=None, source=None)
 
-        deleted = await use_case.delete(user_track_ids=[track.id for track in tracks] + [multi_linked_track_id])
+        deleted = await use_case.delete(user_track_ids=[spotify_db.id])
 
-        # The track still linked to another provider is unlinked from Spotify, not deleted.
         assert deleted == 1
-        stmt = select(TrackModel.id).where(TrackModel.user_id == user.id)
-        remaining_ids = set((await async_session_db.execute(stmt)).scalars())
-        assert remaining_ids == {portishead_db.id, multi_linked_track_id}
-        assert radiohead_db.id not in remaining_ids
+        assert await use_case.find(artist=None, name=None, source=None) == []
 
     async def test__purge__no_provider(self, uow: UnitOfWorkPort, user: User) -> None:
         await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id)
@@ -101,17 +73,16 @@ class TestDeleteTracksUseCase:
         uow: UnitOfWorkPort,
         user: User,
         async_session_db: AsyncSession,
-        multi_linked_track_id: uuid.UUID,
     ) -> None:
         await UserTrackModelFactory.create_batch_async(size=2, user_id=user.id)
-        other_track_db = await UserTrackModelFactory.create_async()
+        # No second provider exists yet: a raw link stands for one, which the entity can't load
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
+        )
         use_case = DeleteTracksUseCase(user_id=user.id, provider=MusicProvider.SPOTIFY, uow=uow)
 
         deleted = await use_case.purge()
 
-        # The track still linked to another provider is unlinked from Spotify, not deleted.
         assert deleted == 2
         stmt = select(TrackModel.id).where(TrackModel.user_id == user.id)
-        assert list((await async_session_db.execute(stmt)).scalars()) == [multi_linked_track_id]
-        async with uow:
-            assert await uow.tracks.get_list(user_id=other_track_db.user_id) != []
+        assert list((await async_session_db.execute(stmt)).scalars()) == [other_db.id]

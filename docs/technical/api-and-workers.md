@@ -254,8 +254,8 @@ POST /tracks/batch-delete   {"provider": "spotify", "track_ids": […]}  delete 
 - **A part, ignoring case**: `artist` searches the primary artist, `name` the track's name, both with `ILIKE`; a `%`
   or a `_` typed is a character, not a wildcard. The CLI matches the same way, and always lists what it found before
   asking.
-- **The provider is required**, though Spotify is the only one: a delete unlinks it, and deletes the tracks left with
-  no provider. The client sends it from a select of one option, and a second provider changes no route.
+- **The provider is required**, though Spotify is the only one: a delete only takes the tracks linked to it. The client
+  sends it from a select of one option, and a second provider changes no route.
 - **A `POST`, not a `DELETE`**: HTTP gives no meaning to a body on a `DELETE`, which some proxies drop, and the IDs
   in the query outgrow the URL length servers accept (8 KB for nginx: about 170 UUIDs). Google's API guidelines name
   the same answer `:batchDelete` (AIP-235). One request takes up to 500 IDs; another user's are ignored, and

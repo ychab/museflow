@@ -1851,7 +1851,7 @@
           "tracks"
         ],
         "summary": "Track Batch Delete",
-        "description": "Deletes the tracks picked from the search: unlinks the provider from them, then deletes those left with no\nprovider.",
+        "description": "Deletes the tracks picked from the search, with their plays and ratings.",
         "operationId": "track_batch_delete_api_v1_tracks_batch_delete_post",
         "requestBody": {
           "content": {
@@ -6661,7 +6661,7 @@
         "properties": {
           "provider": {
             "$ref": "#/components/schemas/MusicProvider",
-            "description": "The provider to unlink from the tracks: a track still linked to another one is kept"
+            "description": "Only the tracks linked to this provider are deleted"
           },
           "track_ids": {
             "items": {
