@@ -214,12 +214,7 @@ backup-import: db-upgrade  ## Migrate, import the streaming history (HISTORY_DIR
 	uv run museflow rate import --input "$(LATEST_BACKUP_DIR)/ratings.yaml"
 	uv run museflow blacklist import --input "$(LATEST_BACKUP_DIR)/blacklist.yaml"
 	uv run museflow taste import --input "$(LATEST_BACKUP_DIR)/taste.yaml"
-	@# A backup made before the playlists had an export has no such file
-	@if [ -f "$(LATEST_BACKUP_DIR)/playlists.yaml" ]; then \
-		uv run museflow playlist import --input "$(LATEST_BACKUP_DIR)/playlists.yaml"; \
-	else \
-		echo "No playlists.yaml in this backup: playlists skipped"; \
-	fi
+	uv run museflow playlist import --input "$(LATEST_BACKUP_DIR)/playlists.yaml"
 	uv run museflow enrich import --input "$(LATEST_BACKUP_DIR)/enrichment.yaml"
 	uv run museflow llm import --input "$(LATEST_BACKUP_DIR)/llm-usage.yaml"
 
