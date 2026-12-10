@@ -17,7 +17,7 @@ from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
-from tests.integration.factories.models.llm import LLMBudgetModelFactory
+from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
@@ -50,8 +50,8 @@ class TestTasteProfileBuild:
     async def test__llm_budget_exceeded(
         self, url: str, user: User, access_token: str, async_client: AsyncClient
     ) -> None:
-        # A budget of 0 forbids any paid job.
-        await LLMBudgetModelFactory.create_async(user_id=user.id, period=LLMBudgetPeriod.WEEK, amount=Decimal(0))
+        # The default budget of the week: $2.
+        await LLMUsageModelFactory.create_async(user_id=user.id, cost=Decimal("2.0625"))
         _, week_end = get_period_bounds(LLMBudgetPeriod.WEEK, datetime.now(UTC))
 
         response = await async_client.post(url, json={"title": "Winter"})
@@ -62,6 +62,10 @@ class TestTasteProfileBuild:
             response.json()["detail"]
             == "The LLM quota of the period is used up: try again after the date in Retry-After"
         )
+        assert "2.0625" not in response.text
+
+        response = await async_client.get(app.url_path_for("job_list"))
+        assert response.json()["items"] == []
 
     async def test__title__no_slug(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.post(url, json={"title": "!!!"})

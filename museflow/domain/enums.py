@@ -74,7 +74,6 @@ class JobKind(StrEnum):
     """What a background job runs: at most one job of each kind runs per user at a time."""
 
     TRACK_HISTORY_IMPORT = "track_history_import"  # the streaming history import
-    TRACK_ENRICH = "track_enrich"  # the enrichment of the tracks missing a field: paid LLM batches
     TASTE_BUILD = "taste_build"  # the build of a taste profile: paid LLM periods, then a reflection
     PLAYLIST_DISCOVERY_CREATE = "playlist_discovery_create"  # a discovery playlist: paid advisor attempts
     PLAYLIST_EXPLORATION_CREATE = "playlist_exploration_create"  # an exploration playlist: paid advisor attempts
@@ -98,7 +97,6 @@ class JobErrorCode(StrEnum):
     ARCHIVE_INVALID = "archive_invalid"  # the uploaded zip can't be read, or decompresses beyond the caps
     HISTORY_FILES_NOT_FOUND = "history_files_not_found"  # the zip holds no streaming history file
     HISTORY_INVALID_FORMAT = "history_invalid_format"  # a history file is not in Spotify's format
-    ENRICHMENT_ABORTED = "enrichment_aborted"  # the enricher failed: the batches done are kept
     TASTE_BUILD_PAUSED = "taste_build_paused"  # the profiler failed: the periods done are kept
     TASTE_BUILD_FAILED = "taste_build_failed"  # the profiler answered nothing usable
     TASTE_BUILD_IN_PROGRESS = "taste_build_in_progress"  # another build of the profile runs

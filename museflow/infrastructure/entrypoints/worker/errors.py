@@ -18,7 +18,6 @@ from museflow.domain.exceptions import TasteProfileNoSeedError
 from museflow.domain.exceptions import TasteProfileNotFoundError
 from museflow.domain.exceptions import TasteProfileRatedOnlyMismatchError
 from museflow.domain.exceptions import TasteProfileStatusNotReadyError
-from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.domain.value_objects.job import JobError
 
@@ -32,7 +31,6 @@ _JOB_ERROR_CODES: Final[dict[type[Exception], JobErrorCode]] = {
     ArchiveError: JobErrorCode.ARCHIVE_INVALID,
     StreamingHistoryFilesNotFoundError: JobErrorCode.HISTORY_FILES_NOT_FOUND,
     StreamingHistoryInvalidFormatError: JobErrorCode.HISTORY_INVALID_FORMAT,
-    TrackEnrichmentAbortedError: JobErrorCode.ENRICHMENT_ABORTED,
     TasteProfileBuildPausedError: JobErrorCode.TASTE_BUILD_PAUSED,
     TasteProfileBuildError: JobErrorCode.TASTE_BUILD_FAILED,
     TasteProfileBuildInProgressError: JobErrorCode.TASTE_BUILD_IN_PROGRESS,

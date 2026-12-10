@@ -55,12 +55,6 @@ class TrackSQLRepository(TrackRepository):
         EnrichField.MOOD: "moods",
         EnrichField.LOCALE: "locales",
     }
-    # What a field holds before any enrichment: an empty locales list is an answer (no sung language), only NULL is not
-    _ENRICH_FIELD_CLEARED: Final[dict[EnrichField, list[str] | None]] = {
-        EnrichField.GENRE: [],
-        EnrichField.MOOD: [],
-        EnrichField.LOCALE: None,
-    }
     # The links already held, then the incoming ones they don't hold yet: a re-import adds no duplicate, and the
     # first link of a provider, the one a track plays from, stays first.
     _MERGE_PROVIDER_LINKS: Final[TextClause] = text(
@@ -472,18 +466,6 @@ class TrackSQLRepository(TrackRepository):
 
         if source is not None:
             stmt = stmt.where(self._filter_by_source(source))
-
-        result = await self.session.execute(stmt)
-
-        return len(result.scalars().all())
-
-    async def reset_enrichment(self, user_id: uuid.UUID, fields: frozenset[EnrichField]) -> int:
-        stmt = (
-            update(TrackModel)
-            .where(TrackModel.user_id == user_id)
-            .values({self._ENRICH_FIELD_TO_COLUMN[field]: self._ENRICH_FIELD_CLEARED[field] for field in fields})
-            .returning(TrackModel.id)
-        )
 
         result = await self.session.execute(stmt)
 

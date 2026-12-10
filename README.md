@@ -16,10 +16,10 @@ MuseFlow turns your own streaming history (exported through your GDPR right of a
 The AI steps run on the model of your choice through [OpenRouter](https://openrouter.ai/), and every paid command
 shows what it cost.
 
-MuseFlow is an API for a few users, built with FastAPI: each user has an account, and the long flows (history
-import, enrichment, taste profile build, playlist creation) run as background jobs on Celery workers. A CLI, built
-with Typer, is the operator's tool on the server. It is a personal project and a showcase. For now,
-**only [Spotify](https://open.spotify.com/) is supported**.
+MuseFlow is an API for a few users, built with FastAPI: each user has an account, and the long flows (history import,
+taste profile build, playlist creation) run as background jobs on Celery workers. A CLI, built with Typer, is the
+operator's tool on the server. It is a personal project and a showcase. For now, **only
+[Spotify](https://open.spotify.com/) is supported**.
 
 ## Documentation
 

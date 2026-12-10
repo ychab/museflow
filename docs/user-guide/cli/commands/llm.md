@@ -92,10 +92,11 @@ museflow llm import [--email <email>] --input <path>
 ## `llm budget`
 
 Caps what a user may spend on LLM calls through the API, per calendar period in UTC: the `day`, and the ISO `week`
-from Monday 00:00. Over a budget, the API refuses the user's paid jobs (enrichment, taste build, discovery and
-exploration playlists) with a `429` until the period ends; a job already queued runs to its end. The CLI is never
-capped. A period without a budget of its own takes the default of the settings, `MUSEFLOW_LLM_BUDGETS` (JSON,
-`{"week": 2}` by default: $2 a week, no daily cap).
+from Monday 00:00. Over a budget, the API refuses the user's paid jobs (taste build, discovery and exploration
+playlists) with a `429` until the period ends. A playlist already queued runs to its end; a taste build stops before
+its next paid step, and resumes when queued again after the period. The CLI is never capped. A period without a budget
+of its own takes the default of the settings, `MUSEFLOW_LLM_BUDGETS` (JSON, `{"week": 2}` by default: $2 a week, no
+daily cap).
 
 ### `llm budget view`
 
