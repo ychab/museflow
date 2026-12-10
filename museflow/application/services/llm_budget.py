@@ -29,6 +29,7 @@ class LLMBudgetService:
         The service (None) has no budget of its own: the defaults given are its budgets.
         """
         budgets = await self._uow.llm_budgets.get_list(user_id) if user_id else []
+
         own_budgets = {budget.period: budget.amount for budget in budgets}
 
         statuses = []

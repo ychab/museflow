@@ -124,7 +124,7 @@ sorts its failures by what can fix them:
 
 A final failure surfaces differently by component, on purpose: the advisor and profiler translate it into a domain
 exception (`DiscoveryTasteStrategyError`, `TasteProfileBuildError`) that the CLI reports or turns into a pause; the
-enricher sorts its failures by scope, because it runs over the whole library and every failed batch may still be
+enricher sorts its failures by scope, because it runs over the whole catalog and every failed batch may still be
 billed:
 
 - **Fatal for the run**: the request is refused for a reason every batch shares (400 request refused, 401 invalid key,

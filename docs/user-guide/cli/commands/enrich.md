@@ -95,8 +95,8 @@ museflow enrich import --input <path>
 | --- | --- | --- |
 | `--input` | required | Path to the input YAML file. |
 
-Tracks must already exist in the catalog. Their tags are replaced, for every listener, but never
-emptied: a tag missing from the file leaves the one there. A file holding a value over its bound is refused whole:
+Tracks must already exist in the catalog. Their tags are replaced, for every listener; a tag missing from the file
+leaves the one there. Empty `locales` are an answer (no sung language), so they replace those there. A file holding a value over its bound is refused whole:
 [Imported files](../index.md#imported-files).
 
 **Output.** `Imported enrichment for N track(s) (K fingerprints not found in DB).`.

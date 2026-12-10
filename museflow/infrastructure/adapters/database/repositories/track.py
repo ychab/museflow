@@ -454,6 +454,7 @@ class TrackSQLRepository(TrackRepository):
             .where(TrackModel.id == bindparam("track_id"))
             .values({column: self._tags_unless_missing(column) for column in columns})
         )
+
         # On the connection: the session takes an UPDATE of many rows by primary key only, without SQL expressions
         connection = await self.session.connection()
         await connection.execute(

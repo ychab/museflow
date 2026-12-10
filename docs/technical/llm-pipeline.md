@@ -262,6 +262,6 @@ batch at most.
 Through the API, a paid job is refused once the user's spend reaches their budget:
 [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
-`museflow llm usage` reads them back ([`llm`](../user-guide/cli/commands/llm.md)), by operation, model, step, month,
-profile, user or run, for one user, or for all of them and the service. The total has a query of its own, where a run
-spread over several groups counts once.
+`museflow llm usage` reads them back for one user, or for all of them and the service
+([`llm`](../user-guide/cli/commands/llm.md)). The total has a query of its own, where a run spread over several groups
+counts once.

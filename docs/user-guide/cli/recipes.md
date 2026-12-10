@@ -176,7 +176,8 @@ museflow llm usage --by user
 
 `--by step` shows which phase of a build is worth moving to a cheaper model, `--by model --by effort` compares the
 settings tried, `--by run` lists the runs one by one.
-Without `--email`, the command sums all the users; `--by user` shows who spends what. See [`llm`](commands/llm.md).
+Without `--email`, the command sums all the users and the service, which pays the enrichment; `--by user` shows who
+spends what. See [`llm`](commands/llm.md).
 
 ## Clean up after experiments
 

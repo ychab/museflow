@@ -10,14 +10,14 @@ Sums the saved LLM usage, one row per group, then the total. It reads the local 
 Without `--email`, it sums all the users and the service, which pays the enrichment: the overview of an instance. `MUSEFLOW_CLI_DEFAULT_EMAIL` does not apply here.
 
 ```bash
-museflow llm usage [--email <email>] [--operation taste_build|discover|enrich] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+museflow llm usage [--email <email>] [--operation taste_build|discover|explore|enrich] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
                    [--by operation|model|effort|step|month|profile|user|run ...]
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | all the users and the service | User email address. |
-| `--operation` | all | Only the runs of this command: `taste_build`, `discover` or `enrich`. |
+| `--operation` | all | Only the runs of this command: `taste_build`, `discover`, `explore` or `enrich`. |
 | `--since` | none | Only the runs from this date on, in UTC. |
 | `--until` | none | Only the runs up to this date included, in UTC. |
 | `--by` | `operation` | How to group the rows (see below). Repeat it to combine groupings: one row per combination, one column per grouping. Each grouping may be given once. |
@@ -89,7 +89,8 @@ museflow llm import [--email <email> | --service] --input <path>
 | `--service` | off | The usage of the service, in place of a user's; not with `--email`. |
 | `--input` | required | Path to the input YAML file. |
 
-**Output.** `Imported <n> LLM usage row(s) (<m> already there).`. A missing file or invalid YAML ends with an error.
+**Output.** `Imported <n> LLM usage row(s) (<m> already there).`. A missing file or invalid YAML ends with an error, as
+does `--service` with the file of a user: the service only pays the enrichment.
 
 ## `llm budget`
 
@@ -113,8 +114,8 @@ museflow llm budget view [--email <email> | --service]
 ```
 
 **Output.** A table with the period, the budget (`(default)` for a user's that comes from the settings), the spend and the reset
-time in UTC; a period over its budget is shown in red. `No LLM budget caps the spend of <email>.` when no period has a
-budget.
+time in UTC; a period over its budget is shown in red. `No LLM budget caps the spend of <email>.` (or `of the service.`)
+when no period has a budget.
 
 ### `llm budget set`
 
