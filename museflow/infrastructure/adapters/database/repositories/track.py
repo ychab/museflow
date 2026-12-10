@@ -208,7 +208,7 @@ class TrackSQLRepository(TrackRepository):
         artist: str | None = None,
         name: str | None = None,
         source: TrackSource | None = None,
-        track_id: uuid.UUID | None = None,
+        user_track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
     ) -> list[UserTrack]:
@@ -230,8 +230,8 @@ class TrackSQLRepository(TrackRepository):
             stmt = stmt.where(TrackModel.name.icontains(name, autoescape=True))
         if source is not None:
             stmt = stmt.where(self._filter_by_source(source))
-        if track_id is not None:
-            stmt = stmt.where(TrackModel.id == track_id)
+        if user_track_id is not None:
+            stmt = stmt.where(TrackModel.id == user_track_id)
         if after is not None:
             stmt = stmt.where(tuple_(TrackModel.name, TrackModel.id) > tuple_(after.name, after.id))
         if limit is not None:
@@ -437,10 +437,10 @@ class TrackSQLRepository(TrackRepository):
             [{"id": t.id, **{col: getattr(t, col) for col in columns}} for t in tracks],
         )
 
-    async def rate(self, user_id: uuid.UUID, track_id: uuid.UUID, score: int) -> None:
+    async def rate(self, user_id: uuid.UUID, user_track_id: uuid.UUID, score: int) -> None:
         stmt = (
             update(TrackModel)
-            .where(TrackModel.id == track_id, TrackModel.user_id == user_id)
+            .where(TrackModel.id == user_track_id, TrackModel.user_id == user_id)
             .values(score=score, score_skipped=False)
             .returning(TrackModel.id)
         )
@@ -448,10 +448,10 @@ class TrackSQLRepository(TrackRepository):
         if result.scalar_one_or_none() is None:
             raise TrackNotFoundError()
 
-    async def skip(self, user_id: uuid.UUID, track_id: uuid.UUID) -> None:
+    async def skip(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
         stmt = (
             update(TrackModel)
-            .where(TrackModel.id == track_id, TrackModel.user_id == user_id)
+            .where(TrackModel.id == user_track_id, TrackModel.user_id == user_id)
             .values(score_skipped=True)
             .returning(TrackModel.id)
         )
@@ -479,7 +479,7 @@ class TrackSQLRepository(TrackRepository):
         self,
         user_id: uuid.UUID,
         provider: MusicProvider,
-        track_ids: list[uuid.UUID] | None = None,
+        user_track_ids: list[uuid.UUID] | None = None,
     ) -> list[uuid.UUID]:
         stmt = (
             update(TrackModel)
@@ -496,15 +496,16 @@ class TrackSQLRepository(TrackRepository):
             )
             .returning(TrackModel.id, func.jsonb_array_length(TrackModel.provider_links).label("links_left"))
         )
-        if track_ids is not None:
-            stmt = stmt.where(TrackModel.id == any_(bindparam("track_ids", track_ids, type_=ARRAY(Uuid))))
+        if user_track_ids is not None:
+            stmt = stmt.where(TrackModel.id == any_(bindparam("user_track_ids", user_track_ids, type_=ARRAY(Uuid))))
 
         result = await self.session.execute(stmt)
         return [row.id for row in result if row.links_left == 0]
 
-    async def delete(self, user_id: uuid.UUID, track_ids: list[uuid.UUID]) -> int:
+    async def delete(self, user_id: uuid.UUID, user_track_ids: list[uuid.UUID]) -> int:
         stmt = delete(TrackModel).where(
-            TrackModel.user_id == user_id, TrackModel.id == any_(bindparam("track_ids", track_ids, type_=ARRAY(Uuid)))
+            TrackModel.user_id == user_id,
+            TrackModel.id == any_(bindparam("user_track_ids", user_track_ids, type_=ARRAY(Uuid))),
         )
 
         result = await self.session.execute(stmt)

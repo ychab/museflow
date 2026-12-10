@@ -114,7 +114,7 @@ async def rate_track(
 ) -> None:
     """Rates a track, or rates it again: the latest score wins."""
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
-    await use_case.rate(track_id=track_id, score=rating_in.score)
+    await use_case.rate(user_track_id=track_id, score=rating_in.score)
 
 
 @router.put(
@@ -130,4 +130,4 @@ async def skip_track_rating(
 ) -> None:
     """Skips the rating of a track for good: it never comes back among the unrated history tracks."""
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
-    await use_case.skip(track_id=track_id)
+    await use_case.skip(user_track_id=track_id)

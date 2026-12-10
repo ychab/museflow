@@ -121,7 +121,7 @@ class ImportStreamingHistoryUseCase:
         if config.purge:
             async with self._uow as uow:
                 orphan_ids = await uow.tracks.unlink_provider(user_id=user.id, provider=MusicProvider.SPOTIFY)
-                tracks_purged = await uow.tracks.delete(user_id=user.id, track_ids=orphan_ids)
+                tracks_purged = await uow.tracks.delete(user_id=user.id, user_track_ids=orphan_ids)
             logger.debug("History tracks purged.")
 
         # Upsert every track, known or not (its metadata and provider link are refreshed), then save its plays: a play
@@ -156,7 +156,7 @@ class ImportStreamingHistoryUseCase:
                 )
                 plays_created += await uow.track_plays.bulk_create(
                     [
-                        TrackPlay(track_id=track_ids[user_track.track.fingerprint], played_at=played_at)
+                        TrackPlay(user_track_id=track_ids[user_track.track.fingerprint], played_at=played_at)
                         for user_track in chunk_tracks
                         for played_at in track_play_times[user_track.track.fingerprint]
                     ]
