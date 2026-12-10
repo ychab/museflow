@@ -172,16 +172,17 @@ when it was played, unique on `(track_id, played_at)`).
 
 | Level | Rows for the author's history | What it serves |
 |---|---|---|
-| Track | ~11,300 after filtering | Everything about a song: identity, rating, enrichment, playlists |
+| Track | ~11,300 after filtering | The song and its user's link to it: identity, enrichment, rating, playlists |
 | Play | ~118,000 after filtering (~237,000 read) | When each track was listened to: play counts, first and last play, listening per period |
-
-The track row holds two things, which the domain keeps apart: the song (`Track`: name, artists, provider links, tags)
-and what its user did with it (`UserTrack`: source, score, skip, and the play data). A provider or the enricher only
-ever sees a `Track`.
 
 The figures come from the author's own export (see [What my data taught me](../product/insights.md)). Two
 import filters shrink the data: plays shorter than the minimum duration (`--min-duration-played`, default 90 seconds)
 are skipped, and so are entries with no timestamp or no Spotify track id (counted in the import report).
+
+The track row holds two things, which the domain keeps apart: the song (`Track`: name, artists, provider links, tags)
+and its user's link to it (`UserTrack`: source, score, skip, and the play data). A song is the same whoever listens to
+it, so a provider, the enricher and the advisor only see a `Track`; the profiler, which reads the ratings, gets the
+`UserTrack`.
 
 **The plays are the only source of play data.** A track has no play column: every query that loads tracks joins
 `TrackPlaySQLRepository.plays_summary()` ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track_play.py)),

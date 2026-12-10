@@ -5,7 +5,6 @@ from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
-from museflow.domain.enums import TrackSource
 
 
 class ProviderLinkFactory(DataclassFactory[ProviderLink]):
@@ -29,9 +28,6 @@ class TrackFactory(DataclassFactory[Track]):
 
 class UserTrackFactory(DataclassFactory[UserTrack]):
     __model__ = UserTrack
+    __use_defaults__ = True
 
     track = Use(TrackFactory.build)
-
-    source = TrackSource.HISTORY
-    score = None
-    score_skipped = False

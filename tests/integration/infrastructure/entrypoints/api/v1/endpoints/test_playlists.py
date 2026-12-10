@@ -390,17 +390,37 @@ class TestPlaylistGet:
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         first_db = await TrackModelFactory.create_async(user_id=user.id, score=8)
         second_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[second_db.id, first_db.id])
+        playlist_db = await PlaylistModelFactory.create_async(
+            user_id=user.id,
+            type=PlaylistType.DISCOVERY,
+            track_ids=[second_db.id, first_db.id],
+        )
 
         response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
 
         assert response.status_code == status.HTTP_200_OK
-        body = response.json()
-        assert (body["id"], body["reasoning"]) == (str(playlist_db.id), playlist_db.reasoning)
-        assert [(track["id"], track["score"]) for track in body["tracks"]] == [
-            (str(second_db.id), None),
-            (str(first_db.id), 8),
-        ]
+        assert response.json() == {
+            "id": str(playlist_db.id),
+            "name": playlist_db.name,
+            "type": playlist_db.type,
+            "provider": playlist_db.provider,
+            "provider_id": playlist_db.provider_id,
+            "prompt": playlist_db.prompt,
+            "focus": playlist_db.focus,
+            "created_at": playlist_db.created_at.isoformat().replace("+00:00", "Z"),
+            "reasoning": playlist_db.reasoning,
+            "profile_id": str(playlist_db.profile_id),
+            "tracks": [
+                {
+                    "id": str(track_db.id),
+                    "name": track_db.name,
+                    "artists": track_db.artists,
+                    "album_name": track_db.album_name,
+                    "score": score,
+                }
+                for track_db, score in ((second_db, None), (first_db, 8))
+            ],
+        }
 
     async def test__other_user__not_found(self, access_token: str, async_client: AsyncClient) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=(await UserModelFactory.create_async()).id)
