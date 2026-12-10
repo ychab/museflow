@@ -13,19 +13,23 @@ logger = logging.getLogger(__name__)
 
 
 class LLMBudgetService:
-    """Reads the user's LLM budgets in the caller's open block."""
+    """Reads the LLM budgets of a user, or of the service, in the caller's open block."""
 
     def __init__(self, uow: UnitOfWorkPort) -> None:
         self._uow = uow
 
     async def get_statuses(
         self,
-        user_id: uuid.UUID,
+        user_id: uuid.UUID | None,
         default_budgets: LLMBudgetAmounts,
         now: datetime,
     ) -> list[LLMBudgetStatus]:
-        """Where the user stands for each period with a budget: their own, else the default; none, no cap."""
-        own_budgets = {budget.period: budget.amount for budget in await self._uow.llm_budgets.get_list(user_id)}
+        """Where the user stands for each period with a budget: their own, else the default; none, no cap.
+
+        The service (None) has no budget of its own: the defaults given are its budgets.
+        """
+        budgets = await self._uow.llm_budgets.get_list(user_id) if user_id else []
+        own_budgets = {budget.period: budget.amount for budget in budgets}
 
         statuses = []
         for period in LLMBudgetPeriod:

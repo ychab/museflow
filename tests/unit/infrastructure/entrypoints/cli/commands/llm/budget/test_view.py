@@ -69,6 +69,30 @@ class TestLlmBudgetViewCommand:
         assert "day $0.50 $0.6000 2026-12-04 00:00" in output
         assert "week $2.00 (default) $1.2500 2026-12-07 00:00" in output
 
+    def test__service(
+        self,
+        mock_llm_budget_view_logic: mock.AsyncMock,
+        runner: CliRunner,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        mock_llm_budget_view_logic.return_value = [
+            LLMBudgetStatus(
+                period=LLMBudgetPeriod.WEEK,
+                amount=Decimal(2),
+                is_default=True,
+                spent=Decimal("0.3"),
+                resets_at=datetime(2026, 12, 7, tzinfo=UTC),
+            ),
+        ]
+
+        result = runner.invoke(app, ["llm", "budget", "view", "--service"])
+
+        assert result.exit_code == 0
+        mock_llm_budget_view_logic.assert_awaited_once_with(email=None)
+        output = clean_typer_text(result.output)
+        assert "LLM budgets of the service" in output
+        assert "week $2.00 $0.3000 2026-12-07 00:00" in output
+
     def test__no_budget(
         self,
         mock_llm_budget_view_logic: mock.AsyncMock,
