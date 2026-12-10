@@ -18,6 +18,9 @@ TRACK_NAME_MAX_LENGTH: Final[int] = 512
 PROVIDER_ID_MAX_LENGTH: Final[int] = 512
 # The artists a track credits, the primary one and its featurings: rarely more than a handful
 TRACK_ARTISTS_MAX: Final[int] = 20
+# The IDs a track gathers at the providers, one per release merged into it (single, album, remaster): far above the
+# handful a song has, as an export over the bound would be refused on import
+TRACK_PROVIDER_LINKS_MAX: Final[int] = 100
 # Two normalized texts and a separator, in ASCII: one byte a character, so it fits in the unique key's entry (~2.7 kB)
 TRACK_FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
 
@@ -27,6 +30,7 @@ TRACK_SCORE_MAX: Final[int] = 10
 # An artist to explore: few tracks in the library, but well rated
 ARTIST_CANDIDATE_MAX_TRACKS: Final[int] = 5
 ARTIST_CANDIDATE_MIN_AVG: Final[float] = 7.0
+PLAYLIST_NAME_MAX_LENGTH: Final[int] = 512
 # The tracks an advisor playlist aims at: each one more is a pick to pay
 DISCOVERY_PLAYLIST_LIMIT_MAX: Final[int] = 30
 # A request sent to the advisor in every prompt of the run, paid by the token

@@ -1,8 +1,8 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museflow.application.inputs.rate import ProviderLinkEntryInput
 from museflow.application.inputs.rate import RatingEntryInput
+from museflow.application.inputs.track import ProviderLinkEntryInput
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.track_ratings_import import import_ratings
 from museflow.domain.entities.user import User
@@ -49,7 +49,11 @@ class TestImportRatingsUseCase:
                 artists=["Fictional Artist"],
                 album_name="Fictional Album",
                 source=TrackSource.DISCOVERY,
-                provider_links=[ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="spotify-id")],
+                # Two releases of one song, merged into one track
+                provider_links=[
+                    ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="single-id"),
+                    ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="album-id"),
+                ],
             ),
             RatingEntryInput(
                 fingerprint="skipped-fp",
@@ -75,6 +79,9 @@ class TestImportRatingsUseCase:
         assert discovery_db.artists == ["Fictional Artist"]
         assert discovery_db.album_name == "Fictional Album"
         assert discovery_db.source == TrackSource.DISCOVERY
-        assert discovery_db.provider_links == [{"provider": "spotify", "provider_id": "spotify-id"}]
+        assert discovery_db.provider_links == [
+            {"provider": "spotify", "provider_id": "single-id"},
+            {"provider": "spotify", "provider_id": "album-id"},
+        ]
         assert tracks_db["skipped-fp"].score_skipped is True
         assert tracks_db["skipped-fp"].source == TrackSource.HISTORY
