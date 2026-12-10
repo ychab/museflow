@@ -246,7 +246,8 @@ enricher ports hand the latter over with `pop_usages()`, which empties it: what 
 no call counts twice. Each batch adds what it popped to the rows of its run (`bulk_accumulate`, an upsert that sums),
 through the application service `LLMUsageService` (`application/services/llm_usage.py`):
 
-- `EnrichTracksUseCase` saves a batch's cost with its tracks, in one block; a failed batch, paid all the same, alone;
+- `EnrichTracksUseCase` saves a batch's cost with its tracks, in one block; a failed batch, paid all the same, alone. The
+  service pays, not a user;
 - `BuildTasteProfileUseCase` saves a period's cost (segment and merge) with its checkpoint, the reflection's with the
   profile, and links the rows to the profile;
 - `CreateDiscoveryPlaylistUseCase` and `CreateExplorationPlaylistUseCase` save an attempt's cost once its advisor
@@ -261,6 +262,6 @@ batch at most.
 Through the API, a paid job is refused once the user's spend reaches their budget:
 [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
-`museflow llm usage` reads them back ([`llm`](../user-guide/cli/commands/llm.md)): one `GROUP BY ROLLUP` per call, by
-operation, model, step, month, profile, user or run, for one user or all of them. The `ROLLUP` row gives the total, where a
-run spread over several groups counts once.
+`museflow llm usage` reads them back ([`llm`](../user-guide/cli/commands/llm.md)), by operation, model, step, month,
+profile, user or run, for one user, or for all of them and the service. The total has a query of its own, where a run
+spread over several groups counts once.

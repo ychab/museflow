@@ -63,7 +63,8 @@ protects something:
 | Tracks of an import, in the shared catalog (#473) | `fingerprint` | keep the first write, add the provider links | No user changes a track for the others |
 | The user's tracks (`museflow_user_track`) | `(user_id, track_id)` | merge, column by column (below) | A re-import never overwrites a rating |
 | LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
-| LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
+| Tags of the catalog, an enrichment or its import (#474) | none: an `UPDATE` by ID | overwrite, but a missing tag keeps the one there (`COALESCE`) | An incomplete file or an old read never empties tags paid for |
+| LLM usage, a batch's cost | `(user_id, run_id, step, model)`, a null user being the service | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
 | A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two taste builds would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
 

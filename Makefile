@@ -203,6 +203,7 @@ backup-export: db-dump  ## Dump the database, then export ratings, blacklist, ta
 	@uv run museflow playlist export --output "$(NEW_BACKUP_DIR)/playlists.yaml"
 	@uv run museflow enrich export --output "$(NEW_BACKUP_DIR)/enrichment.yaml"
 	@uv run museflow llm export --output "$(NEW_BACKUP_DIR)/llm-usage.yaml"
+	@uv run museflow llm export --service --output "$(NEW_BACKUP_DIR)/llm-usage-service.yaml"
 	@echo "Backup written to $(NEW_BACKUP_DIR)"
 
 # The order matters: a playlist finds its profile by name, the enrichment only tags the tracks there, those the playlists
@@ -217,6 +218,7 @@ backup-import: db-upgrade  ## Migrate, import the streaming history (HISTORY_DIR
 	uv run museflow playlist import --input "$(LATEST_BACKUP_DIR)/playlists.yaml"
 	uv run museflow enrich import --input "$(LATEST_BACKUP_DIR)/enrichment.yaml"
 	uv run museflow llm import --input "$(LATEST_BACKUP_DIR)/llm-usage.yaml"
+	uv run museflow llm import --service --input "$(LATEST_BACKUP_DIR)/llm-usage-service.yaml"
 
 
 ################
