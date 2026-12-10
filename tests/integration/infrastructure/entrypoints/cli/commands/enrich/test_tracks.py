@@ -3,8 +3,8 @@ from unittest import mock
 
 import pytest
 
+from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.use_cases.track_enrich import EnrichTracksReport
-from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.entrypoints.cli.commands.enrich.tracks import enrich_tracks_logic
 
@@ -12,7 +12,7 @@ from museflow.infrastructure.entrypoints.cli.commands.enrich.tracks import enric
 @pytest.mark.wiremock("openrouter")
 @pytest.mark.usefixtures("openrouter_settings_wiremock")
 class TestEnrichTracksLogic:
-    """Tests only the CLI logic's own behavior: user lookup + delegation to the use case."""
+    """Tests only the CLI logic's own behavior: delegation to the use case."""
 
     @pytest.fixture
     def mock_use_case(self) -> Iterable[mock.Mock]:
@@ -21,9 +21,8 @@ class TestEnrichTracksLogic:
             patched.return_value.enrich.return_value = EnrichTracksReport(enriched_count=1, error_count=0)
             yield patched.return_value
 
-    async def test__nominal(self, user: User, mock_use_case: mock.Mock, progress: RichProgressAdapter) -> None:
-        result = await enrich_tracks_logic(progress=progress, email=user.email, model="google/gemini-3.5-flash")
+    async def test__nominal(self, mock_use_case: mock.Mock, progress: RichProgressAdapter) -> None:
+        result = await enrich_tracks_logic(progress=progress, model="google/gemini-3.5-flash")
 
         assert result.enriched_count == 1
-        called_user = mock_use_case.enrich.call_args.kwargs["user"]
-        assert called_user.id == user.id
+        mock_use_case.enrich.assert_awaited_once_with(EnrichTracksConfigInput())

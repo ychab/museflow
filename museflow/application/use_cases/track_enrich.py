@@ -12,7 +12,6 @@ from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.services.llm_usage import LLMUsageService
 from museflow.domain.entities.track import Track
-from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ProgressStep
@@ -29,7 +28,7 @@ logger = logging.getLogger(__name__)
 class EnrichTracksReport:
     enriched_count: int
     error_count: int
-    not_found_count: int = 0  # fingerprints asked for that match none of the user's tracks
+    not_found_count: int = 0  # fingerprints asked for that match no track of the catalog
 
 
 class EnrichTracksUseCase:
@@ -44,8 +43,10 @@ class EnrichTracksUseCase:
         self._progress = progress
         self._llm_usage = LLMUsageService(uow=uow)
 
-    async def enrich(self, user: User, config: EnrichTracksConfigInput) -> EnrichTracksReport:
-        """Enriches the user's tracks batch by batch; each batch is saved at once with its cost, so a stop keeps both.
+    async def enrich(self, config: EnrichTracksConfigInput) -> EnrichTracksReport:
+        """Enriches the catalog batch by batch; each batch is saved at once with its cost, so a stop keeps both.
+
+        The service pays: the tags serve every listener, so no user's budget counts them.
 
         Raises:
             TrackEnrichmentAbortedError: If the enricher cannot serve any batch (auth, credits, outage, rate
@@ -56,33 +57,31 @@ class EnrichTracksUseCase:
 
         # What the enricher spent since its last batch is saved whatever the outcome: an aborted run was billed too.
         try:
-            report = await self._enrich(user, config, run_id)
+            report = await self._enrich(config, run_id)
         finally:
             if usages := self._track_enricher.pop_usages():
                 await self._llm_usage.save(
-                    user_id=user.id,
+                    user_id=None,
                     run_id=run_id,
                     operation=LLMOperation.ENRICH,
                     usages=usages,
                 )
         return report
 
-    async def _enrich(self, user: User, config: EnrichTracksConfigInput, run_id: uuid.UUID) -> EnrichTracksReport:
+    async def _enrich(self, config: EnrichTracksConfigInput, run_id: uuid.UUID) -> EnrichTracksReport:
         missing_fields = None if config.force else config.fields
         not_found_count = 0
 
         async with self._uow as uow:
-            user_tracks = await uow.tracks.get_list(
-                user_id=user.id,
+            tracks = await uow.tracks.get_catalog(
                 fingerprints=config.fingerprints,
                 missing_fields=missing_fields,
                 limit=config.limit,
             )
             if config.fingerprints is not None:
-                known = await uow.tracks.get_known_identifiers(user.id, config.fingerprints)
-                not_found_count = len(set(config.fingerprints) - known.fingerprints)
+                known = await uow.tracks.get_catalog(fingerprints=config.fingerprints)
+                not_found_count = len(set(config.fingerprints)) - len(known)
 
-        tracks = [user_track.track for user_track in user_tracks]
         if not tracks:
             return EnrichTracksReport(enriched_count=0, error_count=0, not_found_count=not_found_count)
 
@@ -132,7 +131,7 @@ class EnrichTracksUseCase:
             if not enriched_tracks:
                 if usages:
                     async with self._uow as uow:
-                        await self._llm_usage.add_all(user.id, run_id, LLMOperation.ENRICH, usages, uow=uow)
+                        await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
 
                 error_count += 1
                 consecutive_failures += 1
@@ -152,7 +151,7 @@ class EnrichTracksUseCase:
             # batch and its cost, which the next run pays again; one batch at most.
             async with self._uow as uow:
                 await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
-                await self._llm_usage.add_all(user.id, run_id, LLMOperation.ENRICH, usages, uow=uow)
+                await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
 
             enriched_count += len(enriched_tracks)
 

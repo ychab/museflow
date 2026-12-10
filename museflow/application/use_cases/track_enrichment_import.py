@@ -1,5 +1,4 @@
 import dataclasses
-import uuid
 from dataclasses import dataclass
 
 from museflow.application.inputs.enrich import EnrichmentEntryInput
@@ -15,15 +14,14 @@ class ImportEnrichmentResult:
 
 
 async def import_enrichment(
-    user_id: uuid.UUID,
     entries: list[EnrichmentEntryInput],
     uow: UnitOfWorkPort,
 ) -> ImportEnrichmentResult:
     # One block: the import is saved as a whole, or not at all.
     async with uow:
-        user_tracks = await uow.tracks.get_list(user_id=user_id)
+        tracks = await uow.tracks.get_catalog(fingerprints=[entry.fingerprint for entry in entries])
 
-        matches = match_fingerprints(entries, [user_track.track for user_track in user_tracks])
+        matches = match_fingerprints(entries, tracks)
 
         updated_tracks = [
             dataclasses.replace(track, genres=entry.genres, moods=entry.moods, locales=entry.locales)

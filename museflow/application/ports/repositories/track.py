@@ -38,9 +38,7 @@ class TrackRepository(ABC):
         played_last_min: date | None = None,
         played_last_max: date | None = None,
         exclude_ids: list[uuid.UUID] | None = None,
-        fingerprints: list[str] | None = None,
         titles: list[str] | None = None,
-        missing_fields: frozenset[EnrichField] | None = None,
         genres: list[GenreTag] | None = None,
         moods: list[MoodTag] | None = None,
         locales: list[LocaleCode] | None = None,
@@ -54,10 +52,23 @@ class TrackRepository(ABC):
             order: Oldest created first by default, best score first with `min_score`, so that `limit` keeps the
                 best. RANDOM goes alone. NULLs sort last whatever the direction.
             artist_name: The primary artist, case ignored.
-            fingerprints: An empty list matches no track.
             titles: Normalized titles, whatever the artists; an empty list matches no track.
-            missing_fields: Tracks missing at least one of them.
             genres: Tracks with any of them; `moods` and `locales` likewise.
+        """
+        ...
+
+    @abstractmethod
+    async def get_catalog(
+        self,
+        fingerprints: list[str] | None = None,
+        missing_fields: frozenset[EnrichField] | None = None,
+        limit: int | None = None,
+    ) -> list[Track]:
+        """Returns the tracks of the catalog, whoever listens to them, oldest created first.
+
+        Args:
+            fingerprints: When set, only those tracks; an empty list matches none.
+            missing_fields: When set, only the tracks missing at least one of them.
         """
         ...
 

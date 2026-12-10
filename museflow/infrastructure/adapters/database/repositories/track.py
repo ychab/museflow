@@ -92,9 +92,7 @@ class TrackSQLRepository(TrackRepository):
         played_last_min: date | None = None,
         played_last_max: date | None = None,
         exclude_ids: list[uuid.UUID] | None = None,
-        fingerprints: list[str] | None = None,
         titles: list[str] | None = None,
-        missing_fields: frozenset[EnrichField] | None = None,
         genres: list[GenreTag] | None = None,
         moods: list[MoodTag] | None = None,
         locales: list[LocaleCode] | None = None,
@@ -137,14 +135,8 @@ class TrackSQLRepository(TrackRepository):
             stmt = stmt.where(func.date(plays.c.played_at_last) <= played_last_max)
         if exclude_ids:
             stmt = stmt.where(UserTrackModel.id.notin_(exclude_ids))
-        if fingerprints is not None:
-            stmt = stmt.where(TrackModel.fingerprint.in_(fingerprints))
         if titles is not None:
             stmt = stmt.where(func.split_part(TrackModel.fingerprint, "|", 1).in_(titles))
-        if missing_fields:
-            stmt = stmt.where(
-                or_(*(self._missing_condition(field) for field in EnrichField if field in missing_fields))
-            )
         if genres is not None:
             stmt = stmt.where(TrackModel.genres.overlap([g.value for g in genres]))
         if moods is not None:
@@ -190,6 +182,26 @@ class TrackSQLRepository(TrackRepository):
             user_track_db.to_entity(track_db, played_count=played_count, played_at_first=first, played_at_last=last)
             for user_track_db, track_db, played_count, first, last in rows
         ]
+
+    async def get_catalog(
+        self,
+        fingerprints: list[str] | None = None,
+        missing_fields: frozenset[EnrichField] | None = None,
+        limit: int | None = None,
+    ) -> list[Track]:
+        stmt = select(TrackModel).order_by(TrackModel.created_at, TrackModel.id).limit(limit)
+
+        if fingerprints is not None:
+            # One array, not one parameter each: the file of a whole catalog goes past what a statement takes
+            stmt = stmt.where(
+                TrackModel.fingerprint == any_(bindparam("fingerprints", fingerprints, type_=ARRAY(String)))
+            )
+        if missing_fields is not None:
+            stmt = stmt.where(
+                or_(*(self._missing_condition(field) for field in EnrichField if field in missing_fields))
+            )
+
+        return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
 
     async def count(
         self,

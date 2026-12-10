@@ -106,12 +106,12 @@ class TestImportPlaylistsUseCase:
         entries = await export_playlists(user_id=source_user_db.id, uow=uow)
         enrichment_entries = [
             EnrichmentEntryInput(fingerprint=track.fingerprint, genres=track.genres)
-            for track in await export_enrichment(user_id=source_user_db.id, uow=uow)
+            for track in await export_enrichment(uow=uow)
         ]
         usage_entries = await export_llm_usage(user_id=source_user_db.id, uow=uow)
 
         result = await import_playlists(user_id=user.id, entries=entries, uow=uow)
-        await import_enrichment(user_id=user.id, entries=enrichment_entries, uow=uow)
+        await import_enrichment(entries=enrichment_entries, uow=uow)
         await import_llm_usage(user_id=user.id, entries=usage_entries, uow=uow)
 
         assert (result.imported_count, result.skipped_count, result.tracks_created_count) == (1, 0, 3)
