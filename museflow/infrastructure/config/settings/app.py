@@ -131,6 +131,11 @@ class AppSettings(BaseSettings):
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
+    # The same for what the service pays itself, the enrichment of the catalog: it counts in no user's budget. The CLI
+    # is never capped, but its spend counts.
+    LLM_SERVICE_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
+        default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
+    )
 
     # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or
     # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the routes sending an email every attempt.

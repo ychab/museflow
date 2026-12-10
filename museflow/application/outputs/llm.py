@@ -40,10 +40,10 @@ class LLMUsageSummary:
 
 @dataclass(frozen=True, kw_only=True)
 class LLMBudgetStatus:
-    """Where a user stands against the LLM budget of the current period."""
+    """Where a user, or the service, stands against the LLM budget of the current period."""
 
     period: LLMBudgetPeriod
     amount: Decimal
-    is_default: bool  # the default of the settings, the user having no budget of their own for the period
+    is_default: bool  # the amount of the settings, with no budget of the user's own for the period
     spent: Decimal
     resets_at: datetime
