@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import datetime
@@ -30,16 +31,6 @@ class Track(BaseEntity):
 
     provider_links: list[ProviderLink] = field(default_factory=list)
 
-    # Read-only: computed from the track's plays (`TrackPlay`) when loaded, never saved with the track.
-    # A track is written without them; its plays are saved on their own.
-    played_at_first: datetime | None = None
-    played_at_last: datetime | None = None
-    played_count: int = 0
-
-    source: TrackSource = TrackSource.HISTORY
-    score: int | None = None
-    score_skipped: bool = False
-
     genres: list[GenreTag] = field(default_factory=list)
     moods: list[MoodTag] = field(default_factory=list)
     locales: list[LocaleCode] | None = None
@@ -61,10 +52,6 @@ class Track(BaseEntity):
             raise ValueError("Track must have at least one provider link")
         if not self.artists:
             raise ValueError("Track must have at least one artist")
-        # A constant, not a setting: a new scale changes it along with a migration of the saved ratings, and a
-        # missed migration fails here rather than skewing the stats.
-        if self.score is not None and not TRACK_SCORE_MIN <= self.score <= TRACK_SCORE_MAX:
-            raise ValueError(f"Track.score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}")
 
         if not self.fingerprint:
             fingerprint_val = generate_fingerprint(
@@ -72,3 +59,28 @@ class Track(BaseEntity):
                 artist_names=[self.primary_artist],
             )
             object.__setattr__(self, "fingerprint", fingerprint_val)
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserTrack:
+    """A track in a user's library: where it comes from, and what the user did with it."""
+
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+    user_id: uuid.UUID
+    track: Track
+
+    source: TrackSource = TrackSource.HISTORY
+    score: int | None = None
+    score_skipped: bool = False
+
+    # Read-only: computed from the user's plays (`TrackPlay`) when loaded, never saved with the track.
+    # A track is written without them; its plays are saved on their own.
+    played_at_first: datetime | None = None
+    played_at_last: datetime | None = None
+    played_count: int = 0
+
+    def __post_init__(self) -> None:
+        # A constant, not a setting: a new scale changes it along with a migration of the saved ratings, and a
+        # missed migration fails here rather than skewing the stats.
+        if self.score is not None and not TRACK_SCORE_MIN <= self.score <= TRACK_SCORE_MAX:
+            raise ValueError(f"UserTrack.score must be between {TRACK_SCORE_MIN} and {TRACK_SCORE_MAX}")

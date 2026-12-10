@@ -9,7 +9,8 @@ async def export_enrichment(
     uow: UnitOfWorkPort,
 ) -> list[Track]:
     async with uow:
-        tracks = await uow.tracks.get_list(user_id=user_id)
+        user_tracks = await uow.tracks.get_list(user_id=user_id)
 
+    tracks = [user_track.track for user_track in user_tracks]
     # Empty locales still count: the track was enriched as instrumental.
     return [track for track in tracks if track.genres or track.moods or track.locales is not None]

@@ -11,14 +11,14 @@ from sqlalchemy.pool import QueuePool
 import pytest
 
 from museflow.application.ports.security import TokenCipherPort
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 
 from tests.unit.factories.entities.playlist import PlaylistFactory
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 
 
 @pytest.mark.usefixtures("async_session_trans")
@@ -34,8 +34,8 @@ class TestSQLUnitOfWork:
         return SQLUnitOfWork(async_session_factory, token_cipher)
 
     @pytest.fixture
-    def tracks(self, user: User) -> list[Track]:
-        return TrackFactory.batch(size=2, user_id=user.id)
+    def tracks(self, user: User) -> list[UserTrack]:
+        return UserTrackFactory.batch(size=2, user_id=user.id)
 
     @pytest.fixture(autouse=True)
     def set_session_factory(self, async_session_factory: async_sessionmaker[AsyncSession]) -> None:
@@ -56,19 +56,21 @@ class TestSQLUnitOfWork:
         self,
         unit_of_work: SQLUnitOfWork,
         user: User,
-        tracks: list[Track],
+        tracks: list[UserTrack],
     ) -> None:
         async with unit_of_work as uow:
             track_ids, _ = await uow.tracks.bulk_upsert(tracks, batch_size=100)
             assert await self.count_rows(user.id) == (0, 0)
 
-            tracks_with_ids = [replace(t, id=track_ids[t.fingerprint]) for t in tracks]
+            tracks_with_ids = [replace(t, id=track_ids[t.track.fingerprint]) for t in tracks]
             await uow.playlists.create(PlaylistFactory.build(user_id=user.id, profile_id=None, tracks=tracks_with_ids))
             assert await self.count_rows(user.id) == (0, 0)
 
         assert await self.count_rows(user.id) == (2, 1)
 
-    async def test__exception__rolls_back(self, unit_of_work: SQLUnitOfWork, user: User, tracks: list[Track]) -> None:
+    async def test__exception__rolls_back(
+        self, unit_of_work: SQLUnitOfWork, user: User, tracks: list[UserTrack]
+    ) -> None:
         with pytest.raises(ValueError, match="boom"):
             async with unit_of_work as uow:
                 await uow.tracks.bulk_upsert(tracks, batch_size=100)
@@ -80,7 +82,7 @@ class TestSQLUnitOfWork:
         self,
         unit_of_work: SQLUnitOfWork,
         user: User,
-        tracks: list[Track],
+        tracks: list[UserTrack],
     ) -> None:
         async with unit_of_work as uow:
             await uow.tracks.bulk_upsert(tracks, batch_size=100)

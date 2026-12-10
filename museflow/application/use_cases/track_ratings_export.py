@@ -3,13 +3,13 @@ from dataclasses import dataclass
 
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 
 
 @dataclass(frozen=True, kw_only=True)
 class ExportRatingsResult:
-    rated: list[Track]
-    skipped: list[Track]
+    rated: list[UserTrack]
+    skipped: list[UserTrack]
 
 
 async def export_ratings(

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from dataclasses import replace
 
 from museflow.application.inputs.playlist import PlaylistEntryInput
-from museflow.application.mappers.track import to_track
+from museflow.application.mappers.track import to_user_track
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.playlist import Playlist
 
@@ -33,16 +33,19 @@ async def import_playlists(
         }.values()
 
         # Keyed by fingerprint: playlists share tracks, and an upsert takes each one once.
-        tracks = {
-            track_entry.fingerprint: to_track(track_entry, user_id=user_id)
+        user_tracks = {
+            track_entry.fingerprint: to_user_track(track_entry, user_id=user_id)
             for entry in entries_new
             for track_entry in entry.tracks
         }
 
         # Upserted, not created: the library may already hold some of them (the history, the ratings)
-        track_ids, tracks_created_count = await uow.tracks.bulk_upsert(list(tracks.values()), batch_size=100)
+        track_ids, tracks_created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
 
-        tracks = {fingerprint: replace(track, id=track_ids[fingerprint]) for fingerprint, track in tracks.items()}
+        user_tracks = {
+            fingerprint: replace(user_track, id=track_ids[fingerprint])
+            for fingerprint, user_track in user_tracks.items()
+        }
         profile_ids = {profile.name: profile.id for profile in profiles}
 
         for entry in entries_new:
@@ -60,7 +63,7 @@ async def import_playlists(
                     prompt=entry.prompt,
                     focus=entry.focus,
                     created_at=entry.created_at,
-                    tracks=[tracks[track_entry.fingerprint] for track_entry in entry.tracks],
+                    tracks=[user_tracks[track_entry.fingerprint] for track_entry in entry.tracks],
                 )
             )
 

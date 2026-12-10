@@ -198,7 +198,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert report.plays_created == 4
 
         tracks = await track_repository.get_list(user_id=user.id)
-        tracks_by_provider_id = {track.get_provider_id(MusicProvider.SPOTIFY): track for track in tracks}
+        tracks_by_provider_id = {track.track.get_provider_id(MusicProvider.SPOTIFY): track for track in tracks}
         for track_id, expected in expected_played_at.items():
             track = tracks_by_provider_id[track_id]
             # The earlier play is kept, the imported one added
@@ -272,7 +272,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert report.plays_total == 2
 
         [track] = await track_repository.get_list(user_id=user.id)
-        assert track.fingerprint == "duplicate song|duplicate artist"
+        assert track.track.fingerprint == "duplicate song|duplicate artist"
         assert track.played_count == 2
         assert track.played_at_first == datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC)
         assert track.played_at_last == datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC)

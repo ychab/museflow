@@ -14,6 +14,7 @@ from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.playlist import PlaylistFactory
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.playlist.view"
@@ -52,8 +53,8 @@ class TestPlaylistViewCommand:
             yield patched
 
     def test__nominal(self, mock_playlist_view_logic: mock.AsyncMock, runner: CliRunner) -> None:
-        track_with_score = TrackFactory.build(score=8, artists=["Artist A"])
-        track_without_score = TrackFactory.build(score=None, artists=["Artist B"])
+        track_with_score = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]), score=8)
+        track_without_score = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist B"]), score=None)
         mock_playlist_view_logic.return_value = PlaylistFactory.build(tracks=[track_with_score, track_without_score])
         playlist_id = uuid.uuid4()
 
@@ -73,12 +74,12 @@ class TestPlaylistViewCommand:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("COLUMNS", "80")
-        track = TrackFactory.build()
-        mock_playlist_view_logic.return_value = PlaylistFactory.build(tracks=[track])
+        user_track = UserTrackFactory.build()
+        mock_playlist_view_logic.return_value = PlaylistFactory.build(tracks=[user_track])
 
         result = runner.invoke(app, ["playlist", "view", str(uuid.uuid4()), "--email", "test@example.com"])
         assert result.exit_code == 0
-        assert str(track.id) in result.output
+        assert str(user_track.id) in result.output
 
     def test__user_not_found(
         self,
@@ -153,8 +154,8 @@ class TestPlaylistViewLogic:
         mock_user_repository: mock.AsyncMock,
         mock_playlist_repository: mock.AsyncMock,
     ) -> None:
-        track_with_score = TrackFactory.build(score=8, artists=["Artist"])
-        track_without_score = TrackFactory.build(score=None, artists=["Other"])
+        track_with_score = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist"]), score=8)
+        track_without_score = UserTrackFactory.build(track=TrackFactory.build(artists=["Other"]), score=None)
         playlist = PlaylistFactory.build(tracks=[track_with_score, track_without_score])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist

@@ -108,8 +108,8 @@ async def tracks_delete_logic(
 
     # The filters match a part of the name and of the artist: the user sees what they caught before confirming
     if not purge:
-        for track in tracks:
-            typer.echo(f"  {track.name} - {track.primary_artist}")
+        for user_track in tracks:
+            typer.echo(f"  {user_track.track.name} - {user_track.track.primary_artist}")
 
     # The confirmation waits for the user: keep it out of any block.
     if not yes:
@@ -120,6 +120,6 @@ async def tracks_delete_logic(
     if purge and source is None:
         deleted = await use_case.purge()
     else:
-        deleted = await use_case.delete(track_ids=[track.id for track in tracks])
+        deleted = await use_case.delete(track_ids=[user_track.id for user_track in tracks])
 
     return TracksDeleteResult(deleted_count=deleted)

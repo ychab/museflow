@@ -90,12 +90,12 @@ class CreateDiscoveryPlaylistUseCase:
                 raise TasteProfileStatusNotReadyError()
 
             blacklist = await uow.blacklist.get(user.id)
-            liked_tracks = await uow.tracks.get_list(
+            liked = await uow.tracks.get_list(
                 user_id=user.id,
                 min_score=config.liked_tracks_score_threshold,
                 limit=config.liked_tracks_limit,
             )
-            disliked_tracks = await uow.tracks.get_list(
+            disliked = await uow.tracks.get_list(
                 user_id=user.id,
                 max_score=config.disliked_tracks_score_threshold,
                 exclude_skipped=True,
@@ -117,7 +117,14 @@ class CreateDiscoveryPlaylistUseCase:
         run_id = uuid.uuid4()
         try:
             result = await self._discover(
-                user, config, run_id, profile, blacklist, liked_tracks, disliked_tracks, covered_artists
+                user,
+                config,
+                run_id,
+                profile,
+                blacklist,
+                liked_tracks=[user_track.track for user_track in liked],
+                disliked_tracks=[user_track.track for user_track in disliked],
+                covered_artists=covered_artists,
             )
         finally:
             if usages := self._advisor.pop_usages():

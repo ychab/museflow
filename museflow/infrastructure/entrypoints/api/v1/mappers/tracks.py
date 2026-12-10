@@ -4,7 +4,7 @@ from typing import Final
 from pydantic import TypeAdapter
 
 from museflow.application.outputs.pagination import TrackPageKey
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProviderLinkResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
@@ -26,14 +26,15 @@ def to_track_page_key(cursor: str) -> TrackPageKey:
     return TrackPageKeyAdapter.validate_json(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
 
 
-def to_track_response(track: Track) -> TrackResponse:
+def to_track_response(user_track: UserTrack) -> TrackResponse:
+    track = user_track.track
     return TrackResponse(
-        id=track.id,
+        id=user_track.id,
         name=track.name,
         artists=track.artists,
         album_name=track.album_name,
-        played_count=track.played_count,
-        score=track.score,
+        played_count=user_track.played_count,
+        score=user_track.score,
         genres=track.genres,
         moods=track.moods,
         locales=track.locales,

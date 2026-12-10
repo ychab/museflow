@@ -50,13 +50,13 @@ def playlist_view_command(
     track_table.add_column("Artist(s)")
     track_table.add_column("Track")
     track_table.add_column("Score", justify="center")
-    for i, track in enumerate(playlist.tracks, start=1):
+    for i, user_track in enumerate(playlist.tracks, start=1):
         track_table.add_row(
             str(i),
-            str(track.id),
-            ", ".join(track.artists),
-            track.name,
-            str(track.score) if track.score is not None else "—",
+            str(user_track.id),
+            ", ".join(user_track.track.artists),
+            user_track.track.name,
+            str(user_track.score) if user_track.score is not None else "—",
         )
     console.print(track_table)
 

@@ -7,7 +7,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import UserNotFoundError
@@ -15,7 +15,7 @@ from museflow.infrastructure.entrypoints.cli.commands.tracks.delete import Track
 from museflow.infrastructure.entrypoints.cli.commands.tracks.delete import tracks_delete_logic
 from museflow.infrastructure.entrypoints.cli.main import app
 
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.tracks.delete"
@@ -182,7 +182,7 @@ class TestTracksDeleteLogic:
         mock_track_repository: mock.AsyncMock,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        tracks: list[Track] = TrackFactory.batch(size=3)
+        tracks: list[UserTrack] = UserTrackFactory.batch(size=3)
         mock_track_repository.search.return_value = tracks
         mock_track_repository.delete.return_value = 3
 
@@ -196,8 +196,9 @@ class TestTracksDeleteLogic:
         )
 
         output = capsys.readouterr().out
-        for track in tracks:
-            assert f"{track.name} - {track.primary_artist}" in output, f"Track {track.id} not shown"
+        for user_track in tracks:
+            track = user_track.track
+            assert f"{track.name} - {track.primary_artist}" in output, f"Track {user_track.id} not shown"
 
     async def test__purge__no_track_list_shown(
         self,
@@ -205,7 +206,7 @@ class TestTracksDeleteLogic:
         mock_track_repository: mock.AsyncMock,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        tracks: list[Track] = TrackFactory.batch(size=3)
+        tracks: list[UserTrack] = UserTrackFactory.batch(size=3)
         mock_track_repository.search.return_value = tracks
         mock_track_repository.purge.return_value = 3
 
@@ -222,8 +223,8 @@ class TestTracksDeleteLogic:
         assert result == TracksDeleteResult(deleted_count=3)
         mock_track_repository.delete.assert_not_awaited()
         output = capsys.readouterr().out
-        for track in tracks:
-            assert track.name not in output
+        for user_track in tracks:
+            assert user_track.track.name not in output
 
     async def test__purge__with_provider__unlinks_the_whole_library(
         self,
@@ -231,7 +232,7 @@ class TestTracksDeleteLogic:
         mock_track_repository: mock.AsyncMock,
     ) -> None:
         user = mock_user_repository.get_by_email.return_value
-        mock_track_repository.search.return_value = TrackFactory.batch(size=2)
+        mock_track_repository.search.return_value = UserTrackFactory.batch(size=2)
         mock_track_repository.unlink_provider.return_value = []
         mock_track_repository.delete.return_value = 0
 
@@ -254,7 +255,7 @@ class TestTracksDeleteLogic:
         mock_track_repository: mock.AsyncMock,
     ) -> None:
         user = mock_user_repository.get_by_email.return_value
-        tracks = TrackFactory.batch(size=2)
+        tracks = UserTrackFactory.batch(size=2)
         mock_track_repository.search.return_value = tracks
         mock_track_repository.delete.return_value = 2
 
@@ -272,7 +273,7 @@ class TestTracksDeleteLogic:
         mock_track_repository.purge.assert_not_awaited()
         mock_track_repository.delete.assert_awaited_once_with(
             user_id=user.id,
-            track_ids=[track.id for track in tracks],
+            track_ids=[user_track.id for user_track in tracks],
         )
 
     async def test__confirmation_accepted(
@@ -282,7 +283,7 @@ class TestTracksDeleteLogic:
         mock_typer_confirm: mock.Mock,
     ) -> None:
         user = mock_user_repository.get_by_email.return_value
-        tracks = TrackFactory.batch(size=2)
+        tracks = UserTrackFactory.batch(size=2)
         mock_track_repository.search.return_value = tracks
         mock_track_repository.delete.return_value = 2
         mock_typer_confirm.return_value = True
@@ -302,7 +303,7 @@ class TestTracksDeleteLogic:
         )
         mock_track_repository.delete.assert_awaited_once_with(
             user_id=user.id,
-            track_ids=[track.id for track in tracks],
+            track_ids=[user_track.id for user_track in tracks],
         )
 
     async def test__confirmation_declined__aborts(
@@ -311,7 +312,7 @@ class TestTracksDeleteLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        mock_track_repository.search.return_value = TrackFactory.batch(size=2)
+        mock_track_repository.search.return_value = UserTrackFactory.batch(size=2)
         mock_typer_confirm.side_effect = typer.Abort()
 
         with pytest.raises(typer.Abort):

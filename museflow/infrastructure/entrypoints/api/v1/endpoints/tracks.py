@@ -100,7 +100,7 @@ async def find_tracks(
     )
 
     return CursorPageResponse[TrackResponse](
-        items=[to_track_response(track) for track in page.items],
+        items=[to_track_response(user_track) for user_track in page.items],
         next_cursor=to_cursor(page.next_key) if page.next_key is not None else None,
     )
 

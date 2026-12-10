@@ -2,7 +2,7 @@ import uuid
 from dataclasses import dataclass
 
 from museflow.application.inputs.rate import RatingEntryInput
-from museflow.application.mappers.track import to_track
+from museflow.application.mappers.track import to_user_track
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 
 
@@ -22,12 +22,12 @@ async def import_ratings(
     skipped_count = 0
 
     # Keyed by fingerprint: a track both rated and skipped has two entries, and an upsert takes it once.
-    tracks = {entry.fingerprint: to_track(entry, user_id=user_id) for entry in entries}
+    user_tracks = {entry.fingerprint: to_user_track(entry, user_id=user_id) for entry in entries}
 
     # One block: the import is saved as a whole, or not at all.
     async with uow:
         # Upserted: the library may lack some of them (e.g. a rated discovery never played, after a reset)
-        track_ids, created_count = await uow.tracks.bulk_upsert(list(tracks.values()), batch_size=100)
+        track_ids, created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
 
         for entry in entries:
             track_id = track_ids[entry.fingerprint]

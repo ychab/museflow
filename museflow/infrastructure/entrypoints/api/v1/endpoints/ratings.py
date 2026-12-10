@@ -74,7 +74,7 @@ async def list_unrated_tracks(
         page = await use_case.find_discovery_tracks(limit=page_params.limit, offset=page_params.offset)
 
     return PageResponse[TrackResponse](
-        items=[to_track_response(track) for track in page.items],
+        items=[to_track_response(user_track) for user_track in page.items],
         total=page.total,
         limit=page_params.limit,
         offset=page.offset,

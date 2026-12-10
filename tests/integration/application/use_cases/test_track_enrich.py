@@ -55,8 +55,8 @@ class TestEnrichTracksUseCase:
         assert len(tracks) == 1
         enriched = tracks[0]
         assert enriched.id == track_db.id
-        assert enriched.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
-        assert enriched.moods == ["chill"]
+        assert enriched.track.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
+        assert enriched.track.moods == ["chill"]
 
         row = (
             await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))
@@ -81,8 +81,8 @@ class TestEnrichTracksUseCase:
         assert (result.enriched_count, result.not_found_count) == (1, 1)
         async with uow:
             tracks = {track.id: track for track in await uow.tracks.get_list(user_id=user.id)}
-        assert tracks[sample_db.id].genres
-        assert tracks[other_db.id].genres == []
+        assert tracks[sample_db.id].track.genres
+        assert tracks[other_db.id].track.genres == []
 
     async def test__unenriched_only__skips_already_enriched(
         self,
@@ -118,8 +118,8 @@ class TestEnrichTracksUseCase:
         assert result.enriched_count == 1
         async with uow:
             tracks = await uow.tracks.get_list(user_id=user.id)
-        assert tracks[0].genres == [GenreTag.HIP_HOP]
-        assert tracks[0].locales == ["fr"]
+        assert tracks[0].track.genres == [GenreTag.HIP_HOP]
+        assert tracks[0].track.locales == ["fr"]
 
     async def test__genre_only__updates_genres_and_leaves_locales_null(
         self,
@@ -138,5 +138,5 @@ class TestEnrichTracksUseCase:
         assert result.enriched_count == 1
         async with uow:
             tracks = await uow.tracks.get_list(user_id=user.id)
-        assert tracks[0].genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
-        assert tracks[0].locales is None
+        assert tracks[0].track.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
+        assert tracks[0].track.locales is None
