@@ -102,7 +102,6 @@ class TrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         """The play data is not on the track: the query that loads it computes it from the plays."""
         track = TrackEntity(
             id=self.id,
-            user_id=self.user_id,
             name=self.name,
             provider_links=[
                 ProviderLink(provider=MusicProvider(link["provider"]), provider_id=link["provider_id"])

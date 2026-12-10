@@ -9,7 +9,6 @@ from museflow.domain.entities.track import UserTrack
 
 def to_user_track(entry: TrackEntryInput, user_id: uuid.UUID) -> UserTrack:
     track = Track(
-        user_id=user_id,
         name=entry.name,
         artists=entry.artists,
         album_name=entry.album_name,

@@ -15,7 +15,6 @@ from tests.unit.factories.entities.track import TrackFactory
 class TestTrack:
     def test__fingerprint__provided(self) -> None:
         track = Track(
-            user_id=uuid.uuid4(),
             name="foo",
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=str(uuid.uuid4()))],
             artists=["bar"],
@@ -25,7 +24,6 @@ class TestTrack:
 
     def test__fingerprint__generated(self) -> None:
         track = Track(
-            user_id=uuid.uuid4(),
             name="foo",
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=str(uuid.uuid4()))],
             artists=["foo"],
@@ -34,13 +32,11 @@ class TestTrack:
 
     def test__fingerprint__uses_primary_artist_only(self) -> None:
         track_single = Track(
-            user_id=uuid.uuid4(),
             name="Song",
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="id1")],
             artists=["Main Artist"],
         )
         track_feat = Track(
-            user_id=uuid.uuid4(),
             name="Song",
             provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="id2")],
             artists=["Main Artist", "Featured Artist"],
@@ -50,7 +46,6 @@ class TestTrack:
     def test__name__none(self) -> None:
         with pytest.raises(ValueError, match="Track.name must not be empty"):
             Track(
-                user_id=uuid.uuid4(),
                 name="",
                 provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="spotify:track:123")],
                 artists=["Queen"],
@@ -58,12 +53,11 @@ class TestTrack:
 
     def test__provider_links__empty(self) -> None:
         with pytest.raises(ValueError, match="Track must have at least one provider link"):
-            Track(user_id=uuid.uuid4(), name="Bohemian Rhapsody", provider_links=[], artists=["Queen"])
+            Track(name="Bohemian Rhapsody", provider_links=[], artists=["Queen"])
 
     def test__artists__none(self) -> None:
         with pytest.raises(ValueError, match="Track must have at least one artist"):
             Track(
-                user_id=uuid.uuid4(),
                 name="Bohemian Rhapsody",
                 provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="spotify:track:123")],
                 artists=[],
