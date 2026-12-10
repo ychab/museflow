@@ -27,7 +27,8 @@ async def import_playlists(
         playlists = await uow.playlists.get_list(user_id=user_id)
         profiles = await uow.taste_profiles.get_list(user_id=user_id)
 
-        # A playlist already there is skipped, so importing twice adds nothing.
+        # A playlist already there is skipped, so importing twice adds nothing. Accepted risk: no unique key backs it,
+        # so two imports at once could duplicate a playlist, but only the owner runs them, from the CLI.
         known = {(playlist.provider, playlist.provider_id) for playlist in playlists}
         entries_new = {
             key: entry for entry in entries if (key := (entry.provider, entry.provider_id)) not in known
@@ -40,7 +41,7 @@ async def import_playlists(
             for track_entry in entry.tracks
         }
 
-        # Upserted: a track already in the library keeps its rating and its tags, and gains the source of the entry
+        # Upserted, not created: the library may already hold some of them (the history, the ratings)
         track_ids, tracks_created_count = await uow.tracks.bulk_upsert(list(tracks.values()), batch_size=100)
 
         tracks = {fingerprint: replace(track, id=track_ids[fingerprint]) for fingerprint, track in tracks.items()}

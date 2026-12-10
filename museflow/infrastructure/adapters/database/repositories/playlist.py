@@ -31,7 +31,6 @@ class PlaylistSQLRepository(PlaylistRepository):
             self.session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=track.id, position=i))
 
         await self.session.flush()
-        await self.session.refresh(playlist_db)
 
         return replace(playlist_db.to_entity(), tracks=playlist.tracks)
 

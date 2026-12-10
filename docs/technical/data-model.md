@@ -212,7 +212,9 @@ A name has no natural length, but a row has one: each word of the domain gets it
 ([`domain/const.py`](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)) because the rule would
 hold with another storage. Every entry checks it, as an outside value is never trusted. The columns of the names and
 the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
-provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard.
+provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. Two bounds
+guard the imported YAML files only: the provider links of a track, and the name of a playlist, which its column bounds
+too.
 
 | Word | Bound |
 |---|---|
@@ -257,10 +259,10 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 
 `museflow_playlist` stores both kinds of playlists in one table with a `type` column (`PlaylistType`): `DISCOVERY` and `EXPLORE` (picked by the advisor, among new artists or among the favourite ones) and `HISTORY` (a persisted "best of" from the user's own library). They were once two separate concepts (an ephemeral playlist and a persisted discovery playlist) and were merged (commit `467a4ce`) so a new type does not need a new table. Columns specific to the advisor playlists (`profile_id`, `reasoning`, `prompt`, `focus`) are nullable and set only for those types, recording *why* the playlist exists. Membership and order live in `museflow_playlist_track` (`position`).
 
-`profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational; no code reads it back.
+`profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational: only the export reads it, to carry the link by the profile's name.
 
 `job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
-retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created.
+retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created or imported.
 
 ## Taste profile
 
@@ -315,4 +317,4 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry a user's paid and hand-made data across a reset. A discovery track in no playlist and never rated is not kept: a later discovery can suggest it again.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry a user's paid and hand-made data across a reset. Two things are not kept: the LLM budgets, to set again, and a discovery track in no playlist and never rated, which a later discovery can suggest again.

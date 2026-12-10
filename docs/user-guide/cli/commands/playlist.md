@@ -330,7 +330,8 @@ museflow playlist import [--email <email>] --input <path>
 
 - **A playlist already there** (same provider ID) is skipped, so importing twice adds nothing.
 - **A track missing from the library** is recreated, so the next discovery excludes it. One already there keeps its
-  rating and its tags.
+  rating and its tags, and merges the rest:
+  [the merge rules](../../../system-design/idempotent-writes.md#in-museflow).
 - **The profile link** is restored when a profile of that name exists: import the profiles first
   ([`taste import`](taste.md#taste-import)).
 - **The enrichment** comes after, as it only tags the tracks already there ([`enrich import`](enrich.md#enrich-import)).

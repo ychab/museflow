@@ -75,8 +75,8 @@ museflow llm export [--email <email>] --output <path>
 
 Imports a file produced by `llm export`, in one transaction. A row already there (same run, step and model) is
 skipped, so importing twice adds nothing. Each row keeps its date, so `--by month` and `--since` give the same
-figures as before the export. The links to the profile and the playlist are restored when both exist: import them
-first ([`taste import`](taste.md#taste-import), [`playlist import`](playlist.md#playlist-import)).
+figures as before the export. Each link, to the profile or to the playlist, is restored when its target exists:
+import them first ([`taste import`](taste.md#taste-import), [`playlist import`](playlist.md#playlist-import)).
 
 ```bash
 museflow llm import [--email <email>] --input <path>

@@ -76,7 +76,7 @@ See [`blacklist`](commands/blacklist.md).
 
 ## Back up and restore your data
 
-Ratings, the blacklist, playlists, LLM results and their cost history are the only data that cannot be recomputed from the Spotify export for free.
+Ratings, the blacklist, playlists, LLM results and their cost history cannot be recomputed from the Spotify export for free.
 Ratings and the blacklist are your own work, and the taste profile is the most expensive export: recreating it means a
 full paid build. Export them to YAML:
 
@@ -124,7 +124,8 @@ If an import fails, go back to the previous code and run `make db-restore`: it r
 `FILE=path`), user and provider token included. A dump only fits the schema it was taken from, so it is the way
 back, never the way forward.
 
-A discovered track in no saved playlist and never rated is not backed up: a later discovery can suggest it again.
+Two things are not backed up: the LLM budgets, to set again with [`llm budget set`](commands/llm.md#llm-budget-set), and
+a discovered track in no saved playlist and never rated, which a later discovery can suggest again.
 
 ### Upgrade PostgreSQL to a new major version
 
