@@ -200,25 +200,16 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def unlink_provider(
+    async def delete(
         self,
         user_id: uuid.UUID,
-        provider: MusicProvider,
-        user_track_ids: list[uuid.UUID] | None = None,
-    ) -> list[uuid.UUID]:
-        """Removes the provider link from a user's tracks, keeping their other links.
+        user_track_ids: list[uuid.UUID],
+        provider: MusicProvider | None = None,
+    ) -> int:
+        """Deletes the given tracks of a user; the ids of another user's tracks are ignored.
 
         Args:
-            user_track_ids: All the user's tracks when None.
-
-        Returns:
-            The ids of the tracks left with no provider link, for the caller to delete.
-        """
-        ...
-
-    @abstractmethod
-    async def delete(self, user_id: uuid.UUID, user_track_ids: list[uuid.UUID]) -> int:
-        """Deletes the given tracks of a user; the ids of another user's tracks are ignored.
+            provider: When set, only the tracks linked to it.
 
         Returns:
             The number of deleted tracks.
@@ -226,8 +217,8 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def purge(self, user_id: uuid.UUID) -> int:
-        """Deletes every track of a user.
+    async def purge(self, user_id: uuid.UUID, provider: MusicProvider | None = None) -> int:
+        """Deletes every track of a user, or only those linked to the provider when it is set.
 
         Returns:
             The number of deleted tracks.

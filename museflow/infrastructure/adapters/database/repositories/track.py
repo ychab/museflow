@@ -482,44 +482,26 @@ class TrackSQLRepository(TrackRepository):
 
         return len(result.scalars().all())
 
-    async def unlink_provider(
+    async def delete(
         self,
         user_id: uuid.UUID,
-        provider: MusicProvider,
-        user_track_ids: list[uuid.UUID] | None = None,
-    ) -> list[uuid.UUID]:
-        stmt = (
-            update(TrackModel)
-            .where(
-                TrackModel.user_id == user_id,
-                self._filter_by_provider(provider),
-            )
-            .values(
-                provider_links=text(
-                    "(SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb) "
-                    "FROM jsonb_array_elements(museflow_track.provider_links) AS elem "
-                    "WHERE elem->>'provider' != :provider)"
-                ).bindparams(provider=provider.value)
-            )
-            .returning(TrackModel.id, func.jsonb_array_length(TrackModel.provider_links).label("links_left"))
-        )
-        if user_track_ids is not None:
-            stmt = stmt.where(TrackModel.id == any_(bindparam("user_track_ids", user_track_ids, type_=ARRAY(Uuid))))
-
-        result = await self.session.execute(stmt)
-        return [row.id for row in result if row.links_left == 0]
-
-    async def delete(self, user_id: uuid.UUID, user_track_ids: list[uuid.UUID]) -> int:
+        user_track_ids: list[uuid.UUID],
+        provider: MusicProvider | None = None,
+    ) -> int:
         stmt = delete(TrackModel).where(
             TrackModel.user_id == user_id,
             TrackModel.id == any_(bindparam("user_track_ids", user_track_ids, type_=ARRAY(Uuid))),
         )
+        if provider is not None:
+            stmt = stmt.where(self._filter_by_provider(provider))
 
         result = await self.session.execute(stmt)
         return int(result.rowcount)  # type: ignore[attr-defined]
 
-    async def purge(self, user_id: uuid.UUID) -> int:
+    async def purge(self, user_id: uuid.UUID, provider: MusicProvider | None = None) -> int:
         stmt = delete(TrackModel).where(TrackModel.user_id == user_id)
+        if provider is not None:
+            stmt = stmt.where(self._filter_by_provider(provider))
 
         result = await self.session.execute(stmt)
         return int(result.rowcount)  # type: ignore[attr-defined]

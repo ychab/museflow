@@ -114,9 +114,7 @@ async def batch_delete_tracks(
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
 ) -> TrackBatchDeleteResponse:
-    """Deletes the tracks picked from the search: unlinks the provider from them, then deletes those left with no
-    provider.
-    """
+    """Deletes the tracks picked from the search, with their plays and ratings."""
     use_case = DeleteTracksUseCase(user_id=current_user.id, provider=tracks_in.provider, uow=uow)
     deleted_count = await use_case.delete(user_track_ids=tracks_in.track_ids)
 

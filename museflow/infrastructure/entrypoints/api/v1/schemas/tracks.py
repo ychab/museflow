@@ -30,9 +30,7 @@ class TrackResponse(BaseModel):
 
 
 class TrackBatchDeleteRequest(BaseModel):
-    provider: MusicProvider = Field(
-        description="The provider to unlink from the tracks: a track still linked to another one is kept"
-    )
+    provider: MusicProvider = Field(description="Only the tracks linked to this provider are deleted")
     track_ids: list[uuid.UUID] = Field(
         min_length=1,
         max_length=TRACK_BATCH_DELETE_MAX,

@@ -226,15 +226,14 @@ class TestTracksDeleteLogic:
         for user_track in tracks:
             assert user_track.track.name not in output, f"Track {user_track.id} shown"
 
-    async def test__purge__with_provider__unlinks_the_whole_library(
+    async def test__purge__with_provider(
         self,
         mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
         user = mock_user_repository.get_by_email.return_value
         mock_track_repository.search.return_value = UserTrackFactory.batch(size=2)
-        mock_track_repository.unlink_provider.return_value = []
-        mock_track_repository.delete.return_value = 0
+        mock_track_repository.purge.return_value = 2
 
         await tracks_delete_logic(
             email="test@example.com",
@@ -246,8 +245,8 @@ class TestTracksDeleteLogic:
             yes=True,
         )
 
-        mock_track_repository.unlink_provider.assert_awaited_once_with(user_id=user.id, provider=MusicProvider.SPOTIFY)
-        mock_track_repository.purge.assert_not_awaited()
+        mock_track_repository.purge.assert_awaited_once_with(user_id=user.id, provider=MusicProvider.SPOTIFY)
+        mock_track_repository.delete.assert_not_awaited()
 
     async def test__purge__with_source__deletes_the_ids(
         self,
@@ -274,6 +273,7 @@ class TestTracksDeleteLogic:
         mock_track_repository.delete.assert_awaited_once_with(
             user_id=user.id,
             user_track_ids=[user_track.id for user_track in tracks],
+            provider=None,
         )
 
     async def test__confirmation_accepted(
@@ -304,6 +304,7 @@ class TestTracksDeleteLogic:
         mock_track_repository.delete.assert_awaited_once_with(
             user_id=user.id,
             user_track_ids=[user_track.id for user_track in tracks],
+            provider=None,
         )
 
     async def test__confirmation_declined__aborts(

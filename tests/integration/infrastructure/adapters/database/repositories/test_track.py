@@ -8,7 +8,6 @@ from datetime import datetime
 
 from sqlalchemy import func
 from sqlalchemy import select
-from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
@@ -1042,50 +1041,44 @@ class TestTrackSQLRepository:
         stmt = select(func.count()).select_from(TrackModel).where(TrackModel.user_id != user.id)
         assert (await async_session_db.execute(stmt)).scalar() == len(tracks_other)
 
-    async def test__unlink_provider__given_ids(
+    async def test__delete__provider(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        # No second provider exists yet: a raw link stands for one.
-        other_link = {"provider": "other", "provider_id": "other-id"}
-        orphan_db = await UserTrackModelFactory.create_async(user_id=user.id)
-        multi_db = await UserTrackModelFactory.create_async(user_id=user.id)
-        multi_db_links = [*multi_db.provider_links, other_link]
-        await async_session_db.execute(
-            update(TrackModel).where(TrackModel.id == multi_db.id).values(provider_links=multi_db_links)
+        spotify_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        # No second provider exists yet: a raw link stands for one
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
         )
-        untouched_db = await UserTrackModelFactory.create_async(user_id=user.id)
 
-        orphan_ids = await track_repository.unlink_provider(
+        count = await track_repository.delete(
             user_id=user.id,
+            user_track_ids=[spotify_db.id, other_db.id],
             provider=MusicProvider.SPOTIFY,
-            user_track_ids=[orphan_db.id, multi_db.id],
         )
 
-        assert orphan_ids == [orphan_db.id]
-        stmt = select(TrackModel.id, TrackModel.provider_links).where(TrackModel.user_id == user.id)
-        links = {row.id: row.provider_links for row in await async_session_db.execute(stmt)}
-        assert links[orphan_db.id] == []
-        assert links[multi_db.id] == [other_link]
-        assert links[untouched_db.id] == untouched_db.provider_links
+        assert count == 1
+        assert (await async_session_db.execute(select(TrackModel.id))).scalars().all() == [other_db.id]
 
-    async def test__unlink_provider__all_tracks(
+    async def test__purge__provider(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        tracks_db = await UserTrackModelFactory.create_batch_async(size=2, user_id=user.id)
-        other_user_db = await UserModelFactory.create_async()
-        other_track_db = await UserTrackModelFactory.create_async(user_id=other_user_db.id)
+        await UserTrackModelFactory.create_batch_async(size=2, user_id=user.id)
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
+        )
+        other_user_track_db = await UserTrackModelFactory.create_async()
 
-        orphan_ids = await track_repository.unlink_provider(user_id=user.id, provider=MusicProvider.SPOTIFY)
+        count = await track_repository.purge(user_id=user.id, provider=MusicProvider.SPOTIFY)
 
-        assert sorted(orphan_ids) == sorted(user_track_db.id for user_track_db in tracks_db)
-        stmt = select(TrackModel.provider_links).where(TrackModel.id == other_track_db.id)
-        assert (await async_session_db.execute(stmt)).scalar_one() == other_track_db.provider_links
+        assert count == 2
+        remaining_ids = set((await async_session_db.execute(select(TrackModel.id))).scalars())
+        assert remaining_ids == {other_db.id, other_user_track_db.id}
 
     async def test__skip__marks_track_as_skipped(
         self,
