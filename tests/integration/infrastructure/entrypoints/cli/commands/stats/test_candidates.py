@@ -2,7 +2,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import SourceFilter
 from museflow.infrastructure.entrypoints.cli.commands.stats.candidates import stats_candidates_logic
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestStatsCandidatesLogic:
@@ -10,9 +10,9 @@ class TestStatsCandidatesLogic:
         # Hidden Gem: 1 track scored 9 — qualifies (total=1 ≤ 5, avg=9.0 ≥ 7.0)
         # Big Name: 6 tracks — excluded (total > 5)
         # Mediocre: 1 track scored 4 — excluded (avg < 7.0)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Hidden Gem"], score=9)
-        await TrackModelFactory.create_batch_async(size=6, user_id=user.id, artists=["Big Name"], score=9)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Mediocre"], score=4)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Hidden Gem"], score=9)
+        await UserTrackModelFactory.create_batch_async(size=6, user_id=user.id, artists=["Big Name"], score=9)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Mediocre"], score=4)
 
         result = await stats_candidates_logic(
             email=user.email,

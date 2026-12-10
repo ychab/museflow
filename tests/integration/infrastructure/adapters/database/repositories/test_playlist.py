@@ -16,7 +16,7 @@ from museflow.infrastructure.adapters.database.models.playlist import PlaylistTr
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.playlist import PlaylistFactory
 
@@ -32,7 +32,7 @@ class TestPlaylistSQLRepository:
         taste_profile_db = await TasteProfileModelFactory.create_async(user_id=user.id)
 
         # Create a real Track in museflow_track first (FK constraint)
-        track = await TrackModelFactory.create_entity_async(user_id=user.id)
+        track = await UserTrackModelFactory.create_entity_async(user_id=user.id)
 
         playlist_id = uuid.uuid4()
         playlist = PlaylistFactory.build(
@@ -71,8 +71,8 @@ class TestPlaylistSQLRepository:
     ) -> None:
         taste_profile_db = await TasteProfileModelFactory.create_async(user_id=user.id)
 
-        track_1 = await TrackModelFactory.create_entity_async(user_id=user.id)
-        track_2 = await TrackModelFactory.create_entity_async(user_id=user.id)
+        track_1 = await UserTrackModelFactory.create_entity_async(user_id=user.id)
+        track_2 = await UserTrackModelFactory.create_entity_async(user_id=user.id)
 
         playlist_id = uuid.uuid4()
         playlist = PlaylistFactory.build(
@@ -128,8 +128,8 @@ class TestPlaylistSQLRepository:
         playlist_repository: PlaylistRepository,
     ) -> None:
         # Playlist has a track in the DB, but list() should not hydrate tracks
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[track_db.id])
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[user_track_db.id])
 
         playlists = await playlist_repository.get_list(user.id)
 
@@ -180,22 +180,22 @@ class TestPlaylistSQLRepository:
         user: User,
         playlist_repository: PlaylistRepository,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[track_db.id])
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[user_track_db.id])
 
         result = await playlist_repository.get(user.id, playlist_db.id)
 
         assert result is not None
         assert result.id == playlist_db.id
         assert len(result.tracks) == 1
-        assert result.tracks[0].id == track_db.id
+        assert result.tracks[0].id == user_track_db.id
 
     async def test__get__returns_playlist_without_tracks(
         self,
         user: User,
         playlist_repository: PlaylistRepository,
     ) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[])
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[])
 
         result = await playlist_repository.get(user.id, playlist_db.id)
 
@@ -223,9 +223,9 @@ class TestPlaylistSQLRepository:
 
     async def test__get_by_job_id__found(self, user: User, playlist_repository: PlaylistRepository) -> None:
         job_db = await JobModelFactory.create_async(user_id=user.id)
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
         playlist_db = await PlaylistModelFactory.create_async(
-            user_id=user.id, job_id=job_db.id, track_ids=[track_db.id]
+            user_id=user.id, job_id=job_db.id, user_track_ids=[user_track_db.id]
         )
         await PlaylistModelFactory.create_async(user_id=user.id)  # Made by hand
 
@@ -233,7 +233,7 @@ class TestPlaylistSQLRepository:
 
         assert result is not None
         assert (result.id, result.job_id) == (playlist_db.id, job_db.id)
-        assert [track.id for track in result.tracks] == [track_db.id]
+        assert [track.id for track in result.tracks] == [user_track_db.id]
 
     async def test__get_by_job_id__not_found(self, user: User, playlist_repository: PlaylistRepository) -> None:
         job_db = await JobModelFactory.create_async(user_id=user.id)
@@ -246,18 +246,18 @@ class TestPlaylistSQLRepository:
         user: User,
         playlist_repository: PlaylistRepository,
     ) -> None:
-        history_track_db = await TrackModelFactory.create_async(user_id=user.id)
-        discovery_track_db = await TrackModelFactory.create_async(user_id=user.id)
-        other_user_track_db = await TrackModelFactory.create_async()
+        history_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        discovery_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        other_user_track_db = await UserTrackModelFactory.create_async()
 
         await PlaylistModelFactory.create_async(
-            user_id=user.id, type=PlaylistType.HISTORY, track_ids=[history_track_db.id]
+            user_id=user.id, type=PlaylistType.HISTORY, user_track_ids=[history_track_db.id]
         )
         await PlaylistModelFactory.create_async(
-            user_id=user.id, type=PlaylistType.DISCOVERY, track_ids=[discovery_track_db.id]
+            user_id=user.id, type=PlaylistType.DISCOVERY, user_track_ids=[discovery_track_db.id]
         )
         await PlaylistModelFactory.create_async(
-            user_id=other_user_track_db.user_id, type=PlaylistType.HISTORY, track_ids=[other_user_track_db.id]
+            user_id=other_user_track_db.user_id, type=PlaylistType.HISTORY, user_track_ids=[other_user_track_db.id]
         )
 
         track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
@@ -269,14 +269,18 @@ class TestPlaylistSQLRepository:
         user: User,
         playlist_repository: PlaylistRepository,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
 
-        await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY, track_ids=[track_db.id])
-        await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY, track_ids=[track_db.id])
+        await PlaylistModelFactory.create_async(
+            user_id=user.id, type=PlaylistType.HISTORY, user_track_ids=[user_track_db.id]
+        )
+        await PlaylistModelFactory.create_async(
+            user_id=user.id, type=PlaylistType.HISTORY, user_track_ids=[user_track_db.id]
+        )
 
         track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
 
-        assert track_ids == frozenset({track_db.id})
+        assert track_ids == frozenset({user_track_db.id})
 
     async def test__get_user_track_ids__empty_when_no_match(
         self,

@@ -6,17 +6,17 @@ from museflow.domain.enums import GenreTier
 from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestGetTopTagsUseCase:
     async def test__nominal(self, uow: UnitOfWorkPort, user: User) -> None:
         # Library mean (8 + 6 + 4 + 10) / 4 = 7, over every track, the untagged one included.
         # rock: 2 tracks at 8 and 6 → quality (5*7 + 14) / 7 = 7.0; jazz: 1 track at 4 → (5*7 + 4) / 6 = 6.5
-        await TrackModelFactory.create_async(user_id=user.id, genres=["rock", "post-rock"], score=8)
-        await TrackModelFactory.create_async(user_id=user.id, genres=["rock", "indie-rock"], score=6)
-        await TrackModelFactory.create_async(user_id=user.id, genres=["jazz", "bebop"], score=4)
-        await TrackModelFactory.create_async(user_id=user.id, genres=[], score=10)
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=["rock", "post-rock"], score=8)
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=["rock", "indie-rock"], score=6)
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=["jazz", "bebop"], score=4)
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=[], score=10)
 
         result = await get_top_tags(
             user_id=user.id,

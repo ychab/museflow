@@ -2,14 +2,14 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import TrackSortBy
 from museflow.infrastructure.entrypoints.cli.commands.stats.tracks import stats_tracks_logic
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestStatsTracksLogic:
     async def test__nominal(self, user: User) -> None:
-        track_a = await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8)
-        track_b = await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=6)
-        track_c = await TrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=10)
+        track_a = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8)
+        track_b = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=6)
+        track_c = await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=10)
 
         result = await stats_tracks_logic(
             email=user.email, limit=20, score_min=None, score_max=None, sort=TrackSortBy.SCORE

@@ -84,7 +84,7 @@ class TestDeletePlaylistUseCase:
         playlist_repository: PlaylistRepository,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[])
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[])
 
         use_case = DeletePlaylistUseCase(user_id=user.id, uow=uow)
         playlist = await use_case.find(playlist_id=playlist_db.id)

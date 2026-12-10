@@ -3,7 +3,7 @@ from museflow.application.use_cases.stats_artist_candidates_get import get_artis
 from museflow.domain.entities.user import User
 from museflow.domain.enums import SourceFilter
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestGetArtistCandidatesUseCase:
@@ -11,9 +11,9 @@ class TestGetArtistCandidatesUseCase:
         # Hidden Gem: 1 track scored 9 — qualifies (total=1 ≤ 5, avg=9.0 ≥ 7.0)
         # Big Name: 6 tracks — excluded (total > 5)
         # Mediocre: 1 track scored 4 — excluded (avg < 7.0)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Hidden Gem"], score=9)
-        await TrackModelFactory.create_batch_async(size=6, user_id=user.id, artists=["Big Name"], score=9)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Mediocre"], score=4)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Hidden Gem"], score=9)
+        await UserTrackModelFactory.create_batch_async(size=6, user_id=user.id, artists=["Big Name"], score=9)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Mediocre"], score=4)
 
         result = await get_artist_candidates(
             user_id=user.id, limit=20, source=SourceFilter.ALL, max_tracks=5, min_avg=7.0, uow=uow

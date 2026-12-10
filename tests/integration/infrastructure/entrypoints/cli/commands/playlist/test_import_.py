@@ -4,15 +4,17 @@ from museflow.infrastructure.entrypoints.cli.commands.playlist.export import pla
 from museflow.infrastructure.entrypoints.cli.commands.playlist.import_ import playlist_import_logic
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
 class TestPlaylistImportLogic:
     async def test__nominal(self, user: User, playlist_repository: PlaylistRepository) -> None:
         source_user_db = await UserModelFactory.create_async()
-        track_db = await TrackModelFactory.create_async(user_id=source_user_db.id)
-        playlist_db = await PlaylistModelFactory.create_async(user_id=source_user_db.id, track_ids=[track_db.id])
+        user_track_db = await UserTrackModelFactory.create_async(user_id=source_user_db.id)
+        playlist_db = await PlaylistModelFactory.create_async(
+            user_id=source_user_db.id, user_track_ids=[user_track_db.id]
+        )
         # The data as the YAML file holds it: enums and dates as plain values.
         data = [entry.model_dump(mode="json") for entry in await playlist_export_logic(email=source_user_db.email)]
 

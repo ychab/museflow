@@ -15,7 +15,7 @@ from museflow.domain.enums import MoodTag
 from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import TrackSource
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 @pytest.mark.wiremock("spotify")
@@ -26,9 +26,9 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        low = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=1)
-        high = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
-        mid = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=5)
+        low = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=1)
+        high = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
+        mid = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=5)
 
         result = await create_history_playlist(
             user=user,
@@ -47,8 +47,8 @@ class TestCreateHistoryPlaylistUseCase:
         playlist_repository: PlaylistRepository,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        high = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
-        low = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=1)
+        high = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
+        low = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=1)
 
         result = await create_history_playlist(
             user=user,
@@ -67,19 +67,19 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        matching = await TrackModelFactory.create_async(
+        matching = await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             score=8,
             artists=["Matching Artist"],
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             score=2,
             artists=["Matching Artist"],
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             score=9,
@@ -102,8 +102,8 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
-        second = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=5)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
+        second = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=5)
 
         first_result = await create_history_playlist(
             user=user,
@@ -130,10 +130,10 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        low = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=3)
-        high = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=9)
-        mid = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=6)
-        unscored = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=None)
+        low = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=3)
+        high = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=9)
+        mid = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=6)
+        unscored = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=None)
 
         result = await create_history_playlist(
             user=user,
@@ -151,17 +151,17 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        inside = await TrackModelFactory.create_async(
+        inside = await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             played_at_first=datetime(2025, 6, 15, tzinfo=UTC),
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             played_at_first=datetime(2024, 3, 1, tzinfo=UTC),
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             played_at_first=None,
@@ -187,17 +187,17 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        inside = await TrackModelFactory.create_async(
+        inside = await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             played_at_last=datetime(2026, 7, 20, tzinfo=UTC),
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             played_at_last=datetime(2025, 11, 5, tzinfo=UTC),
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id,
             source=TrackSource.HISTORY,
             played_at_last=None,
@@ -223,10 +223,12 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        matching = await TrackModelFactory.create_async(
+        matching = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.HIP_HOP.value]
         )
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.ROCK.value])
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.ROCK.value]
+        )
 
         result = await create_history_playlist(
             user=user,
@@ -244,10 +246,10 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        matching = await TrackModelFactory.create_async(
+        matching = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, moods=[MoodTag.CHILL.value]
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, moods=[MoodTag.ENERGETIC.value]
         )
 
@@ -267,8 +269,10 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        matching = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["fr"])
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["en"])
+        matching = await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, locales=["fr"]
+        )
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["en"])
 
         result = await create_history_playlist(
             user=user,
@@ -286,9 +290,9 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        fr = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["fr"])
-        en = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["en"])
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["de"])
+        fr = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["fr"])
+        en = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["en"])
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, locales=["de"])
 
         result = await create_history_playlist(
             user=user,
@@ -306,13 +310,15 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        hip_hop = await TrackModelFactory.create_async(
+        hip_hop = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.HIP_HOP.value]
         )
-        rock = await TrackModelFactory.create_async(
+        rock = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.ROCK.value]
         )
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.JAZZ.value])
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.JAZZ.value]
+        )
 
         result = await create_history_playlist(
             user=user,

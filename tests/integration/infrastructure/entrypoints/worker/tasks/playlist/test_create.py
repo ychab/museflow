@@ -29,7 +29,7 @@ from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import pla
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 
@@ -95,7 +95,7 @@ class TestPlaylistCreateTasks:
         wait_for_job: JobWaiter,
     ) -> None:
         # The favourite artist, from the ratings: its catalogue is searched
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, name="Cali Pachanguero", artists=["Grupo Niche"], score=9
         )
 
@@ -120,7 +120,9 @@ class TestPlaylistCreateTasks:
         job: Job,
         wait_for_job: JobWaiter,
     ) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, source=TrackSource.HISTORY, played_count=2)
+        await UserTrackModelFactory.create_batch_async(
+            size=3, user_id=user.id, source=TrackSource.HISTORY, played_count=2
+        )
 
         playlist_history_create_task.apply_async(args=(str(job.id), str(user.id)), task_id=str(job.id))
 
@@ -154,9 +156,9 @@ class TestPlaylistCreateWork:
     ) -> None:
         # Its first try died once the playlist was saved, before the job was done: no token needed, nothing is called
         job_db = await JobModelFactory.create_async(user_id=user.id, kind=kind, status=JobStatus.RUNNING, input={})
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
         playlist_db = await PlaylistModelFactory.create_async(
-            user_id=user.id, job_id=job_db.id, track_ids=[track_db.id]
+            user_id=user.id, job_id=job_db.id, user_track_ids=[user_track_db.id]
         )
 
         result = await work(job_db.to_entity())
