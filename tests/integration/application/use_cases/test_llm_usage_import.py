@@ -1,8 +1,12 @@
 import uuid
+from dataclasses import replace
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
+
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
@@ -16,6 +20,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
+from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
@@ -82,6 +87,25 @@ class TestImportLLMUsageUseCase:
         assert {record.profile_id for record in imported} == {profile_db.id, None}
         # The playlist link follows the provider ID to the importing user's playlist.
         assert {record.playlist_id for record in imported} == {playlist_db.id, None}
+
+    async def test__service__round_trip(
+        self,
+        async_session_db: AsyncSession,
+        uow: UnitOfWorkPort,
+        llm_usage_repository: LLMUsageRepository,
+    ) -> None:
+        record = LLMUsageRecordFactory.build(user_id=None, operation=LLMOperation.ENRICH)
+        await llm_usage_repository.bulk_create([record])
+        entries = await export_llm_usage(user_id=None, uow=uow)
+        await async_session_db.execute(delete(LLMUsageModel))
+
+        result = await import_llm_usage(user_id=None, entries=entries, uow=uow)
+        result_again = await import_llm_usage(user_id=None, entries=entries, uow=uow)
+
+        assert (result.imported_count, result.skipped_count) == (1, 0)
+        assert (result_again.imported_count, result_again.skipped_count) == (0, 1)
+        [imported] = await llm_usage_repository.get_list(user_id=None)
+        assert imported == replace(record, id=imported.id)
 
     async def test__already_there__skipped(
         self,
