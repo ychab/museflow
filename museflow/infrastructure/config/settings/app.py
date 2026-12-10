@@ -131,8 +131,8 @@ class AppSettings(BaseSettings):
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
-    # The same for what the service pays itself, the enrichment of the catalog: it counts in no user's budget. The CLI
-    # is never capped, but its spend counts.
+    # What the service may spend per period on what it pays itself, the enrichment of the catalog, in USD, apart from
+    # any user's budget. Only displayed until the enrichment is scheduled (#475). JSON, as above.
     LLM_SERVICE_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )

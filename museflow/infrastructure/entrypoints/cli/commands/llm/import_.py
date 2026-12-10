@@ -27,8 +27,8 @@ LLMUsageEntryInputsAdapter: Final[TypeAdapter[list[LLMUsageEntryInput]]] = TypeA
 @app.command(
     "import",
     help=(
-        "Import the LLM usage history of a user, or of the service, from a YAML file; rows already there are skipped. Import the profiles and the "
-        "playlists first."
+        "Import the LLM usage history of a user, or of the service, from a YAML file; rows already there are skipped. "
+        "Import the profiles and the playlists first."
     ),
 )
 def llm_import_command(

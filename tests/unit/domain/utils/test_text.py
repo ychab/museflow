@@ -101,6 +101,7 @@ class TestValidateLocales:
         [
             pytest.param(["FR", "en", "fr"], ["fr", "en"], id="normalized-deduplicated"),
             pytest.param(["fra", 3, "en"], ["en"], id="invalid-dropped"),
+            pytest.param(["日本", "ja"], ["ja"], id="not-ascii-dropped"),
             pytest.param([], [], id="empty-is-an-answer"),
             pytest.param(["fra"], None, id="only-invalid"),
             pytest.param([None], None, id="only-null"),
