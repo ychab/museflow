@@ -241,7 +241,7 @@ class TestPlaylistSQLRepository:
 
         assert await playlist_repository.get_by_job_id(user.id, job_db.id) is None
 
-    async def test__get_track_ids__filters_by_type_and_user(
+    async def test__get_user_track_ids__filters_by_type_and_user(
         self,
         user: User,
         playlist_repository: PlaylistRepository,
@@ -260,11 +260,11 @@ class TestPlaylistSQLRepository:
             user_id=other_user_track_db.user_id, type=PlaylistType.HISTORY, track_ids=[other_user_track_db.id]
         )
 
-        track_ids = await playlist_repository.get_track_ids(user.id, type=PlaylistType.HISTORY)
+        track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
 
         assert track_ids == frozenset({history_track_db.id})
 
-    async def test__get_track_ids__distinct_across_playlists(
+    async def test__get_user_track_ids__distinct_across_playlists(
         self,
         user: User,
         playlist_repository: PlaylistRepository,
@@ -274,16 +274,16 @@ class TestPlaylistSQLRepository:
         await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY, track_ids=[track_db.id])
         await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY, track_ids=[track_db.id])
 
-        track_ids = await playlist_repository.get_track_ids(user.id, type=PlaylistType.HISTORY)
+        track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
 
         assert track_ids == frozenset({track_db.id})
 
-    async def test__get_track_ids__empty_when_no_match(
+    async def test__get_user_track_ids__empty_when_no_match(
         self,
         user: User,
         playlist_repository: PlaylistRepository,
     ) -> None:
-        track_ids = await playlist_repository.get_track_ids(user.id, type=PlaylistType.HISTORY)
+        track_ids = await playlist_repository.get_user_track_ids(user.id, type=PlaylistType.HISTORY)
         assert track_ids == frozenset()
 
     async def test__delete__deletes_playlist_and_returns_true(

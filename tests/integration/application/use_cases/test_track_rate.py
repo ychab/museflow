@@ -73,7 +73,7 @@ class TestRateTrackUseCase:
         track_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        await use_case.rate(track_id=track_db.id, score=8)
+        await use_case.rate(user_track_id=track_db.id, score=8)
 
         score = (await async_session_db.execute(select(TrackModel.score).where(TrackModel.id == track_db.id))).scalar()
         assert score == 8
@@ -82,7 +82,7 @@ class TestRateTrackUseCase:
         track_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        await use_case.skip(track_id=track_db.id)
+        await use_case.skip(user_track_id=track_db.id)
 
         stmt = select(TrackModel.score_skipped).where(TrackModel.id == track_db.id)
         assert (await async_session_db.execute(stmt)).scalar() is True

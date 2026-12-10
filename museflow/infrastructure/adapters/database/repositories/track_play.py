@@ -1,4 +1,3 @@
-import dataclasses
 import itertools
 import uuid
 from typing import Final
@@ -65,7 +64,7 @@ class TrackPlaySQLRepository(TrackPlayRepository):
         for chunk in itertools.batched(plays, self._CHUNK_SIZE, strict=False):
             stmt = (
                 pg_insert(TrackPlayModel)
-                .values([dataclasses.asdict(play) for play in chunk])
+                .values([{"track_id": play.user_track_id, "played_at": play.played_at} for play in chunk])
                 .on_conflict_do_nothing(index_elements=["track_id", "played_at"])
                 .returning(TrackPlayModel.id)
             )

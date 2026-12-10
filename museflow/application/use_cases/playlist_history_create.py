@@ -36,7 +36,7 @@ async def create_history_playlist(
     async with uow:
         exclude_ids = None
         if not config.allow_duplicate:
-            exclude_ids = list(await uow.playlists.get_track_ids(user.id, type=PlaylistType.HISTORY))
+            exclude_ids = list(await uow.playlists.get_user_track_ids(user.id, type=PlaylistType.HISTORY))
 
         tracks = await uow.tracks.get_list(
             user_id=user.id,

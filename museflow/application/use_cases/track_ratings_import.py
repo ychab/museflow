@@ -30,12 +30,12 @@ async def import_ratings(
         track_ids, created_count = await uow.tracks.bulk_upsert(list(user_tracks.values()), batch_size=100)
 
         for entry in entries:
-            track_id = track_ids[entry.fingerprint]
+            user_track_id = track_ids[entry.fingerprint]
             if entry.score_skipped:
-                await uow.tracks.skip(user_id=user_id, track_id=track_id)
+                await uow.tracks.skip(user_id=user_id, user_track_id=user_track_id)
                 skipped_count += 1
             elif entry.score is not None:
-                await uow.tracks.rate(user_id=user_id, track_id=track_id, score=entry.score)
+                await uow.tracks.rate(user_id=user_id, user_track_id=user_track_id, score=entry.score)
                 imported_count += 1
 
     return ImportRatingsResult(

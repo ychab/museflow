@@ -81,7 +81,7 @@ class TrackRepository(ABC):
         artist: str | None = None,
         name: str | None = None,
         source: TrackSource | None = None,
-        track_id: uuid.UUID | None = None,
+        user_track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
     ) -> list[UserTrack]:
@@ -90,7 +90,7 @@ class TrackRepository(ABC):
         Args:
             artist: When set, only the tracks whose primary artist contains it, ignoring case.
             name: When set, only the tracks whose name contains it, ignoring case.
-            track_id: When set, only that track, if it is the user's.
+            user_track_id: When set, only that track, if it is the user's.
             after: When set, only the tracks sorted after this key: the page that follows it.
             limit: The most tracks to return; all of them when None.
         """
@@ -175,7 +175,7 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def rate(self, user_id: uuid.UUID, track_id: uuid.UUID, score: int) -> None:
+    async def rate(self, user_id: uuid.UUID, user_track_id: uuid.UUID, score: int) -> None:
         """Saves the user's rating of the track, which is then no longer skipped.
 
         Raises:
@@ -184,7 +184,7 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def skip(self, user_id: uuid.UUID, track_id: uuid.UUID) -> None:
+    async def skip(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
         """Skips the track for good: the rating queues no longer offer it.
 
         Raises:
@@ -203,12 +203,12 @@ class TrackRepository(ABC):
         self,
         user_id: uuid.UUID,
         provider: MusicProvider,
-        track_ids: list[uuid.UUID] | None = None,
+        user_track_ids: list[uuid.UUID] | None = None,
     ) -> list[uuid.UUID]:
         """Removes the provider link from a user's tracks, keeping their other links.
 
         Args:
-            track_ids: All the user's tracks when None.
+            user_track_ids: All the user's tracks when None.
 
         Returns:
             The ids of the tracks left with no provider link, for the caller to delete.
@@ -216,7 +216,7 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def delete(self, user_id: uuid.UUID, track_ids: list[uuid.UUID]) -> int:
+    async def delete(self, user_id: uuid.UUID, user_track_ids: list[uuid.UUID]) -> int:
         """Deletes the given tracks of a user; the ids of another user's tracks are ignored.
 
         Returns:

@@ -22,7 +22,7 @@ class DeleteTracksUseCase:
         artist: str | None,
         name: str | None,
         source: TrackSource | None,
-        track_id: uuid.UUID | None = None,
+        user_track_id: uuid.UUID | None = None,
     ) -> list[UserTrack]:
         """Lists the tracks matching the filters, sorted by name, so the caller can confirm before passing them to
         `delete`.
@@ -37,27 +37,27 @@ class DeleteTracksUseCase:
                 artist=artist,
                 name=name,
                 source=source,
-                track_id=track_id,
+                user_track_id=user_track_id,
             )
 
         return tracks
 
-    async def delete(self, track_ids: list[uuid.UUID]) -> int:
+    async def delete(self, user_track_ids: list[uuid.UUID]) -> int:
         async with self._uow as uow:
             if self._provider is not None:
                 orphan_ids = await uow.tracks.unlink_provider(
                     user_id=self._user_id,
                     provider=self._provider,
-                    track_ids=track_ids,
+                    user_track_ids=user_track_ids,
                 )
-                return await uow.tracks.delete(user_id=self._user_id, track_ids=orphan_ids)
+                return await uow.tracks.delete(user_id=self._user_id, user_track_ids=orphan_ids)
 
-            return await uow.tracks.delete(user_id=self._user_id, track_ids=track_ids)
+            return await uow.tracks.delete(user_id=self._user_id, user_track_ids=user_track_ids)
 
     async def purge(self) -> int:
         async with self._uow as uow:
             if self._provider is not None:
                 orphan_ids = await uow.tracks.unlink_provider(user_id=self._user_id, provider=self._provider)
-                return await uow.tracks.delete(user_id=self._user_id, track_ids=orphan_ids)
+                return await uow.tracks.delete(user_id=self._user_id, user_track_ids=orphan_ids)
 
             return await uow.tracks.purge(user_id=self._user_id)

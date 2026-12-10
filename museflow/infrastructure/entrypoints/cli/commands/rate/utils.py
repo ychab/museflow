@@ -47,7 +47,7 @@ async def rate_track(use_case: RateTrackUseCase, user_track: UserTrack, allow_pe
         if answer == "s":
             return RateAnswer()
         if allow_permanent_skip and answer == "u":
-            await use_case.skip(track_id=user_track.id)
+            await use_case.skip(user_track_id=user_track.id)
             return RateAnswer(skipped_forever=True)
 
         try:
@@ -64,7 +64,7 @@ async def rate_track(use_case: RateTrackUseCase, user_track: UserTrack, allow_pe
             fg=typer.colors.YELLOW,
         )
 
-    await use_case.rate(track_id=user_track.id, score=score)
+    await use_case.rate(user_track_id=user_track.id, score=score)
 
     track = user_track.track
     track_blacklisted = False

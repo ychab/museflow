@@ -108,7 +108,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         )
 
         mock_track_repository.unlink_provider.assert_awaited_once_with(user_id=user.id, provider=MusicProvider.SPOTIFY)
-        mock_track_repository.delete.assert_awaited_once_with(user_id=user.id, track_ids=orphan_ids)
+        mock_track_repository.delete.assert_awaited_once_with(user_id=user.id, user_track_ids=orphan_ids)
         assert report.tracks_purged == 5
 
     async def test__purge__invalid_file__nothing_deleted(
@@ -277,7 +277,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         plays: list[TrackPlay] = mock_track_play_repository.bulk_create.call_args.args[0]
         plays_by_provider_id = {
             user_track.track.get_provider_id(MusicProvider.SPOTIFY): sorted(
-                play.played_at.day for play in plays if play.track_id == track_ids[user_track.track.fingerprint]
+                play.played_at.day for play in plays if play.user_track_id == track_ids[user_track.track.fingerprint]
             )
             for user_track in upserted
         }
