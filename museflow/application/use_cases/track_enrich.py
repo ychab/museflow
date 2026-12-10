@@ -2,6 +2,8 @@ import dataclasses
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC
+from datetime import datetime
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.outputs.progress import StepAdvanced
@@ -10,13 +12,16 @@ from museflow.application.outputs.progress import StepStarted
 from museflow.application.ports.enrichers.track import TrackEnricherPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.application.services.llm_budget import LLMBudgetService
 from museflow.application.services.llm_usage import LLMUsageService
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import EnrichField
+from museflow.domain.enums import EnrichStopReason
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ProgressStep
 from museflow.domain.exceptions import EnricherRateLimitExceededError
 from museflow.domain.exceptions import EnricherUnavailableError
+from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.domain.exceptions import TrackEnrichmentError
 from museflow.domain.value_objects.track import TrackEnrichment
@@ -29,6 +34,7 @@ class EnrichTracksReport:
     enriched_count: int
     error_count: int
     not_found_count: int = 0  # fingerprints asked for that match no track of the catalog
+    stop_reason: EnrichStopReason | None = None  # None: the run went through every batch, or was aborted
 
 
 class EnrichTracksUseCase:
@@ -42,11 +48,13 @@ class EnrichTracksUseCase:
         self._track_enricher = track_enricher
         self._progress = progress
         self._llm_usage = LLMUsageService(uow=uow)
+        self._llm_budget = LLMBudgetService(uow=uow)
 
     async def enrich(self, config: EnrichTracksConfigInput) -> EnrichTracksReport:
         """Enriches the catalog batch by batch; each batch is saved at once with its cost, so a stop keeps both.
 
-        The service pays: the tags serve every listener, so no user's budget counts them.
+        The service pays: the tags serve every listener, so no user's budget counts them. A run holds each batch's
+        tracks before paying for them, so that two runs at once never pay the same track.
 
         Raises:
             TrackEnrichmentAbortedError: If the enricher cannot serve any batch (auth, credits, outage, rate
@@ -73,29 +81,50 @@ class EnrichTracksUseCase:
         not_found_count = 0
 
         async with self._uow as uow:
-            tracks = await uow.tracks.get_catalog(
-                fingerprints=config.fingerprints,
+            track_ids = await uow.tracks.rank_for_enrichment(
                 missing_fields=missing_fields,
+                fingerprints=config.fingerprints,
+                max_tracks_per_listener=config.max_tracks_per_listener,
                 limit=config.limit,
             )
             if config.fingerprints is not None:
                 known = await uow.tracks.get_catalog(fingerprints=config.fingerprints)
                 not_found_count = len(set(config.fingerprints)) - len(known)
 
-        if not tracks:
+        if not track_ids:
             return EnrichTracksReport(enriched_count=0, error_count=0, not_found_count=not_found_count)
 
-        batches = [tracks[i : i + config.batch_size] for i in range(0, len(tracks), config.batch_size)]
-        total_batches = len(batches)
+        chunks = [track_ids[i : i + config.batch_size] for i in range(0, len(track_ids), config.batch_size)]
+        total_batches = len(chunks)
         enriched_count = error_count = consecutive_failures = tracks_done = 0
         last_failure = ""
+        stop_reason = None
 
-        await self._progress.publish(StepStarted(step=ProgressStep.ENRICH_TRACKS, total=len(tracks)))
+        await self._progress.publish(StepStarted(step=ProgressStep.ENRICH_TRACKS, total=len(track_ids)))
 
-        for i, batch in enumerate(batches, start=1):
+        for i, chunk in enumerate(chunks, start=1):
+            if stop_reason := await self._get_stop_reason(config):
+                logger.info(
+                    f"Enrichment stopped before batch {i}/{total_batches}: {stop_reason}",
+                    extra={"batch": i, "total": total_batches, "stop_reason": stop_reason.value},
+                )
+                break
+
+            async with self._uow as uow:
+                batch = await uow.tracks.claim_for_enrichment(chunk, until=datetime.now(UTC) + config.retry_after)
+
+            tracks_done += len(chunk)
+            # Held by another run: it pays them
+            if not batch:
+                continue
+
             try:
                 enrichments = await self._track_enricher.enrich_tracks(batch, fields=config.fields)
             except (EnricherRateLimitExceededError, EnricherUnavailableError) as e:
+                # Nothing answered: the next run may try them at once
+                async with self._uow as uow:
+                    await uow.tracks.release_for_enrichment([track.id for track in batch])
+
                 raise TrackEnrichmentAbortedError(i, total_batches, enriched_count, reason=str(e)) from e
             except TrackEnrichmentError as e:
                 # An expected batch failure, already explained by its message: no traceback
@@ -119,15 +148,16 @@ class EnrichTracksUseCase:
                     )
                     last_failure = "no enrichment returned"
 
-            tracks_done += len(batch)
             # Paid even when it failed: a batch saves its cost at once, with its tracks or alone, so a process killed
             # later in the run keeps it.
             usages = self._track_enricher.pop_usages()
 
             await self._progress.publish(
-                StepAdvanced(step=ProgressStep.ENRICH_TRACKS, done=tracks_done, total=len(tracks))
+                StepAdvanced(step=ProgressStep.ENRICH_TRACKS, done=tracks_done, total=len(track_ids))
             )
 
+            # The tracks of a failed batch stay held: they wait `retry_after` before their next try, not paid again
+            # at each run
             if not enriched_tracks:
                 if usages:
                     async with self._uow as uow:
@@ -148,17 +178,18 @@ class EnrichTracksUseCase:
 
             # One block per batch: a paid batch survives a later failure, and a run that resumes skips its tracks.
             # Accepted risk: this write failing (the database unreachable), or the process dying before it, loses the
-            # batch and its cost, which the next run pays again; one batch at most.
+            # batch and its cost; its tracks are paid again after `retry_after`, one batch at most.
             async with self._uow as uow:
                 await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
+                await uow.tracks.release_for_enrichment([track.id for track in enriched_tracks])
                 await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
 
             enriched_count += len(enriched_tracks)
 
-            # Left out by the model or with no usable answer: those tracks stay eligible for the next run
+            # Left out by the model or with no usable answer: those tracks wait `retry_after`, as a failed batch
             if skipped := len(batch) - len(enriched_tracks):
                 logger.warning(
-                    f"Enrichment batch {i}/{total_batches}: {skipped} track(s) skipped, left for the next run",
+                    f"Enrichment batch {i}/{total_batches}: {skipped} track(s) skipped, left for a later run",
                     extra={"batch": i, "total": total_batches, "skipped": skipped},
                 )
 
@@ -168,7 +199,23 @@ class EnrichTracksUseCase:
             enriched_count=enriched_count,
             error_count=error_count,
             not_found_count=not_found_count,
+            stop_reason=stop_reason,
         )
+
+    async def _get_stop_reason(self, config: EnrichTracksConfigInput) -> EnrichStopReason | None:
+        now = datetime.now(UTC)
+        if config.deadline is not None and now >= config.deadline:
+            return EnrichStopReason.DEADLINE
+        if config.budgets is None:
+            return None
+
+        try:
+            async with self._uow:
+                await self._llm_budget.check(None, config.budgets, now=now)
+        except LLMBudgetExceededError:
+            return EnrichStopReason.BUDGET
+
+        return None
 
     def _apply_enrichments(
         self,

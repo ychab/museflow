@@ -34,6 +34,8 @@ class TrackModelFactory(BaseModelFactory[TrackModel]):
     name = Use(BaseModelFactory.__faker__.name)
     # Never empty: the Track entity recomputes an empty fingerprint in __post_init__, breaking lookups by fingerprint.
     fingerprint = Use(BaseModelFactory.__faker__.sha256)
+    # Free, as every track the import creates: a claim drawn at random would hide the track from the enrichment
+    enrich_retry_at = None
 
     genres = Use(lambda: cast(list[str], []))
     moods = Use(lambda: cast(list[str], []))

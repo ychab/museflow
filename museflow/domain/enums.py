@@ -29,6 +29,11 @@ class EnrichField(StrEnum):
     LOCALE = "locale"  # (ISO 639-1)
 
 
+class EnrichStopReason(StrEnum):
+    BUDGET = "budget"  # the service spent its budget of a period
+    DEADLINE = "deadline"  # the run reached the end it was given
+
+
 class MoodTag(StrEnum):
     ENERGETIC = "energetic"  # high energy, driving tempo
     CHILL = "chill"  # relaxed, low-key

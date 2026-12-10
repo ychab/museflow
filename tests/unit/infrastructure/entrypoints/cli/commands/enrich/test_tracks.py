@@ -201,7 +201,7 @@ class TestEnrichTracksLogic:
         mock_build_enricher: mock.MagicMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_catalog.return_value = []
+        mock_track_repository.rank_for_enrichment.return_value = []
         meter = LLMUsageMeter()
 
         await enrich_tracks_logic(progress=mock_progress, model="openai/gpt-5-mini", meter=meter)
@@ -213,7 +213,7 @@ class TestEnrichTracksLogic:
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_catalog.return_value = []
+        mock_track_repository.rank_for_enrichment.return_value = []
 
         await enrich_tracks_logic(
             progress=mock_progress,
@@ -222,9 +222,10 @@ class TestEnrichTracksLogic:
             limit=100,
         )
 
-        mock_track_repository.get_catalog.assert_awaited_once_with(
-            fingerprints=None,
+        mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=None,
+            fingerprints=None,
+            max_tracks_per_listener=None,
             limit=100,
         )
 
@@ -233,16 +234,17 @@ class TestEnrichTracksLogic:
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_catalog.return_value = []
+        mock_track_repository.rank_for_enrichment.return_value = []
 
         await enrich_tracks_logic(
             progress=mock_progress,
             data=[{"fingerprint": "abc", "genres": ["folk"]}, {"fingerprint": "def"}, {"fingerprint": "abc"}],
         )
 
-        mock_track_repository.get_catalog.assert_any_await(
-            fingerprints=["abc", "def"],
+        mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset(EnrichField),
+            fingerprints=["abc", "def"],
+            max_tracks_per_listener=None,
             limit=None,
         )
 
@@ -251,16 +253,17 @@ class TestEnrichTracksLogic:
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_catalog.return_value = []
+        mock_track_repository.rank_for_enrichment.return_value = []
 
         await enrich_tracks_logic(
             progress=mock_progress,
             only_locale=True,
         )
 
-        mock_track_repository.get_catalog.assert_awaited_once_with(
-            fingerprints=None,
+        mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset({EnrichField.LOCALE}),
+            fingerprints=None,
+            max_tracks_per_listener=None,
             limit=None,
         )
 
@@ -269,12 +272,13 @@ class TestEnrichTracksLogic:
         mock_track_repository: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> None:
-        mock_track_repository.get_catalog.return_value = []
+        mock_track_repository.rank_for_enrichment.return_value = []
 
         await enrich_tracks_logic(progress=mock_progress)
 
-        mock_track_repository.get_catalog.assert_awaited_once_with(
-            fingerprints=None,
+        mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset(EnrichField),
+            fingerprints=None,
+            max_tracks_per_listener=None,
             limit=None,
         )

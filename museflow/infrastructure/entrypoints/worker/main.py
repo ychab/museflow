@@ -41,6 +41,7 @@ celery_app = Celery(
     # The modules of the tasks, a package per theme, loaded by the worker: they import this app
     include=[
         "museflow.infrastructure.entrypoints.worker.tasks.track.history_import",
+        "museflow.infrastructure.entrypoints.worker.tasks.track.enrich",
         "museflow.infrastructure.entrypoints.worker.tasks.taste.build",
         "museflow.infrastructure.entrypoints.worker.tasks.playlist.create",
         "museflow.infrastructure.entrypoints.worker.tasks.job.sweep",
@@ -83,6 +84,17 @@ celery_app.conf.update(
             # A round still waiting when the next one is sent is dropped: only the latest is worth running
             "options": {"expires": app_settings.WORKER_SWEEP_INTERVAL.total_seconds()},
         },
+        **(
+            {
+                "track-enrich": {
+                    "task": "track.enrich",
+                    "schedule": app_settings.ENRICH_SCHEDULE_INTERVAL,
+                    "options": {"expires": app_settings.ENRICH_SCHEDULE_INTERVAL.total_seconds()},
+                },
+            }
+            if app_settings.ENRICH_SCHEDULE_INTERVAL
+            else {}
+        ),
     },
 )
 

@@ -12,6 +12,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
+from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
@@ -58,6 +59,9 @@ class TestEnrichTracksUseCase:
 
         row = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
         assert (row.user_id, row.operation, row.step, row.calls) == (None, LLMOperation.ENRICH, "enricher", 1)
+        # Done: free for a later run
+        stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == track_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() is None
 
     async def test__several_batches__one_usage_row(
         self,
