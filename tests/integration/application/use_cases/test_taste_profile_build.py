@@ -68,12 +68,12 @@ class TestBuildTasteProfileUseCase:
 
         for user_track_db, day in [(replayed, 1), (replayed, 2), (early, 3)]:
             await TrackPlayModelFactory.create_async(
-                track_id=user_track_db.id, played_at=datetime(2020, 1, day, tzinfo=UTC)
+                user_track_id=user_track_db.id, played_at=datetime(2020, 1, day, tzinfo=UTC)
             )
 
         for user_track_db, day in [(replayed, 1), (replayed, 2), (late, 3)]:
             await TrackPlayModelFactory.create_async(
-                track_id=user_track_db.id, played_at=datetime(2022, 1, day, tzinfo=UTC)
+                user_track_id=user_track_db.id, played_at=datetime(2022, 1, day, tzinfo=UTC)
             )
 
         profile = await use_case.build_profile(user=user, config=config)

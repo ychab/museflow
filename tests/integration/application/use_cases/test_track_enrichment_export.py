@@ -18,4 +18,4 @@ class TestExportEnrichmentUseCase:
 
         result = await export_enrichment(user_id=user.id, uow=uow)
 
-        assert {track.id for track in result} == {enriched_db.id, instrumental_db.id}
+        assert {track.id for track in result} == {enriched_db.track_id, instrumental_db.track_id}

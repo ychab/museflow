@@ -388,12 +388,12 @@ class TestPlaylistGet:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        first_db = await UserTrackModelFactory.create_async(user_id=user.id, score=8)
-        second_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None)
+        first = await UserTrackModelFactory.create_entity_async(user_id=user.id, score=8)
+        second = await UserTrackModelFactory.create_entity_async(user_id=user.id, score=None)
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id,
             type=PlaylistType.DISCOVERY,
-            user_track_ids=[second_db.id, first_db.id],
+            user_track_ids=[second.id, first.id],
         )
 
         response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
@@ -412,13 +412,13 @@ class TestPlaylistGet:
             "profile_id": str(playlist_db.profile_id),
             "tracks": [
                 {
-                    "id": str(user_track_db.id),
-                    "name": user_track_db.name,
-                    "artists": user_track_db.artists,
-                    "album_name": user_track_db.album_name,
+                    "id": str(user_track.id),
+                    "name": user_track.track.name,
+                    "artists": user_track.track.artists,
+                    "album_name": user_track.track.album_name,
                     "score": score,
                 }
-                for user_track_db, score in ((second_db, None), (first_db, 8))
+                for user_track, score in ((second, None), (first, 8))
             ],
         }
 

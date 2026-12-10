@@ -11,6 +11,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.entrypoints.api.main import app
 
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
@@ -29,8 +30,9 @@ class TestTrackUnratedList:
         less_played_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, played_count=1
         )
+        track_db = await TrackModelFactory.create_async()
         most_played_db = await UserTrackModelFactory.create_async(
-            user_id=user.id, source=TrackSource.HISTORY, score=None, played_count=3
+            user_id=user.id, track_id=track_db.id, source=TrackSource.HISTORY, score=None, played_count=3
         )
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7, played_count=5)
         await UserTrackModelFactory.create_async(
@@ -47,15 +49,15 @@ class TestTrackUnratedList:
         assert (response_data["total"], response_data["limit"], response_data["offset"]) == (2, 20, 0)
         assert response_data["items"][0] == {
             "id": str(most_played_db.id),
-            "name": most_played_db.name,
-            "artists": most_played_db.artists,
-            "album_name": most_played_db.album_name,
+            "name": track_db.name,
+            "artists": track_db.artists,
+            "album_name": track_db.album_name,
             "played_count": 3,
             "score": None,
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": most_played_db.provider_links,
+            "provider_links": track_db.provider_links,
         }
 
     async def test__history__artist(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
@@ -253,6 +255,15 @@ class TestTrackRate:
         assert response.json()["detail"] == "Track not found"
         await async_session_db.refresh(user_track_db)
         assert user_track_db.score is None
+
+    async def test__catalog_id__not_found(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.put(
+            app.url_path_for("track_rate", track_id=str(user_track_db.track_id)), json={"score": 8}
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 class TestTrackRatingSkip:

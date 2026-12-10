@@ -159,20 +159,20 @@ class TrackRepository(ABC):
 
     @abstractmethod
     async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
-        """Inserts the tracks, or updates the user's track of the same fingerprint.
+        """Adds the tracks to their user's library, and to the catalog those it lacks, found by fingerprint.
 
-        The enrichment and the user's decisions (skip) are never overwritten, so that a re-import keeps them:
-        `bulk_update` writes them.
+        A track already in the catalog keeps its name, artists, album and tags, shared by all its listeners, and gains
+        the provider links it lacks. One already in the user's library keeps its rating and its skip.
 
         Returns:
-            The tracks given, by fingerprint, with the IDs they are saved under (the existing row's on a conflict),
-            and how many are new to the user.
+            The tracks given, by fingerprint, with the IDs they are saved under (the existing rows' on a conflict),
+            and how many are new to the user, whether the catalog had them or not.
         """
         ...
 
     @abstractmethod
     async def bulk_update(self, tracks: list[Track], fields: frozenset[EnrichField]) -> None:
-        """Writes only `fields` of the tracks, found by their id."""
+        """Writes only `fields` of the catalog's tracks, found by their id, for all their listeners."""
         ...
 
     @abstractmethod

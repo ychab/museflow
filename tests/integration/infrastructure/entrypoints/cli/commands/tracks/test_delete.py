@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museflow.domain.entities.user import User
-from museflow.infrastructure.adapters.database.models.track import TrackModel
+from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.entrypoints.cli.commands.tracks.delete import tracks_delete_logic
 
 from tests.integration.factories.models.track import UserTrackModelFactory
@@ -33,6 +33,6 @@ class TestTracksDeleteLogic:
 
         assert result.deleted_count == 1
         remaining_ids = (
-            await async_session_db.scalars(select(TrackModel.id).where(TrackModel.user_id == user.id))
+            await async_session_db.scalars(select(UserTrackModel.id).where(UserTrackModel.user_id == user.id))
         ).all()
         assert remaining_ids == [karma_db.id]

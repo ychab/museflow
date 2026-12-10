@@ -13,12 +13,13 @@ from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import TrackSource
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.job import JobModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
@@ -40,7 +41,8 @@ class TestTrackSearch:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        airbag_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Airbag", played_count=2)
+        track_db = await TrackModelFactory.create_async(name="Airbag")
+        airbag_db = await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id, played_count=2)
         creep_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Creep")
         lucky_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Lucky")
 
@@ -57,14 +59,14 @@ class TestTrackSearch:
         assert first_data["items"][0] == {
             "id": str(airbag_db.id),
             "name": "Airbag",
-            "artists": airbag_db.artists,
-            "album_name": airbag_db.album_name,
+            "artists": track_db.artists,
+            "album_name": track_db.album_name,
             "played_count": 2,
             "score": airbag_db.score,
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": airbag_db.provider_links,
+            "provider_links": track_db.provider_links,
         }
         assert next_response.status_code == status.HTTP_200_OK
         next_data = next_response.json()
@@ -182,7 +184,7 @@ class TestTrackBatchDelete:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"deleted_count": 2}
-        remaining_ids = set((await async_session_db.execute(select(TrackModel.id))).scalars())
+        remaining_ids = set((await async_session_db.execute(select(UserTrackModel.id))).scalars())
         assert {kept_db.id, other_db.id} <= remaining_ids
         assert not {user_track_db.id for user_track_db in tracks_db} & remaining_ids
 

@@ -7,20 +7,24 @@ from museflow.domain.enums import TrackSource
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestExportPlaylistsUseCase:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort) -> None:
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
-        user_track_db = await UserTrackModelFactory.create_async(
-            user_id=user.id,
-            source=TrackSource.HISTORY | TrackSource.DISCOVERY,
+        track_db = await TrackModelFactory.create_async(
             # Two releases of one song, merged into one track
             provider_links=[
                 {"provider": "spotify", "provider_id": "single-id"},
                 {"provider": "spotify", "provider_id": "album-id"},
             ],
+        )
+        user_track_db = await UserTrackModelFactory.create_async(
+            user_id=user.id,
+            track_id=track_db.id,
+            source=TrackSource.HISTORY | TrackSource.DISCOVERY,
         )
         discovery_db = await PlaylistModelFactory.create_async(
             user_id=user.id, type=PlaylistType.DISCOVERY, profile_id=profile_db.id, user_track_ids=[user_track_db.id]
@@ -41,9 +45,9 @@ class TestExportPlaylistsUseCase:
         assert discovery.created_at == discovery_db.created_at
         [track] = discovery.tracks
         assert (track.fingerprint, track.name, track.artists) == (
-            user_track_db.fingerprint,
-            user_track_db.name,
-            user_track_db.artists,
+            track_db.fingerprint,
+            track_db.name,
+            track_db.artists,
         )
         assert track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
         assert [(link.provider, link.provider_id) for link in track.provider_links] == [

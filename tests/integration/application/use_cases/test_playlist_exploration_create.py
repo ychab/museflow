@@ -16,6 +16,7 @@ from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
+from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
 from tests.integration.factories.models.track import UserTrackModelFactory
@@ -66,12 +67,12 @@ class TestCreateExplorationPlaylistUseCase:
         assert "2 → 2/2 kept" in output
         assert "Playlist created" in output
 
-        tracks_db = (
-            (await async_session_db.execute(select(TrackModel).where(TrackModel.source == TrackSource.DISCOVERY)))
-            .scalars()
-            .all()
+        stmt = (
+            select(TrackModel.name)
+            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
+            .where(UserTrackModel.source == TrackSource.DISCOVERY)
         )
-        assert {track.name for track in tracks_db} == {"Mi Pueblo", "Mi Pueblo Natal"}
+        assert set((await async_session_db.execute(stmt)).scalars()) == {"Mi Pueblo", "Mi Pueblo Natal"}
 
         rows = (
             (await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id)))
@@ -98,7 +99,9 @@ class TestCreateExplorationPlaylistUseCase:
         assert result.playlist is None
         assert len(result.tracks) == 1
         tracks_db = (
-            await async_session_db.execute(select(TrackModel).where(TrackModel.source == TrackSource.DISCOVERY))
+            await async_session_db.execute(
+                select(UserTrackModel).where(UserTrackModel.source == TrackSource.DISCOVERY)
+            )
         ).all()
         assert tracks_db == []
 
