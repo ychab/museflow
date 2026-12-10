@@ -300,6 +300,6 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
                 )
                 continue
 
-            tracks.append(to_domain_track(item, user_id=self.user.id))
+            tracks.append(to_domain_track(item))
 
         return tracks

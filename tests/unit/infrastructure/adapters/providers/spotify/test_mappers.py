@@ -1,5 +1,3 @@
-import uuid
-
 import pytest
 
 from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_token_payload
@@ -44,7 +42,7 @@ class TestToDomainTrack:
             }
         )
 
-        assert to_domain_track(spotify_track, user_id=uuid.uuid4()).album_year == expected
+        assert to_domain_track(spotify_track).album_year == expected
 
     def test__artists__featuring_too_long__left_out(self) -> None:
         spotify_track = SpotifyTrack.model_validate(
@@ -57,7 +55,7 @@ class TestToDomainTrack:
             }
         )
 
-        track = to_domain_track(spotify_track, user_id=uuid.uuid4())
+        track = to_domain_track(spotify_track)
 
         assert track.artists == ["A Band", "A Guest"]
 
@@ -73,7 +71,7 @@ class TestToDomainTrack:
             }
         )
 
-        track = to_domain_track(spotify_track, user_id=uuid.uuid4())
+        track = to_domain_track(spotify_track)
 
         assert track.album_name is None
 
@@ -88,6 +86,6 @@ class TestToDomainTrack:
             }
         )
 
-        track = to_domain_track(spotify_track, user_id=uuid.uuid4())
+        track = to_domain_track(spotify_track)
 
         assert track.artists == [f"Artist {i}" for i in range(20)]

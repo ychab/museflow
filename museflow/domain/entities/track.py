@@ -5,7 +5,6 @@ from datetime import datetime
 
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.entities.base import BaseEntity
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
@@ -21,7 +20,12 @@ class ProviderLink:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Track(BaseEntity):
+class Track:
+    """A song, whoever listens to it: what a user did with it is in their `UserTrack`."""
+
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+    name: str
     artists: list[str] = field(default_factory=list)
     album_name: str | None = None
     # Read-only: the album's release year, as the provider catalogue returns it; never saved with the track.
