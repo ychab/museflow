@@ -210,7 +210,7 @@ any block. Then the discovery tracks and the local playlist are saved together, 
 async with self._uow as uow:
     tracks_saved, _ = await uow.tracks.bulk_upsert(discovery_tracks, batch_size=100)
     ...
-    playlist_db = await uow.playlists.create(playlist)
+    playlist = await uow.playlists.create(playlist)
 ```
 
 **Remote first, then one block** (`exchange_oauth_code`). The code is exchanged with Spotify before any query, then the

@@ -156,7 +156,7 @@ case, so its own module.
 | Flow config input | `<Verb><Object>ConfigInput` | `EnrichTracksConfigInput` |
 | Job input, kept as the job's JSON | `<Verb><Object>JobInput` | `ImportStreamingHistoryJobInput` |
 | Imported file entry | `<Noun>EntryInput` | `RatingEntryInput` |
-| Repository method | The repository names the object: `get` / `get_by_<field>` one, `get_list` a filterable collection, `get_<other>s` another object; `create`, `update`, `delete`, `bulk_<verb>` for a batch, `purge` all of a user's rows; a domain verb when it fits better | `tracks.get_list`, `get_track_ids`, `bulk_upsert`, `consume` |
+| Repository method | The repository names the object: `get` / `get_by_<field>` one, `get_list` a filterable collection, `get_<other>s` another object; `create`, `update`, `delete`, `bulk_<verb>` for a batch, `purge` all of a user's rows; a domain verb when it fits better | `tracks.get_list`, `get_user_track_ids`, `bulk_upsert`, `consume` |
 
 Never name a method after a builtin type (`list`, `dict`, `set`, `type`): in its class body it hides the builtin, and
 every annotation of the class that uses it (`list[Track]`) then names the method.

@@ -61,10 +61,12 @@ class TrackPlaySQLRepository(TrackPlayRepository):
     async def bulk_create(self, plays: list[TrackPlay]) -> int:
         created = 0
 
-        for chunk in itertools.batched(plays, self._CHUNK_SIZE, strict=False):
+        rows = [TrackPlayModel.from_entity(play) for play in plays]
+
+        for chunk in itertools.batched(rows, self._CHUNK_SIZE, strict=False):
             stmt = (
                 pg_insert(TrackPlayModel)
-                .values([{"track_id": play.user_track_id, "played_at": play.played_at} for play in chunk])
+                .values([{"track_id": row.track_id, "played_at": row.played_at} for row in chunk])
                 .on_conflict_do_nothing(index_elements=["track_id", "played_at"])
                 .returning(TrackPlayModel.id)
             )
