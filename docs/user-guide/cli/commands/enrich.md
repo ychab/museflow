@@ -27,7 +27,12 @@ museflow enrich tracks [OPTIONS]
 | `--limit` | none | Maximum number of tracks to process. |
 
 Without any `--only-*` flag, all three fields are enriched. The flags can be combined. By default only tracks
-missing a requested field are processed, so the command is safe to re-run after a new import.
+missing a requested field are processed, so the command is safe to re-run after a new import. The most played tracks
+come first, as in a [scheduled enrichment](#scheduled-enrichment), whose budget and cap the command ignores.
+
+Each batch holds its tracks before the call, so that a scheduled run going on at the same time never pays them again.
+A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it
+until then.
 
 With `--input` and `--force`, the same tracks are enriched again on every run: a fixed sample to compare models or
 reasoning efforts on, before reading the cost with `llm usage --by model --by effort`. Cut the sample from an
@@ -65,8 +70,21 @@ succeed:
 - after 3 failed batches in a row, whatever the cause; the message names the last one.
 
 It prints `Enrichment stopped at batch N/M after X track(s): <reason>` and exits with code 1. The tracks enriched
-before the stop are saved: fix the cause, then run the same command again; tracks already enriched are skipped. With
-`--force`, a new run starts over from the first track.
+before the stop are saved: fix the cause, then run the same command again; tracks already enriched are skipped, and those of the failed batches
+wait a day. With `--force`, a new run starts over from the first track.
+
+## Scheduled enrichment
+
+The worker can enrich the catalog by itself, paid by the service within its budgets
+(`MUSEFLOW_LLM_SERVICE_BUDGETS`). It is off by default: set the interval to turn it on, in the `.env` of the stack.
+
+```bash
+MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=PT1H         # ISO 8601, or seconds
+MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER=3000   # each listener's most played tracks only
+```
+
+A run stops when the budget of a period is spent, or after an hour: the next one goes on. Its outcome goes to the
+logs of the batch worker. How it picks the tracks: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
 
 ## `enrich export`
 

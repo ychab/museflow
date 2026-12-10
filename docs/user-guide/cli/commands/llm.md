@@ -102,7 +102,8 @@ of its own takes the default of the settings, `MUSEFLOW_LLM_BUDGETS` (JSON, `{"w
 daily cap).
 
 The service has budgets too, for the enrichment it pays itself: `MUSEFLOW_LLM_SERVICE_BUDGETS`, in the same format and
-with the same default. They live in the settings only, and nothing stops at them yet: only the CLI enriches (#475).
+with the same default. They live in the settings only, and only a [scheduled enrichment](enrich.md#scheduled-enrichment)
+stops at them: `enrich tracks` never does.
 
 ### `llm budget view`
 

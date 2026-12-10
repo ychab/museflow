@@ -195,7 +195,8 @@ flowchart TB
   was failed meanwhile cancels its work at its next heartbeat, so a job the sweep gave up on is not paid for any
   longer; its end writes nothing, as for any job no longer running.
 - **Celery beat is a process of its own, a single one**: two would send each round twice. A round waiting when the next is
-  sent is dropped, and one that fails is the next one's to do.
+  sent is dropped, and one that fails is the next one's to do. Beat also starts the
+  [scheduled enrichment](../technical/llm-pipeline.md#scheduled-enrichment), on the batch queue, when it is on.
 - **Every user's at once**: the sweep is the only reader across users, of the jobs and of the stored files
   (`FileStoragePort.list_prefixes`).
 

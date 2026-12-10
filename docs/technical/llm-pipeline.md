@@ -178,6 +178,41 @@ The match is a pure function, deterministic and cheap to test with table-driven 
 
 Given title and primary artist (nothing else), the enricher returns 2 to 3 genres ordered macro to micro, 2 to 3 moods (1 when a single mood clearly dominates), and the list of 2-letter language codes of the *lyrics* (`locales`, several when the lyrics mix languages, empty for an instrumental or when no signal is reliable) (the prompt explicitly separates lyrics language from artist nationality and lists script and title-vocabulary signals). The prompt lists the allowed values for each field, and the response schema constrains genres and moods to those values with enums. Genres come back as one field per tier (`genre_macro`, `genre_meso`, and `genre_micro`, which may be null), recombined into the track's ordered list, because a single enum of all 166 genres is larger than some providers accept; the response is validated and then **unknown values are dropped** rather than rejected: genres and moods not in `GenreTag` / `MoodTag` are filtered out, and a locale code that is not two letters is dropped from `locales` (duplicates are removed); if every returned code is invalid, `locales` stays `NULL` so the track remains eligible. A track is never written with an empty genres or moods list: the use case skips that field and logs a warning, so the track stays eligible. Dropping keeps a batch usable when the model invents one tag, at the cost of occasionally storing a shorter list. The field set is selectable (`genre`, `mood`, `locale`; the last one fills `locales`) and `--force` re-enriches already-tagged tracks, which is how a taxonomy change is rolled out. The profiler applies the same restriction to the profile: identity keys outside the vocabulary are removed during validation, and mood values are filtered per era.
 
+## Scheduled enrichment
+
+```mermaid
+flowchart TB
+    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> R["Rank the tracks without tags:<br/>each listener's 3,000 most played"]
+    R --> C{"Before each batch:<br/>budget left, time left?"}
+    C -- no --> S["Stop: the next round goes on"]
+    C -- yes --> H["Hold the batch:<br/>enrich_retry_at = now + 1 day"]
+    H --> L["LLM call"]
+    L -- tags --> W["Write the tags, free the tracks"]
+    L -- "no answer" --> K["Keep them held:<br/>they wait a day"]
+    W --> C
+    K --> C
+```
+
+Users never start an enrichment: the worker finds the tracks without tags by itself, on a schedule rather than at each
+import, so that it also catches what an outage, a spent budget or an unusable reply left behind (#453).
+
+- **Who pays: the service**, under budgets of its own (`MUSEFLOW_LLM_SERVICE_BUDGETS`), checked before each batch. The
+  tags serve every listener: charged to a user, the first listener of a track would pay for all the next ones.
+- **Most worth paying for first.** Each listener ranks their tracks by plays, and a track scores the sum of `1 / rank`
+  over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high.
+- **A cap per listener**, `MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER`: only their 3,000 most played tracks. On a real
+  history of 10,000 tracks, they hold 91% of the plays, for about 0.30 USD. The rank counts the whole library, enriched
+  tracks included, or each run would move on to the next 3,000. The import has no cap: every play is signal for the
+  taste profile, and costs no LLM call.
+- **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call, in one statement that skips those
+  another run holds: two runs, or a run and `enrich tracks`, never pay the same track. A track left without an answer
+  stays held for a day, so that it is not paid again at each run; an outage of the LLM frees the batch at once.
+- **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
+- **Off by default**: a `make up` or a `backup-import` never starts paid calls.
+
+**With many more users**, ranking the whole catalog at each run would no longer hold: the play counts would be kept
+up to date at import, and the rank read from them.
+
 ## Resilience
 
 Each failure goes to the layer that can fix it: the HTTP retries, `@self_heal`, or a stop of the run, for the whole
