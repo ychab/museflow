@@ -54,8 +54,8 @@ when what it writes carries an identity the database can check:
 
 ## In MuseFlow
 
-Every write that may run twice is one statement against a unique key, never a read then a create. Each conflict
-rule protects something:
+A write that may run twice is one statement against a unique key, not a read then a create. Each conflict rule
+protects something:
 
 | Write | Unique key | On conflict | Why |
 |---|---|---|---|
@@ -66,6 +66,10 @@ rule protects something:
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
 | A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two enrichments would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
 
+One exception, an accepted risk: `playlist import` reads the playlists already there, then creates the others, with no
+unique key on their provider ID. Importing twice adds nothing, but two imports at once could duplicate a playlist: only
+the owner runs them, from the CLI.
+
 The tracks' merge rules (`TrackRepository.bulk_upsert`,
 [source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 
@@ -74,6 +78,7 @@ The tracks' merge rules (`TrackRepository.bulk_upsert`,
 | `source` | bitwise OR, so a track found in history and later suggested keeps both flags |
 | `score` | keep existing unless null (`COALESCE`), a re-import never overwrites a rating |
 | `provider_links` | JSONB concatenation |
+| `name`, `artists`, `album_name` | overwritten by the import |
 | `score_skipped`, `genres`, `moods`, `locales` | **never updated**, so user decisions and enrichment survive a re-import |
 
 The last row is a deliberate asymmetry: derived data from the import may be refreshed, human or LLM-added data may not.

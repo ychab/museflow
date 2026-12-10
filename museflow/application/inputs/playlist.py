@@ -2,10 +2,10 @@ import uuid
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import date
-from datetime import datetime
 from typing import Annotated
 from typing import Self
 
+from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -120,5 +120,5 @@ class PlaylistEntryInput(BaseModel):
     reasoning: str | None = None
     prompt: str | None = None
     focus: DiscoveryFocus | None = None
-    created_at: datetime
+    created_at: AwareDatetime
     tracks: list[TrackEntryInput]

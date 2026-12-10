@@ -70,9 +70,17 @@ class TestImportPlaylistsUseCase:
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
         tracks = [
             await TrackModelFactory.create_entity_async(
-                user_id=source_user_db.id, source=TrackSource.DISCOVERY, genres=[GenreTag.ROCK.value]
+                user_id=source_user_db.id,
+                source=TrackSource.DISCOVERY,
+                album_name="Fictional Album",
+                # Two releases of one song, merged into one track
+                provider_links=[
+                    {"provider": "spotify", "provider_id": f"single-{i}"},
+                    {"provider": "spotify", "provider_id": f"album-{i}"},
+                ],
+                genres=[GenreTag.ROCK.value],
             )
-            for _ in range(3)
+            for i in range(3)
         ]
         source_playlist = await playlist_repository.create(
             PlaylistFactory.build(
@@ -126,6 +134,10 @@ class TestImportPlaylistsUseCase:
         )
         fingerprints = [tracks[2].fingerprint, tracks[0].fingerprint, tracks[1].fingerprint]
         assert [track.fingerprint for track in playlist.tracks] == fingerprints
+        assert [(track.name, track.artists, track.album_name, track.provider_links) for track in playlist.tracks] == [
+            (track.name, track.artists, "Fictional Album", track.provider_links)
+            for track in (tracks[2], tracks[0], tracks[1])
+        ]
         assert [track.source for track in playlist.tracks] == [TrackSource.DISCOVERY] * 3
         # The tracks recreated get back the tags paid for.
         assert [track.genres for track in playlist.tracks] == [[GenreTag.ROCK]] * 3

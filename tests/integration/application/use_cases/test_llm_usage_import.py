@@ -7,14 +7,17 @@ from decimal import Decimal
 import pytest
 
 from museflow.application.inputs.llm import LLMUsageEntryInput
+from museflow.application.inputs.track import ProviderLinkEntryInput
 from museflow.application.ports.repositories.llm import LLMUsageRepository
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.llm_usage_export import export_llm_usage
 from museflow.application.use_cases.llm_usage_import import import_llm_usage
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
 
+from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.llm import LLMUsageRecordFactory
@@ -49,10 +52,15 @@ class TestImportLLMUsageUseCase:
         source_user_db = await UserModelFactory.create_async()
         source_profile_db = await TasteProfileModelFactory.create_async(user_id=source_user_db.id, name="my-profile")
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
+        source_playlist_db = await PlaylistModelFactory.create_async(
+            user_id=source_user_db.id, provider_id="playlist-id"
+        )
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, provider_id="playlist-id")
         records = [
             LLMUsageRecordFactory.build(
                 user_id=source_user_db.id,
                 profile_id=source_profile_db.id,
+                playlist_id=source_playlist_db.id,
                 usage=LLMUsageFactory.build(reasoning_effort=ReasoningEffort.LOW),
             ),
             LLMUsageRecordFactory.build(
@@ -72,6 +80,8 @@ class TestImportLLMUsageUseCase:
         ]
         # The profile link follows the name to the importing user's profile.
         assert {record.profile_id for record in imported} == {profile_db.id, None}
+        # The playlist link follows the provider ID to the importing user's playlist.
+        assert {record.playlist_id for record in imported} == {playlist_db.id, None}
 
     async def test__already_there__skipped(
         self,
@@ -99,3 +109,20 @@ class TestImportLLMUsageUseCase:
         assert result.imported_count == 1
         [record] = await llm_usage_repository.get_list(user_id=user.id)
         assert record.profile_id is None
+
+    async def test__playlist_unknown__unlinked(
+        self,
+        user: User,
+        uow: UnitOfWorkPort,
+        llm_usage_repository: LLMUsageRepository,
+        entry: LLMUsageEntryInput,
+    ) -> None:
+        playlist_link = ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="unknown-id")
+
+        result = await import_llm_usage(
+            user_id=user.id, entries=[entry.model_copy(update={"playlist_link": playlist_link})], uow=uow
+        )
+
+        assert result.imported_count == 1
+        [record] = await llm_usage_repository.get_list(user_id=user.id)
+        assert record.playlist_id is None
