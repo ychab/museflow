@@ -44,7 +44,7 @@ class LLMUsageSQLRepository(LLMUsageRepository):
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def get_list(self, user_id: uuid.UUID) -> list[LLMUsageRecord]:
+    async def get_list(self, user_id: uuid.UUID | None) -> list[LLMUsageRecord]:
         stmt = (
             select(LLMUsageModel)
             .where(LLMUsageModel.user_id == user_id)
@@ -100,7 +100,7 @@ class LLMUsageSQLRepository(LLMUsageRepository):
         )
         await self.session.execute(stmt)
 
-    async def sum_cost(self, user_id: uuid.UUID, since: datetime) -> Decimal:
+    async def sum_cost(self, user_id: uuid.UUID | None, since: datetime) -> Decimal:
         stmt = select(func.coalesce(func.sum(LLMUsageModel.cost), 0)).where(
             LLMUsageModel.user_id == user_id,
             LLMUsageModel.created_at >= since,
@@ -131,7 +131,7 @@ class LLMUsageSQLRepository(LLMUsageRepository):
                 *self._sums(),
             )
             .select_from(LLMUsageModel)
-            .join(UserModel, UserModel.id == LLMUsageModel.user_id)
+            .outerjoin(UserModel, UserModel.id == LLMUsageModel.user_id)  # the service's rows have no user
             .outerjoin(TasteProfileModel, TasteProfileModel.id == LLMUsageModel.profile_id)
             .group_by(*keys)
             .order_by(*order_by)
