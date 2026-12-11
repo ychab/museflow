@@ -231,7 +231,8 @@ class TestTrackStreamingHistoryImport:
         response = await async_client.post(
             url,
             files={"archive": ("my_spotify_data.zip", zip_archive, "application/zip")},
-            data={"purge": "true"},
+            # The client's threshold is ignored: the server decides what a play is
+            data={"min_duration_played": "30", "purge": "true"},
         )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
