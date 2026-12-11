@@ -79,7 +79,7 @@ while the last one goes on, or an admin runs `enrich tracks` (#475,
 `museflow_track`, its missing tags, and one column, `enrich_retry_at`, the lease ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 
 - **`rank_for_enrichment`** chooses the tracks, most worth paying for first, in a short transaction with no lock: a
-  ranking over every library is too long to hold locks.
+  ranking over every listener is too long to hold locks.
 - **`claim_for_enrichment`**, before each batch, locks its tracks with `SKIP LOCKED`, keeps those still free and
   still missing a tag, and sets their `enrich_retry_at`, in one `UPDATE`. A track another run holds or enriched since
   the ranking leaves the batch: that run paid for it.

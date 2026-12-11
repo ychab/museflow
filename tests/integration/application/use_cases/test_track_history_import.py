@@ -186,6 +186,7 @@ class TestImportStreamingHistorySpotifyUseCase:
                 user_id=user.id,
                 provider_links=[{"provider": MusicProvider.SPOTIFY.value, "provider_id": provider_id}],
                 fingerprint=fingerprint,
+                played_count=1,
                 played_at_last=old_played_at,
             )
 
@@ -272,6 +273,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert second_report.plays_created == 0
         [track] = await track_repository.get_list(user_id=user.id)
         assert track.played_count == 3
+
         # The plays skipped as already saved leave the kept count as it was
         played_count = await async_session_db.scalar(
             select(UserTrackModel.played_count).where(UserTrackModel.id == track.id)

@@ -59,7 +59,7 @@ protects something:
 
 | Write | Unique key | On conflict | Why |
 |---|---|---|---|
-| Plays of an import | `(user_track_id, played_at)` | nothing | The same files sent again add no play, nor any to the track's kept count, which grows by the rows inserted alone |
+| Plays of an import | `(user_track_id, played_at)` | nothing | The same files sent again add no play, nor any to the user track's `played_count`, which grows by the rows inserted alone |
 | Tracks of an import, in the shared catalog (#473) | `fingerprint` | keep the first write, add the provider links | No user changes a track for the others |
 | The user's tracks (`museflow_user_track`) | `(user_id, track_id)` | merge, column by column (below) | A re-import never overwrites a rating |
 | LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
