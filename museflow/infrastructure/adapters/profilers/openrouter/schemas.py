@@ -68,6 +68,7 @@ class TasteEra(BaseModel):
     time_range: str
     technical_fingerprint: TechnicalFingerprint
     dominant_moods: list[str]
+    periods: int = 1  # counted by the code, never asked of the model: a segment's era spans its one period
 
     @field_validator("dominant_moods", mode="before")
     @classmethod

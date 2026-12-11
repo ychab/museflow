@@ -20,6 +20,7 @@ class TasteEra(TypedDict):
     time_range: str  # e.g. "2021-2023"
     technical_fingerprint: TechnicalFingerprint
     dominant_moods: list[str]
+    periods: int  # the listening periods the era spans, counted by the code
 
 
 class TasteProfileData(TypedDict):

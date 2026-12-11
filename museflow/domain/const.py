@@ -52,6 +52,10 @@ TASTE_PERIOD_TRACKS_MIN: Final[int] = 200
 TASTE_PERIOD_TRACKS_MAX: Final[int] = 2000
 # Past this many eras, the two oldest become one: a long library keeps a readable timeline
 TASTE_TIMELINE_MAX_ERAS: Final[int] = 15
+# The periods an era spans at most, so the timeline keeps a grain of time whatever the merge model judges. Measured on
+# a library of about 10k played tracks: absorbing on similarity alone left 3 eras for 20 periods, the first spanning 7
+# years; at 3 periods an era, 20 periods give 7 eras at least.
+TASTE_ERA_MAX_PERIODS: Final[int] = 3
 # A profile name keys the profile in the API's URLs: a slug, never a `/` nor a space to encode
 TASTE_PROFILE_NAME_MAX_LENGTH: Final[int] = 64
 TASTE_PROFILE_NAME_PATTERN: Final[str] = rf"^[A-Za-z0-9_-]{{1,{TASTE_PROFILE_NAME_MAX_LENGTH}}}$"

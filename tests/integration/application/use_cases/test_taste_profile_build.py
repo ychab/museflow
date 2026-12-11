@@ -85,7 +85,7 @@ class TestBuildTasteProfileUseCase:
         assert "✓ Periods profiled    2 period(s)" in output
         assert "✓ Profile reflected" in output
         assert profile.user_id == user.id
-        assert profile.logic_version == "v2.4"
+        assert profile.logic_version == "v2.5"
         assert profile.profiler_metadata["gateway"] == "openrouter"
         assert profile.profile["personality_archetype"] == "The Introspective Wanderer"
         assert profile.profile["life_phase_insights"] == [

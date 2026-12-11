@@ -36,6 +36,7 @@ class TestOpenRouterTasteProfileAdapter:
                         "instrumentalness": 0.2,
                     },
                     "dominant_moods": ["melancholic"],
+                    "periods": 1,
                 }
             ],
             core_identity={"indie-rock": 0.8},
@@ -81,20 +82,7 @@ class TestOpenRouterTasteProfileAdapter:
         profile_reflected = await openrouter_profiler.reflect_on_profile(profile_data)
 
         assert profile_reflected == TasteProfileData(
-            taste_timeline=[
-                {
-                    "era_label": "Indie Exploration",
-                    "time_range": "2021-2023",
-                    "technical_fingerprint": {
-                        "energy": 0.7,
-                        "acousticness": 0.6,
-                        "rhythmic_complexity": 0.4,
-                        "atmospheric": 0.5,
-                        "instrumentalness": 0.2,
-                    },
-                    "dominant_moods": ["melancholic"],
-                }
-            ],
+            taste_timeline=profile_data["taste_timeline"],  # the code owns the timeline, not the model
             core_identity={"indie-rock": 0.8},
             current_vibe={"indie-rock": 0.9},
             personality_archetype="The Introspective Wanderer",
