@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: d6bb212a635e
+Revision ID: 9b32c2779b87
 Revises:
-Create Date: 2026-12-10 22:03:23.193488
+Create Date: 2026-12-11 15:31:50.537394
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = 'd6bb212a635e'
+revision: str = '9b32c2779b87'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -183,6 +183,7 @@ def upgrade() -> None:
     sa.Column('source', sa.Integer(), nullable=False),
     sa.Column('score', sa.Integer(), nullable=True),
     sa.Column('score_skipped', sa.Boolean(), server_default='false', nullable=False),
+    sa.Column('played_count', sa.Integer(), server_default='0', nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['track_id'], ['museflow_track.id'], ondelete='RESTRICT'),
@@ -191,6 +192,7 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'track_id', name='uq_museflow_user_track_user_track')
     )
     op.create_index(op.f('ix_museflow_user_track_track_id'), 'museflow_user_track', ['track_id'], unique=False)
+    op.create_index('ix_museflow_user_track_user_id_played_count', 'museflow_user_track', ['user_id', sa.literal_column('played_count DESC'), 'track_id'], unique=False)
     op.create_table('museflow_playlist',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -292,6 +294,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_museflow_playlist_user_id'), table_name='museflow_playlist')
     op.drop_index(op.f('ix_museflow_playlist_profile_id'), table_name='museflow_playlist')
     op.drop_table('museflow_playlist')
+    op.drop_index('ix_museflow_user_track_user_id_played_count', table_name='museflow_user_track')
     op.drop_index(op.f('ix_museflow_user_track_track_id'), table_name='museflow_user_track')
     op.drop_table('museflow_user_track')
     op.drop_index(op.f('ix_museflow_user_session_user_id'), table_name='museflow_user_session')

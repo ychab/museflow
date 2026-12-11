@@ -77,7 +77,7 @@ class UserTrackModelFactory(BaseModelFactory[UserTrackModel]):
         played_at_last: datetime | None = None,
         **kwargs: Any,
     ) -> UserTrackModel:
-        """Creates the user's track, then the plays that give it the play data asked for: it has no such columns.
+        """Creates the user's track, then the plays that give it the play data asked for, its `played_count` kept.
 
         Its track is created too, with the fields given (`name`, `genres`), unless `track_id` names the one to share.
         One play falls on each date given, the others a second apart after the first date (before the last one when
@@ -95,8 +95,6 @@ class UserTrackModelFactory(BaseModelFactory[UserTrackModel]):
             track_db = await TrackModelFactory.create_async(**track_fields)
             kwargs["track_id"] = track_db.id
 
-        user_track_db = await super().create_async(**kwargs)
-
         played_at = sorted({moment for moment in (played_at_first, played_at_last) if moment is not None})
         anchor, step = (played_at_last, -1) if played_at_first is None and played_at_last else (played_at_first, 1)
         anchor = anchor or datetime(2024, 1, 1, tzinfo=UTC)
@@ -105,6 +103,9 @@ class UserTrackModelFactory(BaseModelFactory[UserTrackModel]):
         while played_count is not None and len(played_at) < played_count:
             played_at.append(anchor + timedelta(seconds=step * offset))
             offset += 1
+
+        # The column the history import keeps with the plays: a draw would not match them
+        user_track_db = await super().create_async(played_count=len(played_at), **kwargs)
 
         for moment in played_at:
             await TrackPlayModelFactory.create_async(user_track_id=user_track_db.id, played_at=moment)

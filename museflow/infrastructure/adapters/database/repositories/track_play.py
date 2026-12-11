@@ -6,6 +6,7 @@ from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import true
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -65,13 +66,28 @@ class TrackPlaySQLRepository(TrackPlayRepository):
         rows = [TrackPlayModel.from_entity(play) for play in plays]
 
         for chunk in itertools.batched(rows, self._CHUNK_SIZE, strict=False):
-            stmt = (
+            # One statement: each track's count grows by the plays it really got, those skipped as already saved left
+            # out, and an import running alongside adds to the count rather than writing over it.
+            inserted = (
                 pg_insert(TrackPlayModel)
                 .values([{"user_track_id": row.user_track_id, "played_at": row.played_at} for row in chunk])
                 .on_conflict_do_nothing(index_elements=["user_track_id", "played_at"])
-                .returning(TrackPlayModel.id)
+                .returning(TrackPlayModel.user_track_id)
+                .cte("inserted")
             )
-            created += len((await self.session.execute(stmt)).all())
+            added = (
+                select(inserted.c.user_track_id, func.count().label("plays"))
+                .group_by(inserted.c.user_track_id)
+                .cte("added")
+            )
+            stmt = (
+                update(UserTrackModel)
+                .where(UserTrackModel.id == added.c.user_track_id)
+                .values(played_count=UserTrackModel.played_count + added.c.plays)
+                .returning(added.c.plays)
+                .execution_options(synchronize_session=False)
+            )
+            created += sum((await self.session.execute(stmt)).scalars())
 
         return created
 

@@ -11,7 +11,10 @@ class TrackPlayRepository(ABC):
 
     @abstractmethod
     async def bulk_create(self, plays: list[TrackPlay]) -> int:
-        """Saves the plays, skipping those already saved (same track and time), and returns how many were new."""
+        """Saves the plays, skipping those already saved (same track and time), and returns how many were new.
+
+        Each track's play count grows by its new plays, in the same transaction.
+        """
 
     @abstractmethod
     async def count_played_tracks(self, user_id: uuid.UUID, min_score: int | None = None) -> int:
