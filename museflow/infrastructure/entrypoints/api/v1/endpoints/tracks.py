@@ -162,7 +162,7 @@ async def import_streaming_history(
         user=current_user,
         archive=content,
         provider=provider,
-        # Fixed for an API client: it decides what a play is, so every user's data reads alike
+        # The server decides what a play is, not the API client: every user's data reads alike
         min_ms_played=ImportStreamingHistoryConfigInput.min_ms_played,
         purge=purge,
         uow=uow,
