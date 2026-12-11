@@ -9,7 +9,7 @@ from museflow.domain.entities.track import UserTrack
 @dataclass(frozen=True, kw_only=True)
 class ExportRatingsResult:
     rated: list[UserTrack]
-    skipped: list[UserTrack]
+    rating_skipped: list[UserTrack]
 
 
 async def export_ratings(
@@ -18,6 +18,6 @@ async def export_ratings(
 ) -> ExportRatingsResult:
     async with uow:
         rated = await uow.tracks.get_list(user_id=user_id, min_score=TRACK_SCORE_MIN)
-        skipped = await uow.tracks.get_list(user_id=user_id, score_skipped_only=True)
+        rating_skipped = await uow.tracks.get_list(user_id=user_id, rating_skipped_only=True)
 
-    return ExportRatingsResult(rated=rated, skipped=skipped)
+    return ExportRatingsResult(rated=rated, rating_skipped=rating_skipped)

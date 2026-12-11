@@ -31,8 +31,8 @@ class TrackRepository(ABC):
         max_score: int | None = None,
         source: TrackSource | None = None,
         unrated_only: bool = False,
-        exclude_skipped: bool = False,
-        score_skipped_only: bool = False,
+        exclude_rating_skipped: bool = False,
+        rating_skipped_only: bool = False,
         artist_name: str | None = None,
         played_first_min: date | None = None,
         played_first_max: date | None = None,
@@ -79,7 +79,7 @@ class TrackRepository(ABC):
         user_id: uuid.UUID,
         source: TrackSource | None = None,
         unrated_only: bool = False,
-        exclude_skipped: bool = False,
+        exclude_rating_skipped: bool = False,
         artist_name: str | None = None,
     ) -> int:
         """Returns how many tracks `get_list` finds with the same filters, all pages together."""
@@ -230,7 +230,7 @@ class TrackRepository(ABC):
         """Adds the tracks to their user's library, and to the catalog those it lacks, found by fingerprint.
 
         A track already in the catalog keeps its name, artists, album and tags, shared by all its listeners, and gains
-        the provider links it lacks. One already in the user's library keeps its rating and its skip.
+        the provider links it lacks. One already in the user's library keeps its rating and its rating skip.
 
         Returns:
             The tracks given, by fingerprint, with the IDs they are saved under (the existing rows' on a conflict),
@@ -249,7 +249,7 @@ class TrackRepository(ABC):
 
     @abstractmethod
     async def rate(self, user_id: uuid.UUID, user_track_id: uuid.UUID, score: int) -> None:
-        """Saves the user's rating of the track, which is then no longer skipped.
+        """Saves the user's rating of the track, which clears its rating skip.
 
         Raises:
             TrackNotFoundError: If the track is not found for this user.
@@ -257,8 +257,8 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def skip(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
-        """Skips the track for good: the rating queues no longer offer it.
+    async def skip_rating(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
+        """Skips the rating of the track for good: the rating queues no longer offer it.
 
         Raises:
             TrackNotFoundError: If the track is not found for this user.
@@ -267,8 +267,8 @@ class TrackRepository(ABC):
 
     @abstractmethod
     async def reset_score(self, user_id: uuid.UUID, source: TrackSource | None) -> int:
-        """Clears the rating and the skip of the user's tracks of the source (None: of every source), and returns how
-        many had one."""
+        """Clears the rating and the rating skip of the user's tracks of the source (None: of every source), and
+        returns how many had one."""
         ...
 
     @abstractmethod

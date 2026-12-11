@@ -43,7 +43,8 @@ def rate_playlist_command(
     reset: Annotated[
         bool,
         typer.Option(
-            "--reset", help="Clear all existing discovery track scores and skips before rating (without a playlist)"
+            "--reset",
+            help="Clear all existing discovery track scores and rating skips before rating (without a playlist)",
         ),
     ] = False,
     limit: Annotated[int, typer.Option(help="Max unrated tracks to show (queue mode only)", min=1)] = 20,
@@ -60,7 +61,7 @@ def rate_playlist_command(
         raise typer.BadParameter("--reset clears every discovery track score: it takes no playlist")
 
     if reset:
-        typer.confirm("This will clear all discovery track scores and skips. Continue?", abort=True)
+        typer.confirm("This will clear all discovery track scores and rating skips. Continue?", abort=True)
 
     try:
         # One runner for both steps: the reset count prints before the rating loop starts.

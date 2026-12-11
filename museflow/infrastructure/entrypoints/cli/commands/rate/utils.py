@@ -15,7 +15,7 @@ from museflow.infrastructure.config.settings.app import app_settings
 @dataclass(frozen=True, kw_only=True)
 class RateAnswer:
     rated: bool = False
-    skipped_forever: bool = False
+    rating_skipped: bool = False
     track_blacklisted: bool = False
     artist_blacklisted: bool = False
 
@@ -47,8 +47,8 @@ async def rate_track(use_case: RateTrackUseCase, user_track: UserTrack, allow_pe
         if answer == "s":
             return RateAnswer()
         if allow_permanent_skip and answer == "u":
-            await use_case.skip(user_track_id=user_track.id)
-            return RateAnswer(skipped_forever=True)
+            await use_case.skip_rating(user_track_id=user_track.id)
+            return RateAnswer(rating_skipped=True)
 
         try:
             score = int(answer)

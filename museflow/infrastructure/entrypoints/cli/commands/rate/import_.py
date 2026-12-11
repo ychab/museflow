@@ -38,7 +38,7 @@ def rate_import_command(
         raise typer.Exit(code=1) from e
 
     typer.secho(
-        f"Imported {result.imported_count} score(s) and {result.skipped_count} permanent skip(s), "
+        f"Imported {result.imported_count} score(s) and {result.rating_skipped_count} permanent skip(s), "
         f"recreated {result.created_count} missing track(s).",
         fg=typer.colors.GREEN,
     )

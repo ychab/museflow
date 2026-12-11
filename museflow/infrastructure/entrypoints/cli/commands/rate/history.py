@@ -29,7 +29,7 @@ class RateHistoryResult:
     rated_count: int = 0
     blacklist_track_count: int = 0
     blacklist_artist_count: int = 0
-    skipped_count: int = 0
+    rating_skipped_count: int = 0
 
 
 @app.command("history", help="Interactively rate unrated history tracks ordered by play count.")
@@ -37,7 +37,7 @@ def rate_history_command(
     email: EmailOption,
     limit: Annotated[int, typer.Option(help="Maximum number of tracks to rate", min=1)] = 10,
     reset: Annotated[
-        bool, typer.Option("--reset", help="Clear all existing history track scores and skips before rating")
+        bool, typer.Option("--reset", help="Clear all existing history track scores and rating skips before rating")
     ] = False,
     play: Annotated[bool, typer.Option("--play", help="Play each track before rating")] = False,
     play_provider: Annotated[
@@ -50,7 +50,7 @@ def rate_history_command(
         raise typer.BadParameter("--play-provider requires --play")
 
     if reset:
-        typer.confirm("This will clear all history track scores and skips. Continue?", abort=True)
+        typer.confirm("This will clear all history track scores and rating skips. Continue?", abort=True)
 
     try:
         # One runner for both steps: the reset count prints before the rating loop starts.
@@ -89,7 +89,7 @@ def rate_history_command(
     typer.secho(
         f"\nSaved {result.rated_count} rating(s). "
         f"{result.blacklist_track_count} track(s) and {result.blacklist_artist_count} artist(s) blacklisted. "
-        f"{result.skipped_count} track(s) permanently skipped.",
+        f"{result.rating_skipped_count} track(s) permanently skipped.",
         fg=typer.colors.GREEN,
     )
 
@@ -147,5 +147,5 @@ async def rate_history_logic(
         rated_count=sum(answer.rated for answer in answers),
         blacklist_track_count=sum(answer.track_blacklisted for answer in answers),
         blacklist_artist_count=sum(answer.artist_blacklisted for answer in answers),
-        skipped_count=sum(answer.skipped_forever for answer in answers),
+        rating_skipped_count=sum(answer.rating_skipped for answer in answers),
     )

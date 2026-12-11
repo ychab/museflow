@@ -20,7 +20,7 @@ class TestRateTrackUseCase:
             user_id=user.id, source=TrackSource.HISTORY, score=None, played_count=10
         )
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
-        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score_skipped=True)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, rating_skipped=True)
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
         await UserTrackModelFactory.create_async(source=TrackSource.HISTORY, score=None)
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
@@ -84,13 +84,13 @@ class TestRateTrackUseCase:
         ).scalar()
         assert score == 8
 
-    async def test__skip(self, uow: UnitOfWorkPort, async_session_db: AsyncSession, user: User) -> None:
+    async def test__skip_rating(self, uow: UnitOfWorkPort, async_session_db: AsyncSession, user: User) -> None:
         user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None)
         use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
 
-        await use_case.skip(user_track_id=user_track_db.id)
+        await use_case.skip_rating(user_track_id=user_track_db.id)
 
-        stmt = select(UserTrackModel.score_skipped).where(UserTrackModel.id == user_track_db.id)
+        stmt = select(UserTrackModel.rating_skipped).where(UserTrackModel.id == user_track_db.id)
         assert (await async_session_db.execute(stmt)).scalar() is True
 
     async def test__reset_scores(self, uow: UnitOfWorkPort, user: User) -> None:

@@ -161,7 +161,7 @@ class TestImportPlaylistsUseCase:
             fingerprint=track_entry.fingerprint,
             source=TrackSource.HISTORY,
             score=9,
-            score_skipped=True,
+            rating_skipped=True,
             genres=[GenreTag.ROCK.value],
             locales=["en"],
             played_count=2,
@@ -172,7 +172,7 @@ class TestImportPlaylistsUseCase:
         assert (result.imported_count, result.tracks_created_count) == (1, 0)
         [user_track] = await track_repository.get_list(user_id=user.id)
         assert user_track.id == user_track_db.id
-        assert (user_track.score, user_track.score_skipped, user_track.played_count) == (9, True, 2)
+        assert (user_track.score, user_track.rating_skipped, user_track.played_count) == (9, True, 2)
         assert (user_track.track.genres, user_track.track.locales) == ([GenreTag.ROCK], ["en"])
         assert user_track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
 

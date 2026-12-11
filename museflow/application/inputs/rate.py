@@ -7,4 +7,4 @@ from museflow.domain.const import TRACK_SCORE_MIN
 
 class RatingEntryInput(TrackEntryInput):
     score: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
-    score_skipped: bool = False
+    rating_skipped: bool = False

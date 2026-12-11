@@ -22,7 +22,7 @@ class TestRateImportParserCommand:
     def mock_rate_import_logic(self) -> Iterable[mock.AsyncMock]:
         target_path = "museflow.infrastructure.entrypoints.cli.commands.rate.import_.rate_import_logic"
         with mock.patch(target_path, autospec=True) as patched:
-            patched.return_value = ImportRatingsResult(imported_count=0, skipped_count=0, created_count=0)
+            patched.return_value = ImportRatingsResult(imported_count=0, rating_skipped_count=0, created_count=0)
             yield patched
 
     @pytest.mark.parametrize(
@@ -144,7 +144,9 @@ class TestRateImportCommand:
         tmp_path: Path,
         clean_typer_text: TextCleaner,
     ) -> None:
-        mock_rate_import_logic.return_value = ImportRatingsResult(imported_count=3, skipped_count=0, created_count=2)
+        mock_rate_import_logic.return_value = ImportRatingsResult(
+            imported_count=3, rating_skipped_count=0, created_count=2
+        )
         valid_yaml = tmp_path / "rates.yaml"
         valid_yaml.write_text("- fingerprint: abc\n  score: 5\n")
 
