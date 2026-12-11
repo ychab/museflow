@@ -496,12 +496,12 @@ class TrackSQLRepository(TrackRepository):
 
         return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
 
-    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
+    async def release_for_enrichment(self, track_ids: list[uuid.UUID], until: datetime) -> None:
         locked = self._locked_by_fingerprint(track_ids, skip_locked=False).cte()
 
         await self.session.execute(
             update(TrackModel)
-            .where(TrackModel.id == locked.c.id)
+            .where(TrackModel.id == locked.c.id, TrackModel.enrich_retry_at == until)
             .values(enrich_retry_at=None)
             .execution_options(synchronize_session=False)
         )
