@@ -205,8 +205,13 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
-        """Frees the tracks for the next run at once."""
+    async def release_for_enrichment(self, track_ids: list[uuid.UUID], until: datetime) -> None:
+        """Frees for the next run at once the tracks the batch still holds.
+
+        Args:
+            until: The hold set by the claim, its fencing token: a track whose hold expired and another run took over
+                keeps that run's.
+        """
         ...
 
     @abstractmethod

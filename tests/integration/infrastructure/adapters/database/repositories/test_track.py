@@ -265,12 +265,27 @@ class TestTrackSQLRepository:
         async_session_db: AsyncSession,
         track_repository: TrackRepository,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) + timedelta(hours=1))
+        until = datetime.now(UTC) + timedelta(hours=1)
+        track_db = await TrackModelFactory.create_async(enrich_retry_at=until)
 
-        await track_repository.release_for_enrichment([track_db.id])
+        await track_repository.release_for_enrichment([track_db.id], until=until)
 
         stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == track_db.id)
         assert (await async_session_db.execute(stmt)).scalar_one() is None
+
+    async def test__release_for_enrichment__taken_over__kept(
+        self,
+        async_session_db: AsyncSession,
+        track_repository: TrackRepository,
+    ) -> None:
+        # The batch's hold expired, and another run claimed the track since
+        other_until = datetime.now(UTC) + timedelta(days=1)
+        track_db = await TrackModelFactory.create_async(enrich_retry_at=other_until)
+
+        await track_repository.release_for_enrichment([track_db.id], until=datetime.now(UTC) - timedelta(hours=1))
+
+        stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == track_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() == other_until
 
     async def test__get_list__filtering__locales__overlap(
         self,

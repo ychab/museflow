@@ -110,12 +110,10 @@ class EnrichTracksUseCase:
                 )
                 break
 
+            until = datetime.now(UTC) + config.retry_after
+
             async with self._uow as uow:
-                batch = await uow.tracks.claim_for_enrichment(
-                    chunk,
-                    until=datetime.now(UTC) + config.retry_after,
-                    missing_fields=missing_fields,
-                )
+                batch = await uow.tracks.claim_for_enrichment(chunk, until=until, missing_fields=missing_fields)
 
             tracks_done += len(chunk)
             # Held, or enriched, by another run: it pays them
@@ -127,7 +125,7 @@ class EnrichTracksUseCase:
             except (EnricherRateLimitExceededError, EnricherUnavailableError) as e:
                 # Nothing answered: the next run may try them at once
                 async with self._uow as uow:
-                    await uow.tracks.release_for_enrichment([track.id for track in batch])
+                    await uow.tracks.release_for_enrichment([track.id for track in batch], until=until)
 
                 raise TrackEnrichmentAbortedError(i, total_batches, enriched_count, reason=str(e)) from e
             except TrackEnrichmentError as e:
@@ -185,7 +183,7 @@ class EnrichTracksUseCase:
             # batch and its cost; its tracks are paid again after `retry_after`, one batch at most.
             async with self._uow as uow:
                 await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
-                await uow.tracks.release_for_enrichment([track.id for track in enriched_tracks])
+                await uow.tracks.release_for_enrichment([track.id for track in enriched_tracks], until=until)
                 await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
 
             enriched_count += len(enriched_tracks)

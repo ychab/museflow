@@ -571,7 +571,10 @@ class TestEnrichTracksUseCase:
         with pytest.raises(TrackEnrichmentAbortedError):
             await use_case.enrich(EnrichTracksConfigInput())
 
-        mock_track_repository.release_for_enrichment.assert_awaited_once_with([track.id for track in tracks])
+        mock_track_repository.release_for_enrichment.assert_awaited_once_with(
+            [track.id for track in tracks],
+            until=mock_track_repository.claim_for_enrichment.await_args.kwargs["until"],
+        )
 
     async def test__failed_batch__stays_claimed(
         self,
