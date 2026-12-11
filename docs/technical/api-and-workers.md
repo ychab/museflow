@@ -191,8 +191,8 @@ flowchart TB
     classDef ok stroke:#2f7d32,stroke-width:2px
 ```
 
-- **Only the title, the name and `rated_only`** through the API: the seed cap, the batch size and the models set the
-  cost, the owner's call, in the settings.
+- **Only the title, the name and `rated_only`** through the API: the two bounds of the listening periods and the
+  models set the cost, the owner's call, in the code and the settings.
 
 ### The playlists
 

@@ -120,12 +120,14 @@ flowchart LR
 
 ### The taste build: an explicit checkpoint (#322)
 
-A build folds its listening periods, one by one, into a single profile: what is left is no query, so the build saves
-a checkpoint, on the profile's own row
+A build folds its listening periods, one by one, into a single profile: what is left is no query, so the build saves a
+checkpoint, on the profile's own row
 ([source](https://github.com/ychab/museflow/blob/main/museflow/application/use_cases/taste_profile_build.py)). After
 every period, one block saves the partial profile, `status = BUILDING`, the index of the period
-(`checkpoint_batch_index`) and its cost; the first one also saves the periods cut (`checkpoint_periods`). On
-completion the row becomes `FINISHED` and the checkpoint columns are cleared.
+(`checkpoint_batch_index`) and its cost; the first one also saves the periods cut (`checkpoint_periods`). Accepted risk:
+the periods weigh about 26 MB at their two bounds (20 periods of 2,000 tracks), written once a build and read once a
+resume, a size the bounds cap whatever the library. On completion the row becomes `FINISHED` and the checkpoint columns
+are cleared.
 
 - **Pause, then resume.** A rate limit over the wait, or a reply still invalid after `@self_heal`, raises
   `TasteProfileBuildPausedError` instead of losing the run; `taste build --resume` continues from the next period.

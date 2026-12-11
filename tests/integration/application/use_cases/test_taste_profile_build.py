@@ -1,5 +1,6 @@
 import dataclasses
 import io
+import logging
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -58,6 +59,7 @@ class TestBuildTasteProfileUseCase:
         config: BuildTasteProfileConfigInput,
         async_session_db: AsyncSession,
         progress_output: io.StringIO,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         # 201 played tracks make 2 periods of 102 plays: the replayed track seeds both, the never-played one none.
         replayed = await UserTrackModelFactory.create_async(user_id=user.id)
@@ -73,9 +75,11 @@ class TestBuildTasteProfileUseCase:
                 size=100, user_id=user.id, played_at_first=datetime(year, 1, 3, tzinfo=UTC)
             )
 
-        profile = await use_case.build_profile(user=user, config=config)
+        with caplog.at_level(logging.INFO):
+            profile = await use_case.build_profile(user=user, config=config)
 
         assert profile.tracks_count == 201
+        assert f"Taste profile '{config.name}' seeded with 201 tracks in 2 periods, 100.0% of the plays" in caplog.text
         assert profile.profiler_metadata["seeds"] == {"periods": 2, "plays_covered": 1.0}
         output = progress_output.getvalue()
         assert "✓ Periods profiled    2 period(s)" in output
