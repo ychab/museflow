@@ -300,7 +300,7 @@ class TestRateHistoryLogic:
             await rate_history_logic(email=user.email, limit=10)
 
         mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=first.id, score=8)
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=second.id)
+        mock_track_repository.skip_rating.assert_awaited_once_with(user_id=user.id, user_track_id=second.id)
 
     async def test__skips_track_on_s_input(
         self,
@@ -534,7 +534,7 @@ class TestRateHistoryLogic:
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
+        mock_track_repository.skip_rating.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
         assert result.rating_skipped_count == 1
 
@@ -552,6 +552,6 @@ class TestRateHistoryLogic:
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
+        mock_track_repository.skip_rating.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
         assert result.rating_skipped_count == 1
