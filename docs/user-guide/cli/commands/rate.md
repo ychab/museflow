@@ -34,7 +34,7 @@ museflow rate history [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--limit` | `10` | Maximum number of tracks to rate. |
-| `--reset` | off | Clear all existing history track scores and skips before rating. |
+| `--reset` | off | Clear all existing history track scores and rating skips before rating. |
 | `--play` | off | Play each track before rating. |
 | `--play-provider` | `spotify` | Provider to use for playback. Requires `--play` (an error otherwise). |
 | `--artist` | none | Filter by primary artist (case-insensitive). |
@@ -67,7 +67,7 @@ museflow rate playlist [playlist_id] [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `playlist_id` | none | Playlist UUID to rate. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--reset` | off | Clear all existing discovery track scores and skips before rating. Without a playlist only (an error otherwise). |
+| `--reset` | off | Clear all existing discovery track scores and rating skips before rating. Without a playlist only (an error otherwise). |
 | `--limit` | `20` | Max unrated tracks to show (queue mode only). |
 | `--play` | off | Play each track before rating. |
 | `--play-provider` | `spotify` | Provider to use for playback. Requires `--play` (an error otherwise). |

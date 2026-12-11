@@ -100,7 +100,7 @@ class CreateDiscoveryPlaylistUseCase:
             disliked = await uow.tracks.get_list(
                 user_id=user.id,
                 max_score=config.disliked_tracks_score_threshold,
-                exclude_skipped=True,
+                exclude_rating_skipped=True,
                 order=[(TrackOrderBy.SCORE, SortOrder.ASC)],
                 limit=config.disliked_tracks_limit,
             )

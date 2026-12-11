@@ -374,27 +374,27 @@ class TestTrackSQLRepository:
 
         assert result == []
 
-    async def test__get_list__exclude_skipped(
+    async def test__get_list__exclude_rating_skipped(
         self,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        not_skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
-        await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=True)
+        not_skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=False)
+        await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
 
-        result = await track_repository.get_list(user.id, exclude_skipped=True)
+        result = await track_repository.get_list(user.id, exclude_rating_skipped=True)
 
         assert [t.id for t in result] == [not_skipped_db.id]
 
-    async def test__get_list__score_skipped_only(
+    async def test__get_list__rating_skipped_only(
         self,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=False)
-        skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=True)
+        await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=False)
+        skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
 
-        result = await track_repository.get_list(user.id, score_skipped_only=True)
+        result = await track_repository.get_list(user.id, rating_skipped_only=True)
 
         assert [t.id for t in result] == [skipped_db.id]
 
@@ -508,26 +508,26 @@ class TestTrackSQLRepository:
 
     async def test__count__filtering(self, user: User, track_repository: TrackRepository) -> None:
         await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False, artists=["Nina Vale"]
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, rating_skipped=False, artists=["Nina Vale"]
         )
         await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=True, artists=["Nina Vale"]
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, rating_skipped=True, artists=["Nina Vale"]
         )
         await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.HISTORY), score=7, score_skipped=False, artists=["Nina Vale"]
+            user_id=user.id, source=int(TrackSource.HISTORY), score=7, rating_skipped=False, artists=["Nina Vale"]
         )
         await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False, artists=["Otto Brune"]
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, rating_skipped=False, artists=["Otto Brune"]
         )
         await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, score_skipped=False, artists=["Nina Vale"]
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, rating_skipped=False, artists=["Nina Vale"]
         )
 
         count = await track_repository.count(
             user_id=user.id,
             source=TrackSource.HISTORY,
             unrated_only=True,
-            exclude_skipped=True,
+            exclude_rating_skipped=True,
             artist_name="nina vale",
         )
 
@@ -985,50 +985,50 @@ class TestTrackSQLRepository:
         track_db = (await async_session_db.execute(stmt)).scalar_one()
         assert (track_db.name, track_db.album_name) == (name, name)
 
-    async def test__bulk_upsert__does_not_overwrite_score_skipped(
+    async def test__bulk_upsert__does_not_overwrite_rating_skipped(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        user_track = UserTrackFactory.build(user_id=user.id, score_skipped=False)
+        user_track = UserTrackFactory.build(user_id=user.id, rating_skipped=False)
         await track_repository.bulk_upsert([user_track], batch_size=1)
 
-        await track_repository.skip(user_id=user.id, user_track_id=user_track.id)
+        await track_repository.skip_rating(user_id=user.id, user_track_id=user_track.id)
 
-        track_not_skipped = dataclasses.replace(user_track, score_skipped=False)
+        track_not_skipped = dataclasses.replace(user_track, rating_skipped=False)
         await track_repository.bulk_upsert([track_not_skipped], batch_size=1)
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == user_track.id)
         user_track_db = (await async_session_db.execute(stmt)).scalar_one()
-        assert user_track_db.score_skipped is True
+        assert user_track_db.rating_skipped is True
 
-    async def test__rate__updates_score_and_clears_skip(
+    async def test__rate__updates_score_and_clears_rating_skip(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, score_skipped=True)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
 
         await track_repository.rate(user_id=user.id, user_track_id=user_track_db.id, score=7)
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert (updated.score, updated.score_skipped) == (7, False)
+        assert (updated.score, updated.rating_skipped) == (7, False)
 
-    async def test__shared_track__rate_skip_delete__other_listener_untouched(
+    async def test__shared_track__rate_skip_rating_delete__other_listener_untouched(
         self,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        other = await UserTrackModelFactory.create_entity_async(score=3, score_skipped=False, played_count=2)
+        other = await UserTrackModelFactory.create_entity_async(score=3, rating_skipped=False, played_count=2)
         user_track_db = await UserTrackModelFactory.create_async(
             user_id=user.id, track_id=other.track.id, score=None, played_count=1
         )
 
         await track_repository.rate(user_id=user.id, user_track_id=user_track_db.id, score=9)
-        await track_repository.skip(user_id=user.id, user_track_id=user_track_db.id)
+        await track_repository.skip_rating(user_id=user.id, user_track_id=user_track_db.id)
         await track_repository.delete(user_id=user.id, user_track_ids=[user_track_db.id])
 
         assert await track_repository.get_list(user.id) == []
@@ -1075,10 +1075,10 @@ class TestTrackSQLRepository:
             user_id=user.id, source=int(TrackSource.HISTORY), score=8
         )
         skipped_db = await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=True
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, rating_skipped=True
         )
         await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.HISTORY), score=None, score_skipped=False
+            user_id=user.id, source=int(TrackSource.HISTORY), score=None, rating_skipped=False
         )
         discovery_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=int(TrackSource.DISCOVERY), score=6
@@ -1093,7 +1093,7 @@ class TestTrackSQLRepository:
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == skipped_db.id)
         skipped_updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert skipped_updated.score_skipped is False
+        assert skipped_updated.rating_skipped is False
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == discovery_db.id)
         discovery_updated = (await async_session_db.execute(stmt)).scalar_one()
@@ -1109,7 +1109,7 @@ class TestTrackSQLRepository:
             user_id=user.id, source=int(TrackSource.HISTORY), score=8
         )
         discovery_db = await UserTrackModelFactory.create_async(
-            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, score_skipped=True
+            user_id=user.id, source=int(TrackSource.DISCOVERY), score=None, rating_skipped=True
         )
 
         count = await track_repository.reset_score(user_id=user.id, source=None)
@@ -1120,7 +1120,7 @@ class TestTrackSQLRepository:
         assert (await async_session_db.execute(stmt)).scalar_one().score is None
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == discovery_db.id)
-        assert (await async_session_db.execute(stmt)).scalar_one().score_skipped is False
+        assert (await async_session_db.execute(stmt)).scalar_one().rating_skipped is False
 
     async def test__reset_score__scoped_to_user(
         self,
@@ -1242,29 +1242,29 @@ class TestTrackSQLRepository:
         remaining_ids = set((await async_session_db.execute(select(UserTrackModel.id))).scalars())
         assert remaining_ids == {other_db.id, other_user_track_db.id}
 
-    async def test__skip__marks_track_as_skipped(
+    async def test__skip_rating__marks_rating_skipped(
         self,
         async_session_db: AsyncSession,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score_skipped=False)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, rating_skipped=False)
 
-        await track_repository.skip(user_id=user.id, user_track_id=user_track_db.id)
+        await track_repository.skip_rating(user_id=user.id, user_track_id=user_track_db.id)
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()
-        assert updated.score_skipped is True
+        assert updated.rating_skipped is True
 
-    async def test__skip__raises_when_track_not_found(
+    async def test__skip_rating__raises_when_track_not_found(
         self,
         user: User,
         track_repository: TrackRepository,
     ) -> None:
         with pytest.raises(TrackNotFoundError):
-            await track_repository.skip(user_id=user.id, user_track_id=uuid.uuid4())
+            await track_repository.skip_rating(user_id=user.id, user_track_id=uuid.uuid4())
 
-    async def test__skip__raises_when_wrong_user(
+    async def test__skip_rating__raises_when_wrong_user(
         self,
         track_repository: TrackRepository,
     ) -> None:
@@ -1272,7 +1272,7 @@ class TestTrackSQLRepository:
         user_track_db = await UserTrackModelFactory.create_async(user_id=other_user_db.id)
 
         with pytest.raises(TrackNotFoundError):
-            await track_repository.skip(user_id=uuid.uuid4(), user_track_id=user_track_db.id)
+            await track_repository.skip_rating(user_id=uuid.uuid4(), user_track_id=user_track_db.id)
 
     @pytest.mark.parametrize(
         ("tags", "expected_tags"),

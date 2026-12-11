@@ -2163,7 +2163,7 @@
           "track ratings"
         ],
         "summary": "Track Ratings Reset",
-        "description": "Clears the ratings and the skips of every track of a source: they are offered for rating again.\n\nA track can come from both sources: one played after a discovery playlist suggested it is cleared with either.",
+        "description": "Clears the ratings and the rating skips of every track of a source: they are offered for rating again.\n\nA track can come from both sources: one played after a discovery playlist suggested it is cleared with either.",
         "operationId": "track_ratings_reset_api_v1_tracks_ratings_delete",
         "security": [
           {
@@ -6902,7 +6902,7 @@
           "reset_count": {
             "type": "integer",
             "title": "Reset Count",
-            "description": "The tracks whose rating or skip was cleared"
+            "description": "The tracks whose rating or rating skip was cleared"
           }
         },
         "type": "object",

@@ -59,7 +59,7 @@ erDiagram
         uuid track_id FK
         int source
         int score
-        bool score_skipped
+        bool rating_skipped
         int played_count
     }
     TRACK_PLAY {
@@ -291,7 +291,7 @@ of a playlist's name guards the imported YAML files, and its column.
 |---|---|
 | `source` | `TrackSource` is an `IntFlag` stored as an integer: `HISTORY = 1`, `DISCOVERY = 2`. A bit field rather than an enum so one track can be both (imported from history, or suggested then later heard) without a join table |
 | `score` | Optional rating, `0` to `10` (`TRACK_SCORE_MIN/MAX`). `0` means actively disliked; an interactive rating that is at or below `DISCOVERY_BLACKLIST_SCORE_THRESHOLD` (3) prompts the user to blacklist the track and its artist, tracks at or above `DISCOVERY_LIKED_SCORE_THRESHOLD` (7) feed the advisor as taste anchors, capped by `DISCOVERY_LIKED_TRACKS_LIMIT` (200), and tracks at or below `DISCOVERY_DISLIKED_SCORE_THRESHOLD` (2) as what to steer away from, capped by `DISCOVERY_DISLIKED_TRACKS_LIMIT` (50) |
-| `score_skipped` | The user chose not to rate this track and not to be asked again |
+| `rating_skipped` | The user chose not to rate this track and not to be asked again |
 | `enrich_retry_at` | Until when no enrichment picks the track: a run holds its batch, and a track left without an answer waits a day. `NULL`: free ([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment)) |
 | `genres`, `moods`, `locales` | Enrichment output (below). Postgres `ARRAY(String)` for the lists; `locales` holds ISO 639-1 codes of every sung language. `locales` is nullable and the distinction matters: `NULL` means never enriched (or the call failed) so the track is eligible for enrichment (after a day, for a failed call), `[]` means the model answered that there is no sung language (instrumental, or no reliable signal) so the track is not re-sent unless `--force` |
 

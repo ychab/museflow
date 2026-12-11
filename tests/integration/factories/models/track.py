@@ -71,7 +71,7 @@ class UserTrackModelFactory(BaseModelFactory[UserTrackModel]):
             else None
         )
     )
-    score_skipped = False
+    rating_skipped = False
 
     @classmethod
     async def create_async(

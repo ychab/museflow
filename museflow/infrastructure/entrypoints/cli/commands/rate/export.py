@@ -33,9 +33,9 @@ def rate_export_command(
     write_yaml(output, data)
 
     rated_count = sum(1 for entry in data if entry.get("score") is not None)
-    skipped_count = sum(1 for entry in data if entry.get("score_skipped"))
+    rating_skipped_count = sum(1 for entry in data if entry.get("rating_skipped"))
     typer.secho(
-        f"Exported {rated_count} rated track(s) and {skipped_count} permanently skipped track(s) to {output}",
+        f"Exported {rated_count} rated track(s) and {rating_skipped_count} permanently skipped track(s) to {output}",
         fg=typer.colors.GREEN,
     )
 
@@ -52,7 +52,7 @@ async def rate_export_logic(email: EmailStr) -> list[dict[str, Any]]:
         for user_track in ratings.rated
     ]
     result += [
-        {**to_track_entry_input(user_track).model_dump(mode="json"), "score_skipped": True}
-        for user_track in ratings.skipped
+        {**to_track_entry_input(user_track).model_dump(mode="json"), "rating_skipped": True}
+        for user_track in ratings.rating_skipped
     ]
     return result

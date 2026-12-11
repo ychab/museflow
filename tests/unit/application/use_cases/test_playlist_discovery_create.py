@@ -508,7 +508,7 @@ class TestCreateDiscoveryPlaylistUseCase:
 
         disliked_call_kwargs = mock_track_repository.get_list.call_args_list[1].kwargs
         assert disliked_call_kwargs["max_score"] == 2
-        assert disliked_call_kwargs["exclude_skipped"] is True
+        assert disliked_call_kwargs["exclude_rating_skipped"] is True
         assert disliked_call_kwargs["order"] == [(TrackOrderBy.SCORE, SortOrder.ASC)]
         assert disliked_call_kwargs["limit"] == 20
         # The rejected tracks fill the room the low-rated ones leave

@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 11acfc44b9c2
+Revision ID: 306a7a7d7e18
 Revises:
-Create Date: 2026-12-11 17:57:02.347160
+Create Date: 2026-12-11 19:47:20.102884
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '11acfc44b9c2'
+revision: str = '306a7a7d7e18'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -193,7 +193,7 @@ def upgrade() -> None:
     sa.Column('track_id', sa.UUID(), nullable=False),
     sa.Column('source', sa.Integer(), nullable=False),
     sa.Column('score', sa.Integer(), nullable=True),
-    sa.Column('score_skipped', sa.Boolean(), server_default='false', nullable=False),
+    sa.Column('rating_skipped', sa.Boolean(), server_default='false', nullable=False),
     sa.Column('played_count', sa.Integer(), server_default='0', nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),

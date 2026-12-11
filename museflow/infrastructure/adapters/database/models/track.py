@@ -127,7 +127,7 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    score_skipped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    rating_skipped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # The number of plays, kept so that the enrichment ranks the libraries without reading the plays: only the
     # insert of new plays grows it
     played_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
@@ -140,7 +140,7 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             track_id=entity.track.id,
             source=int(entity.source),
             score=entity.score,
-            score_skipped=entity.score_skipped,
+            rating_skipped=entity.rating_skipped,
         )
 
     def to_entity(
@@ -158,7 +158,7 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             track=track.to_entity(),
             source=TrackSource(self.source),
             score=self.score,
-            score_skipped=self.score_skipped,
+            rating_skipped=self.rating_skipped,
             played_at_first=played_at_first,
             played_at_last=played_at_last,
             played_count=played_count,

@@ -52,17 +52,17 @@ class TestRateImportLogic:
         stmt = select(UserTrackModel.score).where(UserTrackModel.user_id == user.id)
         assert (await async_session_db.execute(stmt)).scalar_one() == 5
 
-    async def test__score_skipped_entry__persists_flag(
+    async def test__rating_skipped_entry__persists_flag(
         self,
         user: User,
         async_session_db: AsyncSession,
         entry: dict[str, Any],
     ) -> None:
-        result = await rate_import_logic(email=user.email, data=[{**entry, "score_skipped": True}])
+        result = await rate_import_logic(email=user.email, data=[{**entry, "rating_skipped": True}])
 
-        assert (result.imported_count, result.skipped_count) == (0, 1)
+        assert (result.imported_count, result.rating_skipped_count) == (0, 1)
 
-        stmt = select(UserTrackModel.score_skipped).where(UserTrackModel.user_id == user.id)
+        stmt = select(UserTrackModel.rating_skipped).where(UserTrackModel.user_id == user.id)
         assert (await async_session_db.execute(stmt)).scalar_one() is True
 
     async def test__reset__discovery_track_kept(

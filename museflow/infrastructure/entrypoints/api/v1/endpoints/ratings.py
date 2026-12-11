@@ -91,7 +91,7 @@ async def reset_ratings(
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
 ) -> TrackRatingsResetResponse:
-    """Clears the ratings and the skips of every track of a source: they are offered for rating again.
+    """Clears the ratings and the rating skips of every track of a source: they are offered for rating again.
 
     A track can come from both sources: one played after a discovery playlist suggested it is cleared with either.
     """
@@ -130,4 +130,4 @@ async def skip_track_rating(
 ) -> None:
     """Skips the rating of a track for good: it never comes back among the unrated history tracks."""
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
-    await use_case.skip(user_track_id=track_id)
+    await use_case.skip_rating(user_track_id=track_id)

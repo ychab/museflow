@@ -10,4 +10,4 @@ class TrackRatingRequest(BaseModel):
 
 
 class TrackRatingsResetResponse(BaseModel):
-    reset_count: int = Field(description="The tracks whose rating or skip was cleared")
+    reset_count: int = Field(description="The tracks whose rating or rating skip was cleared")

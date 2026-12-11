@@ -82,7 +82,7 @@ An import writes its tracks in two statements, the catalog first, whose IDs the 
 | Catalog | `provider_links` | the new ones added, up to 100, none removed |
 | User | `source` | bitwise OR, so a track found in history and later suggested keeps both flags |
 | User | `score` | keep existing unless null (`COALESCE`) |
-| User | `score_skipped` | **never updated** |
+| User | `rating_skipped` | **never updated** |
 
 The restore path for ratings and enrichment is the `rate` and `enrich` export / import commands, not the importer.
 

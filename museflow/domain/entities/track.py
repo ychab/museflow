@@ -75,7 +75,7 @@ class UserTrack:
 
     source: TrackSource = TrackSource.HISTORY
     score: int | None = None
-    score_skipped: bool = False
+    rating_skipped: bool = False
 
     # Read-only: computed from the user's plays (`TrackPlay`) when loaded, never saved with the track.
     # A track is written without them; its plays are saved on their own.

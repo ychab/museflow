@@ -469,7 +469,7 @@ class TestRateHistoryLogic:
             user_id=user.id,
             source=TrackSource.HISTORY,
             unrated_only=True,
-            exclude_skipped=True,
+            exclude_rating_skipped=True,
             order=mock.ANY,
             offset=0,
             limit=10,
@@ -536,7 +536,7 @@ class TestRateHistoryLogic:
 
         mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
-        assert result.skipped_count == 1
+        assert result.rating_skipped_count == 1
 
     async def test__u_key__case_insensitive(
         self,
@@ -554,4 +554,4 @@ class TestRateHistoryLogic:
 
         mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
-        assert result.skipped_count == 1
+        assert result.rating_skipped_count == 1

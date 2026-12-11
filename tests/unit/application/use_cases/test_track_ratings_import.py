@@ -11,7 +11,7 @@ from tests.unit.factories.entities.track import UserTrackFactory
 
 
 class TestImportRatingsUseCase:
-    async def test__entry_with_no_score_and_not_skipped__is_ignored(
+    async def test__entry_with_no_score_and_not_rating_skipped__is_ignored(
         self,
         user: User,
         mock_uow: mock.AsyncMock,
@@ -24,7 +24,7 @@ class TestImportRatingsUseCase:
             source=TrackSource.HISTORY,
             provider_links=[ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="fictional-id")],
             score=None,
-            score_skipped=False,
+            rating_skipped=False,
         )
         mock_track_repository.bulk_upsert.return_value = (
             {entry.fingerprint: UserTrackFactory.build(user_id=user.id)},
@@ -39,5 +39,5 @@ class TestImportRatingsUseCase:
 
         mock_track_repository.skip.assert_not_awaited()
         mock_track_repository.rate.assert_not_awaited()
-        assert result.skipped_count == 0
+        assert result.rating_skipped_count == 0
         assert result.imported_count == 0

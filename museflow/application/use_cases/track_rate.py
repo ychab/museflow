@@ -34,7 +34,7 @@ class RateTrackUseCase:
         self._provider_library = provider_library
 
     async def reset_scores(self, source: TrackSource | None) -> int:
-        """Clears the ratings and the skips of the tracks of the source; None clears those of every source."""
+        """Clears the ratings and the rating skips of the tracks of the source; None clears those of every source."""
         async with self._uow as uow:
             return await uow.tracks.reset_score(user_id=self._user_id, source=source)
 
@@ -45,7 +45,7 @@ class RateTrackUseCase:
                 user_id=self._user_id,
                 source=TrackSource.HISTORY,
                 unrated_only=True,
-                exclude_skipped=True,
+                exclude_rating_skipped=True,
                 order=[(TrackOrderBy.PLAYED_COUNT, SortOrder.DESC)],
                 offset=offset,
                 limit=limit,
@@ -55,7 +55,7 @@ class RateTrackUseCase:
                 user_id=self._user_id,
                 source=TrackSource.HISTORY,
                 unrated_only=True,
-                exclude_skipped=True,
+                exclude_rating_skipped=True,
                 artist_name=artist,
             )
 
@@ -109,9 +109,9 @@ class RateTrackUseCase:
         async with self._uow as uow:
             await uow.tracks.rate(user_id=self._user_id, user_track_id=user_track_id, score=score)
 
-    async def skip(self, user_track_id: uuid.UUID) -> None:
+    async def skip_rating(self, user_track_id: uuid.UUID) -> None:
         async with self._uow as uow:
-            await uow.tracks.skip(user_id=self._user_id, user_track_id=user_track_id)
+            await uow.tracks.skip_rating(user_id=self._user_id, user_track_id=user_track_id)
 
     async def blacklist_track(self, name: str, artist_name: str) -> None:
         async with self._uow as uow:

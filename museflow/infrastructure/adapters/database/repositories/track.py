@@ -87,8 +87,8 @@ class TrackSQLRepository(TrackRepository):
         max_score: int | None = None,
         source: TrackSource | None = None,
         unrated_only: bool = False,
-        exclude_skipped: bool = False,
-        score_skipped_only: bool = False,
+        exclude_rating_skipped: bool = False,
+        rating_skipped_only: bool = False,
         artist_name: str | None = None,
         played_first_min: date | None = None,
         played_first_max: date | None = None,
@@ -134,10 +134,10 @@ class TrackSQLRepository(TrackRepository):
         # Rating filters
         if unrated_only:
             stmt = stmt.where(UserTrackModel.score.is_(None))
-        if exclude_skipped:
-            stmt = stmt.where(UserTrackModel.score_skipped.is_(False))
-        if score_skipped_only:
-            stmt = stmt.where(UserTrackModel.score_skipped.is_(True))
+        if exclude_rating_skipped:
+            stmt = stmt.where(UserTrackModel.rating_skipped.is_(False))
+        if rating_skipped_only:
+            stmt = stmt.where(UserTrackModel.rating_skipped.is_(True))
 
         # Play filters
         if played_first_min is not None:
@@ -216,7 +216,7 @@ class TrackSQLRepository(TrackRepository):
         user_id: uuid.UUID,
         source: TrackSource | None = None,
         unrated_only: bool = False,
-        exclude_skipped: bool = False,
+        exclude_rating_skipped: bool = False,
         artist_name: str | None = None,
     ) -> int:
         stmt = select(func.count()).select_from(UserTrackModel).where(UserTrackModel.user_id == user_id)
@@ -225,8 +225,8 @@ class TrackSQLRepository(TrackRepository):
             stmt = stmt.where(self._filter_by_source(source))
         if unrated_only:
             stmt = stmt.where(UserTrackModel.score.is_(None))
-        if exclude_skipped:
-            stmt = stmt.where(UserTrackModel.score_skipped.is_(False))
+        if exclude_rating_skipped:
+            stmt = stmt.where(UserTrackModel.rating_skipped.is_(False))
         if artist_name is not None:
             stmt = stmt.join(TrackModel, TrackModel.id == UserTrackModel.track_id).where(
                 self._filter_by_primary_artist(artist_name)
@@ -558,18 +558,18 @@ class TrackSQLRepository(TrackRepository):
         stmt = (
             update(UserTrackModel)
             .where(UserTrackModel.id == user_track_id, UserTrackModel.user_id == user_id)
-            .values(score=score, score_skipped=False)
+            .values(score=score, rating_skipped=False)
             .returning(UserTrackModel.id)
         )
         result = await self.session.execute(stmt)
         if result.scalar_one_or_none() is None:
             raise TrackNotFoundError()
 
-    async def skip(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
+    async def skip_rating(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
         stmt = (
             update(UserTrackModel)
             .where(UserTrackModel.id == user_track_id, UserTrackModel.user_id == user_id)
-            .values(score_skipped=True)
+            .values(rating_skipped=True)
             .returning(UserTrackModel.id)
         )
         result = await self.session.execute(stmt)
@@ -580,8 +580,8 @@ class TrackSQLRepository(TrackRepository):
         stmt = (
             update(UserTrackModel)
             .where(UserTrackModel.user_id == user_id)
-            .where(or_(UserTrackModel.score.is_not(None), UserTrackModel.score_skipped))
-            .values(score=None, score_skipped=False)
+            .where(or_(UserTrackModel.score.is_not(None), UserTrackModel.rating_skipped))
+            .values(score=None, rating_skipped=False)
             .returning(UserTrackModel.id)
         )
 
@@ -651,7 +651,7 @@ class TrackSQLRepository(TrackRepository):
 
         upsert_stmt = stmt.on_conflict_do_update(
             index_elements=["user_id", "track_id"],
-            # A re-import never overwrites the user's decisions: a rating is only filled in, a skip never touched
+            # A re-import never overwrites the user's decisions: a rating is only filled in, its skip never touched
             set_={
                 "source": UserTrackModel.source.op("|")(stmt.excluded.source),
                 "score": func.coalesce(UserTrackModel.score, stmt.excluded.score),
