@@ -96,8 +96,8 @@ query, on the user's tracks: a track already in the catalog is still new to the 
 
 **Rows shared by the users are written in one order**, their fingerprint's. An upsert locks each row until the commit:
 two imports at once, one holding track A and asking for B, the other holding B and asking for A, would wait for each
-other, a **deadlock** PostgreSQL ends by failing one. In the same order, the second one just waits for the first. The enrichment's claims lock the catalog in that order too
-([A work queue in the database](work-queue-in-the-database.md)).
+other, a **deadlock** PostgreSQL ends by failing one. In the same order, the second one just waits for the first. The
+enrichment's claims lock the catalog in that order too ([A work queue in the database](work-queue-in-the-database.md)).
 
 ## At a larger scale
 

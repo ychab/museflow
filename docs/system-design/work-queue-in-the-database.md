@@ -25,7 +25,7 @@ Several runs share one table of work, and no row is done twice: each run claims 
     {"note": "b", "style": "refused", "text": "Pays the LLM for them too", "detail": "Each run is right on its own: the rows were free when it read them"},
     {"phase": "A claim per run"},
     {"from": "a", "to": "db", "text": "Claims the 50 tracks: locked, then held"},
-    {"from": "b", "to": "db", "text": "Claims the same tracks: skips them, takes the next ones", "style": "fail"},
+    {"from": "b", "to": "db", "text": "Claims the same tracks: leaves them out, its batch shrinks", "style": "fail"},
     {"note": "db", "style": "check", "text": "Each track is paid once", "detail": "B neither waits for A nor pays A's tracks"}
   ]
 }
