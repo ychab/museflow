@@ -55,7 +55,7 @@ from museflow.domain.types import LocaleCode
 from museflow.domain.types import TrackOrdering
 from museflow.domain.value_objects.track import TrackKnownIdentifiers
 from museflow.infrastructure.adapters.database.models import TrackModel
-from museflow.infrastructure.adapters.database.models import TrackPlayModel
+from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 
@@ -436,29 +436,24 @@ class TrackSQLRepository(TrackRepository):
         max_tracks_per_listener: int | None = None,
         limit: int | None = None,
     ) -> list[uuid.UUID]:
+        # Run once per listener: their most played tracks, read in the order of the index on the play count, stop
+        # at the limit, so that a listener costs their limit, not their library
+        most_played = (UserTrackModel.played_count.desc(), UserTrackModel.track_id)
         listener_ranks = (
-            select(
-                UserTrackModel.track_id,
-                func.row_number()
-                .over(
-                    partition_by=UserTrackModel.user_id,
-                    order_by=(func.count(TrackPlayModel.played_at).desc(), UserTrackModel.track_id),
-                )
-                .label("rank"),
-            )
-            .outerjoin(TrackPlayModel, TrackPlayModel.user_track_id == UserTrackModel.id)
-            .group_by(UserTrackModel.id)
-            .subquery()
+            select(UserTrackModel.track_id, func.row_number().over(order_by=most_played).label("rank"))
+            .where(UserTrackModel.user_id == UserModel.id)
+            .order_by(*most_played)
+            .limit(max_tracks_per_listener)
+            .lateral("listener_ranks")
         )
 
-        scores = select(
-            listener_ranks.c.track_id,
-            func.sum(1.0 / listener_ranks.c.rank).label("score"),
-        ).group_by(listener_ranks.c.track_id)
-        if max_tracks_per_listener is not None:
-            scores = scores.where(listener_ranks.c.rank <= max_tracks_per_listener)
-
-        scores_sq = scores.subquery()
+        scores_sq = (
+            select(listener_ranks.c.track_id, func.sum(1.0 / listener_ranks.c.rank).label("score"))
+            .select_from(UserModel)
+            .join(listener_ranks, true())
+            .group_by(listener_ranks.c.track_id)
+            .subquery()
+        )
 
         stmt = (
             select(TrackModel.id)

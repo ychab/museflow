@@ -166,6 +166,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         self,
         user: User,
         track_repository: TrackRepository,
+        async_session_db: AsyncSession,
         sample_fingerprints: dict[str, str],
         track_ids: list[str],
         use_case: ImportStreamingHistoryUseCase,
@@ -213,6 +214,12 @@ class TestImportStreamingHistorySpotifyUseCase:
                 expected,
             ), f"Wrong play data for {track_id}"
 
+        played_counts = await async_session_db.scalars(
+            select(UserTrackModel.played_count).where(UserTrackModel.user_id == user.id)
+        )
+        # The kept count grows by the new plays
+        assert list(played_counts) == [2, 2, 2, 2]
+
     async def test__track_of_another_user__shared(
         self,
         user: User,
@@ -250,6 +257,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         use_case: ImportStreamingHistoryUseCase,
         upload: HistoryUploader,
         track_repository: TrackRepository,
+        async_session_db: AsyncSession,
     ) -> None:
         config = ImportStreamingHistoryConfigInput(prefix=await upload(REIMPORT_HISTORY_DIR), min_ms_played=0)
 
@@ -264,6 +272,11 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert second_report.plays_created == 0
         [track] = await track_repository.get_list(user_id=user.id)
         assert track.played_count == 3
+        # The plays skipped as already saved leave the kept count as it was
+        played_count = await async_session_db.scalar(
+            select(UserTrackModel.played_count).where(UserTrackModel.id == track.id)
+        )
+        assert played_count == 3
 
     async def test__same_fingerprint__different_provider_ids__deduplicates(
         self,

@@ -5,9 +5,11 @@ from typing import TypedDict
 from sqlalchemy import Boolean
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import UniqueConstraint
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
@@ -96,8 +98,18 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
     __tablename__ = "museflow_user_track"
 
-    # It starts with user_id: it also serves the reads by user and a user delete's cascade, no index of its own
-    __table_args__ = (UniqueConstraint("user_id", "track_id", name="uq_museflow_user_track_user_track"),)
+    __table_args__ = (
+        # It starts with user_id: it also serves the reads by user and a user delete's cascade, no index of its own
+        UniqueConstraint("user_id", "track_id", name="uq_museflow_user_track_user_track"),
+        # In the order of a listener's ranking for the enrichment, ties included: each one reads its top tracks
+        # without sorting the library
+        Index(
+            "ix_museflow_user_track_user_id_played_count",
+            "user_id",
+            text("played_count DESC"),
+            "track_id",
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
@@ -115,6 +127,9 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     score_skipped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # The plays of the track, kept by the history import with them: ranks the libraries without reading the plays.
+    # The reads of a track still count its plays, along with their dates.
+    played_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     @classmethod
     def from_entity(cls, entity: UserTrackEntity) -> UserTrackModel:
