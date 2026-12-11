@@ -33,6 +33,7 @@ from museflow.domain.exceptions import TasteProfileStatusNotReadyError
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.domain.value_objects.taste import TrackPicked
+from museflow.domain.value_objects.track import TrackRejectionRule
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +103,12 @@ class CreateDiscoveryPlaylistUseCase:
                 order=[(TrackOrderBy.SCORE, SortOrder.ASC)],
                 limit=config.disliked_tracks_limit,
             )
+            # A rating says it for sure, the skips only probably: the rejected tracks fill the room the ratings leave
+            rejections = []
+            if (rejections_limit := config.disliked_tracks_limit - len(disliked)) > 0:
+                rejections = await uow.track_skips.get_rejections(
+                    user_id=user.id, rule=TrackRejectionRule(), limit=rejections_limit
+                )
 
             # Told from the first attempt on, so that it suggests fewer known tracks. It mirrors the
             # known-tracks filter, which drops any track of the library: if that filter changes, this count must
@@ -123,7 +130,8 @@ class CreateDiscoveryPlaylistUseCase:
                 profile,
                 blacklist,
                 liked_tracks=[user_track.track for user_track in liked],
-                disliked_tracks=[user_track.track for user_track in disliked],
+                disliked_tracks=[user_track.track for user_track in disliked]
+                + [rejection.track for rejection in rejections],
                 covered_artists=covered_artists,
             )
         finally:

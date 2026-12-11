@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 9b32c2779b87
+Revision ID: 11acfc44b9c2
 Revises:
-Create Date: 2026-12-11 15:31:50.537394
+Create Date: 2026-12-11 17:57:02.347160
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '9b32c2779b87'
+revision: str = '11acfc44b9c2'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -148,6 +148,17 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'name', name='uq_museflow_taste_profile_user_name')
     )
     op.create_index(op.f('ix_museflow_taste_profile_user_id'), 'museflow_taste_profile', ['user_id'], unique=False)
+    op.create_table('museflow_track_skip',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
+    sa.Column('user_id', sa.UUID(), nullable=False),
+    sa.Column('track_id', sa.UUID(), nullable=False),
+    sa.Column('skipped_at', sa.DateTime(timezone=True), nullable=False),
+    sa.ForeignKeyConstraint(['track_id'], ['museflow_track.id'], ondelete='RESTRICT'),
+    sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'track_id', 'skipped_at', name='uq_museflow_track_skip_user_track_skipped_at')
+    )
+    op.create_index(op.f('ix_museflow_track_skip_track_id'), 'museflow_track_skip', ['track_id'], unique=False)
     op.create_table('museflow_user_email_token',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('purpose', sa.Enum('REGISTRATION', 'PASSWORD_RESET', 'EMAIL_CHANGE', name='emailtokenpurpose'), nullable=False),
@@ -303,6 +314,8 @@ def downgrade() -> None:
     op.drop_index('uq_museflow_user_email_token_purpose_email', table_name='museflow_user_email_token', postgresql_where=sa.text('user_id IS NULL'))
     op.drop_index(op.f('ix_museflow_user_email_token_expires_at'), table_name='museflow_user_email_token')
     op.drop_table('museflow_user_email_token')
+    op.drop_index(op.f('ix_museflow_track_skip_track_id'), table_name='museflow_track_skip')
+    op.drop_table('museflow_track_skip')
     op.drop_index(op.f('ix_museflow_taste_profile_user_id'), table_name='museflow_taste_profile')
     op.drop_table('museflow_taste_profile')
     op.drop_table('museflow_provider_auth_token')

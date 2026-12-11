@@ -179,6 +179,7 @@ flowchart TB
     UB["<b>User track</b> of B<br/>source, rating, skip"] --> T
     PA["Plays and playlists of A"] --> UA
     PB["Plays and playlists of B"] --> UB
+    SA["Skips of A"] --> T
 ```
 
 A song is the same whoever listens to it, so it is stored once, with its tags, paid once (#453). What a user did with
@@ -189,10 +190,22 @@ it is theirs alone. A streaming-history export being an event log, one line per 
 | Track | `museflow_track` | `fingerprint` | ~11,300 after filtering | The song: identity, enrichment |
 | User track | `museflow_user_track` | `(user_id, track_id)` | As many | The user's link to it: source, rating, playlists |
 | Play | `museflow_track_play` | `(user_track_id, played_at)` | ~118,000 after filtering (~237,000 read) | When each track was listened to: play counts, first and last play, listening per period |
+| Skip | `museflow_track_skip` | `(user_id, track_id, skipped_at)` | ~71,000 | When the user cut a track short: the tracks they probably dislike |
 
 The figures come from the author's own export (see [What my data taught me](../product/insights.md)). Two
-import filters shrink the data: plays shorter than the minimum duration (`--min-duration-played`, default 90 seconds)
-are skipped, and so are entries with no timestamp or no Spotify track id (counted in the import report).
+import filters shrink the data: listens shorter than the play threshold (90 seconds, `TRACK_PLAY_MIN_MS`; the CLI's
+`--min-duration-played` changes it for a test) are no plays, and entries with no timestamp or no Spotify track id are
+dropped (counted in the import report).
+
+**A short listen the user ended is a skip.** Under the threshold, a listen ended by the next or previous button is kept
+in `museflow_track_skip`; one ended otherwise (a pause, the app closed) says nothing of the track and is dropped. The
+skips point to the catalog, not to a user track: a track only skipped never joins the library, so it stays out of the
+stats, the enrichment and the taste profile. They are events, as the plays, so that a re-import adds none twice. A
+track the user never played and skipped at least 3 times over at least 2 days is *rejected*
+(`TRACK_REJECTION_MIN_SKIPS`, `TRACK_REJECTION_MIN_DAYS`), computed when read: playing it once takes it out. Discovery
+never offers a rejected track, and the advisor gets the rejected tracks as what to steer away from, after the
+low-rated ones (#332). On the author's history, the rule rejects a few hundred tracks; a sample checked by ear held no
+liked track.
 
 The domain has the same split: a provider, the enricher and the advisor only see a `Track`; the profiler, which reads
 the ratings, gets the `UserTrack`, which holds its `Track`.

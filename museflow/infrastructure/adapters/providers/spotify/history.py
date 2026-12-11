@@ -19,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
     _TRACK_URI_PATTERN: Final[re.Pattern[str]] = re.compile(r"spotify:track:(?P<track_id>[0-9A-Za-z]{22})")
+    # The user moved on to another track: the other ends of a short listen (paused, app closed, logged out) say
+    # nothing of the track. Spotify's own `skipped` flag is set on far fewer of them.
+    _SKIP_REASONS: Final[frozenset[str]] = frozenset({"fwdbtn", "backbtn"})
 
     @property
     def file_pattern(self) -> str:
@@ -59,7 +62,8 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     continue
                 ts = datetime.fromisoformat(ts_raw)
 
-                if item.get("ms_played", 0) < min_ms_played:
+                skipped = item.get("ms_played", 0) < min_ms_played
+                if skipped and item.get("reason_end") not in cls._SKIP_REASONS:
                     items_skipped_short_play += 1
                     continue
 
@@ -96,6 +100,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     StreamingHistoryEntryInput(
                         provider_id=track_id,
                         played_at=ts,
+                        skipped=skipped,
                         name=name,
                         artist=artist,
                         album_name=album_name,

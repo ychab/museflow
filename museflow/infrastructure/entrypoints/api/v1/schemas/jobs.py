@@ -71,6 +71,8 @@ class TrackHistoryImportJobResultResponse(BaseModel):
     tracks_already_known: int
     plays_total: int
     plays_created: int
+    skips_total: int
+    skips_created: int
     tracks_created: int
     tracks_purged: int
 

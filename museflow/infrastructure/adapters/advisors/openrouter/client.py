@@ -359,8 +359,8 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
             formatted = "\n".join(f"- {t.artists[0] if t.artists else 'Unknown'}: {t.name}" for t in disliked_tracks)
             disliked_tracks_block = (
                 "### DISLIKED TRACKS\n"
-                "These are tracks the user rated low. Steer away from what they share (sound, style, production), "
-                "not only from these exact tracks.\n"
+                "These are tracks the user rated low or skipped again and again. Steer away from what they share "
+                "(sound, style, production), not only from these exact tracks.\n"
                 f"{formatted}\n\n"
             )
 

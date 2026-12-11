@@ -501,6 +501,15 @@ class TrackSQLRepository(TrackRepository):
             .execution_options(synchronize_session=False)
         )
 
+    async def bulk_upsert_catalog(self, tracks: list[Track], batch_size: int) -> dict[str, uuid.UUID]:
+        track_ids: dict[str, uuid.UUID] = {}
+
+        # In fingerprint order, across the batches too: see _by_fingerprint
+        for chunk in itertools.batched(sorted(tracks, key=self._by_fingerprint), batch_size, strict=False):
+            track_ids |= await self._upsert_tracks(list(chunk))
+
+        return track_ids
+
     async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
         tracks_saved: dict[str, UserTrack] = {}
         created_count: int = 0

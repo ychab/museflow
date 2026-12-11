@@ -49,6 +49,7 @@ from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
+from museflow.application.ports.repositories.track_skip import TrackSkipRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
@@ -81,6 +82,7 @@ from museflow.infrastructure.adapters.database.repositories.playlist import Play
 from museflow.infrastructure.adapters.database.repositories.taste import TasteProfileSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
+from museflow.infrastructure.adapters.database.repositories.track_skip import TrackSkipSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
@@ -472,6 +474,11 @@ def track_repository(async_session_db: AsyncSession) -> TrackRepository:
 @pytest.fixture
 def track_play_repository(async_session_db: AsyncSession) -> TrackPlayRepository:
     return TrackPlaySQLRepository(async_session_db)
+
+
+@pytest.fixture
+def track_skip_repository(async_session_db: AsyncSession) -> TrackSkipRepository:
+    return TrackSkipSQLRepository(async_session_db)
 
 
 @pytest.fixture

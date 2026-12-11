@@ -6829,6 +6829,14 @@
             "type": "integer",
             "title": "Plays Created"
           },
+          "skips_total": {
+            "type": "integer",
+            "title": "Skips Total"
+          },
+          "skips_created": {
+            "type": "integer",
+            "title": "Skips Created"
+          },
           "tracks_created": {
             "type": "integer",
             "title": "Tracks Created"
@@ -6848,6 +6856,8 @@
           "tracks_already_known",
           "plays_total",
           "plays_created",
+          "skips_total",
+          "skips_created",
           "tracks_created",
           "tracks_purged"
         ],

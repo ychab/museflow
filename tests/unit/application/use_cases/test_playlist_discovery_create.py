@@ -38,6 +38,7 @@ from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.value_objects.discovery import ArtistSuggestedFactory
 from tests.unit.factories.value_objects.discovery import DiscoveryArtistStrategyFactory
 from tests.unit.factories.value_objects.llm import LLMUsageFactory
+from tests.unit.factories.value_objects.track import TrackRejectionFactory
 
 
 class TestCreateDiscoveryPlaylistUseCase:
@@ -473,6 +474,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         use_case: CreateDiscoveryPlaylistUseCase,
         mock_blacklist_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
+        mock_track_skip_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
         mock_advisor: mock.AsyncMock,
         discovery_artist_strategy: DiscoveryArtistStrategy,
@@ -480,8 +482,11 @@ class TestCreateDiscoveryPlaylistUseCase:
         """The liked and disliked tracks and the blacklist reach the advisor; covered artists are not read at 0."""
         liked_tracks = UserTrackFactory.batch(2, score=9)
         disliked_tracks = UserTrackFactory.batch(2, score=1)
+        rejection = TrackRejectionFactory.build()
         # The third read is the known-tracks catch, by title: nothing in the library.
         mock_track_repository.get_list.side_effect = [liked_tracks, disliked_tracks, []]
+        # The second read is the known-tracks catch: no candidate rejected.
+        mock_track_skip_repository.get_rejections.side_effect = [[rejection], []]
         mock_blacklist_repository.get.return_value = UserBlacklist(
             artists=[BlacklistedArtistFactory.build(artist_name="A Blacklisted Band")],
             tracks=[BlacklistedTrackFactory.build(name="A Song", artist_name="A Blacklisted Band")],
@@ -506,14 +511,47 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert disliked_call_kwargs["exclude_skipped"] is True
         assert disliked_call_kwargs["order"] == [(TrackOrderBy.SCORE, SortOrder.ASC)]
         assert disliked_call_kwargs["limit"] == 20
+        # The rejected tracks fill the room the low-rated ones leave
+        assert mock_track_skip_repository.get_rejections.call_args_list[0].kwargs["limit"] == 18
         mock_track_repository.get_covered_artists.assert_not_called()
 
         advisor_kwargs = mock_advisor.get_discovery_artists.call_args.kwargs
         assert advisor_kwargs["liked_tracks"] == [user_track.track for user_track in liked_tracks]
-        assert advisor_kwargs["disliked_tracks"] == [user_track.track for user_track in disliked_tracks]
+        assert advisor_kwargs["disliked_tracks"] == [
+            *[user_track.track for user_track in disliked_tracks],
+            rejection.track,
+        ]
         assert advisor_kwargs["covered_artists"] is None
         assert advisor_kwargs["blacklisted_artists"] == ["A Blacklisted Band"]
         assert advisor_kwargs["blacklisted_tracks"] == ["A Song by A Blacklisted Band"]
+
+    async def test__advisor_inputs__disliked_full__no_rejection_read(
+        self,
+        user: User,
+        use_case: CreateDiscoveryPlaylistUseCase,
+        mock_track_repository: mock.AsyncMock,
+        mock_track_skip_repository: mock.AsyncMock,
+        mock_provider_library: mock.AsyncMock,
+        mock_advisor: mock.AsyncMock,
+        discovery_artist_strategy: DiscoveryArtistStrategy,
+    ) -> None:
+        disliked_tracks = UserTrackFactory.batch(2, score=1)
+        mock_track_repository.get_list.side_effect = [[], disliked_tracks, []]
+        mock_advisor.get_discovery_artists.return_value = discovery_artist_strategy
+        artist = discovery_artist_strategy.artists[0].name
+        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist])]
+
+        await use_case.create_playlist(
+            user=user,
+            config=CreateDiscoveryPlaylistConfigInput(playlist_limit=1, disliked_tracks_limit=2, dry_run=True),
+        )
+
+        # Only the known-tracks catch reads them, by fingerprint
+        assert [call.kwargs.get("limit") for call in mock_track_skip_repository.get_rejections.call_args_list] == [
+            None
+        ]
+        advisor_kwargs = mock_advisor.get_discovery_artists.call_args.kwargs
+        assert advisor_kwargs["disliked_tracks"] == [user_track.track for user_track in disliked_tracks]
 
     async def test__advisor_inputs__covered_artists(
         self,

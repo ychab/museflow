@@ -25,6 +25,7 @@ from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import TrackSource
 from museflow.domain.value_objects.track import TrackPlay as TrackPlayEntity
+from museflow.domain.value_objects.track import TrackSkip as TrackSkipEntity
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import NumericIdMixin
@@ -184,3 +185,32 @@ class TrackPlayModel(NumericIdMixin, Base, kw_only=True):
     @classmethod
     def from_entity(cls, entity: TrackPlayEntity) -> TrackPlayModel:
         return cls(user_track_id=entity.user_track_id, played_at=entity.played_at)
+
+
+class TrackSkipModel(NumericIdMixin, Base, kw_only=True):
+    """A listen the user cut short: kept apart from the plays, its track stays out of the user's library."""
+
+    __tablename__ = "museflow_track_skip"
+
+    # Also the index of the per-track aggregates of a user: count and distinct days.
+    __table_args__ = (
+        UniqueConstraint("user_id", "track_id", "skipped_at", name="uq_museflow_track_skip_user_track_skipped_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("museflow_user.id", ondelete="CASCADE"),
+        nullable=False,
+        sort_order=-50,
+    )
+    # RESTRICT, as for the library: the catalog never takes a listener's skips away with a track
+    track_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("museflow_track.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+        sort_order=-49,
+    )
+    skipped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    @classmethod
+    def from_entity(cls, entity: TrackSkipEntity) -> TrackSkipModel:
+        return cls(user_id=entity.user_id, track_id=entity.track_id, skipped_at=entity.skipped_at)

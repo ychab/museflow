@@ -109,6 +109,8 @@ def tracks_history_command(
     table.add_row("Tracks already known", str(report.tracks_already_known))
     table.add_row("Total play events", str(report.plays_total))
     table.add_row("Play events created", str(report.plays_created))
+    table.add_row("Total skip events", str(report.skips_total))
+    table.add_row("Skip events created", str(report.skips_created))
     table.add_row("Tracks created", str(report.tracks_created))
 
     console.print(table)

@@ -25,6 +25,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | Tracks: name, artists, album, provider ids, tags | `museflow_track` | A catalog shared by the users, with no link to any of them ([Data model](data-model.md#track-and-its-plays)) |
 | A user's tracks: source, rating, skip | `museflow_user_track` | One row per user and track |
 | Plays | `museflow_track_play` | One row per play: the user's track and its timestamp |
+| Skips | `museflow_track_skip` | One row per listen the user cut short: the user, the track and its timestamp |
 | Taste profiles | `museflow_taste_profile` | LLM-generated JSON, including a narrative summary of the listener |
 | Playlists and membership | `museflow_playlist`, `museflow_playlist_track` | Includes the reasoning and the prompt used |
 | Blacklist | `museflow_blacklist_*` | Artists and tracks the user excluded |
