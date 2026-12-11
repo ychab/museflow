@@ -111,23 +111,35 @@ class TrackSQLRepository(TrackRepository):
             .where(UserTrackModel.user_id == user_id)
         )
 
-        # Filtering
+        # Basic filters
+        if exclude_ids:
+            stmt = stmt.where(UserTrackModel.id.notin_(exclude_ids))
+        if source is not None:
+            stmt = stmt.where(self._filter_by_source(source))
         if provider is not None:
             stmt = stmt.where(self._filter_by_provider(provider))
+
+        # Name filters
+        if titles is not None:
+            stmt = stmt.where(func.split_part(TrackModel.fingerprint, "|", 1).in_(titles))
+        if artist_name is not None:
+            stmt = stmt.where(self._filter_by_primary_artist(artist_name))
+
+        # Score filters
         if min_score is not None:
             stmt = stmt.where(UserTrackModel.score >= min_score)
         if max_score is not None:
             stmt = stmt.where(UserTrackModel.score <= max_score)
-        if source is not None:
-            stmt = stmt.where(self._filter_by_source(source))
+
+        # Rating filters
         if unrated_only:
             stmt = stmt.where(UserTrackModel.score.is_(None))
         if exclude_skipped:
             stmt = stmt.where(UserTrackModel.score_skipped.is_(False))
         if score_skipped_only:
             stmt = stmt.where(UserTrackModel.score_skipped.is_(True))
-        if artist_name is not None:
-            stmt = stmt.where(self._filter_by_primary_artist(artist_name))
+
+        # Play filters
         if played_first_min is not None:
             stmt = stmt.where(func.date(plays.c.played_at_first) >= played_first_min)
         if played_first_max is not None:
@@ -136,10 +148,8 @@ class TrackSQLRepository(TrackRepository):
             stmt = stmt.where(func.date(plays.c.played_at_last) >= played_last_min)
         if played_last_max is not None:
             stmt = stmt.where(func.date(plays.c.played_at_last) <= played_last_max)
-        if exclude_ids:
-            stmt = stmt.where(UserTrackModel.id.notin_(exclude_ids))
-        if titles is not None:
-            stmt = stmt.where(func.split_part(TrackModel.fingerprint, "|", 1).in_(titles))
+
+        # Tag filters
         if genres is not None:
             stmt = stmt.where(TrackModel.genres.overlap([g.value for g in genres]))
         if moods is not None:
@@ -200,83 +210,6 @@ class TrackSQLRepository(TrackRepository):
         )
 
         return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
-
-    async def rank_for_enrichment(
-        self,
-        missing_fields: frozenset[EnrichField] | None = None,
-        fingerprints: list[str] | None = None,
-        max_tracks_per_listener: int | None = None,
-        limit: int | None = None,
-    ) -> list[uuid.UUID]:
-        listener_ranks = (
-            select(
-                UserTrackModel.track_id,
-                func.row_number()
-                .over(
-                    partition_by=UserTrackModel.user_id,
-                    order_by=(func.count(TrackPlayModel.played_at).desc(), UserTrackModel.track_id),
-                )
-                .label("rank"),
-            )
-            .outerjoin(TrackPlayModel, TrackPlayModel.user_track_id == UserTrackModel.id)
-            .group_by(UserTrackModel.id)
-            .subquery()
-        )
-
-        scores = select(
-            listener_ranks.c.track_id,
-            func.sum(1.0 / listener_ranks.c.rank).label("score"),
-        ).group_by(listener_ranks.c.track_id)
-        if max_tracks_per_listener is not None:
-            scores = scores.where(listener_ranks.c.rank <= max_tracks_per_listener)
-
-        scores_sq = scores.subquery()
-
-        stmt = (
-            select(TrackModel.id)
-            .outerjoin(scores_sq, scores_sq.c.track_id == TrackModel.id)
-            .where(self._unclaimed_condition(), *self._catalog_conditions(fingerprints, missing_fields))
-            .order_by(func.coalesce(scores_sq.c.score, 0).desc(), TrackModel.created_at, TrackModel.id)
-            .limit(limit)
-        )
-        if max_tracks_per_listener is not None:
-            stmt = stmt.where(scores_sq.c.score.is_not(None))
-
-        return list((await self.session.execute(stmt)).scalars())
-
-    async def claim_for_enrichment(
-        self,
-        track_ids: list[uuid.UUID],
-        until: datetime,
-        missing_fields: frozenset[EnrichField] | None = None,
-    ) -> list[Track]:
-        # A track another run holds is skipped, not waited for: it is that run's to pay. Checked again under the lock,
-        # with the fields: another run may have enriched and freed it since the ranking.
-        locked = (
-            self._locked_by_fingerprint(track_ids, skip_locked=True)
-            .where(self._unclaimed_condition(), *self._catalog_conditions(None, missing_fields))
-            .cte()
-        )
-
-        stmt = (
-            update(TrackModel)
-            .where(TrackModel.id == locked.c.id)
-            .values(enrich_retry_at=until)
-            .returning(TrackModel)
-            .execution_options(synchronize_session=False)
-        )
-
-        return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
-
-    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
-        locked = self._locked_by_fingerprint(track_ids, skip_locked=False).cte()
-
-        await self.session.execute(
-            update(TrackModel)
-            .where(TrackModel.id == locked.c.id)
-            .values(enrich_retry_at=None)
-            .execution_options(synchronize_session=False)
-        )
 
     async def count(
         self,
@@ -494,6 +427,83 @@ class TrackSQLRepository(TrackRepository):
             rated_count=row.rated_count,
             rated_sum=row.rated_sum,
             unenriched_count=row.unenriched_count,
+        )
+
+    async def rank_for_enrichment(
+        self,
+        missing_fields: frozenset[EnrichField] | None = None,
+        fingerprints: list[str] | None = None,
+        max_tracks_per_listener: int | None = None,
+        limit: int | None = None,
+    ) -> list[uuid.UUID]:
+        listener_ranks = (
+            select(
+                UserTrackModel.track_id,
+                func.row_number()
+                .over(
+                    partition_by=UserTrackModel.user_id,
+                    order_by=(func.count(TrackPlayModel.played_at).desc(), UserTrackModel.track_id),
+                )
+                .label("rank"),
+            )
+            .outerjoin(TrackPlayModel, TrackPlayModel.user_track_id == UserTrackModel.id)
+            .group_by(UserTrackModel.id)
+            .subquery()
+        )
+
+        scores = select(
+            listener_ranks.c.track_id,
+            func.sum(1.0 / listener_ranks.c.rank).label("score"),
+        ).group_by(listener_ranks.c.track_id)
+        if max_tracks_per_listener is not None:
+            scores = scores.where(listener_ranks.c.rank <= max_tracks_per_listener)
+
+        scores_sq = scores.subquery()
+
+        stmt = (
+            select(TrackModel.id)
+            .outerjoin(scores_sq, scores_sq.c.track_id == TrackModel.id)
+            .where(self._unclaimed_condition(), *self._catalog_conditions(fingerprints, missing_fields))
+            .order_by(func.coalesce(scores_sq.c.score, 0).desc(), TrackModel.created_at, TrackModel.id)
+            .limit(limit)
+        )
+        if max_tracks_per_listener is not None:
+            stmt = stmt.where(scores_sq.c.score.is_not(None))
+
+        return list((await self.session.execute(stmt)).scalars())
+
+    async def claim_for_enrichment(
+        self,
+        track_ids: list[uuid.UUID],
+        until: datetime,
+        missing_fields: frozenset[EnrichField] | None = None,
+    ) -> list[Track]:
+        # A track another run holds is skipped, not waited for: it is that run's to pay. Checked again under the lock,
+        # with the fields: another run may have enriched and freed it since the ranking.
+        locked = (
+            self._locked_by_fingerprint(track_ids, skip_locked=True)
+            .where(self._unclaimed_condition(), *self._catalog_conditions(None, missing_fields))
+            .cte()
+        )
+
+        stmt = (
+            update(TrackModel)
+            .where(TrackModel.id == locked.c.id)
+            .values(enrich_retry_at=until)
+            .returning(TrackModel)
+            .execution_options(synchronize_session=False)
+        )
+
+        return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
+
+    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
+        locked = self._locked_by_fingerprint(track_ids, skip_locked=False).cte()
+
+        await self.session.execute(
+            update(TrackModel)
+            .where(TrackModel.id == locked.c.id)
+            .values(enrich_retry_at=None)
+            .execution_options(synchronize_session=False)
         )
 
     async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:

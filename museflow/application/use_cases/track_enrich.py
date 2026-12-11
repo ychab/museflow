@@ -208,6 +208,7 @@ class EnrichTracksUseCase:
 
     async def _get_stop_reason(self, config: EnrichTracksConfigInput) -> EnrichStopReason | None:
         now = datetime.now(UTC)
+
         if config.deadline is not None and now >= config.deadline:
             return EnrichStopReason.DEADLINE
         if config.budgets is None:
