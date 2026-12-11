@@ -37,7 +37,7 @@ class TestImportRatingsUseCase:
             uow=mock_uow,
         )
 
-        mock_track_repository.skip.assert_not_awaited()
+        mock_track_repository.skip_rating.assert_not_awaited()
         mock_track_repository.rate.assert_not_awaited()
         assert result.rating_skipped_count == 0
         assert result.imported_count == 0
