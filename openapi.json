@@ -4321,7 +4321,7 @@
           "title"
         ],
         "title": "BuildTasteProfileJobInput",
-        "description": "What a taste profile build job runs on, kept as its input.\n\nA Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with\n`model_validate`. Neither the seed cap nor the batch size: a try that resumes reads its periods again, which must\nmatch its checkpoint."
+        "description": "What a taste profile build job runs on, kept as its input.\n\nA Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with\n`model_validate`."
       },
       "CreateDiscoveryPlaylistJobInput": {
         "properties": {

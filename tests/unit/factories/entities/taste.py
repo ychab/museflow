@@ -41,5 +41,6 @@ class TasteProfileFactory(DataclassFactory[TasteProfile]):
             "merge": {"model": "google/gemini-2.5-flash"},
             "reflect": {"model": "google/gemini-2.5-pro"},
         },
+        "seeds": {"periods": 20, "plays_covered": 1.0},
     }
     status = TasteProfileStatus.FINISHED

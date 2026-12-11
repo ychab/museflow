@@ -134,7 +134,7 @@ This needs only steps 1 to 3 (a connected Spotify account is required to create 
 | Command | Calls an LLM | Notes |
 | --- | --- | --- |
 | `enrich tracks` | Yes | One request per batch of tracks (`--batch-size`). Use `--limit` to cap it. |
-| `taste build` | Yes | The most expensive step: processes up to `--track-limit` tracks in batches. Use `--resume` after an interruption. |
+| `taste build` | Yes | The most expensive step: one request per listening period, 20 at most, over the whole history. Use `--resume` after an interruption. |
 | `playlist discover` | Yes | A few small advisor calls (`DISCOVERY_MAX_ATTEMPTS`, 3 by default). Use `--dry-run` to avoid creating a playlist. |
 | `playlist explore` | Yes | One advisor call per round, usually one round. Use `--dry-run` to avoid creating a playlist. |
 | everything else | No | `playlist history`, `rate`, `stats`, `blacklist`, `llm usage`, exports and imports run locally. |

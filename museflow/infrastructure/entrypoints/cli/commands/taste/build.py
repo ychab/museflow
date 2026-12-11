@@ -14,8 +14,6 @@ from museflow.application.inputs.taste import BuildTasteProfileConfigInput
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.use_cases.taste_profile_build import BuildTasteProfileUseCase
 from museflow.application.use_cases.user_get import get_user
-from museflow.domain.const import TASTE_BATCH_COUNT_TARGET
-from museflow.domain.const import TASTE_BATCH_SIZE_MIN
 from museflow.domain.const import TASTE_PROFILE_NAME_MAX_LENGTH
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.exceptions import TasteProfileBuildPausedError
@@ -54,10 +52,7 @@ def taste_build_command(
         bool,
         typer.Option(
             "--resume/--no-resume",
-            help=(
-                "Resume from last checkpoint, on the periods of the first try: --rated-only must match, --track-limit "
-                "and --batch-size are ignored"
-            ),
+            help="Resume from last checkpoint, on the periods of the first try: --rated-only must match",
         ),
     ] = False,
     rated_only: Annotated[
@@ -67,21 +62,6 @@ def taste_build_command(
             help="Restrict seed tracks to only those the user has explicitly rated (score 0–10)",
         ),
     ] = False,
-    track_limit: Annotated[
-        int, typer.Option("--track-limit", help="Max seed tracks to build the profile", min=1, max=20000)
-    ] = BuildTasteProfileConfigInput.track_limit,
-    batch_size: Annotated[
-        int | None,
-        typer.Option(
-            "--batch-size",
-            help=(
-                f"Seed tracks per listening period (one LLM request each). Default: {TASTE_BATCH_SIZE_MIN}, or the seeds "
-                f"split into about {TASTE_BATCH_COUNT_TARGET} periods for a larger library"
-            ),
-            min=1,
-            max=1000,
-        ),
-    ] = BuildTasteProfileConfigInput.batch_size,
     segment_model: Annotated[
         str | None,
         typer.Option(
@@ -113,8 +93,6 @@ def taste_build_command(
                     title=title,
                     resume=resume,
                     rated_only=rated_only,
-                    track_limit=track_limit,
-                    batch_size=batch_size,
                     segment_model=segment_model,
                     merge_model=merge_model,
                     reflect_model=reflect_model,
@@ -155,8 +133,6 @@ async def taste_build_logic(
     email: EmailStr,
     name: str,
     title: str,
-    track_limit: int,
-    batch_size: int | None,
     resume: bool,
     rated_only: bool,
     progress: ProgressPort,
@@ -180,8 +156,6 @@ async def taste_build_logic(
             title=title,
             resume=resume,
             rated_only=rated_only,
-            track_limit=track_limit,
-            batch_size=batch_size,
             throttling_sleep_seconds=app_settings.TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS,
             lease_duration=timedelta(minutes=app_settings.TASTE_PROFILE_BUILD_LEASE_MINUTES),
         )
@@ -203,7 +177,11 @@ def _print_profile(profile: TasteProfile) -> None:
         lines.append(Text(data["personality_archetype"], style="bold cyan"))
 
     lines.append(
-        Text(f"{profile.tracks_count} tracks · {len(eras)} eras · logic {profile.logic_version}", style="dim")
+        Text(
+            f"{profile.tracks_count:,} tracks · {profile.profiler_metadata['seeds']['plays_covered']:.1%} of plays · "
+            f"{len(eras)} eras · logic {profile.logic_version}",
+            style="dim",
+        )
     )
 
     if eras:

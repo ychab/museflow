@@ -65,7 +65,7 @@ A model with no compliant endpoint is refused rather than routed to a retaining 
 
 | Call | Content sent |
 |---|---|
-| Profile segment | Up to `--track-limit` tracks (default 3,000), one line each: first-played date, last-played date, play count, rating if any, artists and title |
+| Profile segment | The tracks played in a listening period, 2,000 at most, one line each: plays in the period, rating if any, artists and title; the period's dates and plays |
 | Profile merge, reflect | The profile JSON built so far (tags, weights, eras, traits) |
 | Advisor | Text summaries derived from the profile, up to 200 highly rated and 50 low-rated tracks (artist and title), the exclusion and already-known lists for the session, blacklisted artists and tracks, and the prompt the user typed, if any |
 | Enricher | A list of `{index, title, primary_artist}` |

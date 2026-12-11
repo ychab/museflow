@@ -40,12 +40,16 @@ HISTORY_PLAYLIST_LIMIT_MAX: Final[int] = 200
 # The languages a history playlist filters on: a few, as a track is sung in three at most
 HISTORY_PLAYLIST_LOCALES_MAX: Final[int] = 10
 
-# Default tracks per listening period, the period count it aims at past that: each period should hold about one era of
-# the timeline, so a large library is not folded into a few eras by many forced merges. Measured on a library of
-# about 10k seeds: 50 forced merges with small batches, 20 with this target, for a cheaper build and a timeline spread
-# over the whole history
-TASTE_BATCH_SIZE_MIN: Final[int] = 200
-TASTE_BATCH_COUNT_TARGET: Final[int] = 20
+# A taste build cuts the listening history into periods, at most TASTE_PERIODS_MAX: each is an LLM call and a merge, so
+# the bound on the cost whatever the library, and each holds about one era of the timeline. Measured on a library of
+# about 10k played tracks: 50 periods forced merges that squeezed the oldest years into one era, 20 spread the timeline
+# over the whole history. A small library gets fewer periods, of TASTE_PERIOD_TRACKS_MIN played tracks or more.
+TASTE_PERIODS_MAX: Final[int] = 20
+TASTE_PERIOD_TRACKS_MIN: Final[int] = 200
+# The tracks a period seeds, its most played first: the bound on a segment prompt, about 33k tokens at this value.
+# Measured on a library of about 10k played tracks: 2,000 seeds every one (the fullest period held 1,809), 1,000 left
+# 2,300 out.
+TASTE_PERIOD_TRACKS_MAX: Final[int] = 2000
 # Past this many eras, the two oldest become one: a long library keeps a readable timeline
 TASTE_TIMELINE_MAX_ERAS: Final[int] = 15
 # A profile name keys the profile in the API's URLs: a slug, never a `/` nor a space to encode

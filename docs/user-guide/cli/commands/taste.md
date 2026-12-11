@@ -16,10 +16,8 @@ museflow taste build [--email <email>] --title <title> [--name <name>] [OPTIONS]
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--title` | every profile | Profile title, as shown (`"Soirées d'hiver"`). |
 | `--name` | the title as a slug (`soirees-d-hiver`) | Profile name keying it, unique per user: letters, digits, `-` and `_`, 64 at most, as it keys the profile in the API's URLs. |
-| `--resume` / `--no-resume` | `--no-resume` | Resume from last checkpoint, on the periods its first try cut: what was imported, rated or deleted since is left for the next build. `--rated-only` must match the first try; `--track-limit` and `--batch-size` are ignored. A profile already finished is shown as it is, with nothing paid. |
+| `--resume` / `--no-resume` | `--no-resume` | Resume from last checkpoint, on the periods its first try cut: what was imported, rated or deleted since is left for the next build. `--rated-only` must match the first try. A profile already finished is shown as it is, with nothing paid. |
 | `--rated-only` / `--no-rated-only` | `--no-rated-only` | Restrict seed tracks to only those the user has explicitly rated (score 0-10): the periods are cut from their plays only. |
-| `--track-limit` | `3000` | Max seed tracks to build the profile (1 to 20000), capped by the tracks played at least once. A track played in several periods takes a seed in each. |
-| `--batch-size` | automatic | Seed tracks per listening period, one LLM request each (1 to 1000). By default 200, or the seeds split into about 20 periods for a larger library. |
 | `--segment-model` | `OPENROUTER_PROFILER_SEGMENT__MODEL` | OpenRouter model id for the per-batch segment step (e.g. `google/gemini-3.1-flash-lite`). |
 | `--merge-model` | `OPENROUTER_PROFILER_MERGE__MODEL` | OpenRouter model id for the step merging each segment into the profile. |
 | `--reflect-model` | `OPENROUTER_PROFILER_REFLECT__MODEL` | OpenRouter model id for the final reflection step. |
@@ -34,7 +32,9 @@ museflow taste build [--email <email>] --title <title> [--name <name>] [OPTIONS]
 Each step's model must support structured outputs: the command checks the three models against the OpenRouter catalog
 before any call, and stops with a suggestion on a typo.
 
-Without `--rated-only`, all tracks are candidates and rated ones are annotated with their score. With it, only
+The profile is built from the whole listening history, cut into listening periods (20 at most) of the same number of
+plays, each seeded with the tracks played in it (its 2,000 most played at most): a library of about 10,000 tracks is
+profiled in full for about $0.30. Without `--rated-only`, all tracks are candidates and rated ones are annotated with their score. With it, only
 rated tracks seed the profile, which is useful once a significant part of the library has been
 [rated](rate.md).
 
@@ -44,14 +44,14 @@ with an error. Run the same command again with `--resume` to continue from the c
 **Example**
 
 ```bash
-museflow taste build --title "My profile" --track-limit 1500
-museflow taste build --title test --track-limit 200 --reflect-model anthropic/claude-sonnet-4.5
+museflow taste build --title "My profile"
+museflow taste build --title test --reflect-model anthropic/claude-sonnet-4.5
 ```
 
 **Output.** While it runs, a progress bar on stderr counts the listening periods, then a live line follows the
 reflection; each ends with a `✓` line giving its duration and cost. With `--resume`, a `↻ Resumed at 2/4 period(s),
 from the checkpoint` line says where the build picks up. Then a panel shows the profile: its name, the personality
-archetype, the tracks, eras and logic version, the eras with their time range, and the life-phase insights; a line
+archetype, the tracks, the share of the plays they cover, the eras and logic version, the eras with their time range, and the life-phase insights; a line
 below gives the model of each step (segment, merge, reflect). Last, one line gives the LLM calls, their cost and the
 elapsed time; with `--verbose`, an `LLM usage` table details the calls, tokens, cost and time per step and model. It is
 printed after a pause too, since those calls were paid.

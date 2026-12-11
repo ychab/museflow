@@ -17,8 +17,6 @@ from museflow.domain.utils.text import slugify
 class BuildTasteProfileConfigInput:
     name: str
     title: str
-    track_limit: int = 3000
-    batch_size: int | None = None  # None: sized from the seed count
     throttling_sleep_seconds: float = 0.0
     resume: bool = False
     rated_only: bool = False
@@ -35,8 +33,7 @@ class BuildTasteProfileJobInput(BaseModel):
     """What a taste profile build job runs on, kept as its input.
 
     A Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with
-    `model_validate`. Neither the seed cap nor the batch size: a try that resumes reads its periods again, which must
-    match its checkpoint.
+    `model_validate`.
     """
 
     model_config = ConfigDict(frozen=True)

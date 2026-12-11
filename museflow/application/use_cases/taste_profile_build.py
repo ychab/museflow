@@ -16,8 +16,9 @@ from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.services.llm_budget import LLMBudgetService
 from museflow.application.services.llm_usage import LLMUsageService
-from museflow.domain.const import TASTE_BATCH_COUNT_TARGET
-from museflow.domain.const import TASTE_BATCH_SIZE_MIN
+from museflow.domain.const import TASTE_PERIOD_TRACKS_MAX
+from museflow.domain.const import TASTE_PERIOD_TRACKS_MIN
+from museflow.domain.const import TASTE_PERIODS_MAX
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation
@@ -135,7 +136,22 @@ class BuildTasteProfileUseCase:
             current_profile = None
             start_batch_index = 0
 
-        tracks_count = sum(len(period.tracks) for period in periods)
+        # A track replayed in several periods seeds each, but counts once
+        tracks_count = len({track.user_track.id for period in periods for track in period.tracks})
+        plays_covered = round(
+            sum(period.seeded_plays for period in periods) / sum(period.plays for period in periods), 3
+        )
+
+        logger.info(
+            f"Taste profile '{config.name}' seeded with {tracks_count} tracks in {len(periods)} periods, "
+            f"{plays_covered:.1%} of the plays",
+            extra={"tracks_count": tracks_count, "periods": len(periods), "plays_covered": plays_covered},
+        )
+
+        profiler_metadata = {
+            **self._profiler.profiler_metadata,
+            "seeds": {"periods": len(periods), "plays_covered": plays_covered},
+        }
 
         await self._progress.publish(StepStarted(step=ProgressStep.TASTE_PERIODS, total=len(periods)))
 
@@ -180,12 +196,13 @@ class BuildTasteProfileUseCase:
                         name=config.name,
                         title=config.title,
                         logic_version=self._profiler.logic_version,
-                        profiler_metadata=self._profiler.profiler_metadata,
+                        profiler_metadata=profiler_metadata,
                         tracks_count=tracks_count,
                         rated_only=config.rated_only,
                         profile_data=current_profile,
                         batch_index=i,
-                        # Once, with the first period: they never change, and weigh megabytes
+                        # Once, with the first period: they never change, and weigh megabytes. Accepted risk: about
+                        # 26 MB at the two bounds of the periods, written once a build.
                         periods=periods if i == 1 else None,
                     )
                     await self._llm_usage.add_all(
@@ -221,7 +238,7 @@ class BuildTasteProfileUseCase:
             name=config.name,
             title=config.title,
             profile=current_profile,
-            profiler_metadata=self._profiler.profiler_metadata,
+            profiler_metadata=profiler_metadata,
             tracks_count=tracks_count,
             logic_version=self._profiler.logic_version,
             rated_only=config.rated_only,
@@ -252,29 +269,23 @@ class BuildTasteProfileUseCase:
             await self._llm_budget.check(user.id, config.default_budgets, now=datetime.now(UTC))
 
     async def _get_periods(self, user: User, config: BuildTasteProfileConfigInput) -> list[ListeningPeriod]:
-        # Cut the listening history into periods holding the same number of plays, each seeded with the tracks most
-        # played in it: a period is described by what was listened to then, a track replayed years later in each.
+        # Cut the listening history into periods holding the same number of plays, each seeded with the tracks played
+        # in it, its most played past the bound: a period is described by what was listened to then, a track replayed
+        # years later in each.
         min_score = 0 if config.rated_only else None
 
         async with self._uow as uow:
             played_tracks = await uow.track_plays.count_played_tracks(user_id=user.id, min_score=min_score)
-
-            seeds = min(config.track_limit, played_tracks)
-            if not seeds:
+            if not played_tracks:
                 raise TasteProfileNoSeedError(f"No played tracks found for user {user.id}")
-
-            tracks_per_period = config.batch_size or max(
-                TASTE_BATCH_SIZE_MIN, math.ceil(seeds / TASTE_BATCH_COUNT_TARGET)
-            )
 
             periods = await uow.track_plays.get_periods(
                 user_id=user.id,
-                periods=math.ceil(seeds / tracks_per_period),
-                tracks_per_period=tracks_per_period,
+                periods=min(TASTE_PERIODS_MAX, math.ceil(played_tracks / TASTE_PERIOD_TRACKS_MIN)),
+                tracks_per_period=TASTE_PERIOD_TRACKS_MAX,
                 min_score=min_score,
             )
 
-        logger.debug(f"Taste profile periods: {len(periods)} of up to {tracks_per_period} tracks")
         return periods
 
     async def _renew_lease(

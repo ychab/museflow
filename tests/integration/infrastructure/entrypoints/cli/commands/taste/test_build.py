@@ -40,8 +40,6 @@ class TestTasteBuildLogic:
             title="My profile",
             resume=False,
             rated_only=False,
-            track_limit=3000,
-            batch_size=200,
             reflect_model="google/gemini-3.5-flash",
         )
 
