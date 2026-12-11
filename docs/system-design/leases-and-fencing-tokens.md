@@ -81,6 +81,9 @@ transaction-mode pooler such as PgBouncer).
 
 Its length: [LLM pipeline](../technical/llm-pipeline.md#profiler-periods-merge-reflect).
 
+The enrichment holds its tracks with a lease on each row, its deadline as the fencing token of the release
+([A work queue in the database](work-queue-in-the-database.md)).
+
 ## At a larger scale
 
 - **A coordination service** keeps the leases when there is no single database to trust: ZooKeeper or etcd, built on
