@@ -52,7 +52,7 @@ def tracks_history_command(
         MusicProvider, typer.Option("--provider", help="Music provider to import streaming history from")
     ] = MusicProvider.SPOTIFY,
     min_duration_played: Annotated[
-        int, typer.Option("--min-duration-played", help="Minimum duration played in seconds to include")
+        int, typer.Option("--min-duration-played", help="Minimum duration played in seconds to include", min=0)
     ] = ImportStreamingHistoryConfigInput.min_ms_played // 1_000,
     batch_size: Annotated[
         int, typer.Option("--batch-size", help="Number of tracks to upsert per batch", min=1, max=500)

@@ -124,6 +124,7 @@ class ImportStreamingHistoryUseCase:
         if config.purge:
             async with self._uow as uow:
                 tracks_purged = await uow.tracks.purge(user_id=user.id, provider=MusicProvider.SPOTIFY)
+                # Every skip, whatever the provider: a skip has no provider of its own, and only Spotify exports one
                 await uow.track_skips.purge(user_id=user.id)
             logger.debug("History tracks purged.")
 
@@ -146,10 +147,11 @@ class ImportStreamingHistoryUseCase:
                 )
                 for fp in fingerprints[offset : offset + config.batch_size]
             }
-            played_fps = [fp for fp in chunk_tracks if fp in track_play_times]
-            skipped_fps = [fp for fp in chunk_tracks if fp in track_skip_times]
 
-            # One block per chunk: an interrupted import keeps the chunks already saved, each with its plays.
+            # One block per step of a chunk: an interrupted import keeps the chunks already saved, each with its plays
+            # and skips.
+            tracks_saved: dict[str, UserTrack] = {}
+            played_fps = [fp for fp in chunk_tracks if fp in track_play_times]
             if played_fps:
                 async with self._uow as uow:
                     tracks_saved, created = await uow.tracks.bulk_upsert(
@@ -168,11 +170,17 @@ class ImportStreamingHistoryUseCase:
 
             # A block of its own: each block writes to the shared catalog in one statement, in fingerprint order, so
             # that two imports never lock its rows in opposite orders.
+            skipped_fps = [fp for fp in chunk_tracks if fp in track_skip_times]
             if skipped_fps:
+                # A played track is saved already: only the tracks never played go to the catalog
+                track_ids = {fp: tracks_saved[fp].track.id for fp in skipped_fps if fp in tracks_saved}
+                catalog_fps = [fp for fp in skipped_fps if fp not in tracks_saved]
+
                 async with self._uow as uow:
-                    track_ids = await uow.tracks.bulk_upsert_catalog(
-                        tracks=[chunk_tracks[fp] for fp in skipped_fps], batch_size=config.batch_size
-                    )
+                    if catalog_fps:
+                        track_ids |= await uow.tracks.bulk_upsert_catalog(
+                            tracks=[chunk_tracks[fp] for fp in catalog_fps], batch_size=config.batch_size
+                        )
                     skips_created += await uow.track_skips.bulk_create(
                         [
                             TrackSkip(user_id=user.id, track_id=track_ids[fp], skipped_at=skipped_at)

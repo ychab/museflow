@@ -327,6 +327,43 @@ class TestImportStreamingHistorySpotifyUseCase:
             ("alone|mxndxz", datetime(2023, 4, 15, 10, 53, 23, tzinfo=UTC)),
         ]
 
+    async def test__skips__played_track__same_track(
+        self,
+        user: User,
+        track_repository: TrackRepository,
+        async_session_db: AsyncSession,
+        use_case: ImportStreamingHistoryUseCase,
+        file_storage: LocalFileStorage,
+    ) -> None:
+        entry = {
+            "master_metadata_track_name": "Played Song",
+            "master_metadata_album_artist_name": "Some Artist",
+            "spotify_track_uri": "spotify:track:playedsong000000000000",
+        }
+        await file_storage.put(
+            user_id=user.id,
+            key="history/played/Streaming_History_Audio_played.json",
+            content=json.dumps(
+                [
+                    {**entry, "ts": "2024-01-01T10:00:00Z", "ms_played": 200_000, "reason_end": "trackdone"},
+                    {**entry, "ts": "2024-01-02T10:00:00Z", "ms_played": 5_000, "reason_end": "fwdbtn"},
+                ]
+            ).encode(),
+        )
+
+        report = await use_case.import_history(
+            user=user,
+            config=ImportStreamingHistoryConfigInput(prefix="history/played"),
+        )
+
+        assert (report.plays_created, report.skips_created) == (1, 1)
+        [user_track] = await track_repository.get_list(user_id=user.id)
+        # The skip points to the track the play saved
+        skip_track_ids = await async_session_db.scalars(
+            select(TrackSkipModel.track_id).where(TrackSkipModel.user_id == user.id)
+        )
+        assert list(skip_track_ids) == [user_track.track.id]
+
     async def test__same_fingerprint__different_provider_ids__deduplicates(
         self,
         user: User,

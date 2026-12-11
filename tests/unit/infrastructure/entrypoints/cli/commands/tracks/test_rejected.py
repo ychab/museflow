@@ -54,7 +54,7 @@ class TestTracksRejectedCommand:
 
     def test__with_tracks_table(self, mock_tracks_rejected_logic: mock.AsyncMock, runner: CliRunner) -> None:
         rejection = TrackRejectionFactory.build(
-            track=TrackFactory.build(name="Song A", artists=["Artist X"]), skips=7, days=4
+            track=TrackFactory.build(name="Song A", artists=["Artist X"]), skips=17, days=13
         )
         mock_tracks_rejected_logic.return_value = [rejection]
 
@@ -64,8 +64,8 @@ class TestTracksRejectedCommand:
         assert "Rejected Tracks" in result.output
         assert "Artist X" in result.output
         assert "Song A" in result.output
-        assert "7" in result.output
-        assert "4" in result.output
+        assert "17" in result.output
+        assert "13" in result.output
 
     def test__user_not_found(
         self,

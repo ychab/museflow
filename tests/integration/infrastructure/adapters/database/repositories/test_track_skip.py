@@ -115,5 +115,6 @@ class TestTrackSkipSQLRepository:
     ) -> None:
         await track_skip_repository.purge(user_id=user.id)
 
-        user_ids = await async_session_db.scalars(select(TrackSkipModel.user_id).distinct())
-        assert user.id not in list(user_ids)
+        # The other user's skips stay
+        track_ids = await async_session_db.scalars(select(TrackSkipModel.track_id))
+        assert list(track_ids) == [tracks_db["other"].id] * 3

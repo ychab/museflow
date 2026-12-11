@@ -1,4 +1,6 @@
 import io
+from datetime import UTC
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +23,8 @@ from museflow.infrastructure.adapters.database.models.track import UserTrackMode
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
 from tests.integration.factories.models.taste import TasteProfileModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import TrackSkipModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.unit.factories.entities.track import TrackFactory
 
@@ -167,6 +171,30 @@ class TestCreateDiscoveryPlaylistUseCase:
         output = progress_output.getvalue()
         assert "1 unknown track(s) · 1/1 artists" in output
         assert "1 → 1/1 kept" in output
+
+    async def test__rejected_tracks__not_offered(
+        self,
+        use_case: CreateDiscoveryPlaylistUseCase,
+        user: User,
+        progress_output: io.StringIO,
+    ) -> None:
+        """A track skipped again and again, though never played, is as known as one of the library."""
+        await TasteProfileModelFactory.create_async(user_id=user.id)
+        rejected = TrackFactory.build(name="Mi Pueblo", artists=["Grupo Niche"])
+        track_db = await TrackModelFactory.create_async(fingerprint=rejected.fingerprint)
+        for day, hour in [(1, 10), (1, 11), (2, 10)]:
+            await TrackSkipModelFactory.create_async(
+                user_id=user.id, track_id=track_db.id, skipped_at=datetime(2024, 1, day, hour, tzinfo=UTC)
+            )
+
+        result = await use_case.create_playlist(
+            user=user,
+            config=CreateDiscoveryPlaylistConfigInput(playlist_limit=1, dry_run=True),
+        )
+
+        assert [track.name for track in result.tracks] == ["Mi Pueblo Natal"]
+        output = progress_output.getvalue()
+        assert "1 unknown track(s) · 1/1 artists" in output
 
     async def test__known_tracks__other_credits__not_offered(
         self,

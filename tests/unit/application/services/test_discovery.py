@@ -17,7 +17,6 @@ from museflow.domain.value_objects.taste import ArtistSearch
 from tests.unit.factories.entities.blacklist import BlacklistedArtistFactory
 from tests.unit.factories.entities.blacklist import BlacklistedTrackFactory
 from tests.unit.factories.entities.track import TrackFactory
-from tests.unit.factories.value_objects.track import TrackRejectionFactory
 
 
 @pytest.fixture
@@ -37,24 +36,21 @@ class TestGetUnknownArtistTracks:
         user: User,
         mock_uow: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
-        mock_track_skip_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
     ) -> None:
-        """Only the unknown, not rejected, not blacklisted, not yet kept tracks crediting the asked artist are offered,
-        each once."""
+        """Only the unknown, not blacklisted, not yet kept tracks crediting the asked artist are offered, each once."""
         first, second, third = "The Fictional Band", "Another Band", "Nova"
         kept = TrackFactory.build(artists=[first])
         close_name = TrackFactory.build(artists=[f"{first}lee"])
         blacklisted_artist = TrackFactory.build(artists=[first, "A Blacklisted Band"])
         blacklisted_track = TrackFactory.build(artists=[first])
         known = TrackFactory.build(artists=[first])
-        rejected = TrackFactory.build(artists=[first])
         kept_earlier = TrackFactory.build(artists=[first])
         # Credits both artists: offered under the first one only.
         shared = TrackFactory.build(artists=[first, second])
         only_known = TrackFactory.build(artists=[second])
         mock_provider_library.search_artist_tracks.side_effect = [
-            [kept, close_name, blacklisted_artist, blacklisted_track, known, rejected, kept_earlier, shared],
+            [kept, close_name, blacklisted_artist, blacklisted_track, known, kept_earlier, shared],
             [shared, only_known],
             # Only an artist with a close name: nothing of the asked one.
             [TrackFactory.build(artists=[f"{third} Jr"])],
@@ -66,7 +62,6 @@ class TestGetUnknownArtistTracks:
         mock_track_repository.get_known_identifiers.return_value = mock.Mock(
             is_known=mock.Mock(side_effect=lambda track: track in (known, only_known))
         )
-        mock_track_skip_repository.get_rejections.return_value = [TrackRejectionFactory.build(track=rejected)]
 
         searches = await service.get_unknown_artist_tracks(
             user=user,
@@ -81,7 +76,7 @@ class TestGetUnknownArtistTracks:
 
         # Each artist searched has its outcome, even when left without any track.
         assert searches == [
-            ArtistSearch(artist=first, found=8, matched=7, tracks=[kept, shared]),
+            ArtistSearch(artist=first, found=7, matched=6, tracks=[kept, shared]),
             ArtistSearch(artist=second, found=2, matched=2, tracks=[]),
             ArtistSearch(artist=third, found=1, matched=0, tracks=[]),
         ]

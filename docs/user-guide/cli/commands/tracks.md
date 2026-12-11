@@ -52,9 +52,9 @@ skips first).
 
 ## `tracks rejected`
 
-Lists the tracks you probably dislike: never played, and skipped at least 3 times over at least 2 days (see
-[Data model](../../../technical/data-model.md#track-and-its-plays)). Discovery never offers them, and the advisor
-steers away from them. Play one once in full and it leaves the list.
+Lists the tracks you probably dislike: not in your library (never played), and skipped at least 3 times over at
+least 2 days (see [Data model](../../../technical/data-model.md#track-and-its-plays)). Discovery never offers them,
+and the advisor steers away from them. A listen of 90 seconds or more, once imported, takes a track off the list.
 
 ```bash
 museflow tracks rejected [--email <email>] [--limit <n>]

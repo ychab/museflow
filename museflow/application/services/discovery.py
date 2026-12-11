@@ -179,17 +179,13 @@ class DiscoveryService:
             return []
 
         library_tracks: list[UserTrack] = []
+        fingerprints = [track.fingerprint for track in tracks]
 
         async with self._uow as uow:
-            known_identifiers = await uow.tracks.get_known_identifiers(
-                user_id=user.id,
-                fingerprints=[track.fingerprint for track in tracks],
-            )
+            known_identifiers = await uow.tracks.get_known_identifiers(user_id=user.id, fingerprints=fingerprints)
             # Heard and turned down: as known as a track of the library, though it never joins it
             rejections = await uow.track_skips.get_rejections(
-                user_id=user.id,
-                rule=TrackRejectionRule(),
-                fingerprints=[track.fingerprint for track in tracks],
+                user_id=user.id, rule=TrackRejectionRule(), fingerprints=fingerprints
             )
 
             fingerprints_rejected = {rejection.track.fingerprint for rejection in rejections}
