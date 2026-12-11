@@ -69,7 +69,7 @@ museflow tracks history --archive ~/Downloads/my_spotify_data.zip
 
 A listen counts as a play from 90 seconds on, and each play is stored with its track, which keeps their count and
 its first and last play. A shorter listen you ended with the next or previous button is kept as a skip: a track you
-keep skipping and never played is left out of the discovery playlists. See [`tracks`](commands/tracks.md).
+keep skipping and never played (not in your library) is left out of the discovery playlists. See [`tracks`](commands/tracks.md).
 
 ### 4. Rate tracks (optional)
 

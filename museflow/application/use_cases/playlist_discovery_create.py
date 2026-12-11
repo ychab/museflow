@@ -33,6 +33,7 @@ from museflow.domain.exceptions import TasteProfileStatusNotReadyError
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.domain.value_objects.taste import TrackPicked
+from museflow.domain.value_objects.track import TrackRejection
 from museflow.domain.value_objects.track import TrackRejectionRule
 
 logger = logging.getLogger(__name__)
@@ -103,8 +104,9 @@ class CreateDiscoveryPlaylistUseCase:
                 order=[(TrackOrderBy.SCORE, SortOrder.ASC)],
                 limit=config.disliked_tracks_limit,
             )
+
             # A rating says it for sure, the skips only probably: the rejected tracks fill the room the ratings leave
-            rejections = []
+            rejections: list[TrackRejection] = []
             if (rejections_limit := config.disliked_tracks_limit - len(disliked)) > 0:
                 rejections = await uow.track_skips.get_rejections(
                     user_id=user.id, rule=TrackRejectionRule(), limit=rejections_limit

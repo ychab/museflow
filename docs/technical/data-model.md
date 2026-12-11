@@ -21,6 +21,8 @@ erDiagram
     PLAYLIST ||--o{ PLAYLIST_TRACK : contains
     USER_TRACK ||--o{ PLAYLIST_TRACK : appears_in
     USER_TRACK ||--o{ TRACK_PLAY : played
+    USER ||--o{ TRACK_SKIP : skips
+    TRACK ||--o{ TRACK_SKIP : skipped
     TASTE_PROFILE |o--o{ PLAYLIST : guided
     TASTE_PROFILE |o--o{ LLM_USAGE : cost
     PLAYLIST |o--o{ LLM_USAGE : cost
@@ -64,6 +66,12 @@ erDiagram
         int id PK
         uuid user_track_id FK
         timestamp played_at
+    }
+    TRACK_SKIP {
+        int id PK
+        uuid user_id FK
+        uuid track_id FK
+        timestamp skipped_at
     }
     PLAYLIST {
         uuid id PK
@@ -175,8 +183,8 @@ The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin
 ```mermaid
 flowchart TB
     T["<b>Track</b>, shared<br/>name, artists, album, links, tags"]
-    UA["<b>User track</b> of A<br/>source, rating, skip"] --> T
-    UB["<b>User track</b> of B<br/>source, rating, skip"] --> T
+    UA["<b>User track</b> of A<br/>source, rating, rating skipped"] --> T
+    UB["<b>User track</b> of B<br/>source, rating, rating skipped"] --> T
     PA["Plays and playlists of A"] --> UA
     PB["Plays and playlists of B"] --> UB
     SA["Skips of A"] --> T
@@ -197,15 +205,17 @@ import filters shrink the data: listens shorter than the play threshold (90 seco
 `--min-duration-played` changes it for a test) are no plays, and entries with no timestamp or no Spotify track id are
 dropped (counted in the import report).
 
-**A short listen the user ended is a skip.** Under the threshold, a listen ended by the next or previous button is kept
-in `museflow_track_skip`; one ended otherwise (a pause, the app closed) says nothing of the track and is dropped. The
-skips point to the catalog, not to a user track: a track only skipped never joins the library, so it stays out of the
-stats, the enrichment and the taste profile. They are events, as the plays, so that a re-import adds none twice. A
-track the user never played and skipped at least 3 times over at least 2 days is *rejected*
-(`TRACK_REJECTION_MIN_SKIPS`, `TRACK_REJECTION_MIN_DAYS`), computed when read: playing it once takes it out. Discovery
-never offers a rejected track, and the advisor gets the rejected tracks as what to steer away from, after the
-low-rated ones (#332). On the author's history, the rule rejects a few hundred tracks; a sample checked by ear held no
-liked track.
+**A short listen the user ended is a skip.** Under the threshold, a listen ended by the next or previous button is
+kept; one ended otherwise (a pause, the app closed) says nothing of the track and is dropped. A skip points to the
+catalog, not to a user track: a track only skipped never joins the library, so it stays out of the stats, the
+enrichment and the taste profile. Skips are events, as the plays, so that a re-import adds none twice.
+
+**A track skipped again and again is rejected.** It is not in the library (never played), and was skipped at least 3
+times over at least 2 days ([constants](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)): one
+session of skips through a playlist is not a verdict. The rule is applied when read, so a play imported later takes
+the track out. Discovery never offers a rejected track, and the advisor gets them as what to steer away from, after
+the low-rated ones (#332). On the author's history, the rule rejects a few hundred tracks; a sample checked by ear
+held no liked track.
 
 The domain has the same split: a provider, the enricher and the advisor only see a `Track`; the profiler, which reads
 the ratings, gets the `UserTrack`, which holds its `Track`.

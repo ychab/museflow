@@ -74,6 +74,7 @@ class TrackSkipSQLRepository(TrackSkipRepository):
             stmt = stmt.where(TrackModel.fingerprint.in_(fingerprints))
 
         rows = (await self.session.execute(stmt)).all()
+
         return [
             TrackRejection(track=track.to_entity(), skips=skip_count, days=day_count)
             for track, skip_count, day_count in rows

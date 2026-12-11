@@ -23,7 +23,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | Data | Where | Notes |
 |---|---|---|
 | Tracks: name, artists, album, provider ids, tags | `museflow_track` | A catalog shared by the users, with no link to any of them ([Data model](data-model.md#track-and-its-plays)) |
-| A user's tracks: source, rating, skip | `museflow_user_track` | One row per user and track |
+| A user's tracks: source, rating, rating skipped | `museflow_user_track` | One row per user and track |
 | Plays | `museflow_track_play` | One row per play: the user's track and its timestamp |
 | Skips | `museflow_track_skip` | One row per listen the user cut short: the user, the track and its timestamp |
 | Taste profiles | `museflow_taste_profile` | LLM-generated JSON, including a narrative summary of the listener |
@@ -44,14 +44,15 @@ A Spotify extended streaming-history export contains much more than listening da
 
 | Kept | Used for |
 |---|---|
-| `ts` | Play timestamp, one row per play |
-| `ms_played` | Only to apply the minimum-duration filter; not stored |
+| `ts` | Timestamp of a play or a skip, one row each |
+| `ms_played` | Only to tell a play (90 seconds or more) from a shorter listen; not stored |
+| `reason_end` | Only to tell a skip (the next or previous button) from another short listen, dropped; not stored |
 | `spotify_track_uri` | Track id (entries without a valid `spotify:track:` URI are skipped, which also drops podcast episodes and audiobooks) |
 | `master_metadata_track_name` | Track name |
 | `master_metadata_album_artist_name` | Artist |
 | `master_metadata_album_album_name` | Album |
 
-IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Each play keeps its timestamp alone.
+IP address, country, device platform and the rest of the playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has six fields, one of them the skip flag), so they cannot reach the database, a prompt or a log. Each play or skip keeps its timestamp alone.
 
 ## What leaves the server
 
