@@ -127,8 +127,8 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     source: Mapped[int] = mapped_column(Integer, nullable=False, default=int(TrackSource.HISTORY))
     score: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     score_skipped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
-    # The plays of the track, kept by the history import with them: ranks the libraries without reading the plays.
-    # The reads of a track still count its plays, along with their dates.
+    # The number of plays, kept so that the enrichment ranks the libraries without reading the plays: only the
+    # insert of new plays grows it
     played_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     @classmethod

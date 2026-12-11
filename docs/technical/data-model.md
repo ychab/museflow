@@ -215,8 +215,8 @@ such as a discovery never listened to, has a count of 0 and no dates.
 
 One count is kept all the same, for the enrichment alone: `museflow_user_track.played_count`, which ranks every
 listener's library without reading the plays ([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment), #483).
-It is no second source: no file gives it, the statement that inserts the plays adds the ones it really inserted, so a
-re-import adds nothing and the count goes away with its plays when the user's track is deleted. The reads keep the
+It is no second source: the statement that inserts the plays adds the rows it really inserted, so it holds whatever the
+import replays ([Idempotent writes](../system-design/idempotent-writes.md#in-museflow)). The reads keep the
 `plays_summary()` count, which comes free with the dates.
 
 Re-import is idempotent: the plays and the tracks are upserted on their unique keys, the tracks with a merge rule

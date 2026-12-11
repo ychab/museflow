@@ -35,9 +35,9 @@ class TrackPlaySQLRepository(TrackPlayRepository):
     def plays_summary(user_track: type[UserTrackModel] | AliasedClass[UserTrackModel]) -> LateralFromClause:
         """The play data of each track a query loads: `played_count`, `played_at_first` and `played_at_last`.
 
-        Shared with the repositories that load tracks (tracks, playlists): a track has no play column, so each of
-        their queries joins this subquery with `.join(plays, true())` and passes its three columns to
-        `UserTrackModel.to_entity`, which requires them.
+        Shared with the repositories that load tracks (tracks, playlists): they need the dates of the plays, which no
+        column keeps, and the count comes with them; each of their queries joins this subquery with
+        `.join(plays, true())` and passes its three columns to `UserTrackModel.to_entity`, which requires them.
 
         PostgreSQL runs this LATERAL subquery once per row of the outer query, with that row's `user_track.id` in
         scope: one pass over the track's plays in the `(user_track_id, played_at)` index gives the three values,

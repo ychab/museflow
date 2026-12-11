@@ -204,13 +204,13 @@ import, so that it also catches what an outage, a spent budget or an unusable re
   over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high. The rank
   reads a play count the history import keeps on the user's track, in the statement that inserts the plays, and an
   index in the ranking's order (`user_id, played_count DESC, track_id`) hands each listener's top tracks without a
-  sort (#483).
+  sort (#483). A listener thus costs their cap, whatever their library or their plays: on a synthetic catalog of 200
+  listeners, 1 million user tracks and 6 million plays, a ranking takes 0.4 s instead of 3.1 s, and reads 7,000 pages
+  instead of 3 million.
 - **A cap per listener**, `MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER`: only their 3,000 most played tracks. On a real
   history of 10,000 tracks, they hold 91% of the plays, for about 0.30 USD. The rank counts the whole library, enriched
   tracks included, or each run would move on to the next 3,000. The import has no cap: every play is signal for the
-  taste profile, and costs no LLM call. A listener thus costs their cap, whatever their library or their plays: on a
-  synthetic catalog of 200 listeners, 1 million user tracks and 6 million plays, a ranking takes 0.4 s instead of 3.1 s,
-  and reads 7,000 pages instead of 3 million. Its cost still grows with the listeners, about a millisecond each.
+  taste profile, and costs no LLM call.
 - **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call: two runs, or a run and
   `enrich tracks`, never pay the same track ([A work queue in the database](../system-design/work-queue-in-the-database.md)).
   A track left without an answer stays held for a day, so that it is not paid again at each run; an outage of the LLM
@@ -218,8 +218,8 @@ import, so that it also catches what an outage, a spent budget or an unusable re
 - **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
 - **Off by default**: a `make up` or a `backup-import` never starts paid calls.
 
-**Accepted risk: the ranking counts every play of every listener at each run**, well under a second at a handful of
-users. With many more, the play counts would be kept up to date at import, and the rank read from them (#483).
+**Accepted risk: each run ranks every listener again**, about a millisecond each: under a second up to a few hundred
+listeners, near two minutes at 100,000.
 
 ## Resilience
 
