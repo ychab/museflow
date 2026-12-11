@@ -21,12 +21,15 @@ from museflow.application.use_cases.track_history_import import ImportStreamingH
 from museflow.domain.entities.user import User
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MusicProvider
+from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import TrackSkipModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 
 from tests import ASSETS_DIR
+from tests.integration.factories.models.track import TrackSkipModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 
 HISTORY_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "samples"
@@ -89,10 +92,10 @@ class TestImportStreamingHistorySpotifyUseCase:
         progress_output: io.StringIO,
     ) -> None:
         """
-        Streaming_History_Audio_2017-2018_1.json : read=3, skip_dur=1, skip_uri=0 → 2 ids
-        Streaming_History_Audio_2023-2024_11.json: read=3, skip_dur=1, skip_uri=0 → 2 ids
-        Total: read=6, skip_dur=2, skip_uri=0, unique_track_ids=4
-        A batch size of 3 upserts the 4 new tracks in 2 chunks: tracks_created sums them.
+        Streaming_History_Audio_2017-2018_1.json : read=3, skips=1, skip_uri=0 → 2 ids
+        Streaming_History_Audio_2023-2024_11.json: read=3, skips=1, skip_uri=0 → 2 ids
+        Total: read=6, skips=2 (cut short by the next button), skip_uri=0, unique_track_ids=4
+        A batch size of 3 saves the 6 tracks, 4 played and 2 skipped, in 2 chunks: tracks_created sums the played.
         """
         report = await use_case.import_history(
             user=user,
@@ -106,18 +109,20 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert report == ImportStreamingHistoryReport(
             items_read=6,
             items_skipped_no_timestamp=0,
-            items_skipped_short_play=2,
+            items_skipped_short_play=0,
             items_skipped_no_track_id=0,
             unique_track_ids=4,
             tracks_already_known=0,
             plays_total=4,
             plays_created=4,
+            skips_total=2,
+            skips_created=2,
             tracks_created=4,
             tracks_purged=0,
         )
         output = progress_output.getvalue()
         assert "✓ Files read          2 file(s)" in output
-        assert "✓ Tracks saved        4 track(s)" in output
+        assert "✓ Tracks saved        6 track(s)" in output
 
     async def test__purge(
         self,
@@ -136,6 +141,9 @@ class TestImportStreamingHistorySpotifyUseCase:
         other_db = await UserTrackModelFactory.create_async(
             user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
         )
+        skip_db = await TrackSkipModelFactory.create_async(
+            user_id=user.id, track_id=tracks[0].track_id, skipped_at=datetime(2000, 1, 1, tzinfo=UTC)
+        )
 
         report = await use_case.import_history(
             user=user,
@@ -149,18 +157,21 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert report == ImportStreamingHistoryReport(
             items_read=6,
             items_skipped_no_timestamp=0,
-            items_skipped_short_play=2,
+            items_skipped_short_play=0,
             items_skipped_no_track_id=0,
             unique_track_ids=4,
             tracks_already_known=0,
             plays_total=4,
             plays_created=4,
+            skips_total=2,
+            skips_created=2,
             tracks_created=4,
             tracks_purged=3,
         )
 
         stmt = select(UserTrackModel.id).where(UserTrackModel.id.in_([*track_ids, other_db.id]))
         assert (await async_session_db.execute(stmt)).scalars().all() == [other_db.id]
+        assert await async_session_db.scalar(select(TrackSkipModel.id).where(TrackSkipModel.id == skip_db.id)) is None
 
     async def test__known_tracks__plays_added(
         self,
@@ -279,6 +290,42 @@ class TestImportStreamingHistorySpotifyUseCase:
             select(UserTrackModel.played_count).where(UserTrackModel.id == track.id)
         )
         assert played_count == 3
+
+    async def test__skips__catalog_only__not_doubled(
+        self,
+        user: User,
+        track_repository: TrackRepository,
+        async_session_db: AsyncSession,
+        use_case: ImportStreamingHistoryUseCase,
+        upload: HistoryUploader,
+    ) -> None:
+        # 2 by chunk: the first one holds only the 2 skipped tracks, first in the fingerprint order
+        config = ImportStreamingHistoryConfigInput(
+            prefix=await upload(HISTORY_DIR), min_ms_played=30_000, batch_size=2
+        )
+
+        first_report = await use_case.import_history(user=user, config=config)
+        second_report = await use_case.import_history(user=user, config=config)
+
+        assert (first_report.skips_created, second_report.skips_total, second_report.skips_created) == (2, 2, 0)
+        # The skipped tracks join the catalog, never the library
+        library = await track_repository.get_list(user_id=user.id)
+        assert {user_track.track.fingerprint for user_track in library} == {
+            "no type|rae sremmurd",
+            "this could be us|rae sremmurd",
+            "mia|kombo the x writer",
+            "no le hables de amor|bengochea",
+        }
+        stmt = (
+            select(TrackModel.fingerprint, TrackSkipModel.skipped_at)
+            .join(TrackModel, TrackModel.id == TrackSkipModel.track_id)
+            .where(TrackSkipModel.user_id == user.id)
+            .order_by(TrackSkipModel.skipped_at)
+        )
+        assert (await async_session_db.execute(stmt)).all() == [
+            ("come get her|rae sremmurd", datetime(2017, 1, 10, 12, 32, 36, tzinfo=UTC)),
+            ("alone|mxndxz", datetime(2023, 4, 15, 10, 53, 23, tzinfo=UTC)),
+        ]
 
     async def test__same_fingerprint__different_provider_ids__deduplicates(
         self,

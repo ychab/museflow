@@ -22,6 +22,7 @@ from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
 from museflow.domain.utils.text import generate_fingerprint
 from museflow.domain.value_objects.track import TrackPlay
+from museflow.domain.value_objects.track import TrackSkip
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ class ImportStreamingHistoryReport:
     tracks_already_known: int = 0
     plays_total: int = 0
     plays_created: int = 0  # plays not saved yet: 0 on a re-import of the same files
+    skips_total: int = 0
+    skips_created: int = 0  # as plays_created
 
     tracks_created: int = 0
     tracks_purged: int = 0
@@ -80,6 +83,7 @@ class ImportStreamingHistoryUseCase:
         # plays of both and the metadata of the first seen.
         track_metadata: dict[str, StreamingHistoryEntryInput] = {}
         track_play_times: dict[str, list[datetime]] = {}
+        track_skip_times: dict[str, list[datetime]] = {}
         items_read = items_skipped_no_timestamp = items_skipped_short_play = items_skipped_no_track_id = 0
 
         await self._progress.publish(StepStarted(step=ProgressStep.HISTORY_READ, total=len(keys)))
@@ -97,11 +101,9 @@ class ImportStreamingHistoryUseCase:
 
             for entry in entries:
                 fp = generate_fingerprint(name=entry.name, artist_names=[entry.artist])
-                if fp not in track_metadata:
-                    track_metadata[fp] = entry
-                    track_play_times[fp] = []
-
-                track_play_times[fp].append(entry.played_at)
+                track_metadata.setdefault(fp, entry)
+                times = track_skip_times if entry.skipped else track_play_times
+                times.setdefault(fp, []).append(entry.played_at)
 
             items_read += stats.items_read
             items_skipped_no_timestamp += stats.items_skipped_no_timestamp
@@ -113,7 +115,8 @@ class ImportStreamingHistoryUseCase:
 
         await self._progress.publish(StepDone(step=ProgressStep.HISTORY_READ))
 
-        unique_fingerprints = set(track_metadata.keys())
+        # Only the played tracks join the library; the skipped ones only the catalog, so that their skips point to it
+        unique_fingerprints = set(track_play_times.keys())
         logger.debug(f"Collected {len(unique_fingerprints)} unique fingerprints.")
 
         # Purge only once every file is parsed: a malformed file then aborts the import before anything is deleted.
@@ -121,46 +124,63 @@ class ImportStreamingHistoryUseCase:
         if config.purge:
             async with self._uow as uow:
                 tracks_purged = await uow.tracks.purge(user_id=user.id, provider=MusicProvider.SPOTIFY)
+                await uow.track_skips.purge(user_id=user.id)
             logger.debug("History tracks purged.")
 
-        # Known tracks too: their new plays need the ID each one is saved under
-        logger.debug(f"Upserting {len(unique_fingerprints)} tracks and their plays from file metadata.")
-        tracks_created = plays_created = 0
-        fingerprints = sorted(unique_fingerprints)
+        # Known tracks too: their new plays and skips need the ID each one is saved under
+        logger.debug(f"Upserting {len(track_metadata)} tracks, their plays and skips, from file metadata.")
+        tracks_created = plays_created = skips_created = 0
+        fingerprints = sorted(track_metadata)
 
         await self._progress.publish(StepStarted(step=ProgressStep.HISTORY_SAVE, total=len(fingerprints)))
 
         for offset in range(0, len(fingerprints), config.batch_size):
-            chunk_fps = fingerprints[offset : offset + config.batch_size]
-            chunk_tracks = [
-                UserTrack(
-                    user_id=user.id,
-                    track=Track(
-                        provider_links=[
-                            ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_metadata[fp].provider_id)
-                        ],
-                        name=track_metadata[fp].name,
-                        artists=[track_metadata[fp].artist],
-                        album_name=track_metadata[fp].album_name,
-                    ),
+            chunk_tracks = {
+                fp: Track(
+                    provider_links=[
+                        ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_metadata[fp].provider_id)
+                    ],
+                    name=track_metadata[fp].name,
+                    artists=[track_metadata[fp].artist],
+                    album_name=track_metadata[fp].album_name,
                 )
-                for fp in chunk_fps
-            ]
+                for fp in fingerprints[offset : offset + config.batch_size]
+            }
+            played_fps = [fp for fp in chunk_tracks if fp in track_play_times]
+            skipped_fps = [fp for fp in chunk_tracks if fp in track_skip_times]
 
             # One block per chunk: an interrupted import keeps the chunks already saved, each with its plays.
-            async with self._uow as uow:
-                tracks_saved, created = await uow.tracks.bulk_upsert(
-                    user_tracks=chunk_tracks, batch_size=config.batch_size
-                )
-                plays_created += await uow.track_plays.bulk_create(
-                    [
-                        TrackPlay(user_track_id=user_track.id, played_at=played_at)
-                        for fp, user_track in tracks_saved.items()
-                        for played_at in track_play_times[fp]
-                    ]
-                )
+            if played_fps:
+                async with self._uow as uow:
+                    tracks_saved, created = await uow.tracks.bulk_upsert(
+                        user_tracks=[UserTrack(user_id=user.id, track=chunk_tracks[fp]) for fp in played_fps],
+                        batch_size=config.batch_size,
+                    )
+                    plays_created += await uow.track_plays.bulk_create(
+                        [
+                            TrackPlay(user_track_id=user_track.id, played_at=played_at)
+                            for fp, user_track in tracks_saved.items()
+                            for played_at in track_play_times[fp]
+                        ]
+                    )
 
-            tracks_created += created
+                tracks_created += created
+
+            # A block of its own: each block writes to the shared catalog in one statement, in fingerprint order, so
+            # that two imports never lock its rows in opposite orders.
+            if skipped_fps:
+                async with self._uow as uow:
+                    track_ids = await uow.tracks.bulk_upsert_catalog(
+                        tracks=[chunk_tracks[fp] for fp in skipped_fps], batch_size=config.batch_size
+                    )
+                    skips_created += await uow.track_skips.bulk_create(
+                        [
+                            TrackSkip(user_id=user.id, track_id=track_ids[fp], skipped_at=skipped_at)
+                            for fp in skipped_fps
+                            for skipped_at in track_skip_times[fp]
+                        ]
+                    )
+
             tracks_done = min(offset + config.batch_size, len(fingerprints))
             await self._progress.publish(
                 StepAdvanced(step=ProgressStep.HISTORY_SAVE, done=tracks_done, total=len(fingerprints))
@@ -177,6 +197,8 @@ class ImportStreamingHistoryUseCase:
             tracks_already_known=len(unique_fingerprints) - tracks_created,
             plays_created=plays_created,
             plays_total=sum(len(v) for v in track_play_times.values()),
+            skips_created=skips_created,
+            skips_total=sum(len(v) for v in track_skip_times.values()),
             tracks_created=tracks_created,
             tracks_purged=tracks_purged,
         )

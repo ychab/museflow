@@ -20,6 +20,7 @@ from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.domain.utils.text import get_fingerprint_title
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import ArtistSearch
+from museflow.domain.value_objects.track import TrackRejectionRule
 
 logger = logging.getLogger(__name__)
 
@@ -184,11 +185,18 @@ class DiscoveryService:
                 user_id=user.id,
                 fingerprints=[track.fingerprint for track in tracks],
             )
+            # Heard and turned down: as known as a track of the library, though it never joins it
+            rejections = await uow.track_skips.get_rejections(
+                user_id=user.id,
+                rule=TrackRejectionRule(),
+                fingerprints=[track.fingerprint for track in tracks],
+            )
 
+            fingerprints_rejected = {rejection.track.fingerprint for rejection in rejections}
             tracks_unknown: list[Track] = []
 
             for track in tracks:
-                if known_identifiers.is_known(track):
+                if known_identifiers.is_known(track) or track.fingerprint in fingerprints_rejected:
                     logger.debug(f"Excluded {str(track)!r}")
                     continue
                 tracks_unknown.append(track)

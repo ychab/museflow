@@ -34,7 +34,7 @@ class CreateDiscoveryPlaylistConfigInput:
         liked_tracks_score_threshold: Minimum user score for a track to be sent to the advisor as a positive example.
         liked_tracks_limit: Maximum number of liked tracks to send (top-scored first).
         disliked_tracks_score_threshold: Highest user score of a track sent to the advisor as a negative example.
-        disliked_tracks_limit: Maximum number of disliked tracks to send (lowest-scored first).
+        disliked_tracks_limit: Maximum number of disliked tracks to send: lowest-scored first, then most skipped.
         covered_artists_limit: Maximum number of artists the user owns the most tracks of to send (0 sends none).
         job_id: The job creating the playlist, saved with it: a retry of the job finds it instead of creating another.
     """

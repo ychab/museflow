@@ -48,7 +48,7 @@ class AdvisorPort(ABC):
         Args:
             excluded_artists: Artists already suggested in this session, not to be suggested again.
             liked_tracks: Tracks the user rated high, as taste anchors.
-            disliked_tracks: Tracks the user rated low, as what to steer away from.
+            disliked_tracks: Tracks the user rated low or kept skipping, as what to steer away from.
             covered_artists: Artists the user owns the most tracks of, with their track count: their catalogue is
                 already well covered. A coverage, not a preference: plays and scores do not count.
         """

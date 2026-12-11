@@ -55,9 +55,13 @@ class TestSpotifyStreamingHistoryAdapter:
             min_ms_played=30_000,
         )
 
-        assert len(entries) == 1
+        # Cut short by the next button: a skip; stopped (paused, app closed): dropped
+        assert [(entry.name, entry.skipped) for entry in entries] == [
+            ("Skipped By The User", True),
+            ("Valid Track", False),
+        ]
         assert stats.items_read == 3
-        assert stats.items_skipped_short_play == 2
+        assert stats.items_skipped_short_play == 1
 
     async def test__parse_file__filter__no_track_id(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         entries, stats = await adapter.parse_file(

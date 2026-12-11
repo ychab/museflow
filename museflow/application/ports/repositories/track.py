@@ -215,6 +215,17 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
+    async def bulk_upsert_catalog(self, tracks: list[Track], batch_size: int) -> dict[str, uuid.UUID]:
+        """Adds to the catalog the tracks it lacks, found by fingerprint, without adding them to any library.
+
+        A track already in the catalog keeps its name, artists, album and tags, and gains the provider links it lacks.
+
+        Returns:
+            The catalog's ID of each track, by fingerprint.
+        """
+        ...
+
+    @abstractmethod
     async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
         """Adds the tracks to their user's library, and to the catalog those it lacks, found by fingerprint.
 

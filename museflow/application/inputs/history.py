@@ -4,13 +4,14 @@ from datetime import datetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from museflow.domain.const import TRACK_PLAY_MIN_MS
 from museflow.domain.enums import MusicProvider
 
 
 @dataclass(frozen=True, kw_only=True)
 class ImportStreamingHistoryConfigInput:
     prefix: str  # where the export files are, in the user's file storage
-    min_ms_played: int = 90_000
+    min_ms_played: int = TRACK_PLAY_MIN_MS
     batch_size: int = 200
     purge: bool = False
 
@@ -22,6 +23,7 @@ class StreamingHistoryEntryInput:
     album_name: str | None
     provider_id: str
     played_at: datetime
+    skipped: bool = False  # cut short by the user, under the play threshold: not a play
 
 
 @dataclass(frozen=True, kw_only=True)

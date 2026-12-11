@@ -1,6 +1,6 @@
 # `tracks` commands
 
-Import the streaming history and delete tracks from the library.
+Import the streaming history, list the tracks you probably dislike, and delete tracks from the library.
 
 ## `tracks history`
 
@@ -17,7 +17,7 @@ museflow tracks history [--email <email>] (--archive <file> | --directory <path>
 | `--archive` | | Zip archive of the export, as delivered. |
 | `--directory` | | Directory containing streaming history JSON files. |
 | `--provider` | `spotify` | Music provider to import streaming history from. |
-| `--min-duration-played` | `90` | Minimum duration played in seconds to include. |
+| `--min-duration-played` | `90` | Minimum duration of a play, in seconds: for a test, as the API always takes 90. |
 | `--batch-size` | `200` | Number of tracks to upsert per batch (1 to 500). |
 | `--purge` / `--no-purge` | `--no-purge` | Purge existing tracks before import. |
 
@@ -42,11 +42,30 @@ museflow tracks history --archive ~/Downloads/my_spotify_data.zip --min-duration
 
 **Output.** While it runs, a progress bar on stderr counts the files read, then the tracks saved. Then a green
 `Import successful in <duration>!` line and an _Import Streaming History Results_ table with
-these rows: items read; items skipped (no timestamp, short play, no track ID); unique track IDs; tracks already
-known; total play events; play events created (each play is saved once); tracks created.
+these rows: items read; items skipped (no timestamp, short play not ended by the user, no track ID); unique track
+IDs; tracks already known; total play events; play events created (each play is saved once); total skip events; skip
+events created; tracks created.
 
-The import can be re-run with newer exports: only the plays not saved yet are added, so the play counts stay exact. Use `--purge` to
-start from a clean library instead (this removes existing tracks of the provider first).
+The import can be re-run with newer exports: only the plays and skips not saved yet are added, so the counts stay
+exact. Use `--purge` to start from a clean library instead (this removes existing tracks of the provider and all your
+skips first).
+
+## `tracks rejected`
+
+Lists the tracks you probably dislike: never played, and skipped at least 3 times over at least 2 days (see
+[Data model](../../../technical/data-model.md#track-and-its-plays)). Discovery never offers them, and the advisor
+steers away from them. Play one once in full and it leaves the list.
+
+```bash
+museflow tracks rejected [--email <email>] [--limit <n>]
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--limit` | all | Max rows in the table. |
+
+**Output.** A _Rejected Tracks_ table, the most skipped first: artists, track, skips, distinct days.
 
 ## `tracks delete`
 

@@ -17,6 +17,7 @@ from museflow.domain.entities.track import UserTrack as UserTrackEntity
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import TrackPlayModel
+from museflow.infrastructure.adapters.database.models import TrackSkipModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 
@@ -26,6 +27,10 @@ from tests.integration.factories.models.user import UserModelFactory
 
 class TrackPlayModelFactory(BaseModelFactory[TrackPlayModel]):
     __model__ = TrackPlayModel
+
+
+class TrackSkipModelFactory(BaseModelFactory[TrackSkipModel]):
+    __model__ = TrackSkipModel
 
 
 class TrackModelFactory(BaseModelFactory[TrackModel]):

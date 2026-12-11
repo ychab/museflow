@@ -61,12 +61,14 @@ class TestTrackHistoryImportTask:
         assert job_db.result == {
             "items_read": 6,
             "items_skipped_no_timestamp": 0,
-            "items_skipped_short_play": 2,
+            "items_skipped_short_play": 0,
             "items_skipped_no_track_id": 0,
             "unique_track_ids": 4,
             "tracks_already_known": 0,
             "plays_total": 4,
             "plays_created": 4,
+            "skips_total": 2,
+            "skips_created": 2,
             "tracks_created": 4,
             "tracks_purged": 0,
         }

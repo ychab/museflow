@@ -29,6 +29,7 @@ from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import TrackSkipModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
@@ -51,6 +52,7 @@ class TestDeleteUserUseCase:
             user_track_db = await UserTrackModelFactory.create_async(
                 user_id=user_id, track_id=track_db.id, played_count=1
             )
+            await TrackSkipModelFactory.create_async(user_id=user_id, track_id=track_db.id)
             profile_db = await TasteProfileModelFactory.create_async(user_id=user_id)
             await TasteProfileBuildModelFactory.create_async(user_id=user_id)
             playlist_db = await PlaylistModelFactory.create_async(

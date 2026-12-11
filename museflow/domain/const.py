@@ -27,6 +27,15 @@ TRACK_FINGERPRINT_MAX_LENGTH: Final[int] = 2_048
 TRACK_SCORE_MIN: Final[int] = 0
 TRACK_SCORE_MAX: Final[int] = 10
 
+# A listen counts as a play from this long on, in milliseconds: long enough that a track left running because the
+# listener's hands were busy is not taken for a liked one
+TRACK_PLAY_MIN_MS: Final[int] = 90_000
+# A track the user never played is rejected once skipped this often, over this many distinct days: one session of
+# skips through a playlist is not a verdict. Measured on a history of 237k listens: a few hundred tracks, and a sample
+# checked by ear held no track the listener likes.
+TRACK_REJECTION_MIN_SKIPS: Final[int] = 3
+TRACK_REJECTION_MIN_DAYS: Final[int] = 2
+
 # An artist to explore: few tracks in the library, but well rated
 ARTIST_CANDIDATE_MAX_TRACKS: Final[int] = 5
 ARTIST_CANDIDATE_MIN_AVG: Final[float] = 7.0
