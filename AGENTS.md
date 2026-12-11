@@ -201,7 +201,8 @@ Three words of the login stay apart, so that a search finds one thing:
 - **Blank lines** split a body into its steps, never inside one. A statement that exists only for its neighbour
   belongs to its step:
   - a block (`for`, `while`, `with`, `try`, an `if` chain, `match`) or a statement spanning several lines is a step,
-    with one blank line before and after; a variable only that block uses sticks to it;
+    with one blank line before and after; a variable only that block uses sticks to it, one several steps use is a
+    step of its own (`now`, read by two checks);
   - a guard (`if` without `else` ending with `raise`, `return`, `continue`, `break`) sticks to the statement it checks
     or to the one it makes possible; checks of one kind in a row (validation, confirmation) form one step;
   - a default that the next `if` overrides sticks to it; a result that the body accumulates (a list, a counter) is a

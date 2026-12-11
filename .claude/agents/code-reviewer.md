@@ -27,8 +27,8 @@ Slips that came back more than once, check them on every file:
   a use case covering two objects;
 - placement: a schema class defined in an endpoint module, a shared helper in an endpoint module, a constant used by
   one class at module level, private members above public ones;
-- blank lines: a multi-line statement or a block not set apart, a guard detached from what it checks, a database
-  access that does not breathe;
+- blank lines: a multi-line statement or a block not set apart, a variable several steps use stuck to the first one,
+  a guard detached from what it checks, a database access that does not breathe;
 - transactions: a remote call (LLM, provider, email) or a slow hash inside an `async with uow:` block, a local write
   before the remote side effect, writes that form one fact split across blocks;
 - a framework option passed at the call where the class declares it (`from_attributes=True`);
