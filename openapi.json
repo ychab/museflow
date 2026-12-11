@@ -4213,14 +4213,6 @@
             "description": "The music provider the export comes from",
             "default": "spotify"
           },
-          "min_duration_played": {
-            "type": "integer",
-            "maximum": 86400.0,
-            "minimum": 0.0,
-            "title": "Min Duration Played",
-            "description": "The least a play lasted to be kept, in seconds",
-            "default": 90
-          },
           "purge": {
             "type": "boolean",
             "title": "Purge",

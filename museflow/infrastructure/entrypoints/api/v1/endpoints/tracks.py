@@ -143,9 +143,6 @@ async def import_streaming_history(
     provider: Annotated[
         MusicProvider, Form(description="The music provider the export comes from")
     ] = MusicProvider.SPOTIFY,
-    min_duration_played: Annotated[
-        int, Form(ge=0, le=86_400, description="The least a play lasted to be kept, in seconds")
-    ] = ImportStreamingHistoryConfigInput.min_ms_played // 1_000,
     purge: Annotated[bool, Form(description="Purges the existing tracks before the import")] = False,
     request: Request,
     response: Response,
@@ -165,7 +162,8 @@ async def import_streaming_history(
         user=current_user,
         archive=content,
         provider=provider,
-        min_ms_played=min_duration_played * 1_000,
+        # Fixed for an API client: it decides what a play is, so every user's data reads alike
+        min_ms_played=ImportStreamingHistoryConfigInput.min_ms_played,
         purge=purge,
         uow=uow,
         file_storage=file_storage,

@@ -231,7 +231,7 @@ class TestTrackStreamingHistoryImport:
         response = await async_client.post(
             url,
             files={"archive": ("my_spotify_data.zip", zip_archive, "application/zip")},
-            data={"min_duration_played": "30", "purge": "true"},
+            data={"purge": "true"},
         )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
@@ -241,7 +241,7 @@ class TestTrackStreamingHistoryImport:
         assert response.headers["Retry-After"] == str(app_settings.JOB_POLL_INTERVAL_SECONDS)
         assert response_data["kind"] == "track_history_import"
         assert response_data["status"] == JobStatus.PENDING
-        assert response_data["input"] == {"provider": "spotify", "min_ms_played": 30_000, "purge": True}
+        assert response_data["input"] == {"provider": "spotify", "min_ms_played": 90_000, "purge": True}
         assert response_data["result"] is None
         # Stored as is: the worker extracts it
         archive_key = f"history/{job_id}/archive.zip"
