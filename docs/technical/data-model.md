@@ -58,6 +58,7 @@ erDiagram
         int source
         int score
         bool score_skipped
+        int played_count
     }
     TRACK_PLAY {
         int id PK
@@ -203,7 +204,7 @@ the ratings, gets the `UserTrack`, which holds its `Track`.
 - **The provider links are shared too**, so they no longer tell which provider a user got a track from. Accepted while
   Spotify is the only one.
 
-**The plays are the only source of play data.** A track has no play column: every query that loads tracks joins
+**The plays are the only source of play data.** Every query that loads tracks joins
 `TrackPlaySQLRepository.plays_summary()` ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track_play.py)),
 a `JOIN LATERAL` subquery that counts each track's plays and takes the first and last, in one pass over the
 `(user_track_id, played_at)` index; its columns also serve the date filters and the ordering. The model's `to_entity`
@@ -211,6 +212,12 @@ requires the three values, so a query that forgets the join does not type-check.
 read-only fields: computed when loaded, never written. An earlier design stored them as columns, merged at each import: two sources of truth, and a timeline reduced
 to the last play, which dated a track replayed years later by its last listen only (#139). A track with no play,
 such as a discovery never listened to, has a count of 0 and no dates.
+
+One count is kept all the same, for the enrichment alone: `museflow_user_track.played_count`, which ranks every
+listener's library without reading the plays ([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment), #483).
+It is no second source: no file gives it, the statement that inserts the plays adds the ones it really inserted, so a
+re-import adds nothing and the count goes away with its plays when the user's track is deleted. The reads keep the
+`plays_summary()` count, which comes free with the dates.
 
 Re-import is idempotent: the plays and the tracks are upserted on their unique keys, the tracks with a merge rule
 per column ([Idempotent writes](../system-design/idempotent-writes.md)).
