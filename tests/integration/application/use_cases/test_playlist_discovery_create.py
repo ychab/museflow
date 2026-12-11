@@ -84,7 +84,7 @@ class TestCreateDiscoveryPlaylistUseCase:
             .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
             .where(UserTrackModel.user_id == user.id)
         )
-        assert set((await async_session_db.execute(stmt)).tuples()) == {
+        assert set((await async_session_db.execute(stmt)).all()) == {
             ("Mi Pueblo", TrackSource.DISCOVERY),
             ("Mi Pueblo Natal", TrackSource.DISCOVERY),
         }

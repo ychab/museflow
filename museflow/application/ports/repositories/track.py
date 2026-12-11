@@ -74,46 +74,6 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def rank_for_enrichment(
-        self,
-        missing_fields: frozenset[EnrichField] | None = None,
-        fingerprints: list[str] | None = None,
-        max_tracks_per_listener: int | None = None,
-        limit: int | None = None,
-    ) -> list[uuid.UUID]:
-        """Returns the IDs of the catalog's tracks no run holds, the most worth enriching first.
-
-        Each listener ranks their tracks by plays, over their whole library, and a track scores the sum of `1 / rank`
-        over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high.
-
-        Args:
-            missing_fields: When set, only the tracks missing at least one of them.
-            fingerprints: When set, only those tracks; an empty list matches none.
-            max_tracks_per_listener: When set, only the tracks among a listener's most played: a track without a
-                listener is left out. When None, those come last.
-        """
-        ...
-
-    @abstractmethod
-    async def claim_for_enrichment(
-        self,
-        track_ids: list[uuid.UUID],
-        until: datetime,
-        missing_fields: frozenset[EnrichField] | None = None,
-    ) -> list[Track]:
-        """Holds the tracks no other run holds until `until`, and returns them: two runs never pay the same track.
-
-        Args:
-            missing_fields: When set, only the tracks still missing at least one of them, checked under the lock.
-        """
-        ...
-
-    @abstractmethod
-    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
-        """Frees the tracks for the next run at once."""
-        ...
-
-    @abstractmethod
     async def count(
         self,
         user_id: uuid.UUID,
@@ -207,6 +167,46 @@ class TrackRepository(ABC):
 
         The score bounds narrow the ratings only, as in `get_artist_stats`.
         """
+        ...
+
+    @abstractmethod
+    async def rank_for_enrichment(
+        self,
+        missing_fields: frozenset[EnrichField] | None = None,
+        fingerprints: list[str] | None = None,
+        max_tracks_per_listener: int | None = None,
+        limit: int | None = None,
+    ) -> list[uuid.UUID]:
+        """Returns the IDs of the catalog's tracks no run holds, the most worth enriching first.
+
+        Each listener ranks their tracks by plays, over their whole library, and a track scores the sum of `1 / rank`
+        over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high.
+
+        Args:
+            missing_fields: When set, only the tracks missing at least one of them.
+            fingerprints: When set, only those tracks; an empty list matches none.
+            max_tracks_per_listener: When set, only the tracks among a listener's most played: a track without a
+                listener is left out. When None, those come last.
+        """
+        ...
+
+    @abstractmethod
+    async def claim_for_enrichment(
+        self,
+        track_ids: list[uuid.UUID],
+        until: datetime,
+        missing_fields: frozenset[EnrichField] | None = None,
+    ) -> list[Track]:
+        """Holds the tracks no other run holds until `until`, and returns them: two runs never pay the same track.
+
+        Args:
+            missing_fields: When set, only the tracks still missing at least one of them, checked under the lock.
+        """
+        ...
+
+    @abstractmethod
+    async def release_for_enrichment(self, track_ids: list[uuid.UUID]) -> None:
+        """Frees the tracks for the next run at once."""
         ...
 
     @abstractmethod
