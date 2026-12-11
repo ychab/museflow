@@ -1,10 +1,13 @@
 from unittest import mock
 
 from museflow.application.inputs.rate import RatingEntryInput
+from museflow.application.inputs.track import ProviderLinkEntryInput
 from museflow.application.use_cases.track_ratings_import import import_ratings
 from museflow.domain.entities.user import User
+from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import TrackSource
 
-from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 
 
 class TestImportRatingsUseCase:
@@ -14,12 +17,23 @@ class TestImportRatingsUseCase:
         mock_uow: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
-        track = TrackFactory.build(user_id=user.id, score=None, score_skipped=False)
-        mock_track_repository.bulk_upsert.return_value = ({track.fingerprint: track.id}, 0)
+        entry = RatingEntryInput(
+            fingerprint="fictional-fp",
+            name="Fictional Song",
+            artists=["Fictional Artist"],
+            source=TrackSource.HISTORY,
+            provider_links=[ProviderLinkEntryInput(provider=MusicProvider.SPOTIFY, provider_id="fictional-id")],
+            score=None,
+            score_skipped=False,
+        )
+        mock_track_repository.bulk_upsert.return_value = (
+            {entry.fingerprint: UserTrackFactory.build(user_id=user.id)},
+            0,
+        )
 
         result = await import_ratings(
             user_id=user.id,
-            entries=[RatingEntryInput.model_validate(track)],
+            entries=[entry],
             uow=mock_uow,
         )
 

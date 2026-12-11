@@ -10,10 +10,8 @@ from fastapi import Response
 from fastapi import UploadFile
 from fastapi import status
 
-from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
 from museflow.application.use_cases.track_delete import DeleteTracksUseCase
-from museflow.application.use_cases.track_enrich_queue import queue_track_enrichment
 from museflow.application.use_cases.track_history_import_queue import queue_history_import
 from museflow.application.use_cases.track_search import search_tracks
 from museflow.domain.enums import MusicProvider
@@ -23,14 +21,13 @@ from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.dependencies import ArchiveReaderDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
-from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
-from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
@@ -103,7 +100,7 @@ async def find_tracks(
     )
 
     return CursorPageResponse[TrackResponse](
-        items=[TrackResponse.model_validate(track) for track in page.items],
+        items=[to_track_response(user_track) for user_track in page.items],
         next_cursor=to_cursor(page.next_key) if page.next_key is not None else None,
     )
 
@@ -117,11 +114,9 @@ async def batch_delete_tracks(
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
 ) -> TrackBatchDeleteResponse:
-    """Deletes the tracks picked from the search: unlinks the provider from them, then deletes those left with no
-    provider.
-    """
+    """Deletes the tracks picked from the search, with their plays and ratings."""
     use_case = DeleteTracksUseCase(user_id=current_user.id, provider=tracks_in.provider, uow=uow)
-    deleted_count = await use_case.delete(track_ids=tracks_in.track_ids)
+    deleted_count = await use_case.delete(user_track_ids=tracks_in.track_ids)
 
     return TrackBatchDeleteResponse(deleted_count=deleted_count)
 
@@ -177,43 +172,6 @@ async def import_streaming_history(
         archive_reader=archive_reader,
         streaming_history=wiring.build_streaming_history(provider),
     )
-
-    response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
-    set_job_retry_after(response, job)
-    return JobResponseAdapter.validate_python(job, from_attributes=True)
-
-
-@router.post(
-    "/enrichment",
-    name="track_enrich",
-    status_code=status.HTTP_202_ACCEPTED,
-    responses={
-        status.HTTP_409_CONFLICT: {
-            "model": ProblemDetails,
-            "description": "An enrichment is already running, or no track lacks the fields",
-        },
-        status.HTTP_429_TOO_MANY_REQUESTS: LLM_BUDGET_EXCEEDED_RESPONSE,
-    },
-)
-async def enrich_tracks(
-    *,
-    job_in: EnrichTracksJobInput,
-    request: Request,
-    response: Response,
-    current_user: CurrentUserDep,
-    default_budgets: DefaultLLMBudgetsDep,
-    uow: UnitOfWorkDep,
-) -> JobResponse:
-    """Queues the enrichment of the tracks missing a field (genres, moods, sung languages) by an LLM: poll the job it
-    answers until it is done or failed.
-
-    A job that failed midway left the tracks it enriched saved: queue another one, which enriches the rest.
-
-    With `reset`, every track loses the fields asked for when the job is queued, and is enriched again: until the job
-    is done, those tracks have no tags (a taste profile built meanwhile sees them empty), and the old tags are lost.
-    Queue it with budget ahead: a job stopped by the LLM quota leaves the rest empty until the next period.
-    """
-    job = await queue_track_enrichment(user=current_user, job_in=job_in, default_budgets=default_budgets, uow=uow)
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     set_job_retry_after(response, job)

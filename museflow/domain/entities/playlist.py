@@ -4,17 +4,24 @@ from dataclasses import field
 from datetime import UTC
 from datetime import datetime
 
-from museflow.domain.entities.base import BaseProviderEntity
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 
 
 @dataclass(frozen=True, kw_only=True)
-class Playlist(BaseProviderEntity):
+class Playlist:
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+    user_id: uuid.UUID
+
+    name: str
+    provider: MusicProvider = MusicProvider.SPOTIFY
+    provider_id: str
+
     type: PlaylistType
     snapshot_id: str | None = None
-    tracks: list[Track] = field(default_factory=list)
+    tracks: list[UserTrack] = field(default_factory=list)
 
     # Advisor playlists only (discovery, explore) — nullable, populated by the use case that creates them.
     profile_id: uuid.UUID | None = None

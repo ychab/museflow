@@ -84,6 +84,17 @@ celery_app.conf.update(
             # A round still waiting when the next one is sent is dropped: only the latest is worth running
             "options": {"expires": app_settings.WORKER_SWEEP_INTERVAL.total_seconds()},
         },
+        **(
+            {
+                "track-enrich": {
+                    "task": "track.enrich",
+                    "schedule": app_settings.ENRICH_SCHEDULE_INTERVAL,
+                    "options": {"expires": app_settings.ENRICH_SCHEDULE_INTERVAL.total_seconds()},
+                },
+            }
+            if app_settings.ENRICH_SCHEDULE_INTERVAL
+            else {}
+        ),
     },
 )
 

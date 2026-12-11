@@ -3,8 +3,8 @@ from polyfactory.factories.dataclass_factory import DataclassFactory
 
 from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
-from museflow.domain.enums import TrackSource
 
 
 class ProviderLinkFactory(DataclassFactory[ProviderLink]):
@@ -23,7 +23,11 @@ class TrackFactory(DataclassFactory[Track]):
     fingerprint = ""
     provider_links = Use(lambda: [ProviderLinkFactory.build()])
 
-    source = TrackSource.HISTORY
-    score = None
-    score_skipped = False
     locales = None
+
+
+class UserTrackFactory(DataclassFactory[UserTrack]):
+    __model__ = UserTrack
+    __use_defaults__ = True
+
+    track = Use(TrackFactory.build)

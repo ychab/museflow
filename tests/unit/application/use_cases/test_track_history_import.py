@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 from datetime import UTC
 from datetime import datetime
 from typing import Final
@@ -12,7 +13,7 @@ from museflow.application.outputs.progress import StepAdvanced
 from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
-from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ProgressStep
@@ -33,17 +34,17 @@ class TestImportStreamingHistorySpotifyUseCase:
         return mock_file_storage
 
     @pytest.fixture(autouse=True)
-    def track_ids(self, mock_track_repository: mock.AsyncMock) -> dict[str, uuid.UUID]:
-        """The upsert returns an id per fingerprint, as the repository does; the fixture keeps them by fingerprint."""
-        track_ids: dict[str, uuid.UUID] = {}
+    def tracks_saved(self, mock_track_repository: mock.AsyncMock) -> dict[str, UserTrack]:
+        """The upsert returns the tracks with the IDs of their rows, as the repository does: kept here."""
+        tracks_saved: dict[str, UserTrack] = {}
 
-        def upsert(tracks: list[Track], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
-            ids = {track.fingerprint: uuid.uuid4() for track in tracks}
-            track_ids.update(ids)
-            return ids, len(tracks)
+        def upsert(user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
+            saved = {user_track.track.fingerprint: replace(user_track, id=uuid.uuid4()) for user_track in user_tracks}
+            tracks_saved.update(saved)
+            return saved, len(user_tracks)
 
         mock_track_repository.bulk_upsert.side_effect = upsert
-        return track_ids
+        return tracks_saved
 
     @pytest.fixture
     def use_case(
@@ -80,35 +81,17 @@ class TestImportStreamingHistorySpotifyUseCase:
             config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
         )
 
-        upserted: list[Track] = mock_track_repository.bulk_upsert.call_args.kwargs["tracks"]
+        upserted: list[UserTrack] = mock_track_repository.bulk_upsert.call_args.kwargs["user_tracks"]
         assert len(upserted) == 2
-        upserted_by_id = {t.get_provider_id(MusicProvider.SPOTIFY): t for t in upserted}
+        upserted_by_id = {t.track.get_provider_id(MusicProvider.SPOTIFY): t for t in upserted}
 
-        track1 = upserted_by_id["track1"]
+        user_track1 = upserted_by_id["track1"]
+        assert user_track1.user_id == user.id
+        track1 = user_track1.track
         assert track1.name == "Song Name"
         assert track1.artists == ["Artist Name"]
         assert track1.album_name == "Album Name"
-        assert track1.user_id == user.id
         assert track1.provider_links[0].provider == MusicProvider.SPOTIFY
-
-    async def test__purge__deletes_the_unlinked_tracks(
-        self,
-        user: User,
-        use_case: ImportStreamingHistoryUseCase,
-        mock_track_repository: mock.AsyncMock,
-    ) -> None:
-        orphan_ids = [uuid.uuid4() for _ in range(5)]
-        mock_track_repository.unlink_provider.return_value = orphan_ids
-        mock_track_repository.delete.return_value = 5
-
-        report = await use_case.import_history(
-            user=user,
-            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, purge=True),
-        )
-
-        mock_track_repository.unlink_provider.assert_awaited_once_with(user_id=user.id, provider=MusicProvider.SPOTIFY)
-        mock_track_repository.delete.assert_awaited_once_with(user_id=user.id, track_ids=orphan_ids)
-        assert report.tracks_purged == 5
 
     async def test__purge__invalid_file__nothing_deleted(
         self,
@@ -125,8 +108,7 @@ class TestImportStreamingHistorySpotifyUseCase:
                 config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, purge=True),
             )
 
-        mock_track_repository.unlink_provider.assert_not_awaited()
-        mock_track_repository.delete.assert_not_awaited()
+        mock_track_repository.purge.assert_not_awaited()
 
     async def test__no_tracks_parsed__nothing_saved(
         self,
@@ -206,12 +188,11 @@ class TestImportStreamingHistorySpotifyUseCase:
         self,
         user: User,
         use_case: ImportStreamingHistoryUseCase,
-        mock_track_repository: mock.AsyncMock,
         mock_track_play_repository: mock.AsyncMock,
         mock_streaming_history: mock.AsyncMock,
         mock_file_storage: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
-        track_ids: dict[str, uuid.UUID],
+        tracks_saved: dict[str, UserTrack],
     ) -> None:
         mock_file_storage.list_keys.return_value = [
             f"{self.PREFIX}/Streaming_History_Audio_1.json",
@@ -272,13 +253,12 @@ class TestImportStreamingHistorySpotifyUseCase:
             config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
         )
 
-        upserted: list[Track] = mock_track_repository.bulk_upsert.call_args.kwargs["tracks"]
         plays: list[TrackPlay] = mock_track_play_repository.bulk_create.call_args.args[0]
         plays_by_provider_id = {
-            track.get_provider_id(MusicProvider.SPOTIFY): sorted(
-                play.played_at.day for play in plays if play.track_id == track_ids[track.fingerprint]
+            user_track.track.get_provider_id(MusicProvider.SPOTIFY): sorted(
+                play.played_at.day for play in plays if play.user_track_id == user_track.id
             )
-            for track in upserted
+            for user_track in tracks_saved.values()
         }
         # The plays of a track in both files are all saved, on the same track
         assert plays_by_provider_id == {"track_1": [1, 3], "track_2": [4, 5], "track_3": [2], "track_4": [1]}

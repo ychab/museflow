@@ -200,7 +200,7 @@ services:
     restart: unless-stopped
 
   worker-batch:
-    # The batch queue: history import, enrichment, taste profile build, long and paid
+    # The batch queue: history import, taste profile build, long and paid
     <<: *worker
     container_name: museflow-worker-batch
     command: ["celery", "--app", "museflow.infrastructure.entrypoints.worker.main", "worker", "--queues", "museflow.batch"]
@@ -209,7 +209,7 @@ services:
       MUSEFLOW_WORKER_CONCURRENCY: ${MUSEFLOW_WORKER_CONCURRENCY:-2}
 
   worker-interactive:
-    # The interactive queue, apart: a playlist never waits behind an enrichment
+    # The interactive queue, apart: a playlist never waits behind a taste build
     <<: *worker
     container_name: museflow-worker-interactive
     command: ["celery", "--app", "museflow.infrastructure.entrypoints.worker.main", "worker", "--queues", "museflow.interactive"]

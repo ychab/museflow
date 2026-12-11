@@ -40,7 +40,7 @@ def tracks_delete_command(
     source: Annotated[SourceFilter, typer.Option("--source", help="Filter by track source")] = SourceFilter.ALL,
     provider: Annotated[
         MusicProvider | None,
-        typer.Option("--provider", help="Filter by music provider: unlink it, delete tracks left with none"),
+        typer.Option("--provider", help="Filter by music provider: only the tracks linked to it"),
     ] = None,
     purge: Annotated[
         bool, typer.Option("--purge", help="Delete all tracks, or only those matching --source/--provider")
@@ -100,7 +100,7 @@ async def tracks_delete_logic(
     user = await get_user(email=email, uow=uow)
 
     use_case = DeleteTracksUseCase(user_id=user.id, provider=provider, uow=uow)
-    tracks = await use_case.find(artist=artist, name=name, source=source, track_id=track_id)
+    tracks = await use_case.find(artist=artist, name=name, source=source, user_track_id=track_id)
 
     count = len(tracks)
     if count == 0:
@@ -108,8 +108,8 @@ async def tracks_delete_logic(
 
     # The filters match a part of the name and of the artist: the user sees what they caught before confirming
     if not purge:
-        for track in tracks:
-            typer.echo(f"  {track.name} - {track.primary_artist}")
+        for user_track in tracks:
+            typer.echo(f"  {user_track.track.name} - {user_track.track.primary_artist}")
 
     # The confirmation waits for the user: keep it out of any block.
     if not yes:
@@ -120,6 +120,6 @@ async def tracks_delete_logic(
     if purge and source is None:
         deleted = await use_case.purge()
     else:
-        deleted = await use_case.delete(track_ids=[track.id for track in tracks])
+        deleted = await use_case.delete(user_track_ids=[user_track.id for user_track in tracks])
 
     return TracksDeleteResult(deleted_count=deleted)

@@ -176,10 +176,6 @@ class TrackEnrichmentAbortedError(Exception):
         )
 
 
-class TrackEnrichmentNoTrackError(Exception):
-    """No track lacks the fields asked: an enrichment would have nothing to do."""
-
-
 # --- Blacklist exceptions ---
 
 

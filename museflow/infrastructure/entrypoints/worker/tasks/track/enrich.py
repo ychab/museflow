@@ -1,53 +1,63 @@
 import logging
-
-from celery import Task
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
+from typing import Final
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
-from museflow.application.inputs.enrich import EnrichTracksJobInput
-from museflow.application.use_cases.track_enrich import EnrichTracksReport
 from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
-from museflow.application.use_cases.user_get import get_user_by_id
-from museflow.domain.entities.job import Job
-from museflow.domain.enums import JobKind
-from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
+from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
+from museflow.infrastructure.entrypoints.worker.const import BATCH_CONSUMER_TIMEOUT
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
-from museflow.infrastructure.entrypoints.worker.jobs import run_job
+from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.main import celery_app
 
 logger = logging.getLogger(__name__)
 
-
-@celery_app.task(name=JOB_TASK_NAMES[JobKind.TRACK_ENRICH], bind=True)
-def track_enrich_task(task: Task[[str, str], None], job_id: str, user_id: str) -> None:
-    run_job(task, job_id, user_id, track_enrich_work)
+# No batch starts past it: the half left of the consumer timeout covers the last batch and its LLM retries
+_RUN_MAX_DURATION: Final[timedelta] = BATCH_CONSUMER_TIMEOUT / 2
 
 
-async def track_enrich_work(job: Job) -> EnrichTracksReport:
-    """Enriches the tracks missing a field of the job, batch by batch.
+@celery_app.task(name="track.enrich")
+def track_enrich_task() -> None:
+    run_task(track_enrich_work())
 
-    A second run (the message redelivered or retried) resumes where the first stopped: each batch is saved once
-    enriched, so its tracks no longer miss the field, and only the rest is paid. A reset of the job was done when it
-    was queued: its tracks are found empty, as any others.
+
+async def track_enrich_work() -> None:
+    """Enriches the tracks most worth it, paid by the service within its budget.
+
+    Run by Celery beat, every `ENRICH_SCHEDULE_INTERVAL`: what a run leaves (an outage, a spent budget, the end of its
+    time) is the next one's to do.
     """
     wiring = get_wiring()
-    uow = wiring.build_unit_of_work()
-    job_in = EnrichTracksJobInput.model_validate(job.input)
-    config = EnrichTracksConfigInput(fields=job_in.fields, default_budgets=app_settings.LLM_BUDGETS)
-    meter = LLMUsageMeter()
+
+    config = EnrichTracksConfigInput(
+        max_tracks_per_listener=app_settings.ENRICH_MAX_TRACKS_PER_LISTENER,
+        budgets=app_settings.LLM_SERVICE_BUDGETS,
+        deadline=datetime.now(UTC) + _RUN_MAX_DURATION,
+    )
 
     try:
-        async with wiring.build_enricher(meter=meter) as enricher:
-            user = await get_user_by_id(job.user_id, uow=uow)
-            use_case = EnrichTracksUseCase(uow=uow, track_enricher=enricher, progress=LogProgressAdapter())
-            report = await use_case.enrich(user=user, config=config)
-    finally:
-        # For the operator only: the client never sees an amount. A failed try was billed too.
-        logger.info(
-            f"Job {job.id}: LLM cost ${meter.total_cost:.4f}",
-            extra={"job_id": str(job.id), "cost": float(meter.total_cost)},
-        )
+        async with wiring.build_enricher() as enricher:
+            use_case = EnrichTracksUseCase(
+                uow=wiring.build_unit_of_work(),
+                track_enricher=enricher,
+                progress=LogProgressAdapter(),
+            )
+            report = await use_case.enrich(config)
+    except TrackEnrichmentAbortedError as e:
+        # Not worth a retry nor the dead-letter queue: the next round tries again
+        logger.warning(f"Scheduled enrichment aborted: {e}")
+        return
 
-    return report
+    logger.info(
+        f"Scheduled enrichment: {report.enriched_count} track(s) enriched, {report.error_count} batch(es) failed"
+        + (f", stopped by its {report.stop_reason}" if report.stop_reason else ""),
+        extra={
+            "enriched_count": report.enriched_count,
+            "error_count": report.error_count,
+            "stop_reason": report.stop_reason.value if report.stop_reason else None,
+        },
+    )

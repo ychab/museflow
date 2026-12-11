@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
@@ -12,8 +13,8 @@ from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 
 from tests import ASSETS_DIR
-from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.utils.wiremock import WireMockContext
+from tests.unit.factories.entities.track import TrackFactory
 
 EMPTY_SEARCH_PAGE = {
     "tracks": {"href": "", "limit": 10, "next": None, "offset": 0, "previous": None, "total": 0, "items": []}
@@ -23,11 +24,9 @@ EMPTY_SEARCH_PAGE = {
 @pytest.mark.wiremock("spotify")
 class TestSpotifyLibrary:
     @pytest.fixture
-    async def playlist_tracks(self) -> list[Track]:
+    def playlist_tracks(self) -> list[Track]:
         return [
-            await TrackModelFactory.create_entity_async(
-                provider_links=[{"provider": MusicProvider.SPOTIFY.value, "provider_id": track_id}]
-            )
+            TrackFactory.build(provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_id)])
             for track_id in ["7J5pB49l9ycy9ImB6D9hu0", "1Fp4njyRHJYyMTKP899c0q", "7eOSOc9z6gcsGBznsg5mk3"]
         ]
 
@@ -200,5 +199,5 @@ class TestSpotifyLibrary:
         assert playlist.provider == MusicProvider.SPOTIFY
         assert playlist.provider_id == "5ta70oLZcXLReU7bEEXQXy"
         assert playlist.snapshot_id == "AAAAAsNYTkn8k2rpWWck/VOdy+GiqV1c"
-        assert playlist.tracks == playlist_tracks
+        assert playlist.tracks == []
         assert playlist.type == PlaylistType.DISCOVERY

@@ -9,8 +9,12 @@ from museflow.application.use_cases.user_delete import delete_user
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import PlaylistType
+from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import TrackPlayModel
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.database.models.base import Base
+from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 
@@ -25,6 +29,7 @@ from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
@@ -33,8 +38,9 @@ from tests.integration.factories.models.user import UserSessionModelFactory
 class TestDeleteUserUseCase:
     @pytest.fixture
     async def other_user_db(self, user: User) -> UserModel:
-        """Gives both users exactly one row in each table."""
+        """Gives both users exactly one row in each table, and one track of the catalog to share."""
         other_user_db = await UserModelFactory.create_async()
+        track_db = await TrackModelFactory.create_async()
 
         for user_id in (user.id, other_user_db.id):
             await AuthProviderStateModelFactory.create_async(user_id=user_id)
@@ -42,14 +48,16 @@ class TestDeleteUserUseCase:
             await BlacklistedArtistModelFactory.create_async(user_id=user_id)
             await BlacklistedTrackModelFactory.create_async(user_id=user_id)
 
-            track_db = await TrackModelFactory.create_async(user_id=user_id, played_count=1)
+            user_track_db = await UserTrackModelFactory.create_async(
+                user_id=user_id, track_id=track_db.id, played_count=1
+            )
             profile_db = await TasteProfileModelFactory.create_async(user_id=user_id)
             await TasteProfileBuildModelFactory.create_async(user_id=user_id)
             playlist_db = await PlaylistModelFactory.create_async(
                 user_id=user_id,
                 type=PlaylistType.DISCOVERY,
                 profile_id=profile_db.id,
-                track_ids=[track_db.id],
+                user_track_ids=[user_track_db.id],
             )
             await LLMUsageModelFactory.create_async(
                 user_id=user_id, profile_id=profile_db.id, playlist_id=playlist_db.id
@@ -93,3 +101,35 @@ class TestDeleteUserUseCase:
             PlaylistTrackModel.playlist_id == PlaylistModel.id,
         )
         assert (await async_session_db.execute(stmt_playlist_track)).scalars().all() == [other_user_db.id]
+
+    async def test__usage_deleted__service_usage_kept(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        uow: UnitOfWorkPort,
+    ) -> None:
+        await LLMUsageModelFactory.create_async(user_id=user.id)
+        service_usage_db = await LLMUsageModelFactory.create_async(user_id=None)
+
+        await delete_user(user_id=user.id, uow=uow)
+
+        # The user's spend goes with them, it does not become the service's.
+        assert (await async_session_db.execute(select(LLMUsageModel.id))).scalars().all() == [service_usage_db.id]
+
+    async def test__last_listener__track_and_tags_kept(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        uow: UnitOfWorkPort,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async(genres=["rock"])
+        await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id, played_count=1)
+
+        await delete_user(user_id=user.id, uow=uow)
+
+        assert (await async_session_db.execute(select(UserTrackModel.id))).all() == []
+        assert (await async_session_db.execute(select(TrackPlayModel.id))).all() == []
+        assert (await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).one() == (
+            track_db.id,
+            ["rock"],
+        )

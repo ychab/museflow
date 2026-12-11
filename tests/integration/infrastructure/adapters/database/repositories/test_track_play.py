@@ -5,22 +5,22 @@ import pytest
 
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.domain.entities.user import User
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 
-from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import TrackPlayModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
 class TestTrackPlaySQLRepository:
     @pytest.fixture
-    async def tracks_db(self, user: User) -> dict[str, TrackModel]:
+    async def tracks_db(self, user: User) -> dict[str, UserTrackModel]:
         """Plays: `replayed` in 2020 and 2022, `early` and `rated` in 2020, `late` in 2022, `silent` never.
 
         Sorted, the 8 plays split into 2 periods of 4: replayed ×2, early, rated | replayed ×2, late ×2.
         """
         tracks_db = {
-            name: await TrackModelFactory.create_async(user_id=user.id, score=score)
+            name: await UserTrackModelFactory.create_async(user_id=user.id, score=score)
             for name, score in [("replayed", None), ("early", None), ("rated", 9), ("late", None), ("silent", None)]
         }
         plays = [
@@ -35,17 +35,17 @@ class TestTrackPlaySQLRepository:
         ]
 
         for name, played_at in plays:
-            await TrackPlayModelFactory.create_async(track_id=tracks_db[name].id, played_at=played_at)
+            await TrackPlayModelFactory.create_async(user_track_id=tracks_db[name].id, played_at=played_at)
 
         # Another user's plays stay out
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, played_count=5)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, played_count=5)
         return tracks_db
 
     async def test__count_played_tracks(
         self,
         user: User,
-        tracks_db: dict[str, TrackModel],
+        tracks_db: dict[str, UserTrackModel],
         track_play_repository: TrackPlayRepository,
     ) -> None:
         assert await track_play_repository.count_played_tracks(user_id=user.id) == 4
@@ -54,14 +54,14 @@ class TestTrackPlaySQLRepository:
     async def test__get_periods__nominal(
         self,
         user: User,
-        tracks_db: dict[str, TrackModel],
+        tracks_db: dict[str, UserTrackModel],
         track_play_repository: TrackPlayRepository,
     ) -> None:
         periods = await track_play_repository.get_periods(user_id=user.id, periods=2, tracks_per_period=2)
 
-        names = {track_db.id: name for name, track_db in tracks_db.items()}
+        names = {user_track_db.id: name for name, user_track_db in tracks_db.items()}
         assert [
-            (period.start, period.end, period.plays, [(names[pt.track.id], pt.plays) for pt in period.tracks])
+            (period.start, period.end, period.plays, [(names[pt.user_track.id], pt.plays) for pt in period.tracks])
             for period in periods
         ] == [
             # Most played first, then the cut: `early` and `rated` tie, only one fits (the lower id)
@@ -80,7 +80,7 @@ class TestTrackPlaySQLRepository:
             ),
         ]
         # The tracks carry their play data over the whole history, not the period's
-        replayed = periods[0].tracks[0].track
+        replayed = periods[0].tracks[0].user_track
         assert (replayed.played_count, replayed.played_at_first, replayed.played_at_last) == (
             4,
             datetime(2020, 1, 1, tzinfo=UTC),
@@ -90,12 +90,12 @@ class TestTrackPlaySQLRepository:
     async def test__get_periods__min_score(
         self,
         user: User,
-        tracks_db: dict[str, TrackModel],
+        tracks_db: dict[str, UserTrackModel],
         track_play_repository: TrackPlayRepository,
     ) -> None:
         periods = await track_play_repository.get_periods(user_id=user.id, periods=2, tracks_per_period=2, min_score=0)
 
         # A single rated play: fewer periods than asked
-        assert [(period.plays, [pt.track.id for pt in period.tracks]) for period in periods] == [
+        assert [(period.plays, [pt.user_track.id for pt in period.tracks]) for period in periods] == [
             (1, [tracks_db["rated"].id])
         ]

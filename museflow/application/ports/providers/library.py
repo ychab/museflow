@@ -46,7 +46,10 @@ class ProviderLibraryPort(ABC):
         tracks: list[Track],
         is_public: bool = False,
     ) -> Playlist:
-        """Creates the playlist on the user's account, with the tracks in their order."""
+        """Creates the playlist on the user's account, with the tracks in their order.
+
+        The playlist returned holds no track: the caller sets them, as its user has them.
+        """
         ...
 
     @abstractmethod

@@ -17,10 +17,11 @@ from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRout
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
+from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.unit.factories.entities.track import TrackFactory
 
 
@@ -78,11 +79,15 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert "2 → 2/2 kept" in output
         assert "Playlist created" in output
 
-        tracks_db = (
-            (await async_session_db.execute(select(TrackModel).where(TrackModel.user_id == user.id))).scalars().all()
+        stmt = (
+            select(TrackModel.name, UserTrackModel.source)
+            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
+            .where(UserTrackModel.user_id == user.id)
         )
-        assert {track.name for track in tracks_db} == {"Mi Pueblo", "Mi Pueblo Natal"}
-        assert {track.source for track in tracks_db} == {TrackSource.DISCOVERY}
+        assert set((await async_session_db.execute(stmt)).all()) == {
+            ("Mi Pueblo", TrackSource.DISCOVERY),
+            ("Mi Pueblo Natal", TrackSource.DISCOVERY),
+        }
 
         rows = (
             (await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id)))
@@ -131,7 +136,9 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert result.playlist is None
         assert len(result.tracks) == 1
 
-        tracks_db = (await async_session_db.execute(select(TrackModel).where(TrackModel.user_id == user.id))).all()
+        tracks_db = (
+            await async_session_db.execute(select(UserTrackModel).where(UserTrackModel.user_id == user.id))
+        ).all()
         assert tracks_db == []
         rows = (
             (await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id)))
@@ -148,7 +155,7 @@ class TestCreateDiscoveryPlaylistUseCase:
     ) -> None:
         await TasteProfileModelFactory.create_async(user_id=user.id)
         known = TrackFactory.build(name="Mi Pueblo", artists=["Grupo Niche"])
-        await TrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint)
+        await UserTrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint)
 
         result = await use_case.create_playlist(
             user=user,
@@ -170,7 +177,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         """A song the library credits in another order has another fingerprint: caught by its title and artists."""
         await TasteProfileModelFactory.create_async(user_id=user.id)
         known = TrackFactory.build(name="Mi Pueblo", artists=["The Fictional Orchestra", "Grupo Niche"])
-        await TrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint, artists=known.artists)
+        await UserTrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint, artists=known.artists)
 
         result = await use_case.create_playlist(
             user=user,

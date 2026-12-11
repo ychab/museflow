@@ -1,7 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museflow.domain.entities.user import User
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import enrich_import_logic
 
@@ -9,8 +8,8 @@ from tests.integration.factories.models.track import TrackModelFactory
 
 
 class TestEnrichImportLogic:
-    async def test__nominal(self, user: User, async_session_db: AsyncSession) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[], locales=None)
+    async def test__nominal(self, async_session_db: AsyncSession) -> None:
+        track_db = await TrackModelFactory.create_async(genres=[], moods=[], locales=None)
         data = [
             {
                 "fingerprint": track_db.fingerprint,
@@ -21,7 +20,7 @@ class TestEnrichImportLogic:
             },
         ]
 
-        result = await enrich_import_logic(email=user.email, data=data)
+        result = await enrich_import_logic(data=data)
 
         assert result.imported_count == 1
         assert result.not_found_count == 0
@@ -32,15 +31,13 @@ class TestEnrichImportLogic:
         assert updated.moods == ["melancholic"]
         assert updated.locales == ["fr", "en"]
 
-    async def test__reimport_overrides(self, user: User, async_session_db: AsyncSession) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, genres=["rock"], moods=["energetic"])
+    async def test__reimport_overrides(self, async_session_db: AsyncSession) -> None:
+        track_db = await TrackModelFactory.create_async(genres=["rock"], moods=["energetic"])
 
         await enrich_import_logic(
-            email=user.email,
             data=[{"fingerprint": track_db.fingerprint, "genres": ["rock", "indie-rock"], "moods": []}],
         )
         await enrich_import_logic(
-            email=user.email,
             data=[{"fingerprint": track_db.fingerprint, "genres": ["folk", "indie-folk"], "moods": ["chill"]}],
         )
 

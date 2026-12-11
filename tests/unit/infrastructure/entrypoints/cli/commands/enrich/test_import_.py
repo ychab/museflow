@@ -7,54 +7,11 @@ import pytest
 from typer.testing import CliRunner
 
 from museflow.application.use_cases.track_enrichment_import import ImportEnrichmentResult
-from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import enrich_import_logic
 from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.track import TrackFactory
-from tests.unit.factories.entities.user import UserFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
-
-
-class TestEnrichImportParserCommand:
-    @pytest.fixture(autouse=True)
-    def mock_enrich_import_logic(self) -> Iterable[mock.AsyncMock]:
-        target_path = "museflow.infrastructure.entrypoints.cli.commands.enrich.import_.enrich_import_logic"
-        with mock.patch(target_path, autospec=True) as patched:
-            patched.return_value = ImportEnrichmentResult(imported_count=0, not_found_count=0)
-            yield patched
-
-    @pytest.mark.parametrize(
-        ("email", "expected_msg"),
-        [
-            pytest.param(
-                "testtest.com",
-                "An email address must have an @-sign",
-                id="missing_@",
-            ),
-            pytest.param(
-                "test@test",
-                "The part after the @-sign is not valid. It should have a period",
-                id="missing_dot",
-            ),
-        ],
-    )
-    def test__email__invalid(
-        self,
-        runner: CliRunner,
-        email: str,
-        expected_msg: str,
-        clean_typer_text: TextCleaner,
-        tmp_path: Path,
-    ) -> None:
-        valid_yaml = tmp_path / "enrichments.yaml"
-        valid_yaml.write_text("- fingerprint: abc\n  genres: [rock]\n  moods: []\n")
-
-        result = runner.invoke(app, ["enrich", "import", "--email", email, "--input", str(valid_yaml)])
-        assert result.exit_code != 0
-
-        output = clean_typer_text(result.output)
-        assert f"Invalid value for '--email': value is not a valid email address: {expected_msg}" in output
 
 
 class TestEnrichImportCommand:
@@ -71,7 +28,7 @@ class TestEnrichImportCommand:
     ) -> None:
         result = runner.invoke(
             app,
-            ["enrich", "import", "--email", "test@example.com", "--input", "/nonexistent/path/enrichments.yaml"],
+            ["enrich", "import", "--input", "/nonexistent/path/enrichments.yaml"],
         )
         assert result.exit_code == 1
 
@@ -89,32 +46,12 @@ class TestEnrichImportCommand:
 
         result = runner.invoke(
             app,
-            ["enrich", "import", "--email", "test@example.com", "--input", str(bad_yaml)],
+            ["enrich", "import", "--input", str(bad_yaml)],
         )
         assert result.exit_code == 1
 
         output = clean_typer_text(result.stderr)
         assert "Invalid YAML" in output
-
-    def test__user_not_found(
-        self,
-        mock_enrich_import_logic: mock.AsyncMock,
-        runner: CliRunner,
-        tmp_path: Path,
-        clean_typer_text: TextCleaner,
-    ) -> None:
-        mock_enrich_import_logic.side_effect = UserNotFoundError()
-        valid_yaml = tmp_path / "enrichments.yaml"
-        valid_yaml.write_text("- fingerprint: abc\n  genres: [rock]\n  moods: []\n")
-
-        result = runner.invoke(
-            app,
-            ["enrich", "import", "--email", "test@example.com", "--input", str(valid_yaml)],
-        )
-        assert result.exit_code != 0
-
-        output = clean_typer_text(result.stderr)
-        assert "User not found with email: test@example.com" in output
 
     def test__generic_exception(
         self,
@@ -129,7 +66,7 @@ class TestEnrichImportCommand:
 
         result = runner.invoke(
             app,
-            ["enrich", "import", "--email", "test@example.com", "--input", str(valid_yaml)],
+            ["enrich", "import", "--input", str(valid_yaml)],
         )
         assert result.exit_code == 1
 
@@ -148,7 +85,7 @@ class TestEnrichImportCommand:
 
         result = runner.invoke(
             app,
-            ["enrich", "import", "--email", "test@example.com", "--input", str(valid_yaml)],
+            ["enrich", "import", "--input", str(valid_yaml)],
         )
         assert result.exit_code == 0
         assert "3" in result.output
@@ -157,32 +94,21 @@ class TestEnrichImportCommand:
 
 @pytest.mark.usefixtures(
     "mock_wiring",
-    "mock_user_repository",
     "mock_track_repository",
 )
 class TestEnrichImportLogic:
     TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.enrich.import_"
 
-    async def test__user__not_found(self, mock_user_repository: mock.AsyncMock) -> None:
-        mock_user_repository.get_by_email.return_value = None
-
-        with pytest.raises(UserNotFoundError):
-            await enrich_import_logic(email="test@example.com", data=[])
-
     async def test__non_list_genres_and_moods__silently_dropped(
         self,
-        mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
     ) -> None:
-        user = UserFactory.build()
         fingerprint = "test-fingerprint-xyz"
-        mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [
-            TrackFactory.build(user_id=user.id, fingerprint=fingerprint, genres=[], moods=[])
+        mock_track_repository.get_catalog.return_value = [
+            TrackFactory.build(fingerprint=fingerprint, genres=[], moods=[])
         ]
 
         result = await enrich_import_logic(
-            email="test@example.com",
             data=[{"fingerprint": fingerprint, "genres": "not-a-list", "moods": "not-a-list"}],
         )
 

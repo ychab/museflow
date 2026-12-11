@@ -1,10 +1,11 @@
 # Data model
 
-PostgreSQL only, by design: the schema uses `JSONB`, `ARRAY`, `ON CONFLICT DO UPDATE` and `xmax`-based insert detection, and none of that is hidden behind a portable abstraction. Tables are prefixed `museflow_`. Every user-owned table has a `user_id` foreign key with `ON DELETE CASCADE`, so deleting a user removes all of their data.
+PostgreSQL only, by design: the schema uses `JSONB`, `ARRAY`, `ON CONFLICT DO UPDATE` and `xmax`-based insert detection, and none of that is hidden behind a portable abstraction. Tables are prefixed `museflow_`. Every user-owned table has a `user_id` foreign key with `ON DELETE CASCADE`, so deleting a user removes all of their data. The tracks belong to no one: they are a catalog the users share.
 
 ```mermaid
 erDiagram
-    USER ||--o{ TRACK : owns
+    USER ||--o{ USER_TRACK : owns
+    TRACK ||--o{ USER_TRACK : listened_to
     USER ||--o{ PLAYLIST : owns
     USER ||--o{ TASTE_PROFILE : owns
     USER ||--o{ BLACKLISTED_ARTIST : owns
@@ -12,14 +13,14 @@ erDiagram
     USER ||--o{ AUTH_TOKEN : owns
     USER ||--o{ AUTH_STATE : owns
     USER ||--o{ USER_SESSION : logs_in
-    USER ||--o{ LLM_USAGE : spent
+    USER |o--o{ LLM_USAGE : spent
     USER ||--o{ LLM_BUDGET : capped_by
     USER ||--o{ JOB : queues
     USER ||--o{ TASTE_PROFILE_BUILD : leases
     USER |o--o{ USER_EMAIL_TOKEN : confirms
     PLAYLIST ||--o{ PLAYLIST_TRACK : contains
-    TRACK ||--o{ PLAYLIST_TRACK : appears_in
-    TRACK ||--o{ TRACK_PLAY : played
+    USER_TRACK ||--o{ PLAYLIST_TRACK : appears_in
+    USER_TRACK ||--o{ TRACK_PLAY : played
     TASTE_PROFILE |o--o{ PLAYLIST : guided
     TASTE_PROFILE |o--o{ LLM_USAGE : cost
     PLAYLIST |o--o{ LLM_USAGE : cost
@@ -41,22 +42,26 @@ erDiagram
     }
     TRACK {
         uuid id PK
-        uuid user_id FK
         string name
         jsonb artists
         string album_name
-        string fingerprint
+        string fingerprint UK
         jsonb provider_links
-        int source
-        int score
-        bool score_skipped
         array genres
         array moods
         array locales
     }
+    USER_TRACK {
+        uuid id PK
+        uuid user_id FK
+        uuid track_id FK
+        int source
+        int score
+        bool score_skipped
+    }
     TRACK_PLAY {
         int id PK
-        uuid track_id FK
+        uuid user_track_id FK
         timestamp played_at
     }
     PLAYLIST {
@@ -74,7 +79,7 @@ erDiagram
     PLAYLIST_TRACK {
         uuid id PK
         uuid playlist_id FK
-        uuid track_id FK
+        uuid user_track_id FK
         int position
     }
     TASTE_PROFILE {
@@ -166,24 +171,43 @@ The diagram omits audit columns (`created_at`, `updated_at`, provided by a mixin
 
 ## Track and its plays
 
-A streaming-history export is an event log: one line per play. MuseFlow keeps both levels: **one row per track**
-(`museflow_track`: name, artists, rating, enrichment) and **one row per play** (`museflow_track_play`: the track and
-when it was played, unique on `(track_id, played_at)`).
+```mermaid
+flowchart TB
+    T["<b>Track</b>, shared<br/>name, artists, album, links, tags"]
+    UA["<b>User track</b> of A<br/>source, rating, skip"] --> T
+    UB["<b>User track</b> of B<br/>source, rating, skip"] --> T
+    PA["Plays and playlists of A"] --> UA
+    PB["Plays and playlists of B"] --> UB
+```
 
-| Level | Rows for the author's history | What it serves |
-|---|---|---|
-| Track | ~11,300 after filtering | Everything about a song: identity, rating, enrichment, playlists |
-| Play | ~118,000 after filtering (~237,000 read) | When each track was listened to: play counts, first and last play, listening per period |
+A song is the same whoever listens to it, so it is stored once, with its tags, paid once (#453). What a user did with
+it is theirs alone. A streaming-history export being an event log, one line per play, that makes three levels:
+
+| Level | Table | Unique on | Rows for the author's history | What it serves |
+|---|---|---|---|---|
+| Track | `museflow_track` | `fingerprint` | ~11,300 after filtering | The song: identity, enrichment |
+| User track | `museflow_user_track` | `(user_id, track_id)` | As many | The user's link to it: source, rating, playlists |
+| Play | `museflow_track_play` | `(user_track_id, played_at)` | ~118,000 after filtering (~237,000 read) | When each track was listened to: play counts, first and last play, listening per period |
 
 The figures come from the author's own export (see [What my data taught me](../product/insights.md)). Two
 import filters shrink the data: plays shorter than the minimum duration (`--min-duration-played`, default 90 seconds)
 are skipped, and so are entries with no timestamp or no Spotify track id (counted in the import report).
 
+The domain has the same split: a provider, the enricher and the advisor only see a `Track`; the profiler, which reads
+the ratings, gets the `UserTrack`, which holds its `Track`.
+
+- **Two IDs, never mixed**: in the code, `track_id` is the catalog's and `user_track_id` the user's. The API and the
+  CLI only know the user's, which they call the track ID: the catalog's is never handed out.
+- **Deleting stops at the user's track**: its plays and its places in the playlists go with it, the track and its
+  tags stay, even with no listener left. The foreign key refuses to delete a track someone still has (`RESTRICT`).
+- **The provider links are shared too**, so they no longer tell which provider a user got a track from. Accepted while
+  Spotify is the only one.
+
 **The plays are the only source of play data.** A track has no play column: every query that loads tracks joins
 `TrackPlaySQLRepository.plays_summary()` ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track_play.py)),
 a `JOIN LATERAL` subquery that counts each track's plays and takes the first and last, in one pass over the
-`(track_id, played_at)` index; its columns also serve the date filters and the ordering. The model's `to_entity`
-requires the three values, so a query that forgets the join does not type-check. The `Track` entity carries them as
+`(user_track_id, played_at)` index; its columns also serve the date filters and the ordering. The model's `to_entity`
+requires the three values, so a query that forgets the join does not type-check. The `UserTrack` entity carries them as
 read-only fields: computed when loaded, never written. An earlier design stored them as columns, merged at each import: two sources of truth, and a timeline reduced
 to the last play, which dated a track replayed years later by its last listen only (#139). A track with no play,
 such as a discovery never listened to, has a count of 0 and no dates.
@@ -201,10 +225,10 @@ Why not the provider id:
 - **Re-releases.** The same song appears under several Spotify ids (single, album, remaster). History import collapses them (their play times are merged) and the discovery filter excludes anything whose fingerprint is already known.
 - **Blacklist and ratings follow the song**, not one catalogue entry.
 
-The cost is false merges (two different songs with the same normalised title and primary artist) and false splits (spelling variants). One split is caught at discovery: the same song credited in another order (`A, B` against `B, A`) has another primary artist, so the known-tracks filter also drops a candidate whose normalised title (the fingerprint's part before `|`) the library holds with at least one credited artist in common. The fingerprint is computed in the entity's `__post_init__` and indexed; the unique constraint is `uq_museflow_track_user_fingerprint` on `(user_id, fingerprint)`.
+The cost is false merges (two different songs with the same normalised title and primary artist) and false splits (spelling variants). One split is caught at discovery: the same song credited in another order (`A, B` against `B, A`) has another primary artist, so the known-tracks filter also drops a candidate whose normalised title (the fingerprint's part before `|`) the library holds with at least one credited artist in common. The fingerprint is computed in the entity's `__post_init__` and indexed; the unique constraint is `uq_museflow_track_fingerprint`, on the fingerprint alone.
 
 !!! note "Uniqueness evolved"
-    Commit `8b27c95` first made the constraint `(user_id, provider, fingerprint)`; `edb1fd9` ("splitting providers") replaced it with `(user_id, fingerprint)` plus the `provider_links` list. The provider is therefore not part of uniqueness today.
+    Commit `8b27c95` first made the constraint `(user_id, provider, fingerprint)`; `edb1fd9` ("splitting providers") replaced it with `(user_id, fingerprint)` plus the `provider_links` list; the shared catalog (#473) dropped the user. Neither the provider nor the user is part of uniqueness today.
 
 ### Bounds: one per word of the domain
 
@@ -212,9 +236,9 @@ A name has no natural length, but a row has one: each word of the domain gets it
 ([`domain/const.py`](https://github.com/ychab/museflow/blob/main/museflow/domain/const.py)) because the rule would
 hold with another storage. Every entry checks it, as an outside value is never trusted. The columns of the names and
 the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
-provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. Two bounds
-guard the imported YAML files only: the provider links of a track, and the name of a playlist, which its column bounds
-too.
+provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. The
+provider links also grow from import to import, for every listener: the upsert stops adding at their bound. The bound
+of a playlist's name guards the imported YAML files, and its column.
 
 | Word | Bound |
 |---|---|
@@ -238,9 +262,10 @@ too.
 | `source` | `TrackSource` is an `IntFlag` stored as an integer: `HISTORY = 1`, `DISCOVERY = 2`. A bit field rather than an enum so one track can be both (imported from history, or suggested then later heard) without a join table |
 | `score` | Optional rating, `0` to `10` (`TRACK_SCORE_MIN/MAX`). `0` means actively disliked; an interactive rating that is at or below `DISCOVERY_BLACKLIST_SCORE_THRESHOLD` (3) prompts the user to blacklist the track and its artist, tracks at or above `DISCOVERY_LIKED_SCORE_THRESHOLD` (7) feed the advisor as taste anchors, capped by `DISCOVERY_LIKED_TRACKS_LIMIT` (200), and tracks at or below `DISCOVERY_DISLIKED_SCORE_THRESHOLD` (2) as what to steer away from, capped by `DISCOVERY_DISLIKED_TRACKS_LIMIT` (50) |
 | `score_skipped` | The user chose not to rate this track and not to be asked again |
-| `genres`, `moods`, `locales` | Enrichment output (below). Postgres `ARRAY(String)` for the lists; `locales` holds ISO 639-1 codes of every sung language. `locales` is nullable and the distinction matters: `NULL` means never enriched (or the call failed) so the track is eligible for enrichment, `[]` means the model answered that there is no sung language (instrumental, or no reliable signal) so the track is not re-sent unless `--force` |
+| `enrich_retry_at` | Until when no enrichment picks the track: a run holds its batch, and a track left without an answer waits a day. `NULL`: free ([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment)) |
+| `genres`, `moods`, `locales` | Enrichment output (below). Postgres `ARRAY(String)` for the lists; `locales` holds ISO 639-1 codes of every sung language. `locales` is nullable and the distinction matters: `NULL` means never enriched (or the call failed) so the track is eligible for enrichment (after a day, for a failed call), `[]` means the model answered that there is no sung language (instrumental, or no reliable signal) so the track is not re-sent unless `--force` |
 
-Discovery tracks are written to the same table (without plays) so they are excluded from later sessions by the same fingerprint check as played tracks.
+Discovery tracks are written to the same tables (without plays) so they are excluded from later sessions by the same fingerprint check as played tracks.
 
 ### Genre and mood vocabularies
 
@@ -298,6 +323,11 @@ entity to carry it: an enrichment, a dry-run discovery, a failed one, a build pa
 `profile_id` and `playlist_id` are nullable and use `ON DELETE SET NULL`, so deleting a profile or a playlist keeps
 its cost history. An index on `(user_id, created_at)` serves the per-user overview.
 
+A null `user_id` is the service, which pays the enrichment (#474): the tags serve every listener, so charging them to a
+user would bill the first one for all the next. The unique key is `NULLS NOT DISTINCT`: by default PostgreSQL holds two
+nulls as different, and each batch of the service would add a row instead of adding to its run's. Deleting a user
+deletes their rows (`CASCADE`), which never turn into the service's.
+
 ## Blacklist and authentication
 
 - **Blacklist.** Two tables, `museflow_blacklist_artist` and `museflow_blacklist_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
@@ -313,8 +343,9 @@ its cost history. An index on `(user_id, created_at)` serves the per-user overvi
   The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
 - **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
   without a row takes the default of the settings:
-  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
+  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget). The service
+  has no row: its budgets are a setting (`MUSEFLOW_LLM_SERVICE_BUDGETS`).
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry a user's paid and hand-made data across a reset. Two things are not kept: the LLM budgets, to set again, and a discovery track in no playlist and never rated, which a later discovery can suggest again.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry the paid and hand-made data across a reset. Two things are not kept: the LLM budgets, to set again, and a discovery track in no playlist and never rated, which a later discovery can suggest again.

@@ -4,7 +4,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestGetTopArtistsUseCase:
@@ -16,9 +16,9 @@ class TestGetTopArtistsUseCase:
         # Quality: Artist B = (5*8 + 1*10) / (5+1) = 50/6 ≈ 8.33, quality_ratio ≈ 1.042
         # Overall: Artist A ≈ log(3)² × 0.964 ≈ 1.16, Artist B ≈ log(2)² × 1.042 ≈ 0.50
         # → Artist A ranks first because volume outweighs quality advantage
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=6, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=10, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=6, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=10, played_count=1)
 
         result = await get_top_artists(
             user_id=user.id,
@@ -43,8 +43,8 @@ class TestGetTopArtistsUseCase:
         assert result[0].rate_avg == 7.0
 
     async def test__unrated_tracks_count_toward_total_but_not_rated(self, uow: UnitOfWorkPort, user: User) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None)
 
         result = await get_top_artists(
             user_id=user.id,
@@ -64,8 +64,8 @@ class TestGetTopArtistsUseCase:
 
     async def test__artist_with_only_unrated_tracks__included(self, uow: UnitOfWorkPort, user: User) -> None:
         # An artist with only unrated tracks appears ranked by volume alone (rate_avg=None).
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None)
 
         result = await get_top_artists(
             user_id=user.id,
@@ -87,10 +87,10 @@ class TestGetTopArtistsUseCase:
 
     async def test__sort_by_plays_count(self, uow: UnitOfWorkPort, user: User) -> None:
         # Artist A: 1 track with played_count=50. Artist B: 3 tracks with played_count=1 each.
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None, played_count=50)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=None, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=None, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=None, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=None, played_count=50)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=None, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=None, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=None, played_count=1)
 
         result = await get_top_artists(
             user_id=user.id,

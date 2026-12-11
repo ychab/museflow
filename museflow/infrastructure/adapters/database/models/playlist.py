@@ -100,7 +100,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
 
 
 class PlaylistTrackModel(UUIDIdMixin, Base, kw_only=True):
-    """Join table linking playlists to tracks in museflow_track."""
+    """Join table linking playlists to the user's tracks."""
 
     __tablename__ = "museflow_playlist_track"
 
@@ -111,8 +111,8 @@ class PlaylistTrackModel(UUIDIdMixin, Base, kw_only=True):
         sort_order=-50,
     )
     # Indexed: Postgres indexes no foreign key, and each track deleted (a batch takes hundreds) looks up its rows here
-    track_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("museflow_track.id", ondelete="CASCADE"),
+    user_track_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("museflow_user_track.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
         sort_order=-49,

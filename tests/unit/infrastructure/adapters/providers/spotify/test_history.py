@@ -30,7 +30,7 @@ class TestSpotifyStreamingHistoryAdapter:
         )
 
         assert len(entries) == 1
-        assert entries[0].provider_id == "abc123"
+        assert entries[0].provider_id == "abc1230000000000000000"
         assert entries[0].name == "Song Name"
         assert entries[0].artist == "Artist Name"
         assert entries[0].album_name == "Album Name"
@@ -76,7 +76,7 @@ class TestSpotifyStreamingHistoryAdapter:
         )
 
         assert len(entries) == 1
-        assert entries[0].provider_id == "real_track_id"
+        assert entries[0].provider_id == "realtrackid00000000000"
         assert stats.items_skipped_no_track_id == 2
 
     @pytest.mark.parametrize("field", ["master_metadata_track_name", "master_metadata_album_artist_name"])
@@ -89,25 +89,32 @@ class TestSpotifyStreamingHistoryAdapter:
         item = {
             "ts": "2024-01-01T00:00:00Z",
             "ms_played": 60_000,
-            "spotify_track_uri": "spotify:track:abc123",
+            "spotify_track_uri": "spotify:track:abc1230000000000000000",
             "master_metadata_track_name": "Song Name",
             "master_metadata_album_artist_name": "Artist Name",
             "master_metadata_album_album_name": "Album Name",
         }
-        too_long = {**item, "spotify_track_uri": "spotify:track:def456", field: "a" * 513}
+        too_long = {**item, "spotify_track_uri": "spotify:track:def4560000000000000000", field: "a" * 513}
 
         with caplog.at_level(logging.WARNING):
             entries, stats = await adapter.parse_file(content=json.dumps([item, too_long]).encode(), min_ms_played=0)
 
-        assert [entry.provider_id for entry in entries] == ["abc123"]
+        assert [entry.provider_id for entry in entries] == ["abc1230000000000000000"]
         assert stats.items_read == 2
-        assert caplog.messages == ["Streaming history entry of track def456 skipped: a name over 512 characters"]
+        assert caplog.messages == [
+            "Streaming history entry of track def4560000000000000000 skipped: a name over 512 characters"
+        ]
 
-    async def test__parse_file__filter__track_id_too_long(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
+    @pytest.mark.parametrize("track_id", ["", "a" * 21, "a" * 23, "a" * 21 + "/", "a" * 22 + "\n"])
+    async def test__parse_file__filter__track_id_malformed(
+        self,
+        track_id: str,
+        adapter: SpotifyStreamingHistoryAdapter,
+    ) -> None:
         item = {
             "ts": "2024-01-01T00:00:00Z",
             "ms_played": 60_000,
-            "spotify_track_uri": "spotify:track:" + "a" * 513,
+            "spotify_track_uri": f"spotify:track:{track_id}",
             "master_metadata_track_name": "Song Name",
             "master_metadata_album_artist_name": "Artist Name",
         }
@@ -121,7 +128,7 @@ class TestSpotifyStreamingHistoryAdapter:
         item = {
             "ts": "2024-01-01T00:00:00Z",
             "ms_played": 60_000,
-            "spotify_track_uri": "spotify:track:abc123",
+            "spotify_track_uri": "spotify:track:abc1230000000000000000",
             "master_metadata_track_name": "Song Name",
             "master_metadata_album_artist_name": "Artist Name",
             "master_metadata_album_album_name": "a" * 513,
@@ -129,7 +136,7 @@ class TestSpotifyStreamingHistoryAdapter:
 
         entries, _ = await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0)
 
-        assert [(entry.provider_id, entry.album_name) for entry in entries] == [("abc123", None)]
+        assert [(entry.provider_id, entry.album_name) for entry in entries] == [("abc1230000000000000000", None)]
 
     async def test__parse_file__duplicate_tracks_all_kept(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         entries, stats = await adapter.parse_file(
@@ -138,7 +145,7 @@ class TestSpotifyStreamingHistoryAdapter:
         )
 
         assert len(entries) == 3
-        assert all(entry.provider_id == "dup1" for entry in entries)
+        assert all(entry.provider_id == "dup1000000000000000000" for entry in entries)
         assert {entry.played_at for entry in entries} == {
             datetime(2023, 1, 2, 10, 0, 0, tzinfo=UTC),
             datetime(2023, 1, 3, 10, 0, 0, tzinfo=UTC),

@@ -22,12 +22,13 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 
 | Data | Where | Notes |
 |---|---|---|
-| Tracks: name, artists, album, provider id, aggregated play stats, rating, tags | `museflow_track` | One row per track ([Data model](data-model.md#track-and-its-plays)) |
-| Plays | `museflow_track_play` | One row per play: the track and its timestamp |
+| Tracks: name, artists, album, provider ids, tags | `museflow_track` | A catalog shared by the users, with no link to any of them ([Data model](data-model.md#track-and-its-plays)) |
+| A user's tracks: source, rating, skip | `museflow_user_track` | One row per user and track |
+| Plays | `museflow_track_play` | One row per play: the user's track and its timestamp |
 | Taste profiles | `museflow_taste_profile` | LLM-generated JSON, including a narrative summary of the listener |
 | Playlists and membership | `museflow_playlist`, `museflow_playlist_track` | Includes the reasoning and the prompt used |
 | Blacklist | `museflow_blacklist_*` | Artists and tracks the user excluded |
-| LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period |
+| LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period. The enrichment names no user |
 | Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted once past its retention, 30 days by default |
 | User | `museflow_user` | Email and Argon2 password hash |
 | API sessions | `museflow_user_session` | One row per login on a device: the SHA-256 of its refresh token, never the token, and its expiry |
@@ -42,14 +43,14 @@ A Spotify extended streaming-history export contains much more than listening da
 
 | Kept | Used for |
 |---|---|
-| `ts` | Play timestamp, aggregated into first / last played |
+| `ts` | Play timestamp, one row per play |
 | `ms_played` | Only to apply the minimum-duration filter; not stored |
 | `spotify_track_uri` | Track id (entries without a valid `spotify:track:` URI are skipped, which also drops podcast episodes and audiobooks) |
 | `master_metadata_track_name` | Track name |
 | `master_metadata_album_artist_name` | Artist |
 | `master_metadata_album_album_name` | Album |
 
-IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Each play keeps its timestamp alone; a track also keeps their count and its first and last play.
+IP address, country, device platform and playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has five fields), so they cannot reach the database, a prompt or a log. Each play keeps its timestamp alone.
 
 ## What leaves the server
 
@@ -98,7 +99,11 @@ The listening history is **not** read from Spotify's API; it comes only from the
 1. **Email is the user identifier.** The operator's CLI selects a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL`, and email is stored in clear in `museflow_user`. It is never sent to OpenRouter or Spotify, but it is the key people type into shell history unless they use the setting. A random handle or the internal UUID would be a better key.
 2. **Data retention rests on declared policies.** ZDR and `data_collection: deny` are routing filters applied by OpenRouter to the policies providers declare; MuseFlow cannot verify them. OpenRouter's own prompt logging is an account setting, outside the code, and nothing in MuseFlow detects or warns about it. Setting `OPENROUTER_ZDR=false` widens the routing to endpoints without a ZDR policy; `data_collection: deny` still excludes those that declare collecting user data.
 3. **OAuth tokens are encrypted, the key rotated by hand.** `museflow_provider_auth_token` holds the access and refresh tokens encrypted with AES-SIV (#250), decrypted only when read; the rest of the database has no application-level encryption. The key sits in the environment next to the database credentials, so the encryption protects against a leaked dump or backup, not against a compromised host. The key rotates without a reconnect (#286): the former key stays a fallback that still decrypts until `provider reencrypt-tokens` encrypts every token again with the new one; nothing checks that the command ran before the fallback is dropped. The `provider info` command masks the tokens unless `--show-tokens` is passed, which asks for a confirmation first. Details: [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250).
-4. **No retention policy for the music data.** Tracks, plays, ratings, profiles and playlists stay until deleted by hand, through the API or the CLI; deleting the account (`DELETE /users/me`, `users delete`) erases everything about a user in the database, as foreign keys cascade from the user row. Only the technical records expire: the jobs, the uploads and the email links, deleted by [the sweep](../system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299), and the expired sessions, at their user's next login.
+4. **No retention policy for the music data.** Tracks, plays, ratings, profiles and playlists stay until deleted by hand, through the API or the CLI; deleting the account (`DELETE /users/me`, `users delete`) erases everything about a user in the database, as foreign keys cascade from the user row; the tracks they listened to stay in the shared catalog, with no link to them (gap 8). Only the technical records expire: the jobs, the uploads and the email links, deleted by [the sweep](../system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299), and the expired sessions, at their user's next login.
 5. **Flows commit step by step, not as one transaction.** Use cases open one short transaction (a unit of work block) per step, deliberately: most flows (profile build, enrichment, history import, rating import) produce a partial state that is incomplete but valid, and keeping that progress (often paid LLM work) beats rolling it back; a re-run completes it. Remote side effects run first: `playlist discover` creates the Spotify playlist before writing anything locally, so a provider failure leaves no trace. Where a partial state would be wrong, the local writes share one transaction: `discover` saves its tracks and its playlist together, or neither. What remains: a database failure right after a remote call leaves an orphan remote playlist (or, for `playlist delete --remote`, a local row whose remote playlist is gone). A purge of orphans is a possible follow-up.
 6. **Fixtures should be synthetic.** Sample export files under `tests/assets/history/` mirror the real export layout, including `ip_addr`. Some values in them are not obvious placeholders; test data in a public repository should be fully synthetic.
 7. **No route tells which emails have an account, within two accepted risks.** `/users/login` answers the same way, in the same time, for an unknown email and a wrong password; `/users/register`, `/users/password/reset` and `/users/me/email` answer `202` whatever the address, as one email is sent either way (#391, #392, #393, see [API authentication](api-authentication.md#email-change-through-a-link-393)). What remains: the free branch writes its link too, about a millisecond the time of an email send hides; and anyone can fill the `email:recipient` limit of an address, which then gets none of these emails for an hour. Rate limits bound the guessing (#264); see [the authentication routes](../system-design/rate-limiting.md#the-authentication-routes-264).
+8. **The track catalog is shared, and outlives the accounts (#473).** A track stays once its last listener is gone, as its tags were paid for. Three accepted risks, with a handful of users who know each other:
+    - whoever reads the database can guess whose tracks were left by a deleted account;
+    - tags present right after an import tell a user that someone had the track before them;
+    - the first import of a track gives its name and its Spotify ID to everyone, unchecked, as checking each one would exhaust Spotify's rate limit: a forged export could make a track play another one for the others, or put instructions in its name, which goes into the prompts of its other listeners.

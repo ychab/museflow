@@ -6,6 +6,7 @@ from museflow.application.use_cases.track_rate import RateTrackUseCase
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
 from museflow.infrastructure.config.settings.app import app_settings
@@ -36,7 +37,7 @@ async def play_track(use_case: RateTrackUseCase, track: Track, provider: MusicPr
     return True
 
 
-async def rate_track(use_case: RateTrackUseCase, track: Track, allow_permanent_skip: bool) -> RateAnswer:
+async def rate_track(use_case: RateTrackUseCase, user_track: UserTrack, allow_permanent_skip: bool) -> RateAnswer:
     """Prompts until a valid answer, saves it, then offers the blacklist for a low score."""
     choices = "s=skip, u=permanently skip" if allow_permanent_skip else "s=skip"
 
@@ -46,7 +47,7 @@ async def rate_track(use_case: RateTrackUseCase, track: Track, allow_permanent_s
         if answer == "s":
             return RateAnswer()
         if allow_permanent_skip and answer == "u":
-            await use_case.skip(track_id=track.id)
+            await use_case.skip(user_track_id=user_track.id)
             return RateAnswer(skipped_forever=True)
 
         try:
@@ -63,8 +64,9 @@ async def rate_track(use_case: RateTrackUseCase, track: Track, allow_permanent_s
             fg=typer.colors.YELLOW,
         )
 
-    await use_case.rate(track_id=track.id, score=score)
+    await use_case.rate(user_track_id=user_track.id, score=score)
 
+    track = user_track.track
     track_blacklisted = False
     artist_blacklisted = False
     if score <= app_settings.DISCOVERY_BLACKLIST_SCORE_THRESHOLD:

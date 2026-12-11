@@ -3,7 +3,7 @@ from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
 from museflow.infrastructure.entrypoints.cli.commands.stats.artists import stats_artists_logic
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestStatsArtistsLogic:
@@ -15,9 +15,9 @@ class TestStatsArtistsLogic:
         # Quality: Artist B = (5*8 + 1*10) / (5+1) = 50/6 ≈ 8.33, quality_ratio ≈ 1.042
         # Overall: Artist A ≈ log(3)² × 0.964 ≈ 1.16, Artist B ≈ log(2)² × 1.042 ≈ 0.50
         # → Artist A ranks first because volume outweighs quality advantage
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=6, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=10, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=8, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist A"], score=6, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Artist B"], score=10, played_count=1)
 
         result = await stats_artists_logic(
             email=user.email,

@@ -9,9 +9,7 @@ from httpx import AsyncClient
 
 import pytest
 
-from museflow.application.inputs.enrich import EnrichTracksJobInput
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
-from museflow.application.use_cases.track_enrich import EnrichTracksReport
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobErrorCode
@@ -122,29 +120,10 @@ class TestJobGet:
             "code": "llm_budget_exceeded",
             "retry_at": "2026-01-02T00:00:00Z",
             "message": (
-                "The LLM budget of the period is spent: post the job again from retry_at, an enrichment or a taste "
-                "build resumes where it stopped"
+                "The LLM budget of the period is spent: post the job again from retry_at, a taste build resumes "
+                "where it stopped"
             ),
         }
-
-    async def test__enrich__typed(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        report = EnrichTracksReport(enriched_count=180, error_count=1)
-        job_db = await JobModelFactory.create_async(
-            user_id=user.id,
-            kind=JobKind.TRACK_ENRICH,
-            status=JobStatus.DONE,
-            input=EnrichTracksJobInput().model_dump(mode="json"),
-            result=dataclasses.asdict(report),
-        )
-
-        response = await async_client.get(app.url_path_for("job_get", job_id=str(job_db.id)))
-
-        assert response.status_code == status.HTTP_200_OK
-        response_data = response.json()
-        assert response_data["kind"] == "track_enrich"
-        assert response_data["input"] == {"fields": ["genre", "locale", "mood"], "reset": False}
-        # No fingerprints asked for through the API: none to miss
-        assert response_data["result"] == {"enriched_count": 180, "error_count": 1}
 
     async def test__taste_build__typed(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         job_db = await JobModelFactory.create_async(

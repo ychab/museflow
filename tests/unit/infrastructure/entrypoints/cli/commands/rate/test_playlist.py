@@ -21,6 +21,7 @@ from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.playlist import PlaylistFactory
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.rate.playlist"
@@ -311,8 +312,8 @@ class TestRatePlaylistLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.return_value = "7"
@@ -320,7 +321,7 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__saves_each_answer_before_the_next_prompt(
         self,
@@ -330,7 +331,7 @@ class TestRatePlaylistLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        first, second = TrackFactory.batch(2)
+        first, second = UserTrackFactory.batch(2)
         playlist = PlaylistFactory.build(user_id=user.id, tracks=[first, second])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
@@ -339,7 +340,7 @@ class TestRatePlaylistLogic:
         with pytest.raises(typer.Abort):
             await rate_playlist_logic(email=user.email, playlist_id=playlist.id)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=first.id, score=8)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=first.id, score=8)
 
     async def test__skips_track_on_s_input(
         self,
@@ -349,8 +350,8 @@ class TestRatePlaylistLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build()
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.return_value = "s"
@@ -367,8 +368,8 @@ class TestRatePlaylistLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build()
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.side_effect = ["abc", "s"]
@@ -386,8 +387,8 @@ class TestRatePlaylistLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build()
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.side_effect = ["15", "s"]
@@ -407,8 +408,8 @@ class TestRatePlaylistLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.return_value = "2"
@@ -417,7 +418,7 @@ class TestRatePlaylistLogic:
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id)
 
         mock_blacklist_repository.add_track.assert_awaited_once_with(
-            user_id=user.id, name=track.name, artist_name="Artist A"
+            user_id=user.id, name=user_track.track.name, artist_name="Artist A"
         )
         mock_blacklist_repository.add_artist.assert_awaited_once_with(user_id=user.id, artist_name="Artist A")
 
@@ -431,8 +432,8 @@ class TestRatePlaylistLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.return_value = "2"
@@ -464,15 +465,15 @@ class TestRatePlaylistLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
 
         await rate_playlist_logic(email=user.email, playlist_id=None)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__play__calls_play_track(
         self,
@@ -484,8 +485,8 @@ class TestRatePlaylistLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.return_value = "7"
@@ -493,7 +494,9 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id, provider=MusicProvider.SPOTIFY)
 
-        mock_provider_library.play_track.assert_awaited_once_with(track.get_provider_id(MusicProvider.SPOTIFY))
+        mock_provider_library.play_track.assert_awaited_once_with(
+            user_track.track.get_provider_id(MusicProvider.SPOTIFY)
+        )
 
     async def test__play__premium_required__raises(
         self,
@@ -503,8 +506,8 @@ class TestRatePlaylistLogic:
         mock_track_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_provider_library.play_track.side_effect = ProviderPremiumRequiredError()
@@ -525,8 +528,8 @@ class TestRatePlaylistLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_provider_library.play_track.side_effect = [ProviderNoActiveDeviceError(), mock.DEFAULT]
@@ -536,7 +539,7 @@ class TestRatePlaylistLogic:
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id, provider=MusicProvider.SPOTIFY)
 
         assert mock_provider_library.play_track.await_count == 2
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__play__no_active_device__retry_fails__stops_loop(
         self,
@@ -547,7 +550,7 @@ class TestRatePlaylistLogic:
         mock_provider_library: mock.AsyncMock,
         mock_builtin_input: mock.Mock,
     ) -> None:
-        tracks = [TrackFactory.build(), TrackFactory.build()]
+        tracks = [UserTrackFactory.build(), UserTrackFactory.build()]
         playlist = PlaylistFactory.build(user_id=user.id, tracks=tracks)
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
@@ -574,10 +577,9 @@ class TestRatePlaylistLogic:
         track.get_provider_id.return_value = None
         track.artists = ["Artist A"]
         track.name = "Test Song"
-        track.score = None
-        track.id = uuid.uuid4()
         track.primary_artist = "Artist A"
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[track])
+        user_track = UserTrackFactory.build(track=track, score=None)
+        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
         mock_typer_prompt.return_value = "s"

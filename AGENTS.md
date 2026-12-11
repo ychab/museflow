@@ -156,7 +156,7 @@ case, so its own module.
 | Flow config input | `<Verb><Object>ConfigInput` | `EnrichTracksConfigInput` |
 | Job input, kept as the job's JSON | `<Verb><Object>JobInput` | `ImportStreamingHistoryJobInput` |
 | Imported file entry | `<Noun>EntryInput` | `RatingEntryInput` |
-| Repository method | The repository names the object: `get` / `get_by_<field>` one, `get_list` a filterable collection, `get_<other>s` another object; `create`, `update`, `delete`, `bulk_<verb>` for a batch, `purge` all of a user's rows; a domain verb when it fits better | `tracks.get_list`, `get_track_ids`, `bulk_upsert`, `consume` |
+| Repository method | The repository names the object: `get` / `get_by_<field>` one, `get_list` a filterable collection, `get_<other>s` another object; `create`, `update`, `delete`, `bulk_<verb>` for a batch, `purge` all of a user's rows; a domain verb when it fits better | `tracks.get_list`, `get_user_track_ids`, `bulk_upsert`, `consume` |
 
 Never name a method after a builtin type (`list`, `dict`, `set`, `type`): in its class body it hides the builtin, and
 every annotation of the class that uses it (`list[Track]`) then names the method.
@@ -192,7 +192,7 @@ Three words of the login stay apart, so that a search finds one thing:
 - A standalone mapper is named `to_<target>`: its module names the source (`spotify/mappers.py`:
   `to_domain_track`). When two sources of one module give the same target, it adds `_from_<source>`
   (`to_domain_track_from_episode`). A bare `from_<source>` is a classmethod, whose class names the target
-  (`TrackModel.from_entity`).
+  (`PlaylistModel.from_entity`).
 - Every constant is `Final[T]`: in a class body too, where `Final` alone already makes it a class variable. A constant
   only one class uses lives in that class (`_`-prefixed when private); module level is for one several members of the
   module share, one imported elsewhere, or one only a Pydantic model uses (in a model body, `Final` turns into a field
@@ -201,7 +201,8 @@ Three words of the login stay apart, so that a search finds one thing:
 - **Blank lines** split a body into its steps, never inside one. A statement that exists only for its neighbour
   belongs to its step:
   - a block (`for`, `while`, `with`, `try`, an `if` chain, `match`) or a statement spanning several lines is a step,
-    with one blank line before and after; a variable only that block uses sticks to it;
+    with one blank line before and after; a variable only that block uses sticks to it, one several steps use is a
+    step of its own (`now`, read by two checks);
   - a guard (`if` without `else` ending with `raise`, `return`, `continue`, `break`) sticks to the statement it checks
     or to the one it makes possible; checks of one kind in a row (validation, confirmation) form one step;
   - a default that the next `if` overrides sticks to it; a result that the body accumulates (a list, a counter) is a

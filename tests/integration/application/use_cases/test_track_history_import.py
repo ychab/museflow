@@ -8,7 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,14 +19,15 @@ from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MusicProvider
-from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 
 from tests import ASSETS_DIR
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 HISTORY_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "samples"
 REIMPORT_HISTORY_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "reimport"
@@ -127,11 +127,15 @@ class TestImportStreamingHistorySpotifyUseCase:
         upload: HistoryUploader,
     ) -> None:
         # Create 3 HISTORY tracks for the user to purge.
-        tracks = await TrackModelFactory.create_batch_async(
+        tracks = await UserTrackModelFactory.create_batch_async(
             size=3,
             user_id=user.id,
         )
         track_ids = [track.id for track in tracks]
+        # No second provider exists yet: a raw link stands for one, which the entity can't load
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "other-id"}]
+        )
 
         report = await use_case.import_history(
             user=user,
@@ -155,9 +159,8 @@ class TestImportStreamingHistorySpotifyUseCase:
             tracks_purged=3,
         )
 
-        stmt = select(func.count()).select_from(TrackModel).where(TrackModel.id.in_(track_ids))
-        count = (await async_session_db.execute(stmt)).scalar()
-        assert count == 0
+        stmt = select(UserTrackModel.id).where(UserTrackModel.id.in_([*track_ids, other_db.id]))
+        assert (await async_session_db.execute(stmt)).scalars().all() == [other_db.id]
 
     async def test__known_tracks__plays_added(
         self,
@@ -178,7 +181,7 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         # Create tracks with fingerprints matching the history files so they are recognised as known.
         for provider_id, fingerprint in sample_fingerprints.items():
-            await TrackModelFactory.create_async(
+            await UserTrackModelFactory.create_async(
                 user_id=user.id,
                 provider_links=[{"provider": MusicProvider.SPOTIFY.value, "provider_id": provider_id}],
                 fingerprint=fingerprint,
@@ -198,15 +201,48 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert report.plays_created == 4
 
         tracks = await track_repository.get_list(user_id=user.id)
-        tracks_by_provider_id = {track.get_provider_id(MusicProvider.SPOTIFY): track for track in tracks}
+        tracks_by_provider_id = {
+            user_track.track.get_provider_id(MusicProvider.SPOTIFY): user_track for user_track in tracks
+        }
         for track_id, expected in expected_played_at.items():
-            track = tracks_by_provider_id[track_id]
+            user_track = tracks_by_provider_id[track_id]
             # The earlier play is kept, the imported one added
-            assert (track.played_count, track.played_at_first, track.played_at_last) == (
+            assert (user_track.played_count, user_track.played_at_first, user_track.played_at_last) == (
                 2,
                 old_played_at,
                 expected,
             ), f"Wrong play data for {track_id}"
+
+    async def test__track_of_another_user__shared(
+        self,
+        user: User,
+        uow: UnitOfWorkPort,
+        use_case: ImportStreamingHistoryUseCase,
+        upload: HistoryUploader,
+    ) -> None:
+        other = await UserTrackModelFactory.create_entity_async(
+            fingerprint="no type|rae sremmurd",
+            name="No Type (Remastered)",
+            genres=["hip-hop"],
+            score=9,
+            played_count=3,
+        )
+
+        report = await use_case.import_history(
+            user=user,
+            config=ImportStreamingHistoryConfigInput(prefix=await upload(HISTORY_DIR), min_ms_played=30_000),
+        )
+
+        # New to the user, though already in the catalog
+        assert (report.tracks_created, report.tracks_already_known) == (4, 0)
+        async with uow:
+            [shared] = await uow.tracks.get_list(user_id=user.id, titles=["no type"])
+            [other_after] = await uow.tracks.get_list(user_id=other.user_id)
+        assert shared.track.id == other.track.id
+        assert (shared.track.name, shared.track.genres) == ("No Type (Remastered)", [GenreTag.HIP_HOP])
+        # Each listener keeps their own plays and rating
+        assert (shared.played_count, shared.score) == (1, None)
+        assert (other_after.played_count, other_after.score) == (3, 9)
 
     async def test__reimport__plays_not_doubled(
         self,
@@ -248,7 +284,7 @@ class TestImportStreamingHistorySpotifyUseCase:
                         "master_metadata_track_name": "Duplicate Song",
                         "master_metadata_album_artist_name": "Duplicate Artist",
                         "master_metadata_album_album_name": "Album A",
-                        "spotify_track_uri": "spotify:track:single_version",
+                        "spotify_track_uri": "spotify:track:singleversion000000000",
                     },
                     {
                         "ts": "2024-01-02T10:00:00Z",
@@ -256,7 +292,7 @@ class TestImportStreamingHistorySpotifyUseCase:
                         "master_metadata_track_name": "Duplicate Song",
                         "master_metadata_album_artist_name": "Duplicate Artist",
                         "master_metadata_album_album_name": "Album B",
-                        "spotify_track_uri": "spotify:track:album_version",
+                        "spotify_track_uri": "spotify:track:albumversion0000000000",
                     },
                 ]
             ).encode(),
@@ -271,8 +307,8 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert report.tracks_created == 1
         assert report.plays_total == 2
 
-        [track] = await track_repository.get_list(user_id=user.id)
-        assert track.fingerprint == "duplicate song|duplicate artist"
-        assert track.played_count == 2
-        assert track.played_at_first == datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC)
-        assert track.played_at_last == datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC)
+        [user_track] = await track_repository.get_list(user_id=user.id)
+        assert user_track.track.fingerprint == "duplicate song|duplicate artist"
+        assert user_track.played_count == 2
+        assert user_track.played_at_first == datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC)
+        assert user_track.played_at_last == datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC)

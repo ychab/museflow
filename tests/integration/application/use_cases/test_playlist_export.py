@@ -8,24 +8,30 @@ from museflow.domain.enums import TrackSource
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestExportPlaylistsUseCase:
     async def test__nominal(self, user: User, uow: UnitOfWorkPort) -> None:
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
         track_db = await TrackModelFactory.create_async(
-            user_id=user.id,
-            source=TrackSource.HISTORY | TrackSource.DISCOVERY,
             # Two releases of one song, merged into one track
             provider_links=[
                 {"provider": "spotify", "provider_id": "single-id"},
                 {"provider": "spotify", "provider_id": "album-id"},
             ],
         )
-        discovery_db = await PlaylistModelFactory.create_async(
-            user_id=user.id, type=PlaylistType.DISCOVERY, profile_id=profile_db.id, track_ids=[track_db.id]
+        user_track_db = await UserTrackModelFactory.create_async(
+            user_id=user.id,
+            track_id=track_db.id,
+            source=TrackSource.HISTORY | TrackSource.DISCOVERY,
         )
-        history_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY, track_ids=[])
+        discovery_db = await PlaylistModelFactory.create_async(
+            user_id=user.id, type=PlaylistType.DISCOVERY, profile_id=profile_db.id, user_track_ids=[user_track_db.id]
+        )
+        history_db = await PlaylistModelFactory.create_async(
+            user_id=user.id, type=PlaylistType.HISTORY, user_track_ids=[]
+        )
         await PlaylistModelFactory.create_async()
 
         entries = {entry.provider_id: entry for entry in await export_playlists(user_id=user.id, uow=uow)}

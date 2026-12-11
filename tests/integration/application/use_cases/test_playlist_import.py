@@ -26,7 +26,7 @@ from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.llm import LLMUsageRecordFactory
 from tests.unit.factories.entities.playlist import PlaylistFactory
@@ -69,7 +69,7 @@ class TestImportPlaylistsUseCase:
         source_profile_db = await TasteProfileModelFactory.create_async(user_id=source_user_db.id, name="my-profile")
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")
         tracks = [
-            await TrackModelFactory.create_entity_async(
+            await UserTrackModelFactory.create_entity_async(
                 user_id=source_user_db.id,
                 source=TrackSource.DISCOVERY,
                 album_name="Fictional Album",
@@ -106,12 +106,12 @@ class TestImportPlaylistsUseCase:
         entries = await export_playlists(user_id=source_user_db.id, uow=uow)
         enrichment_entries = [
             EnrichmentEntryInput(fingerprint=track.fingerprint, genres=track.genres)
-            for track in await export_enrichment(user_id=source_user_db.id, uow=uow)
+            for track in await export_enrichment(uow=uow)
         ]
         usage_entries = await export_llm_usage(user_id=source_user_db.id, uow=uow)
 
         result = await import_playlists(user_id=user.id, entries=entries, uow=uow)
-        await import_enrichment(user_id=user.id, entries=enrichment_entries, uow=uow)
+        await import_enrichment(entries=enrichment_entries, uow=uow)
         await import_llm_usage(user_id=user.id, entries=usage_entries, uow=uow)
 
         assert (result.imported_count, result.skipped_count, result.tracks_created_count) == (1, 0, 3)
@@ -132,15 +132,16 @@ class TestImportPlaylistsUseCase:
             source_playlist.reasoning,
             DiscoveryFocus.EXPANSION,
         )
-        fingerprints = [tracks[2].fingerprint, tracks[0].fingerprint, tracks[1].fingerprint]
-        assert [track.fingerprint for track in playlist.tracks] == fingerprints
-        assert [(track.name, track.artists, track.album_name, track.provider_links) for track in playlist.tracks] == [
-            (track.name, track.artists, "Fictional Album", track.provider_links)
-            for track in (tracks[2], tracks[0], tracks[1])
+        source_tracks = [tracks[2].track, tracks[0].track, tracks[1].track]
+        fingerprints = [track.fingerprint for track in source_tracks]
+        imported_tracks = [user_track.track for user_track in playlist.tracks]
+        assert [track.fingerprint for track in imported_tracks] == fingerprints
+        assert [(track.name, track.artists, track.album_name, track.provider_links) for track in imported_tracks] == [
+            (track.name, track.artists, "Fictional Album", track.provider_links) for track in source_tracks
         ]
-        assert [track.source for track in playlist.tracks] == [TrackSource.DISCOVERY] * 3
+        assert [user_track.source for user_track in playlist.tracks] == [TrackSource.DISCOVERY] * 3
         # The tracks recreated get back the tags paid for.
-        assert [track.genres for track in playlist.tracks] == [[GenreTag.ROCK]] * 3
+        assert [track.genres for track in imported_tracks] == [[GenreTag.ROCK]] * 3
         # What a discovery reads to exclude the tracks already known.
         known = await track_repository.get_known_identifiers(user_id=user.id, fingerprints=fingerprints)
         assert known.fingerprints == frozenset(fingerprints)
@@ -155,7 +156,7 @@ class TestImportPlaylistsUseCase:
         entry: PlaylistEntryInput,
         track_entry: TrackEntryInput,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(
+        user_track_db = await UserTrackModelFactory.create_async(
             user_id=user.id,
             fingerprint=track_entry.fingerprint,
             source=TrackSource.HISTORY,
@@ -169,11 +170,11 @@ class TestImportPlaylistsUseCase:
         result = await import_playlists(user_id=user.id, entries=[entry], uow=uow)
 
         assert (result.imported_count, result.tracks_created_count) == (1, 0)
-        [track] = await track_repository.get_list(user_id=user.id)
-        assert track.id == track_db.id
-        assert (track.score, track.score_skipped, track.played_count) == (9, True, 2)
-        assert (track.genres, track.locales) == ([GenreTag.ROCK], ["en"])
-        assert track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
+        [user_track] = await track_repository.get_list(user_id=user.id)
+        assert user_track.id == user_track_db.id
+        assert (user_track.score, user_track.score_skipped, user_track.played_count) == (9, True, 2)
+        assert (user_track.track.genres, user_track.track.locales) == ([GenreTag.ROCK], ["en"])
+        assert user_track.source == TrackSource.HISTORY | TrackSource.DISCOVERY
 
     async def test__track_shared__created_once(
         self,

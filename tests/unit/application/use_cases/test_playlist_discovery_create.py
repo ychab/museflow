@@ -1,6 +1,5 @@
 import itertools
 import logging
-import uuid
 from collections.abc import Callable
 from collections.abc import Iterator
 from unittest import mock
@@ -14,6 +13,7 @@ from museflow.application.outputs.progress import StepStarted
 from museflow.application.outputs.progress import StrategyChosen
 from museflow.application.use_cases.playlist_discovery_create import CreateDiscoveryPlaylistUseCase
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ProgressStep
@@ -34,6 +34,7 @@ from tests.unit.factories.entities.blacklist import BlacklistedTrackFactory
 from tests.unit.factories.entities.playlist import PlaylistFactory
 from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.value_objects.discovery import ArtistSuggestedFactory
 from tests.unit.factories.value_objects.discovery import DiscoveryArtistStrategyFactory
 from tests.unit.factories.value_objects.llm import LLMUsageFactory
@@ -42,10 +43,14 @@ from tests.unit.factories.value_objects.llm import LLMUsageFactory
 class TestCreateDiscoveryPlaylistUseCase:
     @pytest.fixture
     def track_roundtrip(self, mock_track_repository: mock.AsyncMock) -> None:
-        """No liked tracks, no known track, and bulk_upsert returns the row IDs keyed by fingerprint."""
+        """No liked tracks, no known track, and bulk_upsert returns the tracks keyed by fingerprint."""
 
-        async def _bulk_upsert(tracks: list[Track], *, batch_size: int = 100) -> tuple[dict[str, uuid.UUID], int]:
-            return {t.fingerprint: t.id for t in tracks}, len(tracks)
+        async def _bulk_upsert(
+            user_tracks: list[UserTrack],
+            *,
+            batch_size: int = 100,
+        ) -> tuple[dict[str, UserTrack], int]:
+            return {t.track.fingerprint: t for t in user_tracks}, len(user_tracks)
 
         mock_track_repository.get_list.return_value = []
         mock_track_repository.get_covered_artists.return_value = {}
@@ -473,8 +478,8 @@ class TestCreateDiscoveryPlaylistUseCase:
         discovery_artist_strategy: DiscoveryArtistStrategy,
     ) -> None:
         """The liked and disliked tracks and the blacklist reach the advisor; covered artists are not read at 0."""
-        liked_tracks = TrackFactory.batch(2, score=9)
-        disliked_tracks = TrackFactory.batch(2, score=1)
+        liked_tracks = UserTrackFactory.batch(2, score=9)
+        disliked_tracks = UserTrackFactory.batch(2, score=1)
         # The third read is the known-tracks catch, by title: nothing in the library.
         mock_track_repository.get_list.side_effect = [liked_tracks, disliked_tracks, []]
         mock_blacklist_repository.get.return_value = UserBlacklist(
@@ -504,8 +509,8 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_track_repository.get_covered_artists.assert_not_called()
 
         advisor_kwargs = mock_advisor.get_discovery_artists.call_args.kwargs
-        assert advisor_kwargs["liked_tracks"] == liked_tracks
-        assert advisor_kwargs["disliked_tracks"] == disliked_tracks
+        assert advisor_kwargs["liked_tracks"] == [user_track.track for user_track in liked_tracks]
+        assert advisor_kwargs["disliked_tracks"] == [user_track.track for user_track in disliked_tracks]
         assert advisor_kwargs["covered_artists"] is None
         assert advisor_kwargs["blacklisted_artists"] == ["A Blacklisted Band"]
         assert advisor_kwargs["blacklisted_tracks"] == ["A Song by A Blacklisted Band"]

@@ -15,6 +15,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackRatingRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.ratings import TrackRatingsResetResponse
@@ -72,7 +73,12 @@ async def list_unrated_tracks(
     else:
         page = await use_case.find_discovery_tracks(limit=page_params.limit, offset=page_params.offset)
 
-    return PageResponse[TrackResponse].model_validate(page)
+    return PageResponse[TrackResponse](
+        items=[to_track_response(user_track) for user_track in page.items],
+        total=page.total,
+        limit=page_params.limit,
+        offset=page.offset,
+    )
 
 
 @router.delete("/ratings", name="track_ratings_reset")
@@ -108,7 +114,7 @@ async def rate_track(
 ) -> None:
     """Rates a track, or rates it again: the latest score wins."""
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
-    await use_case.rate(track_id=track_id, score=rating_in.score)
+    await use_case.rate(user_track_id=track_id, score=rating_in.score)
 
 
 @router.put(
@@ -124,4 +130,4 @@ async def skip_track_rating(
 ) -> None:
     """Skips the rating of a track for good: it never comes back among the unrated history tracks."""
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
-    await use_case.skip(track_id=track_id)
+    await use_case.skip(user_track_id=track_id)

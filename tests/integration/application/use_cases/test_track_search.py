@@ -4,13 +4,14 @@ from museflow.application.use_cases.track_search import search_tracks
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestGetTracks:
     async def test__pages(self, user: User, uow: UnitOfWorkPort) -> None:
         tracks_db = [
-            await TrackModelFactory.create_async(user_id=user.id, name=name) for name in ("Airbag", "Creep", "Lucky")
+            await UserTrackModelFactory.create_async(user_id=user.id, name=name)
+            for name in ("Airbag", "Creep", "Lucky")
         ]
 
         first_page = await search_tracks(
@@ -41,7 +42,8 @@ class TestGetTracks:
 
     async def test__tracks_added_between_pages__none_shifted(self, user: User, uow: UnitOfWorkPort) -> None:
         tracks_db = [
-            await TrackModelFactory.create_async(user_id=user.id, name=name) for name in ("Airbag", "Creep", "Lucky")
+            await UserTrackModelFactory.create_async(user_id=user.id, name=name)
+            for name in ("Airbag", "Creep", "Lucky")
         ]
         first_page = await search_tracks(
             user_id=user.id,
@@ -54,8 +56,8 @@ class TestGetTracks:
             uow=uow,
         )
         # One sorted before the page read, one after it: an offset would read Creep again
-        await TrackModelFactory.create_async(user_id=user.id, name="Abc")
-        karma_db = await TrackModelFactory.create_async(user_id=user.id, name="Karma Police")
+        await UserTrackModelFactory.create_async(user_id=user.id, name="Abc")
+        karma_db = await UserTrackModelFactory.create_async(user_id=user.id, name="Karma Police")
 
         next_page = await search_tracks(
             user_id=user.id,

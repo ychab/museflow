@@ -17,10 +17,12 @@ flowchart TB
         IDEM["Idempotent writes"]
         CAS["Compare-and-swap"]
         LEASE["Leases and<br/>fencing tokens"]
+        WQ["A work queue<br/>in the database"]
     end
     UOW -->|"no lock held<br/>across a remote call"| LEASE
     IDEM -->|"the claim:<br/>ON CONFLICT … WHERE"| LEASE
     CAS -->|"each write: where<br/>the token is still its own"| LEASE
+    WQ -->|"SKIP LOCKED, then<br/>a lease on the row"| LEASE
 
     subgraph LONG["Long work and failures"]
         RETRY["Retries"]
@@ -40,6 +42,7 @@ flowchart TB
     MQ -->|"at-least-once:<br/>an idempotent task"| IDEM
     MQ -->|"the job started<br/>once"| CAS
     MQ -->|"redelivered:<br/>the job resumes"| CKPT
+    WQ -->|"the state in the row,<br/>not a message"| MQ
     OUTBOX -->|"the job and its message:<br/>one commit"| UOW
     OUTBOX -->|"the relay publishes"| MQ
     OUTBOX -->|"published twice:<br/>the duplicate dropped"| IDEM
@@ -66,6 +69,7 @@ flowchart TB
 | [Idempotent writes](idempotent-writes.md) | The history import, the LLM usage, the OAuth tokens | [#245](https://github.com/ychab/museflow/pull/245) |
 | [Compare-and-swap](compare-and-swap.md) | The Spotify token refresh, the API refresh token, the start of a job | [#244](https://github.com/ychab/museflow/pull/244) |
 | [Leases and fencing tokens](leases-and-fencing-tokens.md) | One taste profile build at a time | [#246](https://github.com/ychab/museflow/pull/246) |
+| [A work queue in the database](work-queue-in-the-database.md) | The scheduled enrichment: two runs never pay the same track | [#484](https://github.com/ychab/museflow/pull/484) |
 | [Retries](retries.md) | The HTTP adapters, `@self_heal`, the enrichment's circuit breaker, the Celery tasks | [#56](https://github.com/ychab/museflow/pull/56), [#296](https://github.com/ychab/museflow/pull/296), [#442](https://github.com/ychab/museflow/pull/442) |
 | [Checkpoints and resumable work](checkpoints.md) | The history import, the enrichment, the taste build, the playlists | [#314](https://github.com/ychab/museflow/pull/314), [#322](https://github.com/ychab/museflow/pull/322), [#324](https://github.com/ychab/museflow/pull/324), [#326](https://github.com/ychab/museflow/pull/326) |
 | [Splitting the API from long work](api-and-long-work.md) | The jobs table and its polling, two queues, the sweep | [#298](https://github.com/ychab/museflow/pull/298), [#303](https://github.com/ychab/museflow/pull/303), [#296](https://github.com/ychab/museflow/pull/296), [#379](https://github.com/ychab/museflow/pull/379) |
@@ -78,5 +82,5 @@ flowchart TB
 | [Binding a flow to its user](flow-binding.md) | The OAuth state stored with its user, the flow ended with their Bearer token | [#278](https://github.com/ychab/museflow/pull/278) |
 | [Hash, sign, encrypt](hash-sign-encrypt.md) | Argon2 for the passwords, SHA-256 for the random tokens, a signed JWT, the Spotify tokens encrypted with AES-SIV | [#287](https://github.com/ychab/museflow/pull/287), [#288](https://github.com/ychab/museflow/pull/288), [#355](https://github.com/ychab/museflow/pull/355) |
 
-The section holds its sixteen pages: a principle MuseFlow comes to apply gets its own, in the same four parts, and the
+The section holds its seventeen pages: a principle MuseFlow comes to apply gets its own, in the same four parts, and the
 technical pages link to it rather than explain it again.

@@ -87,6 +87,18 @@ class TestLLMUsageSQLRepository:
         assert created == 1
         assert await llm_usage_repository.get_list(user_id=other_user_db.id) == [record_other]
 
+    async def test__bulk_create__service__already_there__skipped(
+        self,
+        llm_usage_repository: LLMUsageRepository,
+    ) -> None:
+        record = LLMUsageRecordFactory.build(user_id=None)
+        await llm_usage_repository.bulk_create([record])
+
+        created = await llm_usage_repository.bulk_create([replace(record, id=uuid.uuid4())])
+
+        assert created == 0
+        assert await llm_usage_repository.get_list(user_id=None) == [record]
+
     async def test__bulk_accumulate__same_run__summed(
         self,
         async_session_db: AsyncSession,
@@ -126,6 +138,26 @@ class TestLLMUsageSQLRepository:
                     duration=2 * usage.duration,
                 ),
             ), f"Record {record.id} not summed"
+
+    async def test__bulk_accumulate__service__same_run__summed(
+        self,
+        user: User,
+        llm_usage_repository: LLMUsageRepository,
+    ) -> None:
+        record = LLMUsageRecordFactory.build(user_id=None)
+        # Same run, step and model, but paid by a user: never added to the service's row.
+        record_user = replace(record, id=uuid.uuid4(), user_id=user.id)
+        await llm_usage_repository.bulk_accumulate([record, record_user])
+
+        await llm_usage_repository.bulk_accumulate([replace(record, id=uuid.uuid4())])
+
+        [saved] = await llm_usage_repository.get_list(user_id=None)
+        assert (saved.id, saved.usage.calls, saved.usage.cost) == (
+            record.id,
+            2 * record.usage.calls,
+            2 * record.usage.cost,
+        )
+        assert await llm_usage_repository.get_list(user_id=user.id) == [record_user]
 
     async def test__link_playlist__run_only(
         self,
@@ -206,6 +238,14 @@ class TestLLMUsageSQLRepository:
         cost = await llm_usage_repository.sum_cost(user.id, since=since)
 
         assert cost == Decimal("1.25")
+
+    async def test__sum_cost__service(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
+        since = datetime(2026, 11, 30, tzinfo=UTC)
+        await LLMUsageModelFactory.create_async(user_id=None, created_at=since, cost=Decimal("0.25"))
+        await LLMUsageModelFactory.create_async(user_id=user.id, created_at=since, cost=Decimal(7))
+
+        assert await llm_usage_repository.sum_cost(None, since=since) == Decimal("0.25")
+        assert await llm_usage_repository.sum_cost(user.id, since=since) == Decimal(7)
 
     async def test__sum_cost__none(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
         cost = await llm_usage_repository.sum_cost(user.id, since=datetime(2026, 11, 30, tzinfo=UTC))
@@ -436,15 +476,18 @@ class TestLLMUsageSQLRepository:
         await LLMUsageModelFactory.create_async(user_id=alice_db.id, cost=Decimal(1))
         await LLMUsageModelFactory.create_async(user_id=bob_db.id, cost=Decimal(2))
         await LLMUsageModelFactory.create_async(user_id=bob_db.id, cost=Decimal(3))
+        # Paid by the service.
+        await LLMUsageModelFactory.create_async(user_id=None, cost=Decimal(4))
 
         summary = await llm_usage_repository.summarize(user_id=None, group_by=[LLMUsageGroupBy.USER])
 
         assert [(group.values, group.totals.runs, group.totals.cost) for group in summary.groups] == [
             (["bob@example.com"], 2, Decimal(5)),
+            ([None], 1, Decimal(4)),
             (["alice@example.com"], 1, Decimal(1)),
         ]
-        assert summary.total.runs == 3
-        assert summary.total.cost == Decimal(6)
+        assert summary.total.runs == 4
+        assert summary.total.cost == Decimal(10)
 
     async def test__summarize__all_users__by_profile(self, llm_usage_repository: LLMUsageRepository) -> None:
         alice_db = await UserModelFactory.create_async(email="alice@example.com")

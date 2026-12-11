@@ -1,6 +1,5 @@
 import logging
 from collections.abc import Callable
-from dataclasses import replace
 from unittest import mock
 
 import pytest
@@ -24,6 +23,7 @@ from museflow.domain.value_objects.taste import TrackPicked
 from tests.unit.factories.entities.blacklist import BlacklistedArtistFactory
 from tests.unit.factories.entities.playlist import PlaylistFactory
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.factories.outputs.stats import ArtistStatsFactory
 from tests.unit.factories.value_objects.llm import LLMUsageFactory
 
@@ -74,8 +74,11 @@ class TestCreateExplorationPlaylistUseCase:
         mock_blacklist_repository.get.return_value = UserBlacklist(
             artists=[BlacklistedArtistFactory.build(artist_name="A Blacklisted Band")],
         )
-        liked_most_played = TrackFactory.batch(6, artists=["Most Played"], score=9)
-        mock_track_repository.get_list.return_value = [*liked_most_played, TrackFactory.build(artists=["Someone"])]
+        liked_most_played = TrackFactory.batch(6, artists=["Most Played"])
+        mock_track_repository.get_list.return_value = [
+            UserTrackFactory.build(track=track, score=9)
+            for track in [*liked_most_played, TrackFactory.build(artists=["Someone"])]
+        ]
         tracks_most_played = TrackFactory.batch(2, artists=["Most Played"])
         track_played = TrackFactory.build(artists=["Played"])
         mock_provider_library.search_artist_catalogue.side_effect = lambda artist, **_: {
@@ -221,7 +224,10 @@ class TestCreateExplorationPlaylistUseCase:
         mock_advisor: mock.AsyncMock,
     ) -> None:
         mock_track_repository.get_artist_stats.return_value = ArtistStatsFactory.batch(1)
-        mock_track_repository.bulk_upsert.side_effect = lambda tracks, **_: ({t.fingerprint: t.id for t in tracks}, 1)
+        mock_track_repository.bulk_upsert.side_effect = lambda user_tracks, **_: (
+            {t.track.fingerprint: t for t in user_tracks},
+            1,
+        )
         mock_provider_library.create_playlist.return_value = PlaylistFactory.build(user_id=user.id)
         mock_playlist_repository.create.side_effect = lambda playlist: playlist
         mock_advisor.pop_usages.side_effect = [[LLMUsageFactory.build()], []]
@@ -249,7 +255,10 @@ class TestCreateExplorationPlaylistUseCase:
         artist = "The Fictional Band"
         track = TrackFactory.build(artists=[artist])
         mock_track_repository.get_artist_stats.return_value = [ArtistStatsFactory.build(artist=artist)]
-        mock_track_repository.bulk_upsert.return_value = ({track.fingerprint: track.id}, 1)
+        mock_track_repository.bulk_upsert.side_effect = lambda user_tracks, **_: (
+            {t.track.fingerprint: t for t in user_tracks},
+            1,
+        )
         mock_playlist_repository.create.side_effect = lambda playlist: playlist
 
         # Each remote call records whether a unit of work block was open while it ran.
@@ -276,4 +285,5 @@ class TestCreateExplorationPlaylistUseCase:
         assert mock_uow.__aenter__.await_count == 3
         assert result.playlist is not None
         # Saved as discoveries, so that the next runs exclude them
-        assert result.tracks == [replace(track, source=TrackSource.DISCOVERY)]
+        [user_track] = result.playlist.tracks
+        assert (user_track.user_id, user_track.track, user_track.source) == (user.id, track, TrackSource.DISCOVERY)

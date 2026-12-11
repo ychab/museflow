@@ -47,8 +47,8 @@ class PlaylistRepository(ABC):
         ...
 
     @abstractmethod
-    async def get_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
-        """Return the distinct track IDs across all of the user's playlists of the given type."""
+    async def get_user_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
+        """Return the distinct IDs of the user's tracks across all of their playlists of the given type."""
         ...
 
     @abstractmethod

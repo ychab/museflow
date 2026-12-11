@@ -20,9 +20,9 @@ class TrackKnownIdentifiers:
 
 @dataclass(frozen=True, kw_only=True)
 class TrackPlay:
-    """One listen of a track."""
+    """One listen of a track by a user."""
 
-    track_id: uuid.UUID
+    user_track_id: uuid.UUID
     played_at: datetime
 
 

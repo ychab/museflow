@@ -4,6 +4,9 @@ from typing import Final
 from pydantic import TypeAdapter
 
 from museflow.application.outputs.pagination import TrackPageKey
+from museflow.domain.entities.track import UserTrack
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProviderLinkResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
 TrackPageKeyAdapter: Final[TypeAdapter[TrackPageKey]] = TypeAdapter(TrackPageKey)
 
@@ -21,3 +24,22 @@ def to_track_page_key(cursor: str) -> TrackPageKey:
     ValueError: If the cursor is not one this API gave (not base64, not JSON, or not a key).
     """
     return TrackPageKeyAdapter.validate_json(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+
+
+def to_track_response(user_track: UserTrack) -> TrackResponse:
+    track = user_track.track
+    return TrackResponse(
+        id=user_track.id,
+        name=track.name,
+        artists=track.artists,
+        album_name=track.album_name,
+        played_count=user_track.played_count,
+        score=user_track.score,
+        genres=track.genres,
+        moods=track.moods,
+        locales=track.locales,
+        provider_links=[
+            TrackProviderLinkResponse(provider=link.provider, provider_id=link.provider_id)
+            for link in track.provider_links
+        ],
+    )

@@ -1,5 +1,4 @@
 import io
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,14 +11,14 @@ from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
-from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
-from museflow.domain.exceptions import LLMBudgetExceededError
+from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 @pytest.mark.wiremock("openrouter")
@@ -39,109 +38,68 @@ class TestEnrichTracksUseCase:
         async_session_db: AsyncSession,
         uow: UnitOfWorkPort,
         user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
         progress_output: io.StringIO,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id)
+        # One track, two listeners: enriched once, and paid by neither of them
+        track_db = await TrackModelFactory.create_async()
+        await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
+        await UserTrackModelFactory.create_async(track_id=track_db.id)
 
-        result = await use_case.enrich(
-            user,
-            EnrichTracksConfigInput(batch_size=10),
-        )
+        result = await use_case.enrich(EnrichTracksConfigInput(batch_size=10))
 
         assert result.enriched_count == 1
         assert result.error_count == 0
         assert "✓ Tracks enriched     1 track(s)" in progress_output.getvalue()
 
         async with uow:
-            tracks = await uow.tracks.get_list(user_id=user.id)
-        assert len(tracks) == 1
-        enriched = tracks[0]
-        assert enriched.id == track_db.id
-        assert enriched.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
-        assert enriched.moods == ["chill"]
+            [user_track] = await uow.tracks.get_list(user_id=user.id)
+        assert user_track.track.id == track_db.id
+        assert user_track.track.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
+        assert user_track.track.moods == ["chill"]
 
-        row = (
-            await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))
-        ).scalar_one()
-        assert (row.operation, row.step, row.calls) == (LLMOperation.ENRICH, "enricher", 1)
-
-    async def test__llm_budget__exceeded__stops_before_next_batch(
-        self,
-        use_case: EnrichTracksUseCase,
-        async_session_db: AsyncSession,
-        uow: UnitOfWorkPort,
-        user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
-    ) -> None:
-        await TrackModelFactory.create_batch_async(2, user_id=user.id, genres=[], moods=[])
-
-        with pytest.raises(LLMBudgetExceededError):
-            await use_case.enrich(
-                user,
-                EnrichTracksConfigInput(batch_size=1, default_budgets={LLMBudgetPeriod.WEEK: Decimal("0.0001")}),
-            )
-
-        # The first batch crossed the budget: saved with its cost, the second never sent
-        async with uow:
-            tracks = await uow.tracks.get_list(user_id=user.id)
-        assert sorted(bool(track.genres) for track in tracks) == [False, True]
         row = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
-        assert row.calls == 1
+        assert (row.user_id, row.operation, row.step, row.calls) == (None, LLMOperation.ENRICH, "enricher", 1)
+        # Done: free for a later run
+        stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == track_db.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() is None
 
-    async def test__llm_budget__exceeded__nothing_sent(
+    async def test__several_batches__one_usage_row(
         self,
         use_case: EnrichTracksUseCase,
         async_session_db: AsyncSession,
-        uow: UnitOfWorkPort,
-        user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+        for _ in range(2):
+            await TrackModelFactory.create_async()
 
-        with pytest.raises(LLMBudgetExceededError):
-            await use_case.enrich(user, EnrichTracksConfigInput(default_budgets={LLMBudgetPeriod.DAY: Decimal(0)}))
+        await use_case.enrich(EnrichTracksConfigInput(batch_size=1))
 
-        async with uow:
-            tracks = await uow.tracks.get_list(user_id=user.id)
-        assert tracks[0].genres == []
-        assert await async_session_db.scalar(select(LLMUsageModel)) is None
+        row = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
+        assert row.calls == 2
 
     async def test__fingerprints__only_those_tracks(
         self,
         use_case: EnrichTracksUseCase,
         uow: UnitOfWorkPort,
-        user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        sample_db = await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
-        other_db = await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+        sample_db = await TrackModelFactory.create_async(genres=[], moods=[])
+        other_db = await TrackModelFactory.create_async(genres=[], moods=[])
 
-        result = await use_case.enrich(
-            user,
-            EnrichTracksConfigInput(fingerprints=[sample_db.fingerprint, "unknown"]),
-        )
+        result = await use_case.enrich(EnrichTracksConfigInput(fingerprints=[sample_db.fingerprint, "unknown"]))
 
         assert (result.enriched_count, result.not_found_count) == (1, 1)
         async with uow:
-            tracks = {track.id: track for track in await uow.tracks.get_list(user_id=user.id)}
+            tracks = {track.id: track for track in await uow.tracks.get_catalog()}
         assert tracks[sample_db.id].genres
         assert tracks[other_db.id].genres == []
 
     async def test__unenriched_only__skips_already_enriched(
         self,
         use_case: EnrichTracksUseCase,
-        uow: UnitOfWorkPort,
-        user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=["hip-hop"], moods=["energetic"], locales=["en"])
-        await TrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
+        await TrackModelFactory.create_async(genres=["hip-hop"], moods=["energetic"], locales=["en"])
+        await TrackModelFactory.create_async(genres=[], moods=[])
 
-        result = await use_case.enrich(
-            user,
-            EnrichTracksConfigInput(),
-        )
+        result = await use_case.enrich(EnrichTracksConfigInput())
 
         assert result.enriched_count == 1
 
@@ -149,38 +107,28 @@ class TestEnrichTracksUseCase:
         self,
         use_case: EnrichTracksUseCase,
         uow: UnitOfWorkPort,
-        user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=["hip-hop"], moods=["energetic"])
+        await TrackModelFactory.create_async(genres=["hip-hop"], moods=["energetic"])
 
-        result = await use_case.enrich(
-            user,
-            EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.LOCALE})),
-        )
+        result = await use_case.enrich(EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.LOCALE})))
 
         assert result.enriched_count == 1
         async with uow:
-            tracks = await uow.tracks.get_list(user_id=user.id)
-        assert tracks[0].genres == [GenreTag.HIP_HOP]
-        assert tracks[0].locales == ["fr"]
+            [track] = await uow.tracks.get_catalog()
+        assert track.genres == [GenreTag.HIP_HOP]
+        assert track.locales == ["fr"]
 
     async def test__genre_only__updates_genres_and_leaves_locales_null(
         self,
         use_case: EnrichTracksUseCase,
         uow: UnitOfWorkPort,
-        user: User,
-        openrouter_enricher: OpenRouterTrackEnricherAdapter,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)
+        await TrackModelFactory.create_async()
 
-        result = await use_case.enrich(
-            user,
-            EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.GENRE})),
-        )
+        result = await use_case.enrich(EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.GENRE})))
 
         assert result.enriched_count == 1
         async with uow:
-            tracks = await uow.tracks.get_list(user_id=user.id)
-        assert tracks[0].genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
-        assert tracks[0].locales is None
+            [track] = await uow.tracks.get_catalog()
+        assert track.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
+        assert track.locales is None

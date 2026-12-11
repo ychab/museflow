@@ -6,7 +6,6 @@ from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
-from museflow.domain.enums import TrackSource
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyPlaylist
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
@@ -31,24 +30,19 @@ def to_domain_token_payload(
     )
 
 
-def to_domain_track(
-    spotify_track: SpotifyTrack,
-    user_id: uuid.UUID,
-) -> Track:
+def to_domain_track(spotify_track: SpotifyTrack) -> Track:
     """Leaves out a featuring or an album whose name is too long, rather than the track: neither keys it."""
     names = [artist.name for artist in spotify_track.artists]
     artists = names[:1] + [name for name in names[1:] if not is_track_name_too_long(name)]
     album_name = spotify_track.album.name if spotify_track.album else None
 
     return Track(
-        user_id=user_id,
         name=spotify_track.name,
         provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=spotify_track.id)],
         artists=artists[:TRACK_ARTISTS_MAX],
         # An accepted risk: the album also spots a live recording, missed for a name no real album has
         album_name=None if is_track_name_too_long(album_name) else album_name,
         album_year=_to_year(spotify_track.album.release_date) if spotify_track.album else None,
-        source=TrackSource.HISTORY,
     )
 
 
@@ -56,7 +50,6 @@ def to_domain_playlist(
     spotify_playlist: SpotifyPlaylist,
     user_id: uuid.UUID,
     type: PlaylistType,
-    tracks: list[Track],
 ) -> Playlist:
     return Playlist(
         user_id=user_id,
@@ -64,7 +57,6 @@ def to_domain_playlist(
         provider=MusicProvider.SPOTIFY,
         provider_id=spotify_playlist.id,
         snapshot_id=spotify_playlist.snapshot_id,
-        tracks=tracks,
         type=type,
     )
 

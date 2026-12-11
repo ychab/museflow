@@ -11,6 +11,7 @@ from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
@@ -31,11 +32,11 @@ class TestStatsTopArtists:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=8, played_count=3)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=6, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Otto Brune"], score=None, played_count=2)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=8, played_count=3)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=6, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Otto Brune"], score=None, played_count=2)
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, artists=["Nina Vale"], score=2)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, artists=["Nina Vale"], score=2)
 
         response = await async_client.get(url, params={"sort": "track_count"})
 
@@ -64,13 +65,13 @@ class TestStatsTopArtists:
         }
 
     async def test__filters(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, artists=["Nina Vale"], score=8, source=TrackSource.HISTORY
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, artists=["Otto Brune"], score=3, source=TrackSource.HISTORY
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, artists=["Lia Moss"], score=9, source=TrackSource.DISCOVERY
         )
 
@@ -99,8 +100,8 @@ class TestStatsTopArtists:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setattr(app_settings, "STATS_BAYESIAN_CONFIDENCE", 5)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=10)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Otto Brune"], score=0)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=10)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Otto Brune"], score=0)
 
         response = await async_client.get(url, params={"sort": "quality", **params})
 
@@ -147,11 +148,15 @@ class TestStatsTopTags:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, genres=["rock", "post-rock"], score=8, played_count=1)
-        await TrackModelFactory.create_async(user_id=user.id, genres=["rock", "indie-rock"], score=6, played_count=2)
-        await TrackModelFactory.create_async(user_id=user.id, genres=[], score=10)
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, genres=["rock", "post-rock"], score=8, played_count=1
+        )
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, genres=["rock", "indie-rock"], score=6, played_count=2
+        )
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=[], score=10)
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, genres=["jazz", "bebop"], score=4)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, genres=["jazz", "bebop"], score=4)
 
         response = await async_client.get(url, params={"field": "genre", "tier": "macro"})
 
@@ -195,13 +200,16 @@ class TestStatsTopTracks:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        otto_db = await TrackModelFactory.create_async(
+        otto_db = await UserTrackModelFactory.create_async(
             user_id=user.id, artists=["Otto Brune"], score=8, played_count=1
         )
-        nina_db = await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=8, played_count=2)
-        await TrackModelFactory.create_async(user_id=user.id, score=None)
+        track_db = await TrackModelFactory.create_async(artists=["Nina Vale"])
+        nina_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, track_id=track_db.id, score=8, played_count=2
+        )
+        await UserTrackModelFactory.create_async(user_id=user.id, score=None)
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, score=10)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, score=10)
 
         response = await async_client.get(url)
 
@@ -211,20 +219,20 @@ class TestStatsTopTracks:
         assert [item["id"] for item in data["items"]] == [str(nina_db.id), str(otto_db.id)]
         assert data["items"][0] == {
             "id": str(nina_db.id),
-            "name": nina_db.name,
+            "name": track_db.name,
             "artists": ["Nina Vale"],
-            "album_name": nina_db.album_name,
+            "album_name": track_db.album_name,
             "played_count": 2,
             "score": 8,
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": nina_db.provider_links,
+            "provider_links": track_db.provider_links,
         }
 
     async def test__sort_and_limit(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, score=10, played_count=1)
-        most_played_db = await TrackModelFactory.create_async(user_id=user.id, score=6, played_count=9)
+        await UserTrackModelFactory.create_async(user_id=user.id, score=10, played_count=1)
+        most_played_db = await UserTrackModelFactory.create_async(user_id=user.id, score=6, played_count=9)
 
         response = await async_client.get(url, params={"sort": "played_count", "limit": 1})
 
@@ -249,12 +257,12 @@ class TestStatsArtistCandidates:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=9)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=None)
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, artists=["Otto Brune"], score=10)
-        await TrackModelFactory.create_async(user_id=user.id, artists=["Lia Moss"], score=4)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=9)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Nina Vale"], score=None)
+        await UserTrackModelFactory.create_batch_async(size=3, user_id=user.id, artists=["Otto Brune"], score=10)
+        await UserTrackModelFactory.create_async(user_id=user.id, artists=["Lia Moss"], score=4)
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, artists=["Eva Rook"], score=10)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, artists=["Eva Rook"], score=10)
 
         response = await async_client.get(url, params={"max_tracks": 2, "min_avg": 7})
 

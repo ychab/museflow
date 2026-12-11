@@ -131,6 +131,17 @@ class AppSettings(BaseSettings):
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
+    # What the service may spend per period on what it pays itself, the enrichment of the catalog, in USD, apart from
+    # any user's budget: a scheduled run stops at it, a run from the CLI never does. JSON, as above.
+    LLM_SERVICE_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
+        default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
+    )
+    # How often the worker enriches the tracks still without tags, paid by the service. None: never, so that starting
+    # the stack or restoring a backup never starts paid calls on its own.
+    ENRICH_SCHEDULE_INTERVAL: timedelta | None = Field(default=None, ge=timedelta(minutes=5), le=timedelta(days=7))
+    # A scheduled run only pays for each listener's most played tracks, ranked over their whole library: on a
+    # measured history of 10,000 tracks, the 3,000 first hold 91% of the plays.
+    ENRICH_MAX_TRACKS_PER_LISTENER: int = Field(default=3000, ge=1, le=1_000_000)
 
     # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or
     # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the routes sending an email every attempt.

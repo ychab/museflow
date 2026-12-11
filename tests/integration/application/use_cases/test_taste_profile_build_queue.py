@@ -25,7 +25,7 @@ from museflow.infrastructure.adapters.database.models import JobModel
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestQueueTasteProfileBuild:
@@ -34,7 +34,7 @@ class TestQueueTasteProfileBuild:
         return BuildTasteProfileJobInput(title="Soirées d'hiver")
 
     async def test__nominal(self, user: User, job_in: BuildTasteProfileJobInput, uow: UnitOfWorkPort) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, played_count=1)
 
         job = await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
 
@@ -119,7 +119,7 @@ class TestQueueTasteProfileBuild:
         uow: UnitOfWorkPort,
     ) -> None:
         # One build per user at a time, whatever its profile
-        await TrackModelFactory.create_async(user_id=user.id, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, played_count=1)
         await JobModelFactory.create_async(
             user_id=user.id,
             kind=JobKind.TASTE_BUILD,
@@ -137,7 +137,7 @@ class TestQueueTasteProfileBuild:
         uow: UnitOfWorkPort,
         async_session_db: AsyncSession,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id)  # never played
+        await UserTrackModelFactory.create_async(user_id=user.id)  # never played
 
         with pytest.raises(TasteProfileNoSeedError):
             await queue_taste_profile_build(user=user, job_in=job_in, default_budgets={}, uow=uow)
@@ -150,7 +150,7 @@ class TestQueueTasteProfileBuild:
         uow: UnitOfWorkPort,
         async_session_db: AsyncSession,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, score=None, played_count=1)
+        await UserTrackModelFactory.create_async(user_id=user.id, score=None, played_count=1)
         job_in = BuildTasteProfileJobInput(title="Rated", rated_only=True)
 
         with pytest.raises(TasteProfileNoSeedError):

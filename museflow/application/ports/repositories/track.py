@@ -2,12 +2,14 @@ import uuid
 from abc import ABC
 from abc import abstractmethod
 from datetime import date
+from datetime import datetime
 
 from museflow.application.outputs.pagination import TrackPageKey
 from museflow.application.outputs.stats import ArtistStats
 from museflow.application.outputs.stats import LibraryStats
 from museflow.application.outputs.stats import TagStats
 from museflow.domain.entities.track import Track
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import GenreTier
@@ -37,26 +39,37 @@ class TrackRepository(ABC):
         played_last_min: date | None = None,
         played_last_max: date | None = None,
         exclude_ids: list[uuid.UUID] | None = None,
-        fingerprints: list[str] | None = None,
         titles: list[str] | None = None,
-        missing_fields: frozenset[EnrichField] | None = None,
         genres: list[GenreTag] | None = None,
         moods: list[MoodTag] | None = None,
         locales: list[LocaleCode] | None = None,
         order: TrackOrdering | None = None,
         offset: int | None = None,
         limit: int | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         """Returns the user's tracks matching every filter given; a filter left to None filters nothing.
 
         Args:
             order: Oldest created first by default, best score first with `min_score`, so that `limit` keeps the
                 best. RANDOM goes alone. NULLs sort last whatever the direction.
             artist_name: The primary artist, case ignored.
-            fingerprints: An empty list matches no track.
             titles: Normalized titles, whatever the artists; an empty list matches no track.
-            missing_fields: Tracks missing at least one of them.
             genres: Tracks with any of them; `moods` and `locales` likewise.
+        """
+        ...
+
+    @abstractmethod
+    async def get_catalog(
+        self,
+        fingerprints: list[str] | None = None,
+        missing_fields: frozenset[EnrichField] | None = None,
+        limit: int | None = None,
+    ) -> list[Track]:
+        """Returns the tracks of the catalog, whoever listens to them, oldest created first.
+
+        Args:
+            fingerprints: When set, only those tracks; an empty list matches none.
+            missing_fields: When set, only the tracks missing at least one of them.
         """
         ...
 
@@ -80,16 +93,16 @@ class TrackRepository(ABC):
         artist: str | None = None,
         name: str | None = None,
         source: TrackSource | None = None,
-        track_id: uuid.UUID | None = None,
+        user_track_id: uuid.UUID | None = None,
         after: TrackPageKey | None = None,
         limit: int | None = None,
-    ) -> list[Track]:
+    ) -> list[UserTrack]:
         """Searches a user's tracks, sorted by name then ID.
 
         Args:
             artist: When set, only the tracks whose primary artist contains it, ignoring case.
             name: When set, only the tracks whose name contains it, ignoring case.
-            track_id: When set, only that track, if it is the user's.
+            user_track_id: When set, only that track, if it is the user's.
             after: When set, only the tracks sorted after this key: the page that follows it.
             limit: The most tracks to return; all of them when None.
         """
@@ -157,24 +170,74 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def bulk_upsert(self, tracks: list[Track], batch_size: int) -> tuple[dict[str, uuid.UUID], int]:
-        """Inserts the tracks, or updates the user's track of the same fingerprint.
+    async def rank_for_enrichment(
+        self,
+        missing_fields: frozenset[EnrichField] | None = None,
+        fingerprints: list[str] | None = None,
+        max_tracks_per_listener: int | None = None,
+        limit: int | None = None,
+    ) -> list[uuid.UUID]:
+        """Returns the IDs of the catalog's tracks no run holds, the most worth enriching first.
 
-        The enrichment and the user's decisions (skip) are never overwritten, so that a re-import keeps them:
-        `bulk_update` writes them.
+        Each listener ranks their tracks by plays, over their whole library, and a track scores the sum of `1 / rank`
+        over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high.
+
+        Args:
+            missing_fields: When set, only the tracks missing at least one of them.
+            fingerprints: When set, only those tracks; an empty list matches none.
+            max_tracks_per_listener: When set, only the tracks among a listener's most played: a track without a
+                listener is left out. When None, those come last.
+        """
+        ...
+
+    @abstractmethod
+    async def claim_for_enrichment(
+        self,
+        track_ids: list[uuid.UUID],
+        until: datetime,
+        missing_fields: frozenset[EnrichField] | None = None,
+    ) -> list[Track]:
+        """Holds the tracks no other run holds until `until`, and returns them: two runs never pay the same track.
+
+        Args:
+            missing_fields: When set, only the tracks still missing at least one of them, checked under the lock.
+        """
+        ...
+
+    @abstractmethod
+    async def release_for_enrichment(self, track_ids: list[uuid.UUID], until: datetime) -> None:
+        """Frees for the next run at once the tracks the batch still holds.
+
+        Args:
+            until: The hold set by the claim, its fencing token: a track whose hold expired and another run took over
+                keeps that run's.
+        """
+        ...
+
+    @abstractmethod
+    async def bulk_upsert(self, user_tracks: list[UserTrack], batch_size: int) -> tuple[dict[str, UserTrack], int]:
+        """Adds the tracks to their user's library, and to the catalog those it lacks, found by fingerprint.
+
+        A track already in the catalog keeps its name, artists, album and tags, shared by all its listeners, and gains
+        the provider links it lacks. One already in the user's library keeps its rating and its skip.
 
         Returns:
-            The row ID of each track by fingerprint, the existing row's on a conflict, and how many rows were created.
+            The tracks given, by fingerprint, with the IDs they are saved under (the existing rows' on a conflict),
+            and how many are new to the user, whether the catalog had them or not.
         """
         ...
 
     @abstractmethod
     async def bulk_update(self, tracks: list[Track], fields: frozenset[EnrichField]) -> None:
-        """Writes only `fields` of the tracks, found by their id."""
+        """Writes only `fields` of the catalog's tracks, found by their id, for all their listeners.
+
+        A tag is replaced, never emptied: no genre, no mood or None locales leave those the track has, paid for. Empty
+        locales are an answer (no sung language), and are written. Of two runs at once, the last one wins.
+        """
         ...
 
     @abstractmethod
-    async def rate(self, user_id: uuid.UUID, track_id: uuid.UUID, score: int) -> None:
+    async def rate(self, user_id: uuid.UUID, user_track_id: uuid.UUID, score: int) -> None:
         """Saves the user's rating of the track, which is then no longer skipped.
 
         Raises:
@@ -183,7 +246,7 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def skip(self, user_id: uuid.UUID, track_id: uuid.UUID) -> None:
+    async def skip(self, user_id: uuid.UUID, user_track_id: uuid.UUID) -> None:
         """Skips the track for good: the rating queues no longer offer it.
 
         Raises:
@@ -198,34 +261,16 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def reset_enrichment(self, user_id: uuid.UUID, fields: frozenset[EnrichField]) -> int:
-        """Clears the enrichment fields of every track of a user, so that an enrichment fills them all again.
-
-        Returns:
-            The number of tracks of the user.
-        """
-        ...
-
-    @abstractmethod
-    async def unlink_provider(
+    async def delete(
         self,
         user_id: uuid.UUID,
-        provider: MusicProvider,
-        track_ids: list[uuid.UUID] | None = None,
-    ) -> list[uuid.UUID]:
-        """Removes the provider link from a user's tracks, keeping their other links.
+        user_track_ids: list[uuid.UUID],
+        provider: MusicProvider | None = None,
+    ) -> int:
+        """Deletes the given tracks of a user; the ids of another user's tracks are ignored.
 
         Args:
-            track_ids: All the user's tracks when None.
-
-        Returns:
-            The ids of the tracks left with no provider link, for the caller to delete.
-        """
-        ...
-
-    @abstractmethod
-    async def delete(self, user_id: uuid.UUID, track_ids: list[uuid.UUID]) -> int:
-        """Deletes the given tracks of a user; the ids of another user's tracks are ignored.
+            provider: When set, only the tracks linked to it.
 
         Returns:
             The number of deleted tracks.
@@ -233,8 +278,8 @@ class TrackRepository(ABC):
         ...
 
     @abstractmethod
-    async def purge(self, user_id: uuid.UUID) -> int:
-        """Deletes every track of a user.
+    async def purge(self, user_id: uuid.UUID, provider: MusicProvider | None = None) -> int:
+        """Deletes every track of a user, or only those linked to the provider when it is set.
 
         Returns:
             The number of deleted tracks.

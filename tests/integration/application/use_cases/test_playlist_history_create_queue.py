@@ -19,12 +19,12 @@ from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.infrastructure.adapters.database.models import JobModel
 
-from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 
 
 class TestQueuePlaylistHistoryCreate:
     async def test__nominal(self, user: User, auth_token: OAuthProviderUserToken, uow: UnitOfWorkPort) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY)
         job_in = CreateHistoryPlaylistJobInput(
             genres=[GenreTag.JAZZ], played_first_min=date(2020, 1, 1), locales=["fr"], limit=50
         )
@@ -52,7 +52,7 @@ class TestQueuePlaylistHistoryCreate:
         uow: UnitOfWorkPort,
         async_session_db: AsyncSession,
     ) -> None:
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY)
 
         with pytest.raises(TrackLibraryEmptyError):
             await queue_playlist_history_create(user=user, job_in=CreateHistoryPlaylistJobInput(), uow=uow)

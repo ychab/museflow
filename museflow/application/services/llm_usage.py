@@ -10,12 +10,14 @@ logger = logging.getLogger(__name__)
 
 
 class LLMUsageService:
+    """Saves what the LLM calls cost to whoever pays them: a user, or the service when `user_id` is None."""
+
     def __init__(self, uow: UnitOfWorkPort) -> None:
         self._uow = uow
 
     @staticmethod
     async def add_all(
-        user_id: uuid.UUID,
+        user_id: uuid.UUID | None,
         run_id: uuid.UUID,
         operation: LLMOperation,
         usages: list[LLMUsage],
@@ -29,7 +31,9 @@ class LLMUsageService:
         The profile stays unknown when no profile has that name yet, e.g. a build paused before its first checkpoint;
         a later batch of the run links it.
         """
-        profile = await uow.taste_profiles.get(user_id=user_id, name=profile_name) if profile_name else None
+        profile = (
+            await uow.taste_profiles.get(user_id=user_id, name=profile_name) if user_id and profile_name else None
+        )
         await uow.llm_usage.bulk_accumulate(
             [
                 LLMUsageRecord(
@@ -46,7 +50,7 @@ class LLMUsageService:
 
     async def save(
         self,
-        user_id: uuid.UUID,
+        user_id: uuid.UUID | None,
         run_id: uuid.UUID,
         operation: LLMOperation,
         usages: list[LLMUsage],
@@ -62,5 +66,6 @@ class LLMUsageService:
                 await self.add_all(user_id, run_id, operation, usages, profile_name, playlist_id, uow=uow)
         except Exception:
             logger.exception(
-                "Failed to save the LLM usage", extra={"user_id": str(user_id), "operation": operation.value}
+                "Failed to save the LLM usage",
+                extra={"user_id": str(user_id) if user_id else None, "operation": operation.value},
             )

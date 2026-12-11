@@ -15,7 +15,7 @@ def validate_locale(value: object) -> LocaleCode | None:
     if not isinstance(value, str):
         return None
     value = value.strip().lower()
-    return value if len(value) == 2 and value.isalpha() else None
+    return value if len(value) == 2 and value.isascii() and value.isalpha() else None
 
 
 def validate_locales(value: object) -> list[LocaleCode] | None:

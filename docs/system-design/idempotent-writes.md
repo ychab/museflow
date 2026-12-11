@@ -41,7 +41,7 @@ twice or fails on a constraint.
 An operation is **idempotent** when running it again changes nothing: `f(f(x)) = f(x)`. A write becomes idempotent
 when what it writes carries an identity the database can check:
 
-- **A natural key and a unique constraint.** The key is what makes two rows the same thing (a user and a fingerprint,
+- **A natural key and a unique constraint.** The key is what makes two rows the same thing (a user and a track,
   a track and a play time), and the constraint makes the database, not the code, refuse the second one.
 - **An upsert** (`INSERT … ON CONFLICT` in PostgreSQL, `MERGE` in the SQL standard): one statement that inserts, or
   applies a rule to the row already there. It closes the race of *read, then create* (a **check-then-act** race),
@@ -59,34 +59,45 @@ protects something:
 
 | Write | Unique key | On conflict | Why |
 |---|---|---|---|
-| Plays of an import | `(track_id, played_at)` | nothing | The same files sent again add no play |
-| Tracks of an import | `(user_id, fingerprint)` | merge, column by column (below) | A re-import refreshes the import's data, never the user's |
+| Plays of an import | `(user_track_id, played_at)` | nothing | The same files sent again add no play |
+| Tracks of an import, in the shared catalog (#473) | `fingerprint` | keep the first write, add the provider links | No user changes a track for the others |
+| The user's tracks (`museflow_user_track`) | `(user_id, track_id)` | merge, column by column (below) | A re-import never overwrites a rating |
 | LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
-| LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
+| LLM usage, a batch's cost | `(user_id, run_id, step, model)`, a null user being the service | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
-| A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two enrichments would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
+| A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two taste builds would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
 
 One exception, an accepted risk: `playlist import` reads the playlists already there, then creates the others, with no
 unique key on their provider ID. Importing twice adds nothing, but two imports at once could duplicate a playlist: only
 the owner runs them, from the CLI.
 
-The tracks' merge rules (`TrackRepository.bulk_upsert`,
+An import writes its tracks in two statements, the catalog first, whose IDs the user's tracks need
+(`TrackRepository.bulk_upsert`,
 [source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 
-| Column | On conflict |
-|---|---|
-| `source` | bitwise OR, so a track found in history and later suggested keeps both flags |
-| `score` | keep existing unless null (`COALESCE`), a re-import never overwrites a rating |
-| `provider_links` | JSONB concatenation |
-| `name`, `artists`, `album_name` | overwritten by the import |
-| `score_skipped`, `genres`, `moods`, `locales` | **never updated**, so user decisions and enrichment survive a re-import |
+| Table | Column | On conflict |
+|---|---|---|
+| Catalog | `name`, `artists`, `album_name` | **never updated**: the first write stays, for every listener |
+| Catalog | `genres`, `moods`, `locales` | **never updated**, so the enrichment survives a re-import |
+| Catalog | `provider_links` | the new ones added, up to 100, none removed |
+| User | `source` | bitwise OR, so a track found in history and later suggested keeps both flags |
+| User | `score` | keep existing unless null (`COALESCE`) |
+| User | `score_skipped` | **never updated** |
 
-The last row is a deliberate asymmetry: derived data from the import may be refreshed, human or LLM-added data may not.
 The restore path for ratings and enrichment is the `rate` and `enrich` export / import commands, not the importer.
+
+The enrichment and its import write the tags by track ID: run twice, the `UPDATE` gives the same tags, with no key
+needed. A missing tag keeps the one there (`COALESCE`), so that an incomplete file or an old read never empties tags
+paid for (#474).
 
 An upsert also tells whether it created the row: `RETURNING (xmax = 0)`, true for a row this statement inserted, as
 PostgreSQL leaves `xmax` empty on a fresh row. The import report counts the new tracks that way, with no second
-query.
+query, on the user's tracks: a track already in the catalog is still new to the user.
+
+**Rows shared by the users are written in one order**, their fingerprint's. An upsert locks each row until the commit:
+two imports at once, one holding track A and asking for B, the other holding B and asking for A, would wait for each
+other, a **deadlock** PostgreSQL ends by failing one. In the same order, the second one just waits for the first. The
+enrichment's claims lock the catalog in that order too ([A work queue in the database](work-queue-in-the-database.md)).
 
 ## At a larger scale
 

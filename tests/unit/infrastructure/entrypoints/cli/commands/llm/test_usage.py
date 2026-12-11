@@ -175,6 +175,24 @@ class TestLLMUsageCommand:
         assert "(none) advisor 1 1 0 0 0 $0.0100" in output
         assert "Total 3 7 12,000 3,000 1,000 $0.1400" in output
 
+    def test__groups__by_user(
+        self, runner: CliRunner, mock_llm_usage_logic: mock.AsyncMock, clean_typer_text: TextCleaner
+    ) -> None:
+        mock_llm_usage_logic.return_value = LLMUsageSummary(
+            groups=[
+                LLMUsageGroup(values=["test@example.com", "evening"], totals=LLMUsageTotals(runs=1, calls=2)),
+                LLMUsageGroup(values=[None, None], totals=LLMUsageTotals(runs=1, calls=3)),
+            ],
+            total=LLMUsageTotals(runs=2, calls=5),
+        )
+
+        result = runner.invoke(app, ["llm", "usage", "--by", "user", "--by", "profile"])
+
+        assert result.exit_code == 0
+        output = clean_typer_text(result.output)
+        assert "test@example.com evening 1 2" in output
+        assert "(service) (none) 1 3" in output
+
     def test__groups__by_run(
         self, runner: CliRunner, mock_llm_usage_logic: mock.AsyncMock, clean_typer_text: TextCleaner
     ) -> None:

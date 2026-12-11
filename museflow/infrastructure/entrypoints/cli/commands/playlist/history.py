@@ -190,10 +190,11 @@ def playlist_history_command(
     track_table.add_column("Track")
     track_table.add_column("Played", justify="right")
     track_table.add_column("Score", justify="right")
-    for i, track in enumerate(result.tracks, start=1):
+    for i, user_track in enumerate(result.tracks, start=1):
+        track = user_track.track
         artists = ", ".join(track.artists)
-        score_str = str(track.score) if track.score is not None else "-"
-        track_table.add_row(str(i), artists, track.name, str(track.played_count), score_str)
+        score_str = str(user_track.score) if user_track.score is not None else "-"
+        track_table.add_row(str(i), artists, track.name, str(user_track.played_count), score_str)
     console.print(track_table)
 
     if result.playlist is None:

@@ -16,6 +16,7 @@ from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
+from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 
 
@@ -27,8 +28,8 @@ class PlaylistSQLRepository(PlaylistRepository):
         playlist_db = PlaylistModel.from_entity(playlist)
         self.session.add(playlist_db)
 
-        for i, track in enumerate(playlist.tracks):
-            self.session.add(PlaylistTrackModel(playlist_id=playlist.id, track_id=track.id, position=i))
+        for i, user_track in enumerate(playlist.tracks):
+            self.session.add(PlaylistTrackModel(playlist_id=playlist.id, user_track_id=user_track.id, position=i))
 
         await self.session.flush()
 
@@ -69,12 +70,14 @@ class PlaylistSQLRepository(PlaylistRepository):
 
     async def get(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> Playlist | None:
         playlist = aliased(PlaylistModel, name="playlist")
+        user_track = aliased(UserTrackModel, name="user_track")
         track = aliased(TrackModel, name="track")
-        plays = TrackPlaySQLRepository.plays_summary(track)
+        plays = TrackPlaySQLRepository.plays_summary(user_track)
         stmt = (
-            select(playlist, track, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
+            select(playlist, user_track, track, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
             .outerjoin(PlaylistTrackModel, PlaylistTrackModel.playlist_id == playlist.id)
-            .outerjoin(track, track.id == PlaylistTrackModel.track_id)
+            .outerjoin(user_track, user_track.id == PlaylistTrackModel.user_track_id)
+            .outerjoin(track, track.id == user_track.track_id)
             .join(plays, true())
             .where(playlist.id == playlist_id, playlist.user_id == user_id)
             .order_by(PlaylistTrackModel.position)
@@ -86,13 +89,14 @@ class PlaylistSQLRepository(PlaylistRepository):
 
         playlist_db: PlaylistModel = rows[0].playlist
         tracks = [
-            row.track.to_entity(
+            row.user_track.to_entity(
+                row.track,
                 played_count=row.played_count,
                 played_at_first=row.played_at_first,
                 played_at_last=row.played_at_last,
             )
             for row in rows
-            if row.track is not None
+            if row.user_track is not None
         ]
         return replace(playlist_db.to_entity(), tracks=tracks)
 
@@ -101,9 +105,9 @@ class PlaylistSQLRepository(PlaylistRepository):
         playlist_id = (await self.session.execute(stmt)).scalar_one_or_none()
         return await self.get(user_id, playlist_id) if playlist_id is not None else None
 
-    async def get_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
+    async def get_user_track_ids(self, user_id: uuid.UUID, type: PlaylistType) -> frozenset[uuid.UUID]:
         stmt = (
-            select(PlaylistTrackModel.track_id)
+            select(PlaylistTrackModel.user_track_id)
             .join(PlaylistModel, PlaylistModel.id == PlaylistTrackModel.playlist_id)
             .where(PlaylistModel.user_id == user_id, PlaylistModel.type == type)
             .distinct()

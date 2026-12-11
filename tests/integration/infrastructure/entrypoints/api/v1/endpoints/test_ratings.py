@@ -12,6 +12,7 @@ from museflow.domain.enums import TrackSource
 from museflow.infrastructure.entrypoints.api.main import app
 
 from tests.integration.factories.models.track import TrackModelFactory
+from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 
 
@@ -26,17 +27,18 @@ class TestTrackUnratedList:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__history(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        less_played_db = await TrackModelFactory.create_async(
+        less_played_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, played_count=1
         )
-        most_played_db = await TrackModelFactory.create_async(
-            user_id=user.id, source=TrackSource.HISTORY, score=None, played_count=3
+        track_db = await TrackModelFactory.create_async()
+        most_played_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, track_id=track_db.id, source=TrackSource.HISTORY, score=None, played_count=3
         )
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7, played_count=5)
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7, played_count=5)
+        await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=True, played_count=5
         )
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
 
         response = await async_client.get(url, params={"source": "history"})
 
@@ -47,22 +49,22 @@ class TestTrackUnratedList:
         assert (response_data["total"], response_data["limit"], response_data["offset"]) == (2, 20, 0)
         assert response_data["items"][0] == {
             "id": str(most_played_db.id),
-            "name": most_played_db.name,
-            "artists": most_played_db.artists,
-            "album_name": most_played_db.album_name,
+            "name": track_db.name,
+            "artists": track_db.artists,
+            "album_name": track_db.album_name,
             "played_count": 3,
             "score": None,
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": most_played_db.provider_links,
+            "provider_links": track_db.provider_links,
         }
 
     async def test__history__artist(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        artist_db = await TrackModelFactory.create_async(
+        artist_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, artists=["Nina Vale"]
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, artists=["Otto Brune"]
         )
 
@@ -72,10 +74,10 @@ class TestTrackUnratedList:
         assert [item["id"] for item in response.json()["items"]] == [str(artist_db.id)]
 
     async def test__discovery(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        older_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
-        newer_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
-        await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=None)
+        older_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
+        newer_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=None)
 
         response = await async_client.get(url, params={"source": "discovery"})
 
@@ -90,7 +92,9 @@ class TestTrackUnratedList:
         assert response.json()["detail"] == "The artist filter applies to the history tracks only"
 
     async def test__page(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TrackModelFactory.create_batch_async(size=3, user_id=user.id, source=TrackSource.DISCOVERY, score=None)
+        await UserTrackModelFactory.create_batch_async(
+            size=3, user_id=user.id, source=TrackSource.DISCOVERY, score=None
+        )
 
         response = await async_client.get(url, params={"source": "discovery", "limit": 2, "offset": 2})
 
@@ -113,7 +117,7 @@ class TestTrackUnratedList:
 
     async def test__other_user(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         other_user_db = await UserModelFactory.create_async()
-        await TrackModelFactory.create_async(user_id=other_user_db.id, source=TrackSource.DISCOVERY, score=None)
+        await UserTrackModelFactory.create_async(user_id=other_user_db.id, source=TrackSource.DISCOVERY, score=None)
 
         response = await async_client.get(url, params={"source": "discovery"})
 
@@ -139,23 +143,25 @@ class TestTrackRatingsReset:
         async_client: AsyncClient,
         async_session_db: AsyncSession,
     ) -> None:
-        history_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
-        skipped_db = await TrackModelFactory.create_async(
+        history_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
+        skipped_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=True
         )
-        await TrackModelFactory.create_async(
+        await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, score_skipped=False
         )
-        discovery_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
+        discovery_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
         other_user_db = await UserModelFactory.create_async()
-        other_db = await TrackModelFactory.create_async(user_id=other_user_db.id, source=TrackSource.HISTORY, score=6)
+        other_db = await UserTrackModelFactory.create_async(
+            user_id=other_user_db.id, source=TrackSource.HISTORY, score=6
+        )
 
         response = await async_client.delete(url, params={"source": "history"})
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"reset_count": 2}
-        for track_db in (history_db, skipped_db, discovery_db, other_db):
-            await async_session_db.refresh(track_db)
+        for user_track_db in (history_db, skipped_db, discovery_db, other_db):
+            await async_session_db.refresh(user_track_db)
         assert history_db.score is None
         assert skipped_db.score_skipped is False
         assert (discovery_db.score, other_db.score) == (4, 6)
@@ -168,15 +174,15 @@ class TestTrackRatingsReset:
         async_client: AsyncClient,
         async_session_db: AsyncSession,
     ) -> None:
-        history_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
-        discovery_db = await TrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
+        history_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
+        discovery_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=4)
 
         response = await async_client.delete(url, params={"source": "all"})
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"reset_count": 2}
-        for track_db in (history_db, discovery_db):
-            await async_session_db.refresh(track_db)
+        for user_track_db in (history_db, discovery_db):
+            await async_session_db.refresh(user_track_db)
         assert (history_db.score, discovery_db.score) == (None, None)
 
     async def test__source__missing(self, url: str, access_token: str, async_client: AsyncClient) -> None:
@@ -203,13 +209,15 @@ class TestTrackRate:
         async_session_db: AsyncSession,
     ) -> None:
         # Unrated, or rated again: the latest score wins
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score=score)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=score)
 
-        response = await async_client.put(app.url_path_for("track_rate", track_id=str(track_db.id)), json={"score": 8})
+        response = await async_client.put(
+            app.url_path_for("track_rate", track_id=str(user_track_db.id)), json={"score": 8}
+        )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
-        await async_session_db.refresh(track_db)
-        assert track_db.score == 8
+        await async_session_db.refresh(user_track_db)
+        assert user_track_db.score == 8
 
     @pytest.mark.parametrize("score", [-1, 11])
     async def test__score__out_of_bounds(
@@ -220,15 +228,15 @@ class TestTrackRate:
         async_client: AsyncClient,
         async_session_db: AsyncSession,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score=None)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None)
 
         response = await async_client.put(
-            app.url_path_for("track_rate", track_id=str(track_db.id)), json={"score": score}
+            app.url_path_for("track_rate", track_id=str(user_track_db.id)), json={"score": score}
         )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-        await async_session_db.refresh(track_db)
-        assert track_db.score is None
+        await async_session_db.refresh(user_track_db)
+        assert user_track_db.score is None
 
     async def test__other_user__not_found(
         self,
@@ -237,14 +245,25 @@ class TestTrackRate:
         async_session_db: AsyncSession,
     ) -> None:
         other_user_db = await UserModelFactory.create_async()
-        track_db = await TrackModelFactory.create_async(user_id=other_user_db.id, score=None)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=other_user_db.id, score=None)
 
-        response = await async_client.put(app.url_path_for("track_rate", track_id=str(track_db.id)), json={"score": 8})
+        response = await async_client.put(
+            app.url_path_for("track_rate", track_id=str(user_track_db.id)), json={"score": 8}
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["detail"] == "Track not found"
-        await async_session_db.refresh(track_db)
-        assert track_db.score is None
+        await async_session_db.refresh(user_track_db)
+        assert user_track_db.score is None
+
+    async def test__catalog_id__not_found(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.put(
+            app.url_path_for("track_rate", track_id=str(user_track_db.track_id)), json={"score": 8}
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 class TestTrackRatingSkip:
@@ -260,13 +279,13 @@ class TestTrackRatingSkip:
         async_client: AsyncClient,
         async_session_db: AsyncSession,
     ) -> None:
-        track_db = await TrackModelFactory.create_async(user_id=user.id, score_skipped=False)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score_skipped=False)
 
-        response = await async_client.put(app.url_path_for("track_rating_skip", track_id=str(track_db.id)))
+        response = await async_client.put(app.url_path_for("track_rating_skip", track_id=str(user_track_db.id)))
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
-        await async_session_db.refresh(track_db)
-        assert track_db.score_skipped is True
+        await async_session_db.refresh(user_track_db)
+        assert user_track_db.score_skipped is True
 
     async def test__other_user__not_found(
         self,
@@ -275,11 +294,11 @@ class TestTrackRatingSkip:
         async_session_db: AsyncSession,
     ) -> None:
         other_user_db = await UserModelFactory.create_async()
-        track_db = await TrackModelFactory.create_async(user_id=other_user_db.id, score_skipped=False)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=other_user_db.id, score_skipped=False)
 
-        response = await async_client.put(app.url_path_for("track_rating_skip", track_id=str(track_db.id)))
+        response = await async_client.put(app.url_path_for("track_rating_skip", track_id=str(user_track_db.id)))
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["detail"] == "Track not found"
-        await async_session_db.refresh(track_db)
-        assert track_db.score_skipped is False
+        await async_session_db.refresh(user_track_db)
+        assert user_track_db.score_skipped is False

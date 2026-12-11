@@ -29,7 +29,8 @@ console = Console()
 )
 def llm_usage_command(
     email: Annotated[
-        str | None, typer.Option(help="User email address (all the users when omitted)", parser=parse_email)
+        str | None,
+        typer.Option(help="User email address (all the users and the service when omitted)", parser=parse_email),
     ] = None,
     operation: Annotated[
         LLMOperation | None, typer.Option("--operation", help="Only the runs of this operation")
@@ -89,7 +90,10 @@ def llm_usage_command(
     for group in summary.groups:
         totals = group.totals
         table.add_row(
-            *[value if value is not None else "(none)" for value in group.values],
+            *[
+                value if value is not None else "(service)" if grouping == LLMUsageGroupBy.USER else "(none)"
+                for grouping, value in zip(group_by, group.values, strict=True)
+            ],
             *([str(totals.runs)] if show_runs else []),
             str(totals.calls),
             f"{totals.prompt_tokens:,}",

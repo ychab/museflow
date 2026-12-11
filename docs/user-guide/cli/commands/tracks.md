@@ -18,7 +18,7 @@ museflow tracks history [--email <email>] (--archive <file> | --directory <path>
 | `--directory` | | Directory containing streaming history JSON files. |
 | `--provider` | `spotify` | Music provider to import streaming history from. |
 | `--min-duration-played` | `90` | Minimum duration played in seconds to include. |
-| `--batch-size` | `20` | Number of tracks to upsert per batch (1 to 500). |
+| `--batch-size` | `200` | Number of tracks to upsert per batch (1 to 500). |
 | `--purge` / `--no-purge` | `--no-purge` | Purge existing tracks before import. |
 
 **Prerequisites**
@@ -63,8 +63,8 @@ museflow tracks delete [--email <email>] (--id <uuid> | --artist <name> | --name
 | `--artist` | none | Filter by a part of the primary artist name (case-insensitive). |
 | `--name` | none | Filter by a part of the track name (case-insensitive). |
 | `--source` | `all` | Filter by track source: `all`, `history` or `discovery`. |
-| `--provider` | none | Filter by music provider (`spotify`): removes only its link from the matching tracks, and deletes the ones left with no provider link. |
-| `--purge` | off | Delete all tracks, or only those matching `--source` and `--provider` (with `--provider`, as described above). Can't be combined with `--artist` or `--name`. |
+| `--provider` | none | Filter by music provider (`spotify`). |
+| `--purge` | off | Delete all tracks, or only those matching `--source` and `--provider`. Can't be combined with `--artist` or `--name`. |
 | `--yes`, `-y` | off | Skip confirmation prompt. |
 
 Give `--id`, or `--artist` and/or `--name`, or `--purge`.
@@ -80,5 +80,6 @@ prompt `About to delete N track(s) of <email>. Continue?` must be confirmed. The
 `No tracks found matching the filters.`.
 
 !!! warning
-    Deleting a track also deletes its rating and enrichment. Use [`rate export`](rate.md#rate-export) and
-    [`enrich export`](enrich.md#enrich-export) first if they should be kept.
+    Deleting a track also deletes its rating, its plays and its place in the playlists. Use
+    [`rate export`](rate.md#rate-export) first if the ratings should be kept. The tags stay, in the catalog the users
+    share: they are back if the track is imported again.

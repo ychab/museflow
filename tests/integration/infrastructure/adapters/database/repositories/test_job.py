@@ -97,6 +97,19 @@ class TestJobSQLRepository:
 
         assert job.user_id == other_user.id
 
+    @pytest.mark.parametrize(
+        "job_db", [{"kind": JobKind.TRACK_HISTORY_IMPORT, "status": JobStatus.PENDING}], indirect=True
+    )
+    async def test__create__other_kind__new_one(
+        self,
+        user: User,
+        job_db: JobModel,
+        job_repository: JobRepository,
+    ) -> None:
+        job = await job_repository.create(Job(user_id=user.id, kind=JobKind.TASTE_BUILD))
+
+        assert job.id != job_db.id
+
     async def test__get__nominal(self, user: User, job_db: JobModel, job_repository: JobRepository) -> None:
         job = await job_repository.get(user.id, job_db.id)
 

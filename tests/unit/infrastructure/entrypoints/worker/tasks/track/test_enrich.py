@@ -1,0 +1,40 @@
+import logging
+from collections.abc import Iterator
+from unittest import mock
+
+import pytest
+
+from museflow.domain.exceptions import TrackEnrichmentAbortedError
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
+
+TARGET_PATH = "museflow.infrastructure.entrypoints.worker.tasks.track.enrich"
+
+
+class TestTrackEnrichWork:
+    @pytest.fixture
+    def mock_get_wiring(self) -> Iterator[mock.MagicMock]:
+        with mock.patch(f"{TARGET_PATH}.get_wiring") as patched:
+            yield patched
+
+    @pytest.fixture
+    def mock_use_case(self) -> Iterator[mock.MagicMock]:
+        with mock.patch(f"{TARGET_PATH}.EnrichTracksUseCase") as patched:
+            yield patched.return_value
+
+    async def test__aborted__logged_not_raised(
+        self,
+        mock_get_wiring: mock.MagicMock,
+        mock_use_case: mock.MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_use_case.enrich = mock.AsyncMock(
+            side_effect=TrackEnrichmentAbortedError(1, 3, 0, reason="Insufficient credits")
+        )
+
+        with caplog.at_level(logging.WARNING):
+            await track_enrich_work()
+
+        assert (
+            "Scheduled enrichment aborted: Enrichment stopped at batch 1/3 after 0 track(s): Insufficient credits"
+            in caplog.messages
+        )

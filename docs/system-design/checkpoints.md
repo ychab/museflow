@@ -65,7 +65,7 @@ ends.
 
 ```mermaid
 flowchart TB
-    D["A try dies"] --> K{"The job"}
+    D["A try dies"] --> K{"The flow"}
     K -- "history import" --> S1["Starts over:<br/>the plays saved are skipped"]
     K -- "enrichment" --> S2["Asks for the tracks<br/>still missing a field"]
     K -- "taste build" --> S3["Reads its checkpoint:<br/>the profile, the period, the cut"]
@@ -88,7 +88,7 @@ second run adds none.
 
 The enrichment runs batch by batch, each batch saved in a transaction of its own, with its cost
 ([source](https://github.com/ychab/museflow/blob/main/museflow/application/use_cases/track_enrich.py)). A try that
-dies leaves those batches saved.
+dies leaves those batches saved. Only the CLI runs it (`enrich tracks`): the next try is the same command again.
 
 A track enriched has its fields, a track left has none: a try that resumes asks for the tracks still missing a
 field, and pays only for them. Nothing records how far a try went.
@@ -104,20 +104,19 @@ flowchart LR
     classDef ok stroke:#2f7d32,stroke-width:2px
 ```
 
-- **What breaks it**: `force` and `limit`, which the API leaves out. With `force`, a try that resumes can't tell the
-  tracks done again from the others and pays the whole library once more; with `limit`, it counts its cap from the
-  tracks left and goes past it.
+- **What breaks it**: `--force` and `--limit`. With `--force`, a try that resumes can't tell the tracks done again
+  from the others and pays the whole library once more; with `--limit`, it counts its cap from the tracks left and
+  goes past it.
 
 | What fails | What happens | Paid again |
 |---|---|---|
 | OpenRouter answers `5xx`, or times out | The adapter retries the call ([Retries](retries.md)) | Nothing: a failed call is not billed |
-| An invalid reply | Asked again (`@self_heal`), then the batch fails; 3 in a row stop the job | The replies asked again |
-| OpenRouter down, a rate limit longer than the client waits | The job fails (`TrackEnrichmentAbortedError`): queue another one, it resumes | Nothing |
-| The OpenRouter key's credits spent (its cap, the balance, a guardrail budget) | The job fails alike, and an `ERROR` log tells the operator to top the key up: every user's paid jobs fail until then | Nothing |
-| The database, while a batch is saved | A transient error: the task is retried, and resumes | That one batch: accepted risk |
-| The worker or its process, killed | Redelivered or retried: the job resumes | The batch in flight |
-| The configured model, gone from OpenRouter or missing a parameter | The job fails (`LLMModelError`) before any batch. Queuing another one fails alike: the operator fixes the setting | Nothing |
-| The user's [budget](../technical/api-and-workers.md#a-paid-job-is-capped-by-the-users-budget), spent before a batch | The job fails (`LLMBudgetExceededError`), no automatic retry: a job queued after the period resumes | Nothing |
+| An invalid reply | Asked again (`@self_heal`), then the batch fails; 3 in a row stop the run | The replies asked again |
+| OpenRouter down, a rate limit longer than the client waits | The run stops (`TrackEnrichmentAbortedError`): the same command resumes | Nothing |
+| The OpenRouter key's credits spent (its cap, the balance, a guardrail budget) | The run stops alike, and an `ERROR` log tells the operator to top the key up: every user's paid jobs fail until then | Nothing |
+| The database, while a batch is saved | The run fails: the same command resumes | That one batch: accepted risk |
+| The process, killed | The same command resumes | The batch in flight |
+| The configured model, gone from OpenRouter or missing a parameter | The run fails (`LLMModelError`) before any batch: the operator fixes the setting | Nothing |
 
 ### The taste build: an explicit checkpoint (#322)
 

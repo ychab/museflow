@@ -31,13 +31,23 @@ class LLMUsageModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __table_args__ = (
         Index("ix_museflow_llm_usage_user_id_created_at", "user_id", "created_at"),
         # A run saves one row per step and model: an import skips the rows already there on this key.
-        UniqueConstraint("user_id", "run_id", "step", "model", name="uq_museflow_llm_usage_user_run_step_model"),
+        # The service's rows have no user: without NULLS NOT DISTINCT, no two of them would ever conflict, and neither
+        # the batches of a run nor an import done twice would find the row already there.
+        UniqueConstraint(
+            "user_id",
+            "run_id",
+            "step",
+            "model",
+            name="uq_museflow_llm_usage_user_run_step_model",
+            postgresql_nulls_not_distinct=True,
+        ),
     )
 
     # Identity / FK
-    user_id: Mapped[uuid.UUID] = mapped_column(
+    # NULL: paid by the service. CASCADE, not SET NULL: a deleted user's spend must not become the service's
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         sort_order=-50,
     )
     run_id: Mapped[uuid.UUID] = mapped_column(nullable=False, sort_order=-49)

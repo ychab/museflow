@@ -1,4 +1,3 @@
-import uuid
 from collections.abc import Iterable
 from typing import Final
 from unittest import mock
@@ -21,6 +20,7 @@ from museflow.infrastructure.entrypoints.cli.commands.rate.history import rate_h
 from museflow.infrastructure.entrypoints.cli.main import app
 
 from tests.unit.factories.entities.track import TrackFactory
+from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.rate.history"
@@ -273,15 +273,15 @@ class TestRateHistoryLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
         assert result.rated_count == 1
 
     async def test__saves_each_answer_before_the_next_prompt(
@@ -291,7 +291,7 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        first, second, third = TrackFactory.batch(3)
+        first, second, third = UserTrackFactory.batch(3)
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = [first, second, third]
         mock_typer_prompt.side_effect = ["8", "u", typer.Abort()]
@@ -299,8 +299,8 @@ class TestRateHistoryLogic:
         with pytest.raises(typer.Abort):
             await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=first.id, score=8)
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, track_id=second.id)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=first.id, score=8)
+        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=second.id)
 
     async def test__skips_track_on_s_input(
         self,
@@ -309,9 +309,9 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
+        user_track = UserTrackFactory.build()
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "s"
 
         await rate_history_logic(email=user.email, limit=10)
@@ -325,9 +325,9 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
+        user_track = UserTrackFactory.build()
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.side_effect = ["abc", "s"]
 
         await rate_history_logic(email=user.email, limit=10)
@@ -342,9 +342,9 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
+        user_track = UserTrackFactory.build()
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.side_effect = ["15", "s"]
 
         await rate_history_logic(email=user.email, limit=10)
@@ -361,16 +361,16 @@ class TestRateHistoryLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "2"
         mock_typer_confirm.side_effect = [True, True]
 
         await rate_history_logic(email=user.email, limit=10)
 
         mock_blacklist_repository.add_track.assert_awaited_once_with(
-            user_id=user.id, name=track.name, artist_name="Artist A"
+            user_id=user.id, name=user_track.track.name, artist_name="Artist A"
         )
         mock_blacklist_repository.add_artist.assert_awaited_once_with(user_id=user.id, artist_name="Artist A")
 
@@ -383,9 +383,9 @@ class TestRateHistoryLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "2"
         mock_typer_confirm.side_effect = [False, False]
 
@@ -403,15 +403,17 @@ class TestRateHistoryLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
 
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
-        mock_provider_library.play_track.assert_awaited_once_with(track.get_provider_id(MusicProvider.SPOTIFY))
+        mock_provider_library.play_track.assert_awaited_once_with(
+            user_track.track.get_provider_id(MusicProvider.SPOTIFY)
+        )
 
     async def test__play__premium_required__raises(
         self,
@@ -420,9 +422,9 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_provider_library.play_track.side_effect = ProviderPremiumRequiredError()
 
         with pytest.raises(ProviderPremiumRequiredError):
@@ -440,9 +442,9 @@ class TestRateHistoryLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
     ) -> None:
-        track = TrackFactory.build(artists=["Artist A"])
+        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_provider_library.play_track.side_effect = [ProviderNoActiveDeviceError(), mock.DEFAULT]
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
@@ -450,7 +452,7 @@ class TestRateHistoryLogic:
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
         assert mock_provider_library.play_track.await_count == 2
-        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, track_id=track.id, score=7)
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__artist_filter__passes_to_repository(
         self,
@@ -482,7 +484,7 @@ class TestRateHistoryLogic:
         mock_provider_library: mock.AsyncMock,
         mock_builtin_input: mock.Mock,
     ) -> None:
-        tracks = [TrackFactory.build(), TrackFactory.build()]
+        tracks = [UserTrackFactory.build(), UserTrackFactory.build()]
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = tracks
         mock_provider_library.play_track.side_effect = [
@@ -507,11 +509,10 @@ class TestRateHistoryLogic:
         track.get_provider_id.return_value = None
         track.artists = ["Artist A"]
         track.name = "Test Song"
-        track.played_count = 5
-        track.id = uuid.uuid4()
         track.primary_artist = "Artist A"
+        user_track = UserTrackFactory.build(track=track, played_count=5)
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "s"
 
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
@@ -526,14 +527,14 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
+        user_track = UserTrackFactory.build()
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "u"
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, track_id=track.id)
+        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
         assert result.skipped_count == 1
 
@@ -544,13 +545,13 @@ class TestRateHistoryLogic:
         mock_track_repository: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
     ) -> None:
-        track = TrackFactory.build()
+        user_track = UserTrackFactory.build()
         mock_user_repository.get_by_email.return_value = user
-        mock_track_repository.get_list.return_value = [track]
+        mock_track_repository.get_list.return_value = [user_track]
         mock_typer_prompt.return_value = "U"
 
         result = await rate_history_logic(email=user.email, limit=10)
 
-        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, track_id=track.id)
+        mock_track_repository.skip.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id)
         mock_track_repository.rate.assert_not_awaited()
         assert result.skipped_count == 1

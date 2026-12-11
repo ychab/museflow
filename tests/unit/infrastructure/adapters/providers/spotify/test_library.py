@@ -159,7 +159,9 @@ class TestSpotifyLibrary:
 
         items_requests = [r for r in httpx_mock.get_requests() if "/items" in str(r.url)]
         assert len(items_requests) == 1
-        assert len(json.loads(items_requests[0].content)["uris"]) == SPOTIFY_PLAYLIST_ITEMS_LIMIT - 1
+        assert json.loads(items_requests[0].content)["uris"] == [
+            f"spotify:track:{track.provider_links[0].provider_id}" for track in tracks
+        ]
         assert playlist.snapshot_id == "snap-only"
 
     async def test__create_playlist__multiple_batches(

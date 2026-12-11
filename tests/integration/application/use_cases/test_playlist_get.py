@@ -27,7 +27,7 @@ class TestGetPlaylistUseCase:
         uow: UnitOfWorkPort,
         user: User,
     ) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, track_ids=[])
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[])
 
         result = await get_playlist(
             user=user,

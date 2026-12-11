@@ -7,17 +7,17 @@ discovery was billed too. See [Cost tracking](../../../technical/llm-pipeline.md
 ## `llm usage`
 
 Sums the saved LLM usage, one row per group, then the total. It reads the local database only and costs nothing.
-Without `--email`, it sums all the users: the overview of an instance. `MUSEFLOW_CLI_DEFAULT_EMAIL` does not apply here.
+Without `--email`, it sums all the users and the service, which pays the enrichment: the overview of an instance. `MUSEFLOW_CLI_DEFAULT_EMAIL` does not apply here.
 
 ```bash
-museflow llm usage [--email <email>] [--operation taste_build|discover|enrich] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+museflow llm usage [--email <email>] [--operation taste_build|discover|explore|enrich] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
                    [--by operation|model|effort|step|month|profile|user|run ...]
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--email` | all the users | User email address. |
-| `--operation` | all | Only the runs of this command: `taste_build`, `discover` or `enrich`. |
+| `--email` | all the users and the service | User email address. |
+| `--operation` | all | Only the runs of this command: `taste_build`, `discover`, `explore` or `enrich`. |
 | `--since` | none | Only the runs from this date on, in UTC. |
 | `--until` | none | Only the runs up to this date included, in UTC. |
 | `--by` | `operation` | How to group the rows (see below). Repeat it to combine groupings: one row per combination, one column per grouping. Each grouping may be given once. |
@@ -30,7 +30,7 @@ museflow llm usage [--email <email>] [--operation taste_build|discover|enrich] [
 | `step` | pipeline step: `advisor`, `enricher`, `profiler segment`, `profiler merge`, `profiler reflect` | most expensive first |
 | `month` | calendar month, in UTC | chronological |
 | `profile` | taste profile the run built or used; `(none)` for an enrichment or a deleted profile. Without `--email`, prefixed with the user's email (`user@example.com / evening`), since profile names are unique per user only | most expensive first |
-| `user` | user's email; only without `--email` | most expensive first |
+| `user` | user's email, `(service)` for what the service paid; only without `--email` | most expensive first |
 | `run` | command run, shown by its start (UTC), e.g. `2026-11-03 10:20:51`; add `--by operation` or `--by profile` to see what it was | chronological |
 
 With several groupings, the rows are sorted level by level, in the `--by` order: `--by model --by effort` puts the
@@ -57,16 +57,17 @@ With `--by run`, each row is one run: the runs column is left out and the total 
 
 ## `llm export`
 
-Exports the user's LLM usage history to a YAML file, one entry per row: run, operation, step, model, reasoning effort,
+Exports the LLM usage history of the user, or of the service, to a YAML file, one entry per row: run, operation, step, model, reasoning effort,
 tokens, cost, time and date. The profile travels by name, the playlist by its provider ID.
 
 ```bash
-museflow llm export [--email <email>] --output <path>
+museflow llm export [--email <email> | --service] --output <path>
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--service` | off | The usage of the service, in place of a user's; not with `--email`. |
 | `--output` | required | Path to the output YAML file. |
 
 **Output.** `Exported <n> LLM usage row(s) to <path>`.
@@ -79,36 +80,43 @@ figures as before the export. Each link, to the profile or to the playlist, is r
 import them first ([`taste import`](taste.md#taste-import), [`playlist import`](playlist.md#playlist-import)).
 
 ```bash
-museflow llm import [--email <email>] --input <path>
+museflow llm import [--email <email> | --service] --input <path>
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--service` | off | The usage of the service, in place of a user's; not with `--email`. |
 | `--input` | required | Path to the input YAML file. |
 
-**Output.** `Imported <n> LLM usage row(s) (<m> already there).`. A missing file or invalid YAML ends with an error.
+**Output.** `Imported <n> LLM usage row(s) (<m> already there).`. A missing file or invalid YAML ends with an error, as
+does `--service` with the file of a user: the service only pays the enrichment.
 
 ## `llm budget`
 
 Caps what a user may spend on LLM calls through the API, per calendar period in UTC: the `day`, and the ISO `week`
-from Monday 00:00. Over a budget, the API refuses the user's paid jobs (enrichment, taste build, discovery and
-exploration playlists) with a `429` until the period ends; a job already queued runs to its end. The CLI is never
-capped. A period without a budget of its own takes the default of the settings, `MUSEFLOW_LLM_BUDGETS` (JSON,
-`{"week": 2}` by default: $2 a week, no daily cap).
+from Monday 00:00. Over a budget, the API refuses the user's paid jobs (taste build, discovery and exploration
+playlists) with a `429` until the period ends. A playlist already queued runs to its end; a taste build stops before
+its next paid step, and resumes when queued again after the period. The CLI is never capped. A period without a budget
+of its own takes the default of the settings, `MUSEFLOW_LLM_BUDGETS` (JSON, `{"week": 2}` by default: $2 a week, no
+daily cap).
+
+The service has budgets too, for the enrichment it pays itself: `MUSEFLOW_LLM_SERVICE_BUDGETS`, in the same format and
+with the same default. They live in the settings only, and only a [scheduled enrichment](enrich.md#scheduled-enrichment)
+stops at them: `enrich tracks` never does.
 
 ### `llm budget view`
 
-Shows the user's budgets, what they spent over the current periods, and when each one resets. It reads the local
+Shows the budgets of the user, or of the service, what was spent over the current periods, and when each one resets. It reads the local
 database only.
 
 ```bash
-museflow llm budget view [--email <email>]
+museflow llm budget view [--email <email> | --service]
 ```
 
-**Output.** A table with the period, the budget (`(default)` when it comes from the settings), the spend and the reset
-time in UTC; a period over its budget is shown in red. `No LLM budget caps the spend of <email>.` when no period has a
-budget.
+**Output.** A table with the period, the budget (`(default)` for a user's that comes from the settings), the spend and the reset
+time in UTC; a period over its budget is shown in red. `No LLM budget caps the spend of <email>.` (or `of the service.`)
+when no period has a budget.
 
 ### `llm budget set`
 

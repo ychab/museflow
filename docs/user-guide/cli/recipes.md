@@ -87,6 +87,7 @@ museflow taste export     --output backup/taste.yaml
 museflow playlist export  --output backup/playlists.yaml
 museflow enrich export    --output backup/enrichment.yaml
 museflow llm export       --output backup/llm-usage.yaml
+museflow llm export       --service --output backup/llm-usage-service.yaml
 ```
 
 After a database reset, re-import the history first, then restore in this order (no LLM call, no cost):
@@ -99,10 +100,13 @@ museflow taste import     --input backup/taste.yaml
 museflow playlist import  --input backup/playlists.yaml
 museflow enrich import    --input backup/enrichment.yaml
 museflow llm import       --input backup/llm-usage.yaml
+museflow llm import       --service --input backup/llm-usage-service.yaml
 ```
 
+The enrichment and the usage of the service are those of the whole instance, the rest is one user's.
+
 Tracks are matched by fingerprint. Ratings and playlists recreate the ones missing from the library; the enrichment
-reports them as "not found" and skips them, so it comes after. The profiles come before the playlists, and both before
+reports those missing from the catalog as "not found" and skips them, so it comes after. The profiles come before the playlists, and both before
 the LLM usage, which links to them. The blacklist needs no track in the library: it is stored by name.
 
 !!! warning "Export before upgrading"
@@ -112,7 +116,7 @@ the LLM usage, which links to them. The blacklist needs no track in the library:
 
 From a clone of the repository, the Make targets chain this:
 
-1. `make backup-export`, with the code you have installed: a full SQL dump (`db.sql`) and the six exports above,
+1. `make backup-export`, with the code you have installed: a full SQL dump (`db.sql`) and the seven exports above,
    in a new dated directory under `external_data/backups/` (or `BACKUP_DIR=path`).
 2. Switch to the new code, then `make reset` and `make up`, which recreate an empty database and start the API.
 3. `museflow users create --email <email>`.
@@ -172,7 +176,8 @@ museflow llm usage --by user
 
 `--by step` shows which phase of a build is worth moving to a cheaper model, `--by model --by effort` compares the
 settings tried, `--by run` lists the runs one by one.
-Without `--email`, the command sums all the users; `--by user` shows who spends what. See [`llm`](commands/llm.md).
+Without `--email`, the command sums all the users and the service, which pays the enrichment; `--by user` shows who
+spends what. See [`llm`](commands/llm.md).
 
 ## Clean up after experiments
 
