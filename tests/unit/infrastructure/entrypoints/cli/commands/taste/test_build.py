@@ -38,8 +38,6 @@ class TestTasteBuildParserCommand:
                 "build",
                 "--email", "test@example.com",
                 "--title", "My profile",
-                "--track-limit", "3000",
-                "--batch-size", "40",
             ],
         )
         # fmt: on
@@ -145,54 +143,6 @@ class TestTasteBuildParserCommand:
 
         output = clean_typer_text(result.output)
         assert f"Invalid value for '--email': value is not a valid email address: {expected_msg}" in output
-
-    @pytest.mark.parametrize(
-        ("batch_size", "expected_msg"),
-        [
-            pytest.param(0, "Input should be greater than or equal to 1", id="zero"),
-            pytest.param(1001, "Input should be less than or equal to 1000", id="max_exceed"),
-            pytest.param("foo", "Input should be a valid integer", id="string"),
-        ],
-    )
-    def test__batch_size__invalid(
-        self,
-        runner: CliRunner,
-        batch_size: Any,
-        expected_msg: str,
-        clean_typer_text: TextCleaner,
-    ) -> None:
-        result = runner.invoke(
-            app,
-            ["taste", "build", "--email", "test@example.com", "--batch-size", batch_size],
-        )
-        assert result.exit_code != 0
-
-        output = clean_typer_text(result.output)
-        assert f"Invalid value for '--batch-size': {expected_msg}" in output
-
-    @pytest.mark.parametrize(
-        ("track_limit", "expected_msg"),
-        [
-            pytest.param(0, "Input should be greater than or equal to 1", id="zero"),
-            pytest.param(50000, "Input should be less than or equal to 20000", id="max_exceed"),
-            pytest.param("foo", "Input should be a valid integer", id="string"),
-        ],
-    )
-    def test__track_limit__invalid(
-        self,
-        runner: CliRunner,
-        track_limit: Any,
-        expected_msg: str,
-        clean_typer_text: TextCleaner,
-    ) -> None:
-        result = runner.invoke(
-            app,
-            ["taste", "build", "--email", "test@example.com", "--track-limit", track_limit],
-        )
-        assert result.exit_code != 0
-
-        output = clean_typer_text(result.output)
-        assert f"Invalid value for '--track-limit': {expected_msg}" in output
 
     @pytest.mark.parametrize(
         "name",
@@ -369,7 +319,10 @@ class TestTasteBuildCommand:
         steps = taste_profile.profiler_metadata["steps"]
         mock_taste_build_logic.return_value = dataclasses.replace(
             taste_profile,
-            profiler_metadata={"steps": {step: steps[step] for step in ("merge", "reflect", "segment")}},
+            profiler_metadata={
+                **taste_profile.profiler_metadata,
+                "steps": {step: steps[step] for step in ("merge", "reflect", "segment")},
+            },
         )
 
         result = runner.invoke(app, ["taste", "build", "--email", "test@example.com", "--title", "My profile"])
@@ -403,13 +356,17 @@ class TestTasteBuildCommand:
         taste_profile: TasteProfile,
         clean_typer_text: TextCleaner,
     ) -> None:
-        mock_taste_build_logic.return_value = taste_profile
+        mock_taste_build_logic.return_value = dataclasses.replace(
+            taste_profile,
+            tracks_count=10_145,
+            profiler_metadata={**taste_profile.profiler_metadata, "seeds": {"periods": 20, "plays_covered": 0.956}},
+        )
 
         result = runner.invoke(app, ["taste", "build", "--email", "test@example.com", "--title", "My profile"])
         assert result.exit_code == 0
 
         output = clean_typer_text(result.stdout)
-        assert f"tracks · 0 eras · logic {taste_profile.logic_version}" in output
+        assert f"10,145 tracks · 95.6% of plays · 0 eras · logic {taste_profile.logic_version}" in output
         assert "•" not in output
 
 
@@ -441,8 +398,6 @@ class TestTasteBuildLogic:
             email="test@example.com",
             name="my-profile",
             title="My profile",
-            track_limit=3000,
-            batch_size=200,
             resume=False,
             rated_only=False,
             segment_model="google/gemini-3.1-flash-lite",
@@ -468,8 +423,6 @@ class TestTasteBuildLogic:
                 email="test@example.com",
                 name="my-profile",
                 title="My profile",
-                track_limit=3000,
-                batch_size=200,
                 resume=False,
                 rated_only=False,
             )

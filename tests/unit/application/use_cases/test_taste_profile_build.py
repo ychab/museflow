@@ -38,6 +38,7 @@ from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.factories.inputs.taste import BuildTasteProfileConfigInputFactory
 from tests.unit.factories.value_objects.llm import LLMUsageFactory
 from tests.unit.factories.value_objects.taste import ListeningPeriodFactory
+from tests.unit.factories.value_objects.taste import PeriodTrackFactory
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -89,8 +90,6 @@ class TestBuildTasteProfileUseCase:
     @pytest.fixture
     def config(self) -> BuildTasteProfileConfigInput:
         return BuildTasteProfileConfigInputFactory.build(
-            track_limit=10,
-            batch_size=3,
             throttling_sleep_seconds=0.0,
         )
 
@@ -206,20 +205,30 @@ class TestBuildTasteProfileUseCase:
             None,
         ]
 
+    @pytest.mark.parametrize(
+        ("played_tracks", "expected_periods"),
+        [
+            # A small library: periods of 200 played tracks at least
+            (450, 3),
+            # A large one: the cap on the periods
+            (10_000, 20),
+        ],
+    )
     @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
-    async def test__no_batch_size__sized_from_seeds__merge_weighted_by_plays(
+    async def test__periods__sized_from_played_tracks__merge_weighted_by_plays(
         self,
         user: User,
         use_case: BuildTasteProfileUseCase,
+        config: BuildTasteProfileConfigInput,
         profile_data: TasteProfileData,
         mock_track_play_repository: mock.AsyncMock,
         mock_segment: mock.AsyncMock,
         mock_merge: mock.AsyncMock,
         mock_reflect: mock.AsyncMock,
+        played_tracks: int,
+        expected_periods: int,
     ) -> None:
-        # 450 played tracks: periods of the 200 minimum, so 3 of them
-        config = BuildTasteProfileConfigInputFactory.build(track_limit=3000, batch_size=None)
-        mock_track_play_repository.count_played_tracks.return_value = 450
+        mock_track_play_repository.count_played_tracks.return_value = played_tracks
         periods = [ListeningPeriodFactory.build(plays=plays) for plays in (100, 300, 600)]
         mock_track_play_repository.get_periods.return_value = periods
         mock_reflect.side_effect = None
@@ -228,11 +237,47 @@ class TestBuildTasteProfileUseCase:
         await use_case.build_profile(user=user, config=config)
 
         mock_track_play_repository.get_periods.assert_awaited_once_with(
-            user_id=user.id, periods=3, tracks_per_period=200, min_score=None
+            user_id=user.id, periods=expected_periods, tracks_per_period=2000, min_score=None
         )
         assert [call.args[0] for call in mock_segment.call_args_list] == periods
         # Each period weighs its share of the plays processed so far
         assert [call.args[2] for call in mock_merge.call_args_list] == [300 / 400, 600 / 1000]
+
+    @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
+    async def test__seeds__recorded(
+        self,
+        user: User,
+        use_case: BuildTasteProfileUseCase,
+        config: BuildTasteProfileConfigInput,
+        profile_data: TasteProfileData,
+        mock_taste_profile_repository: mock.AsyncMock,
+        mock_track_play_repository: mock.AsyncMock,
+        mock_segment: mock.AsyncMock,
+        mock_merge: mock.AsyncMock,
+        mock_reflect: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # A track replayed in both periods; the second period left 3 of its plays out, past the bound
+        replayed = PeriodTrackFactory.build(plays=4)
+        periods = [
+            ListeningPeriodFactory.build(plays=6, tracks=[replayed, PeriodTrackFactory.build(plays=2)]),
+            ListeningPeriodFactory.build(plays=10, tracks=[replayed, PeriodTrackFactory.build(plays=3)]),
+        ]
+        mock_track_play_repository.count_played_tracks.return_value = 3
+        mock_track_play_repository.get_periods.return_value = periods
+        mock_reflect.side_effect = None
+        mock_reflect.return_value = profile_data
+
+        with caplog.at_level(logging.INFO):
+            await use_case.build_profile(user=user, config=config)
+
+        taste_profile = mock_taste_profile_repository.upsert.call_args.args[0]
+        assert taste_profile.tracks_count == 3
+        assert taste_profile.profiler_metadata["seeds"] == {"periods": 2, "plays_covered": 0.812}
+        assert taste_profile.profiler_metadata["gateway"] == "openrouter"
+        checkpoint_metadata = mock_taste_profile_repository.upsert_checkpoint.call_args.kwargs["profiler_metadata"]
+        assert checkpoint_metadata == taste_profile.profiler_metadata
+        assert f"Taste profile '{config.name}' seeded with 3 tracks in 2 periods, 81.2% of the plays" in caplog.text
 
     @pytest.mark.parametrize("periods", [3], indirect=True)
     async def test__profiler_calls__run_outside_any_block(
@@ -258,8 +303,6 @@ class TestBuildTasteProfileUseCase:
             is_reusable=True,
         )
         config = BuildTasteProfileConfigInputFactory.build(
-            track_limit=10,
-            batch_size=3,
             throttling_sleep_seconds=0.0,
             resume=False,
         )
@@ -317,8 +360,6 @@ class TestBuildTasteProfileUseCase:
     ) -> None:
         # 3 periods: sleep called twice (between periods 1→2 and 2→3, not after the last)
         config = BuildTasteProfileConfigInputFactory.build(
-            track_limit=10,
-            batch_size=3,
             throttling_sleep_seconds=1.0,
         )
 
@@ -386,7 +427,7 @@ class TestBuildTasteProfileUseCase:
         mock_track_play_repository: mock.AsyncMock,
     ) -> None:
         mock_track_play_repository.count_played_tracks.return_value = 0
-        config = BuildTasteProfileConfigInputFactory.build(track_limit=10, batch_size=3, rated_only=True)
+        config = BuildTasteProfileConfigInputFactory.build(rated_only=True)
 
         with pytest.raises(TasteProfileNoSeedError):
             await use_case.build_profile(user=user, config=config)
@@ -406,7 +447,7 @@ class TestBuildTasteProfileUseCase:
         mock_progress: mock.AsyncMock,
     ) -> None:
         # Checkpoint at batch 1 — only batches 2 and 3 are processed (2 segment + 2 merge + 1 reflect = 5 calls)
-        config = BuildTasteProfileConfigInputFactory.build(track_limit=10, batch_size=3, resume=True)
+        config = BuildTasteProfileConfigInputFactory.build(resume=True)
         mock_taste_profile_repository.get.return_value = TasteProfileFactory.build(
             user_id=user.id, name=config.name, status=TasteProfileStatus.BUILDING, rated_only=config.rated_only
         )
@@ -455,7 +496,7 @@ class TestBuildTasteProfileUseCase:
         completion: dict[str, Any],
         httpx_mock: HTTPXMock,
     ) -> None:
-        config = BuildTasteProfileConfigInputFactory.build(track_limit=10, batch_size=3, resume=True)
+        config = BuildTasteProfileConfigInputFactory.build(resume=True)
         mock_taste_profile_repository.get.return_value = None
         mock_taste_profile_repository.get_checkpoint.return_value = None
         mock_taste_profile_repository.upsert.return_value = TasteProfileFactory.build(user_id=user.id)
@@ -609,7 +650,7 @@ class TestBuildTasteProfileUseCase:
         mock_merge: mock.AsyncMock,
         mock_reflect: mock.AsyncMock,
     ) -> None:
-        config = BuildTasteProfileConfigInputFactory.build(track_limit=10, batch_size=3, resume=True)
+        config = BuildTasteProfileConfigInputFactory.build(resume=True)
         mock_taste_profile_repository.get.return_value = None
         mock_taste_profile_repository.get_checkpoint.return_value = TasteProfileCheckpoint(
             profile=profile_data, batch_index=3, periods=periods

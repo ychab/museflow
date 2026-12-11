@@ -50,7 +50,7 @@ class TestOpenRouterTasteProfileAdapter:
         assert openrouter_profiler.display_name == "OpenRouter"
 
     def test__logic_version(self, openrouter_profiler: OpenRouterTasteProfileAdapter) -> None:
-        assert openrouter_profiler.logic_version == "v2.2"
+        assert openrouter_profiler.logic_version == "v2.3"
 
     def test__profiler_metadata(self, openrouter_profiler: OpenRouterTasteProfileAdapter) -> None:
         metadata = openrouter_profiler.profiler_metadata

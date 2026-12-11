@@ -63,7 +63,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
 
     @property
     def logic_version(self) -> str:
-        return "v2.2"
+        return "v2.3"
 
     @property
     def profiler_metadata(self) -> dict[str, Any]:

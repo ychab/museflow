@@ -84,12 +84,19 @@ class PeriodTrack:
 
 @dataclass(frozen=True, kw_only=True)
 class ListeningPeriod:
-    """A slice of the listening history, from its first to its last play, with the tracks most played in it."""
+    """A slice of the listening history, from its first to its last play, with the tracks played in it.
+
+    Most played first; past a bound, only the most played: `seeded_plays` then counts fewer plays than `plays`.
+    """
 
     start: datetime
     end: datetime
     plays: int  # every play of the period, not only those of its tracks
     tracks: list[PeriodTrack]
+
+    @property
+    def seeded_plays(self) -> int:
+        return sum(track.plays for track in self.tracks)
 
 
 @dataclass(frozen=True, kw_only=True)

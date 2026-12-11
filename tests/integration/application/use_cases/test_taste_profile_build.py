@@ -36,11 +36,7 @@ from tests.unit.factories.inputs.taste import BuildTasteProfileConfigInputFactor
 class TestBuildTasteProfileUseCase:
     @pytest.fixture
     def config(self) -> BuildTasteProfileConfigInput:
-        return BuildTasteProfileConfigInputFactory.build(
-            track_limit=100,
-            batch_size=2,
-            throttling_sleep_seconds=0.0,
-        )
+        return BuildTasteProfileConfigInputFactory.build(throttling_sleep_seconds=0.0)
 
     @pytest.fixture
     def use_case(
@@ -63,27 +59,29 @@ class TestBuildTasteProfileUseCase:
         async_session_db: AsyncSession,
         progress_output: io.StringIO,
     ) -> None:
-        # 6 plays in 2 periods of 3: the replayed track seeds both periods, the never-played one none.
-        replayed, early, late, _ = [await UserTrackModelFactory.create_async(user_id=user.id) for _ in range(4)]
+        # 201 played tracks make 2 periods of 102 plays: the replayed track seeds both, the never-played one none.
+        replayed = await UserTrackModelFactory.create_async(user_id=user.id)
+        await UserTrackModelFactory.create_async(user_id=user.id)
 
-        for user_track_db, day in [(replayed, 1), (replayed, 2), (early, 3)]:
-            await TrackPlayModelFactory.create_async(
-                user_track_id=user_track_db.id, played_at=datetime(2020, 1, day, tzinfo=UTC)
-            )
+        for year in (2020, 2022):
+            for day in (1, 2):
+                await TrackPlayModelFactory.create_async(
+                    user_track_id=replayed.id, played_at=datetime(year, 1, day, tzinfo=UTC)
+                )
 
-        for user_track_db, day in [(replayed, 1), (replayed, 2), (late, 3)]:
-            await TrackPlayModelFactory.create_async(
-                user_track_id=user_track_db.id, played_at=datetime(2022, 1, day, tzinfo=UTC)
+            await UserTrackModelFactory.create_batch_async(
+                size=100, user_id=user.id, played_at_first=datetime(year, 1, 3, tzinfo=UTC)
             )
 
         profile = await use_case.build_profile(user=user, config=config)
 
-        assert profile.tracks_count == 4  # 2 seeds a period, the replayed track in both
+        assert profile.tracks_count == 201
+        assert profile.profiler_metadata["seeds"] == {"periods": 2, "plays_covered": 1.0}
         output = progress_output.getvalue()
         assert "✓ Periods profiled    2 period(s)" in output
         assert "✓ Profile reflected" in output
         assert profile.user_id == user.id
-        assert profile.logic_version == "v2.2"
+        assert profile.logic_version == "v2.3"
         assert profile.profiler_metadata["gateway"] == "openrouter"
         assert profile.profile["personality_archetype"] == "The Introspective Wanderer"
         assert profile.profile["life_phase_insights"] == [
@@ -124,8 +122,8 @@ class TestBuildTasteProfileUseCase:
         config: BuildTasteProfileConfigInput,
         async_session_db: AsyncSession,
     ) -> None:
-        # 2 periods of 2 tracks
-        await UserTrackModelFactory.create_batch_async(size=4, user_id=user.id, played_count=1)
+        # 201 played tracks make 2 periods
+        await UserTrackModelFactory.create_batch_async(size=201, user_id=user.id, played_count=1)
 
         with pytest.raises(LLMBudgetExceededError):
             await use_case.build_profile(
