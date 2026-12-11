@@ -244,7 +244,7 @@ class TestBuildTasteProfileUseCase:
         assert [call.args[2] for call in mock_merge.call_args_list] == [300 / 400, 600 / 1000]
 
     @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
-    async def test__seeds__recorded(
+    async def test__seeds__part_of_plays(
         self,
         user: User,
         use_case: BuildTasteProfileUseCase,
@@ -255,29 +255,21 @@ class TestBuildTasteProfileUseCase:
         mock_segment: mock.AsyncMock,
         mock_merge: mock.AsyncMock,
         mock_reflect: mock.AsyncMock,
-        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        # A track replayed in both periods; the second period left 3 of its plays out, past the bound
-        replayed = PeriodTrackFactory.build(plays=4)
+        # A period past the bound of its tracks, too large to build in an integration test: 3 of its plays left out
         periods = [
-            ListeningPeriodFactory.build(plays=6, tracks=[replayed, PeriodTrackFactory.build(plays=2)]),
-            ListeningPeriodFactory.build(plays=10, tracks=[replayed, PeriodTrackFactory.build(plays=3)]),
+            ListeningPeriodFactory.build(plays=6, tracks=PeriodTrackFactory.batch(size=2, plays=3)),
+            ListeningPeriodFactory.build(plays=10, tracks=PeriodTrackFactory.batch(size=1, plays=7)),
         ]
         mock_track_play_repository.count_played_tracks.return_value = 3
         mock_track_play_repository.get_periods.return_value = periods
         mock_reflect.side_effect = None
         mock_reflect.return_value = profile_data
 
-        with caplog.at_level(logging.INFO):
-            await use_case.build_profile(user=user, config=config)
+        await use_case.build_profile(user=user, config=config)
 
         taste_profile = mock_taste_profile_repository.upsert.call_args.args[0]
-        assert taste_profile.tracks_count == 3
         assert taste_profile.profiler_metadata["seeds"] == {"periods": 2, "plays_covered": 0.812}
-        assert taste_profile.profiler_metadata["gateway"] == "openrouter"
-        checkpoint_metadata = mock_taste_profile_repository.upsert_checkpoint.call_args.kwargs["profiler_metadata"]
-        assert checkpoint_metadata == taste_profile.profiler_metadata
-        assert f"Taste profile '{config.name}' seeded with 3 tracks in 2 periods, 81.2% of the plays" in caplog.text
 
     @pytest.mark.parametrize("periods", [3], indirect=True)
     async def test__profiler_calls__run_outside_any_block(

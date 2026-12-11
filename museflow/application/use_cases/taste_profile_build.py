@@ -138,6 +138,7 @@ class BuildTasteProfileUseCase:
 
         # A track replayed in several periods seeds each, but counts once
         tracks_count = len({track.user_track.id for period in periods for track in period.tracks})
+
         plays_covered = round(
             sum(period.seeded_plays for period in periods) / sum(period.plays for period in periods), 3
         )
