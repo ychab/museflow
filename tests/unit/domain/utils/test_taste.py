@@ -139,10 +139,10 @@ class TestBlendWeights:
 class TestMergeTasteProfiles:
     def test__absorb__undated_range_kept(self) -> None:
         foundation = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(era_label="Jazz Nights", time_range="unknown period")]
+            taste_timeline=[TasteEraFactory.build(era_label="Jazz Nights", time_range="unknown period", periods=1)]
         )
         segment = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(time_range="2021-01-01 to 2021-03-31")]
+            taste_timeline=[TasteEraFactory.build(time_range="2021-01-01 to 2021-03-31", periods=1)]
         )
 
         merged = merge_taste_profiles(foundation, segment, segment_weight=0.3, absorb=True, oldest_label=None)
@@ -155,7 +155,9 @@ class TestMergeTasteProfiles:
         foundation = TasteProfileDataFactory.build(
             taste_timeline=[TasteEraFactory.build(era_label="Jazz Nights", periods=TASTE_ERA_MAX_PERIODS)]
         )
-        segment = TasteProfileDataFactory.build(taste_timeline=[TasteEraFactory.build(era_label="More Jazz")])
+        segment = TasteProfileDataFactory.build(
+            taste_timeline=[TasteEraFactory.build(era_label="More Jazz", periods=1)]
+        )
 
         merged = merge_taste_profiles(foundation, segment, segment_weight=0.3, absorb=True, oldest_label=None)
 
@@ -176,6 +178,7 @@ class TestMergeTasteProfiles:
                 era_label="Soul Mornings",
                 time_range="2019-07-01 to 2019-12-31",
                 dominant_moods=["melancholic", "upbeat"],
+                periods=1,
             ),
         ] + [TasteEraFactory.build() for _ in range(TASTE_TIMELINE_MAX_ERAS - 2)]
         foundation = TasteProfileDataFactory.build(taste_timeline=eras)

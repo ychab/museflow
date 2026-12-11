@@ -9,6 +9,7 @@ from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import GENRE_MESO_TAGS
 from museflow.domain.const import GENRE_MICRO_TAGS
+from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
@@ -110,7 +111,10 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             "\nTracks:\n"
             f"{_format_tracks(period.tracks)}"
         )
-        return await self._complete_profile(prompt, self._segment_llm, "segment")
+        segment = await self._complete_profile(prompt, self._segment_llm, "segment")
+        # The code counts the periods of an era, never the model: a segment's era spans its one period
+        segment["taste_timeline"] = [{**era, "periods": 1} for era in segment["taste_timeline"]]
+        return segment
 
     async def merge_profiles(
         self,
@@ -122,7 +126,9 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
         # judgment, so it reads and writes a few eras instead of the whole profile.
         timeline = foundation["taste_timeline"]
         segment_eras = new_segment["taste_timeline"]
-        if not timeline or not segment_eras:
+        # Nothing for the model to decide on an era already spanning its periods while the timeline has room
+        era_full = bool(timeline) and timeline[-1]["periods"] >= TASTE_ERA_MAX_PERIODS
+        if not timeline or not segment_eras or (era_full and len(timeline) < TASTE_TIMELINE_MAX_ERAS):
             return merge_taste_profiles(
                 foundation, new_segment, segment_weight=segment_weight, absorb=False, oldest_label=None
             )

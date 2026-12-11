@@ -87,6 +87,8 @@ class TestBuildTasteProfileUseCase:
         assert profile.user_id == user.id
         assert profile.logic_version == "v2.5"
         assert profile.profiler_metadata["gateway"] == "openrouter"
+        # The stubbed merge answers absorb: false, and the reflection keeps the code's timeline: one era per period
+        assert [era["periods"] for era in profile.profile["taste_timeline"]] == [1, 1]
         assert profile.profile["personality_archetype"] == "The Introspective Wanderer"
         assert profile.profile["life_phase_insights"] == [
             "Transition from high-energy rock to ambient introspection during 2022"
