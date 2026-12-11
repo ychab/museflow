@@ -6,6 +6,7 @@ from httpx import codes
 import pytest
 from pytest_httpx import HTTPXMock
 
+from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfilerRateLimitExceededError
@@ -143,6 +144,21 @@ class TestOpenRouterTasteProfileAdapter:
         assert len(labels) == TASTE_TIMELINE_MAX_ERAS
         assert labels[0] == "Formative Years"
         assert labels[-1] == "New Era"
+
+    async def test__merge_profiles__era_full__no_call(
+        self,
+        openrouter_profiler: OpenRouterTasteProfileAdapter,
+        httpx_mock: HTTPXMock,
+    ) -> None:
+        foundation = TasteProfileDataFactory.build(
+            taste_timeline=[TasteEraFactory.build(era_label="Late-Night Indie", periods=TASTE_ERA_MAX_PERIODS)]
+        )
+        segment = TasteProfileDataFactory.build(taste_timeline=[TasteEraFactory.build(era_label="More Indie")])
+
+        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3)
+
+        assert not httpx_mock.get_requests()
+        assert [era["era_label"] for era in profile["taste_timeline"]] == ["Late-Night Indie", "More Indie"]
 
     async def test__merge_profiles__empty_foundation_timeline__no_call(
         self,
