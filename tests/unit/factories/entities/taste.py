@@ -22,6 +22,7 @@ class TasteEraFactory(TypedDictFactory[TasteEra]):
 
     # Use() is intentional here: auto-resolution alone is insufficient for nested TypedDicts.
     technical_fingerprint = Use(TechnicalFingerprintFactory.build)
+    periods = 1  # a segment's era: a drawn count would cross the cap on the periods an era absorbs
 
 
 class TasteProfileDataFactory(TypedDictFactory[TasteProfileData]):

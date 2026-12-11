@@ -64,6 +64,7 @@ class TestBuildTasteProfileUseCase:
                         "instrumentalness": 0.2,
                     },
                     "dominant_moods": ["melancholic"],
+                    "periods": 1,
                 }
             ],
         )
@@ -196,7 +197,11 @@ class TestBuildTasteProfileUseCase:
 
         assert profile is expected_profile
         mock_taste_profile_repository.upsert.assert_called_once()
-        assert mock_taste_profile_repository.upsert.call_args.args[0].profile == profile_data
+        # The reflection keeps the code's timeline: no absorb, so one era per period
+        assert mock_taste_profile_repository.upsert.call_args.args[0].profile == {
+            **profile_data,
+            "taste_timeline": profile_data["taste_timeline"] * 3,
+        }
         assert mock_taste_profile_repository.upsert.call_args.args[0].rated_only is config.rated_only
         # The periods are saved once, with the first checkpoint
         assert [call.kwargs["periods"] for call in mock_taste_profile_repository.upsert_checkpoint.call_args_list] == [

@@ -1,5 +1,6 @@
 import pytest
 
+from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.utils.taste import behavioral_traits_summary
 from museflow.domain.utils.taste import blend_weights
@@ -146,8 +147,21 @@ class TestMergeTasteProfiles:
 
         merged = merge_taste_profiles(foundation, segment, segment_weight=0.3, absorb=True, oldest_label=None)
 
-        assert [(era["era_label"], era["time_range"]) for era in merged["taste_timeline"]] == [
-            ("Jazz Nights", "unknown period to 2021-03-31")
+        assert [(era["era_label"], era["time_range"], era["periods"]) for era in merged["taste_timeline"]] == [
+            ("Jazz Nights", "unknown period to 2021-03-31", 2)
+        ]
+
+    def test__absorb__era_full__appended(self) -> None:
+        foundation = TasteProfileDataFactory.build(
+            taste_timeline=[TasteEraFactory.build(era_label="Jazz Nights", periods=TASTE_ERA_MAX_PERIODS)]
+        )
+        segment = TasteProfileDataFactory.build(taste_timeline=[TasteEraFactory.build(era_label="More Jazz")])
+
+        merged = merge_taste_profiles(foundation, segment, segment_weight=0.3, absorb=True, oldest_label=None)
+
+        assert [(era["era_label"], era["periods"]) for era in merged["taste_timeline"]] == [
+            ("Jazz Nights", TASTE_ERA_MAX_PERIODS),
+            ("More Jazz", 1),
         ]
 
     def test__timeline_full__oldest_combined__older_label_kept(self) -> None:
@@ -156,6 +170,7 @@ class TestMergeTasteProfiles:
                 era_label="Jazz Nights",
                 time_range="2019-01-01 to 2019-06-30",
                 dominant_moods=["calm", "melancholic"],
+                periods=2,
             ),
             TasteEraFactory.build(
                 era_label="Soul Mornings",
@@ -177,3 +192,4 @@ class TestMergeTasteProfiles:
         assert oldest["time_range"] == "2019-01-01 to 2019-12-31"
         assert oldest["technical_fingerprint"]["energy"] == 0.4
         assert oldest["dominant_moods"] == ["calm", "melancholic", "upbeat"]
+        assert oldest["periods"] == 3

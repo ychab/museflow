@@ -63,7 +63,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
 
     @property
     def logic_version(self) -> str:
-        return "v2.4"
+        return "v2.5"
 
     @property
     def profiler_metadata(self) -> dict[str, Any]:
@@ -133,7 +133,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             f"New era, from the next listening segment:\n{_era_json(segment_eras[0])}\n\n"
             "Return JSON with exactly these keys:\n"
             '- "absorb": true if the new era continues the last era: they are >80% similar, meaning most of the new '
-            "era's moods match the last era's (synonyms count) and their technical_fingerprint values differ by <0.15 "
+            "era's moods are among the last era's and their technical_fingerprint values differ by <0.15 "
             "on average. The last era is then extended to the new era's end date, its label unchanged. Otherwise "
             "false, and the new era is added to the timeline: the timeline should show distinct listening phases, "
             "not one era per segment.\n"
@@ -179,7 +179,9 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             "Return the full profile JSON with all five fields populated. Keep all other fields unchanged."
         )
 
-        return await self._complete_profile(prompt, self._reflect_llm, "reflect")
+        reflected = await self._complete_profile(prompt, self._reflect_llm, "reflect")
+        # The code owns the timeline (its eras, their periods): the model only fills the fields of its reflection
+        return {**reflected, "taste_timeline": profile["taste_timeline"]}
 
     async def _complete[T: BaseModel](
         self,

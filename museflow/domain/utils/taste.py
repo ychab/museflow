@@ -1,6 +1,7 @@
 import re
 from typing import Final
 
+from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.const import TASTE_WEIGHT_DECIMALS
 from museflow.domain.value_objects.taste import TasteEra
@@ -39,16 +40,18 @@ def merge_taste_profiles(
     Args:
         segment_weight: the segment's share of the core identity.
         absorb: the segment continues the foundation's last era, which is extended to the segment's end date
-            (label, fingerprint and moods unchanged); otherwise the segment's era is appended.
+            (label, fingerprint and moods unchanged), unless that era already spans TASTE_ERA_MAX_PERIODS periods;
+            otherwise the segment's era is appended.
         oldest_label: the label of the era the two oldest become, when the timeline outgrows its limit; the older
             label is kept when None.
     """
     timeline = list(foundation["taste_timeline"])
     segment_eras = segment["taste_timeline"]
 
-    if absorb and timeline and segment_eras:
+    if absorb and timeline and segment_eras and timeline[-1]["periods"] < TASTE_ERA_MAX_PERIODS:
         last_era = timeline[-1].copy()
         last_era["time_range"] = _span_time_range(last_era["time_range"], segment_eras[-1]["time_range"])
+        last_era["periods"] += sum(era["periods"] for era in segment_eras)
         timeline[-1] = last_era
     else:
         timeline.extend(segment_eras)
@@ -141,4 +144,5 @@ def _combine_eras(older: TasteEra, newer: TasteEra, label: str | None) -> TasteE
         "time_range": _span_time_range(older["time_range"], newer["time_range"]),
         "technical_fingerprint": fingerprint,
         "dominant_moods": list(dict.fromkeys(older["dominant_moods"] + newer["dominant_moods"])),
+        "periods": older["periods"] + newer["periods"],
     }
