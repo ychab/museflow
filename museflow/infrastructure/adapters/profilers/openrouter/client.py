@@ -63,7 +63,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
 
     @property
     def logic_version(self) -> str:
-        return "v2.3"
+        return "v2.4"
 
     @property
     def profiler_metadata(self) -> dict[str, Any]:
@@ -132,11 +132,11 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             f"Last era of the timeline:\n{_era_json(timeline[-1])}\n\n"
             f"New era, from the next listening segment:\n{_era_json(segment_eras[0])}\n\n"
             "Return JSON with exactly these keys:\n"
-            '- "absorb": true if the new era continues the last era: they are >80% similar (moods match and '
-            "technical_fingerprint values differ by <0.15 on average) AND the last era's label already describes the "
-            "new era's music. The last era is then extended to the new era's end date, its label unchanged: never "
-            "count on a broader label. Otherwise false, and the new era is added to the timeline. When in doubt, "
-            "answer false: the timeline should show distinct listening phases.\n"
+            '- "absorb": true if the new era continues the last era: they are >80% similar, meaning most of the new '
+            "era's moods match the last era's (synonyms count) and their technical_fingerprint values differ by <0.15 "
+            "on average. The last era is then extended to the new era's end date, its label unchanged. Otherwise "
+            "false, and the new era is added to the timeline: the timeline should show distinct listening phases, "
+            "not one era per segment.\n"
         )
         if len(timeline) >= TASTE_TIMELINE_MAX_ERAS:
             prompt += (
