@@ -68,6 +68,7 @@ nav = [
     { "Idempotent writes" = "system-design/idempotent-writes.md" },
     { "Compare-and-swap" = "system-design/compare-and-swap.md" },
     { "Leases and fencing tokens" = "system-design/leases-and-fencing-tokens.md" },
+    { "Work queue in the database" = "system-design/work-queue-in-the-database.md" },
     { "Retries" = "system-design/retries.md" },
     { "Checkpoints" = "system-design/checkpoints.md" },
     { "API and long work" = "system-design/api-and-long-work.md" },

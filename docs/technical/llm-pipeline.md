@@ -205,7 +205,8 @@ import, so that it also catches what an outage, a spent budget or an unusable re
 - **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call, in one statement that skips those
   another run holds: two runs, or a run and `enrich tracks`, never pay the same track. A track left without an answer
   stays held for a day, so that it is not paid again at each run; an outage of the LLM frees the batch at once. The
-  hold is checked again with the missing tags: a track another run enriched since the ranking is not paid twice.
+  hold is checked again with the missing tags: a track another run enriched since the ranking is not paid twice
+  ([A work queue in the database](../system-design/work-queue-in-the-database.md)).
 - **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
 - **Off by default**: a `make up` or a `backup-import` never starts paid calls.
 
