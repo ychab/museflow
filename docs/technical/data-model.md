@@ -285,7 +285,7 @@ of a playlist's name guards the imported YAML files, and its column.
 | CLI import of a YAML file | The file refused whole, nothing written |
 | Spotify (history, searches) | The track left out, with a warning, when its name or primary artist is too long, as they make its fingerprint; otherwise a featuring too long is dropped, an album emptied, the artists cut at 20 |
 
-### Source, score and skip flags
+### Source, score and rating skip flags
 
 | Field | Meaning |
 |---|---|
