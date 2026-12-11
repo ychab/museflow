@@ -520,7 +520,7 @@ class TestRateHistoryLogic:
         mock_provider_library.play_track.assert_not_awaited()
         mock_track_repository.rate.assert_not_awaited()
 
-    async def test__u_key__permanently_skips_track(
+    async def test__u_key__skips_rating(
         self,
         user: User,
         mock_user_repository: mock.AsyncMock,

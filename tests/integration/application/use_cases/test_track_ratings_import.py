@@ -20,12 +20,16 @@ class TestImportRatingsUseCase:
         rated = await UserTrackModelFactory.create_entity_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, rating_skipped=False
         )
-        skipped = await UserTrackModelFactory.create_entity_async(user_id=user.id, score=None, rating_skipped=False)
+        rating_skipped = await UserTrackModelFactory.create_entity_async(
+            user_id=user.id, score=None, rating_skipped=False
+        )
         entries = [
             RatingEntryInput(**to_track_entry_input(rated).model_dump()).model_copy(
                 update={"score": 9, "source": TrackSource.DISCOVERY}
             ),
-            RatingEntryInput(**to_track_entry_input(skipped).model_dump()).model_copy(update={"rating_skipped": True}),
+            RatingEntryInput(**to_track_entry_input(rating_skipped).model_dump()).model_copy(
+                update={"rating_skipped": True}
+            ),
         ]
 
         result = await import_ratings(user_id=user.id, entries=entries, uow=uow)
@@ -36,11 +40,11 @@ class TestImportRatingsUseCase:
             select(UserTrackModel).where(UserTrackModel.user_id == user.id).execution_options(populate_existing=True)
         )
         tracks_db = {track.id: track for track in (await async_session_db.execute(stmt)).scalars()}
-        assert tracks_db.keys() == {rated.id, skipped.id}
+        assert tracks_db.keys() == {rated.id, rating_skipped.id}
         assert tracks_db[rated.id].score == 9
         # Discovered, then played: the history alone gives back one source of the two.
         assert tracks_db[rated.id].source == TrackSource.HISTORY | TrackSource.DISCOVERY
-        assert tracks_db[skipped.id].rating_skipped is True
+        assert tracks_db[rating_skipped.id].rating_skipped is True
 
     async def test__rated_and_rating_skipped__both_kept(
         self,
@@ -80,7 +84,7 @@ class TestImportRatingsUseCase:
                 ],
             ),
             RatingEntryInput(
-                fingerprint="skipped-fp",
+                fingerprint="rating-skipped-fp",
                 rating_skipped=True,
                 name="Other Song",
                 artists=["Other Artist"],
@@ -110,4 +114,4 @@ class TestImportRatingsUseCase:
             {"provider": "spotify", "provider_id": "album-id"},
         ]
         assert (discovery_user_db.score, discovery_user_db.source) == (8, TrackSource.DISCOVERY)
-        assert rows["skipped-fp"].UserTrackModel.rating_skipped is True
+        assert rows["rating-skipped-fp"].UserTrackModel.rating_skipped is True

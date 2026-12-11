@@ -21,7 +21,7 @@ async def import_ratings(
     imported_count = 0
     rating_skipped_count = 0
 
-    # Keyed by fingerprint: a track both rated and skipped has two entries, and an upsert takes it once.
+    # Keyed by fingerprint: a track both rated and rating-skipped has two entries, and an upsert takes it once.
     user_tracks = {entry.fingerprint: to_user_track(entry, user_id=user_id) for entry in entries}
 
     # One block: the import is saved as a whole, or not at all.

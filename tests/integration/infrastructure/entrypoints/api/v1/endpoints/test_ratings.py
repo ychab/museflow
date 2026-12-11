@@ -144,7 +144,7 @@ class TestTrackRatingsReset:
         async_session_db: AsyncSession,
     ) -> None:
         history_db = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
-        skipped_db = await UserTrackModelFactory.create_async(
+        rating_skipped_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, rating_skipped=True
         )
         await UserTrackModelFactory.create_async(
@@ -160,10 +160,10 @@ class TestTrackRatingsReset:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"reset_count": 2}
-        for user_track_db in (history_db, skipped_db, discovery_db, other_db):
+        for user_track_db in (history_db, rating_skipped_db, discovery_db, other_db):
             await async_session_db.refresh(user_track_db)
         assert history_db.score is None
-        assert skipped_db.rating_skipped is False
+        assert rating_skipped_db.rating_skipped is False
         assert (discovery_db.score, other_db.score) == (4, 6)
 
     async def test__source__all(

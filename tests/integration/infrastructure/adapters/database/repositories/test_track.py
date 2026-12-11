@@ -379,12 +379,14 @@ class TestTrackSQLRepository:
         user: User,
         track_repository: TrackRepository,
     ) -> None:
-        not_skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=False)
+        not_rating_skipped_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, score=None, rating_skipped=False
+        )
         await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
 
         result = await track_repository.get_list(user.id, exclude_rating_skipped=True)
 
-        assert [t.id for t in result] == [not_skipped_db.id]
+        assert [t.id for t in result] == [not_rating_skipped_db.id]
 
     async def test__get_list__rating_skipped_only(
         self,
@@ -392,11 +394,11 @@ class TestTrackSQLRepository:
         track_repository: TrackRepository,
     ) -> None:
         await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=False)
-        skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
+        rating_skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
 
         result = await track_repository.get_list(user.id, rating_skipped_only=True)
 
-        assert [t.id for t in result] == [skipped_db.id]
+        assert [t.id for t in result] == [rating_skipped_db.id]
 
     @pytest.mark.parametrize("order_by", [o for o in TrackOrderBy if o != TrackOrderBy.RANDOM and not o.nullable])
     @pytest.mark.parametrize("sort_order", list(SortOrder))
@@ -996,8 +998,8 @@ class TestTrackSQLRepository:
 
         await track_repository.skip_rating(user_id=user.id, user_track_id=user_track.id)
 
-        track_not_skipped = dataclasses.replace(user_track, rating_skipped=False)
-        await track_repository.bulk_upsert([track_not_skipped], batch_size=1)
+        track_not_rating_skipped = dataclasses.replace(user_track, rating_skipped=False)
+        await track_repository.bulk_upsert([track_not_rating_skipped], batch_size=1)
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == user_track.id)
         user_track_db = (await async_session_db.execute(stmt)).scalar_one()
@@ -1074,7 +1076,7 @@ class TestTrackSQLRepository:
         history_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=int(TrackSource.HISTORY), score=8
         )
-        skipped_db = await UserTrackModelFactory.create_async(
+        rating_skipped_db = await UserTrackModelFactory.create_async(
             user_id=user.id, source=int(TrackSource.HISTORY), score=None, rating_skipped=True
         )
         await UserTrackModelFactory.create_async(
@@ -1091,7 +1093,7 @@ class TestTrackSQLRepository:
         history_updated = (await async_session_db.execute(stmt)).scalar_one()
         assert history_updated.score is None
 
-        stmt = select(UserTrackModel).where(UserTrackModel.id == skipped_db.id)
+        stmt = select(UserTrackModel).where(UserTrackModel.id == rating_skipped_db.id)
         skipped_updated = (await async_session_db.execute(stmt)).scalar_one()
         assert skipped_updated.rating_skipped is False
 
