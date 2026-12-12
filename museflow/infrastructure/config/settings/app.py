@@ -203,8 +203,6 @@ class AppSettings(BaseSettings):
     BACKEND_CORS_ALLOW_HEADERS: list[str] = Field(
         default=[
             "Content-Type",
-            "Set-Cookie",
-            "Access-Control-Allow-Headers",
             "Authorization",
             "X-Requested-With",
             "Accept",
