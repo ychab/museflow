@@ -49,7 +49,8 @@ development.
 - `trace_id` and `span_id` name the span the line was written in, when [tracing](../system-design/distributed-tracing.md) is on: a backend joins the
   logs of a request to its trace on them.
 - `request_id` is the [ID the API answered a request with](api-conventions.md#a-request-id-on-every-answer-503),
-  which a user reports: on every line of that request.
+  which a user reports: on every line the API writes for that request; the lines of a job it queued join it through
+  the trace.
 
 With `json` on the CLI, stderr carries JSON lines only: the progress display stays silent, and the results still go
 to stdout. One known limit: the error messages the commands print themselves (`Error: …`, `User not found …`) stay

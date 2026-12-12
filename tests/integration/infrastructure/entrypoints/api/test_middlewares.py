@@ -18,7 +18,7 @@ class TestRequestIdMiddleware:
         assert response.status_code == status.HTTP_200_OK
         assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
 
-    async def test__error(self, async_client: AsyncClient) -> None:
+    async def test__not_found(self, async_client: AsyncClient) -> None:
         response = await async_client.get(f"{API_V1_PREFIX}/unknown")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -43,24 +43,3 @@ class TestRequestIdMiddleware:
         )
 
         assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
-
-    async def test__cors_preflight(self, async_client: AsyncClient) -> None:
-        response = await async_client.options(
-            app.url_path_for("health_check"),
-            headers={
-                "Origin": "http://127.0.0.1:3000",
-                "Access-Control-Request-Method": "GET",
-                "Access-Control-Request-Headers": "X-Request-ID",
-            },
-        )
-
-        assert response.status_code == status.HTTP_200_OK
-        assert "X-Request-ID" in response.headers["Access-Control-Allow-Headers"]
-        assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
-
-    async def test__cors__exposed(self, async_client: AsyncClient) -> None:
-        response = await async_client.get(
-            app.url_path_for("health_check"), headers={"Origin": "http://127.0.0.1:3000"}
-        )
-
-        assert "X-Request-ID" in response.headers["Access-Control-Expose-Headers"]

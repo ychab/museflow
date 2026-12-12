@@ -35,6 +35,7 @@ class RequestIdMiddleware:
             return
 
         request_id = self._get_request_id(Headers(scope=scope))
+
         # Never reset: each request runs in a task of its own, whose context ends with it, and the handler of an
         # unexpected error, which answers and logs after this middleware has given up, still reads it.
         request_id_var.set(request_id)
