@@ -27,6 +27,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import get_session_fac
 from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
 from museflow.infrastructure.entrypoints.api.errors import PROBLEMS
 from museflow.infrastructure.entrypoints.api.errors import ProblemDetailsHandler
+from museflow.infrastructure.entrypoints.api.middlewares import RequestIdMiddleware
 from museflow.infrastructure.entrypoints.api.schemas import HealthCheckResponse
 from museflow.infrastructure.entrypoints.api.v1.endpoints.blacklist import router as blacklist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import router as job_router
@@ -82,6 +83,8 @@ app.add_middleware(
     expose_headers=app_settings.BACKEND_CORS_EXPOSE_HEADERS,
     max_age=app_settings.BACKEND_CORS_MAX_AGE,
 )
+# Added last, so outside the CORS middleware: its answers to a preflight carry an ID too
+app.add_middleware(RequestIdMiddleware)
 
 api_v1_router = APIRouter()
 # Static prefixes first: "/{provider}" would otherwise shadow any of their "/connect" routes.

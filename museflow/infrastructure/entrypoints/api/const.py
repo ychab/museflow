@@ -20,3 +20,6 @@ TRACK_BATCH_DELETE_MAX: Final[int] = 500
 OAUTH_CODE_MAX_LENGTH: Final[int] = 2_048
 # Longer than any state the API sends
 OAUTH_STATE_MAX_LENGTH: Final[int] = 128
+
+# The ID of a request, the client's own or the API's, sent back on every answer: a user reports it with an error
+REQUEST_ID_HEADER: Final[str] = "X-Request-ID"

@@ -7,6 +7,7 @@ import pytest
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 
+from museflow.infrastructure.config.loggers.context import request_id_var
 from museflow.infrastructure.config.loggers.formatters import JsonFormatter
 
 
@@ -46,6 +47,15 @@ class TestJsonFormatter:
         span_context = span.get_span_context()
         assert line["trace_id"] == trace.format_trace_id(span_context.trace_id)
         assert line["span_id"] == trace.format_span_id(span_context.span_id)
+
+    def test__request_id(self, record: logging.LogRecord) -> None:
+        token = request_id_var.set("web-1a2b")
+        try:
+            line = json.loads(JsonFormatter().format(record))
+        finally:
+            request_id_var.reset(token)
+
+        assert line["request_id"] == "web-1a2b"
 
     def test__extra__nested__serialized(self, record: logging.LogRecord) -> None:
         user_id = uuid.uuid4()

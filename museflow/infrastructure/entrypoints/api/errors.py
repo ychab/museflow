@@ -48,6 +48,8 @@ from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
 from museflow.domain.exceptions import UserPasswordInvalidError
 from museflow.domain.exceptions import UserSessionInvalidError
+from museflow.infrastructure.config.loggers.context import request_id_var
+from museflow.infrastructure.entrypoints.api.const import REQUEST_ID_HEADER
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 
 logger = logging.getLogger(__name__)
@@ -123,10 +125,12 @@ class ProblemDetailsHandler:
     async def handle_unexpected_error(self, request: Request, exc: Exception) -> JSONResponse:
         # The traceback stays in the logs: the client learns nothing of the internals
         logger.error(f"Unexpected error: {request.method} {request.url.path}", exc_info=exc)
+        # Starlette answers it outside the middlewares, which never see this answer to add the ID to
         return self._respond(
             request,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred",
+            headers={REQUEST_ID_HEADER: request_id_var.get()},
         )
 
     def _respond(
