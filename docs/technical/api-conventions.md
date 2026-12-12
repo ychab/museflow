@@ -27,6 +27,17 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |
 | `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed. Also `503` when the rate limiter of the authentication cannot answer |
 
+## A request ID on every answer (#503)
+
+Every answer, errors included, carries an `X-Request-ID`: a user reports it with an error, and the owner finds the
+request's logs (their `request_id`) and its trace (the `request.id` attribute of its span).
+
+- The client may send its own, to join its logs to ours: kept when it is 1 to 128 characters of `A-Z a-z 0-9 . _ -`,
+  replaced otherwise, so that it is safe in a log line.
+- Otherwise the ID is the trace's, when [tracing](../system-design/distributed-tracing.md) is on, a random one when
+  it is off.
+- The `500` is answered outside the middlewares, by Starlette: its handler adds the header itself.
+
 ## Pagination: offset, then cursor where a collection grows
 
 - **Offset by default**: `limit` and `offset`; the response holds `items`, `total`, `limit`, `offset`.

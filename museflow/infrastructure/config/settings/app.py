@@ -207,6 +207,7 @@ class AppSettings(BaseSettings):
             "X-Requested-With",
             "Accept",
             "Origin",
+            "X-Request-ID",
         ]
     )
     BACKEND_CORS_ALLOW_CREDENTIALS: bool = False
@@ -215,6 +216,7 @@ class AppSettings(BaseSettings):
         "Retry-After",
         "X-Total-Count",
         "X-Response-Time",
+        "X-Request-ID",
     ]
     BACKEND_CORS_MAX_AGE: int = 600
 

@@ -7,6 +7,8 @@ from typing import Final
 
 from opentelemetry import trace
 
+from museflow.infrastructure.config.loggers.context import request_id_var
+
 
 class JsonFormatter(logging.Formatter):
     """Formats a record as one JSON object per line, for a log aggregator: the only output that carries `extra`.
@@ -35,6 +37,9 @@ class JsonFormatter(logging.Formatter):
         if span_context.is_valid:
             line["trace_id"] = trace.format_trace_id(span_context.trace_id)
             line["span_id"] = trace.format_span_id(span_context.span_id)
+        # The ID the answer of an API request gave its client, which a user reports
+        if request_id := request_id_var.get(None):
+            line["request_id"] = request_id
 
         if extra := {key: value for key, value in record.__dict__.items() if key not in self._RECORD_ATTRIBUTES}:
             line["extra"] = extra
