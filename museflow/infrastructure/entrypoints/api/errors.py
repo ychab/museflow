@@ -125,7 +125,8 @@ class ProblemDetailsHandler:
     async def handle_unexpected_error(self, request: Request, exc: Exception) -> JSONResponse:
         # The traceback stays in the logs: the client learns nothing of the internals
         logger.error(f"Unexpected error: {request.method} {request.url.path}", exc_info=exc)
-        # Starlette answers it outside the middlewares, which never see this answer to add the ID to
+        # Starlette answers it outside the middlewares, which never see this answer to add the ID to. Always set: the
+        # request ID middleware wraps the routes of the app
         return self._respond(
             request,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

@@ -37,6 +37,7 @@ class JsonFormatter(logging.Formatter):
         if span_context.is_valid:
             line["trace_id"] = trace.format_trace_id(span_context.trace_id)
             line["span_id"] = trace.format_span_id(span_context.span_id)
+
         # The ID the answer of an API request gave its client, which a user reports
         if request_id := request_id_var.get(None):
             line["request_id"] = request_id

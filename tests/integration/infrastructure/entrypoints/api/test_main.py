@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from unittest import mock
 
@@ -63,3 +64,25 @@ async def test__api_docs__disabled__not_found(async_client: AsyncClient, path: s
     response = await async_client.get(path)
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+async def test__cors__preflight(async_client: AsyncClient) -> None:
+    response = await async_client.options(
+        app.url_path_for("health_check"),
+        headers={
+            "Origin": "http://127.0.0.1:3000",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "X-Request-ID",
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert "X-Request-ID" in response.headers["Access-Control-Allow-Headers"]
+    # The request ID middleware sits outside the CORS one
+    assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
+
+
+async def test__cors__exposed(async_client: AsyncClient) -> None:
+    response = await async_client.get(app.url_path_for("health_check"), headers={"Origin": "http://127.0.0.1:3000"})
+
+    assert "X-Request-ID" in response.headers["Access-Control-Expose-Headers"]

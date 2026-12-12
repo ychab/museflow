@@ -32,11 +32,10 @@ Each domain exception maps to a status code; the routes catch none. The body is 
 Every answer, errors included, carries an `X-Request-ID`: a user reports it with an error, and the owner finds the
 request's logs (their `request_id`) and its trace (the `request.id` attribute of its span).
 
-- The client may send its own, to join its logs to ours: kept when it is 1 to 128 characters of `A-Z a-z 0-9 . _ -`,
-  replaced otherwise, so that it is safe in a log line.
+- The client may send its own, to join its logs to ours: kept when it is short and of safe characters, replaced
+  otherwise, so that it is safe in a log line.
 - Otherwise the ID is the trace's, when [tracing](../system-design/distributed-tracing.md) is on, a random one when
   it is off.
-- The `500` is answered outside the middlewares, by Starlette: its handler adds the header itself.
 
 ## Pagination: offset, then cursor where a collection grows
 

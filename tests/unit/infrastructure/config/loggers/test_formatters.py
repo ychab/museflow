@@ -1,6 +1,7 @@
 import json
 import logging
 import uuid
+from collections.abc import Iterator
 from decimal import Decimal
 
 import pytest
@@ -48,14 +49,16 @@ class TestJsonFormatter:
         assert line["trace_id"] == trace.format_trace_id(span_context.trace_id)
         assert line["span_id"] == trace.format_span_id(span_context.span_id)
 
-    def test__request_id(self, record: logging.LogRecord) -> None:
+    @pytest.fixture
+    def request_id(self) -> Iterator[str]:
         token = request_id_var.set("web-1a2b")
-        try:
-            line = json.loads(JsonFormatter().format(record))
-        finally:
-            request_id_var.reset(token)
+        yield "web-1a2b"
+        request_id_var.reset(token)
 
-        assert line["request_id"] == "web-1a2b"
+    def test__request_id(self, record: logging.LogRecord, request_id: str) -> None:
+        line = json.loads(JsonFormatter().format(record))
+
+        assert line["request_id"] == request_id
 
     def test__extra__nested__serialized(self, record: logging.LogRecord) -> None:
         user_id = uuid.uuid4()
