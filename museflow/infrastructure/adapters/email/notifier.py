@@ -3,14 +3,14 @@ from pydantic import HttpUrl
 from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.domain.enums import Locale
-from museflow.infrastructure.adapters.email.messages import EMAIL_CHANGE_ATTEMPT_NOTICE
-from museflow.infrastructure.adapters.email.messages import EMAIL_CHANGE_LINK
-from museflow.infrastructure.adapters.email.messages import EMAIL_CHANGE_NOTICE
-from museflow.infrastructure.adapters.email.messages import PASSWORD_CHANGE_NOTICE
-from museflow.infrastructure.adapters.email.messages import PASSWORD_RESET_LINK
-from museflow.infrastructure.adapters.email.messages import REGISTRATION_LINK
-from museflow.infrastructure.adapters.email.messages import REGISTRATION_NOTICE
-from museflow.infrastructure.adapters.email.messages import EmailText
+from museflow.infrastructure.adapters.email.templates import EMAIL_CHANGE_ATTEMPT_NOTICE
+from museflow.infrastructure.adapters.email.templates import EMAIL_CHANGE_LINK
+from museflow.infrastructure.adapters.email.templates import EMAIL_CHANGE_NOTICE
+from museflow.infrastructure.adapters.email.templates import PASSWORD_CHANGE_NOTICE
+from museflow.infrastructure.adapters.email.templates import PASSWORD_RESET_LINK
+from museflow.infrastructure.adapters.email.templates import REGISTRATION_LINK
+from museflow.infrastructure.adapters.email.templates import REGISTRATION_NOTICE
+from museflow.infrastructure.adapters.email.templates import EmailTemplate
 
 
 class EmailUserNotifier(UserNotifierPort):
@@ -63,5 +63,5 @@ class EmailUserNotifier(UserNotifierPort):
         # The new address stays out of the text: whoever reads this mailbox may no longer be the owner
         await self._send(recipient, EMAIL_CHANGE_NOTICE[locale])
 
-    async def _send(self, recipient: str, text: EmailText, link: str = "") -> None:
-        await self._email_sender.send(recipient, text.subject, text.body.format(link=link))
+    async def _send(self, recipient: str, template: EmailTemplate, link: str = "") -> None:
+        await self._email_sender.send(recipient, template.subject, template.body.format(link=link))

@@ -5,13 +5,13 @@ from museflow.domain.enums import Locale
 
 
 @dataclass(frozen=True, kw_only=True)
-class EmailText:
+class EmailTemplate:
     subject: str
     body: str  # `{link}` where the message carries one
 
 
-REGISTRATION_LINK: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+REGISTRATION_LINK: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="Confirm your email to create your MuseFlow account",
         body=(
             "Hello,\n\n"
@@ -21,7 +21,7 @@ REGISTRATION_LINK: Final[dict[Locale, EmailText]] = {
             "created.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="Confirmez votre email pour créer votre compte MuseFlow",
         body=(
             "Bonjour,\n\n"
@@ -31,7 +31,7 @@ REGISTRATION_LINK: Final[dict[Locale, EmailText]] = {
             "aucun n'est créé.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="Confirma tu correo para crear tu cuenta de MuseFlow",
         body=(
             "Hola:\n\n"
@@ -43,8 +43,8 @@ REGISTRATION_LINK: Final[dict[Locale, EmailText]] = {
     ),
 }
 
-REGISTRATION_NOTICE: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+REGISTRATION_NOTICE: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="Someone tried to register with your email on MuseFlow",
         body=(
             "Hello,\n\n"
@@ -53,7 +53,7 @@ REGISTRATION_NOTICE: Final[dict[Locale, EmailText]] = {
             "If it was not you, ignore this email: your account has not changed.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="Quelqu'un a tenté de s'inscrire avec votre email sur MuseFlow",
         body=(
             "Bonjour,\n\n"
@@ -62,7 +62,7 @@ REGISTRATION_NOTICE: Final[dict[Locale, EmailText]] = {
             "Si ce n'était pas vous, ignorez cet email : votre compte n'a pas changé.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="Alguien intentó registrarse con tu correo en MuseFlow",
         body=(
             "Hola:\n\n"
@@ -73,8 +73,8 @@ REGISTRATION_NOTICE: Final[dict[Locale, EmailText]] = {
     ),
 }
 
-PASSWORD_RESET_LINK: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+PASSWORD_RESET_LINK: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="Reset your MuseFlow password",
         body=(
             "Hello,\n\n"
@@ -84,7 +84,7 @@ PASSWORD_RESET_LINK: Final[dict[Locale, EmailText]] = {
             "password has not changed.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="Réinitialisez votre mot de passe MuseFlow",
         body=(
             "Bonjour,\n\n"
@@ -94,7 +94,7 @@ PASSWORD_RESET_LINK: Final[dict[Locale, EmailText]] = {
             "votre mot de passe n'a pas changé.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="Restablece tu contraseña de MuseFlow",
         body=(
             "Hola:\n\n"
@@ -106,8 +106,8 @@ PASSWORD_RESET_LINK: Final[dict[Locale, EmailText]] = {
     ),
 }
 
-PASSWORD_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+PASSWORD_CHANGE_NOTICE: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="Your MuseFlow password changed",
         body=(
             "Hello,\n\n"
@@ -116,7 +116,7 @@ PASSWORD_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
             "account.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="Votre mot de passe MuseFlow a changé",
         body=(
             "Bonjour,\n\n"
@@ -126,7 +126,7 @@ PASSWORD_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
             "vérifiez l'email de votre compte.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="Tu contraseña de MuseFlow cambió",
         body=(
             "Hola:\n\n"
@@ -138,8 +138,8 @@ PASSWORD_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
     ),
 }
 
-EMAIL_CHANGE_LINK: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+EMAIL_CHANGE_LINK: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="Confirm the new email of your MuseFlow account",
         body=(
             "Hello,\n\n"
@@ -149,7 +149,7 @@ EMAIL_CHANGE_LINK: Final[dict[Locale, EmailText]] = {
             "changes.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="Confirmez le nouvel email de votre compte MuseFlow",
         body=(
             "Bonjour,\n\n"
@@ -159,7 +159,7 @@ EMAIL_CHANGE_LINK: Final[dict[Locale, EmailText]] = {
             "compte ne change.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="Confirma el nuevo correo de tu cuenta de MuseFlow",
         body=(
             "Hola:\n\n"
@@ -171,8 +171,8 @@ EMAIL_CHANGE_LINK: Final[dict[Locale, EmailText]] = {
     ),
 }
 
-EMAIL_CHANGE_ATTEMPT_NOTICE: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+EMAIL_CHANGE_ATTEMPT_NOTICE: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="Someone tried to use your email on a MuseFlow account",
         body=(
             "Hello,\n\n"
@@ -180,7 +180,7 @@ EMAIL_CHANGE_ATTEMPT_NOTICE: Final[dict[Locale, EmailText]] = {
             "Ignore this email: your account has not changed.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="Quelqu'un a tenté d'utiliser votre email sur un compte MuseFlow",
         body=(
             "Bonjour,\n\n"
@@ -188,7 +188,7 @@ EMAIL_CHANGE_ATTEMPT_NOTICE: Final[dict[Locale, EmailText]] = {
             "Ignorez cet email : votre compte n'a pas changé.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="Alguien intentó usar tu correo en una cuenta de MuseFlow",
         body=(
             "Hola:\n\n"
@@ -198,8 +198,8 @@ EMAIL_CHANGE_ATTEMPT_NOTICE: Final[dict[Locale, EmailText]] = {
     ),
 }
 
-EMAIL_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
-    Locale.EN: EmailText(
+EMAIL_CHANGE_NOTICE: Final[dict[Locale, EmailTemplate]] = {
+    Locale.EN: EmailTemplate(
         subject="The email of your MuseFlow account changed",
         body=(
             "Hello,\n\n"
@@ -208,7 +208,7 @@ EMAIL_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
             "email.\n"
         ),
     ),
-    Locale.FR: EmailText(
+    Locale.FR: EmailTemplate(
         subject="L'email de votre compte MuseFlow a changé",
         body=(
             "Bonjour,\n\n"
@@ -217,7 +217,7 @@ EMAIL_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
             "MuseFlow de rétablir votre email.\n"
         ),
     ),
-    Locale.ES: EmailText(
+    Locale.ES: EmailTemplate(
         subject="El correo de tu cuenta de MuseFlow cambió",
         body=(
             "Hola:\n\n"
