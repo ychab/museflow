@@ -6,6 +6,7 @@ from fastapi import status
 
 from museflow.application.use_cases.job_get import get_job
 from museflow.application.use_cases.job_list import get_jobs
+from museflow.infrastructure.entrypoints.api.const import JOB_RETRY_AFTER_HEADER
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
@@ -13,7 +14,6 @@ from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
-from museflow.infrastructure.entrypoints.api.v1.utils import JOB_RETRY_AFTER_HEADER
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
