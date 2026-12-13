@@ -18,6 +18,7 @@ from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import MoodTag
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.enums import TrackSource
@@ -46,7 +47,9 @@ class TestPlaylistList:
         assert response.json()["code"] == "not_authenticated"
 
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        playlists_db = [await PlaylistModelFactory.create_async(user_id=user.id) for _ in range(3)]
+        playlists_db = [
+            await PlaylistModelFactory.create_async(user_id=user.id, provider=MusicProvider.SPOTIFY) for _ in range(3)
+        ]
 
         response = await async_client.get(app.url_path_for("playlist_list"), params={"limit": 2, "offset": 1})
 
@@ -396,6 +399,7 @@ class TestPlaylistGet:
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id,
             type=PlaylistType.DISCOVERY,
+            provider=MusicProvider.SPOTIFY,
             profile_id=profile_db.id,
             user_track_ids=[second.id, first.id],
         )

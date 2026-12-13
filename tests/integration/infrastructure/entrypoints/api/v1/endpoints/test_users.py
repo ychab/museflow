@@ -33,6 +33,7 @@ from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import MusicProvider
 from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
@@ -948,6 +949,7 @@ class TestUserCurrentInfo:
 
     async def test__provider_connected(
         self,
+        async_session_db: AsyncSession,
         auth_token: OAuthProviderUserToken,
         access_token: str,
         async_client: AsyncClient,
@@ -956,10 +958,13 @@ class TestUserCurrentInfo:
         response = await async_client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
+        stmt = select(AuthProviderTokenModel.connected_at).where(AuthProviderTokenModel.id == auth_token.id)
+        connected_at = (await async_session_db.execute(stmt)).scalar_one()
         providers = response.json()["providers"]
-        assert len(providers) == 1
-        assert providers[0]["provider"] == MusicProvider.SPOTIFY
-        assert datetime.fromisoformat(providers[0]["connected_at"]).tzinfo is not None
+        assert [
+            {"provider": provider["provider"], "connected_at": datetime.fromisoformat(provider["connected_at"])}
+            for provider in providers
+        ] == [{"provider": MusicProvider.SPOTIFY, "connected_at": connected_at}]
 
     @pytest.mark.parametrize("user", [{"is_active": False}], indirect=True)
     async def test__not_active(self, user: User, access_token: str, async_client: AsyncClient) -> None:
