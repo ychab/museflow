@@ -20,7 +20,7 @@ that change what logs in to an account: registration, password, email, deletion,
 
 ```mermaid
 flowchart TB
-    R["POST /users/register<br/>{email}"] --> L{"hit email:ip<br/>and email:recipient"}
+    R["POST /users/register<br/>{email, locale}"] --> L{"hit email:ip<br/>and email:recipient"}
     L --> A{"Has the email<br/>an account?"}
     A -- no --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
     A -- yes --> M2["email: a notice<br/>to its owner"]
@@ -32,6 +32,8 @@ flowchart TB
 
 - **No account before the link is opened**, and the owner of the mailbox chooses the password then: nobody can create
   an account on someone else's address with a password of theirs (a pre-account takeover).
+- **Each email in its recipient's language**: the link in the `locale` the registration sends, kept with it until the
+  account is created; the notice in its owner's, which the registration must not choose.
 - **One email whatever the address**: a link if it is free, a notice to its owner if it is taken. The same work, the
   same `202`, the same `503` when the send fails: a registration reveals no account. Accepted risk: the free branch
   also writes the link, about a millisecond the time of an email send hides.
@@ -154,7 +156,8 @@ flowchart TB
 
 `PUT /api/v1/users/me/password` and `POST /api/v1/users/me/email` ask for the current password: an access token
 alone, stolen from a device, must not change what logs in to the account. A new password ends the user's other
-sessions in the same transaction; the one asking stays logged in.
+sessions in the same transaction; the one asking stays logged in. `PATCH /api/v1/users/me` changes what guards
+nothing, the locale, without it.
 
 <div class="seq">
 <script type="application/json">

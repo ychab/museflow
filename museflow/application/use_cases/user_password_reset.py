@@ -63,4 +63,4 @@ async def reset_user_password(
             expires_at=datetime.now(UTC) + email_token_manager.lifetime(EmailTokenPurpose.PASSWORD_RESET),
         )
 
-    await notifier.send_password_reset_link(email, secret)
+    await notifier.send_password_reset_link(email, secret, user.locale)

@@ -42,7 +42,8 @@ from museflow.infrastructure.entrypoints.api.errors import RATE_LIMITER_UNAVAILA
 from museflow.infrastructure.entrypoints.api.errors import TOO_MANY_ATTEMPTS_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import WRONG_PASSWORD_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
-from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
+from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_password_update
+from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_update
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import CurrentUserResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import ProviderConnectionResponse
@@ -58,6 +59,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswor
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserUpdateRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserWithToken
 
 router = APIRouter()
@@ -85,6 +87,7 @@ async def register(
     its owner gets a notice instead."""
     await register_user(
         email=register_in.email,
+        locale=register_in.locale,
         limits=limits,
         uow=uow,
         rate_limiter=rate_limiter,
@@ -298,6 +301,32 @@ async def get_current_user_info(current_user: CurrentUserDep, uow: UnitOfWorkDep
     )
 
 
+@router.patch("/me", name="user_me_update", responses=AUTHENTICATION_RESPONSES)
+async def update_current_user(
+    update_in: UserUpdateRequest,
+    current_user: CurrentUserDep,
+    claims: AccessTokenClaimsDep,
+    uow: UnitOfWorkDep,
+    password_hasher: PasswordHasherDep,
+    notifier: UserNotifierDep,
+) -> CurrentUserResponse:
+    """Changes what guards nothing, without the current password: the email and the password have their own routes."""
+    user = await update_user(
+        user=current_user,
+        user_in=to_user_update_input_from_update(update_in),
+        keep_session_id=claims.session_id,
+        uow=uow,
+        password_hasher=password_hasher,
+        notifier=notifier,
+    )
+    connections = await get_provider_connections(user=user, uow=uow)
+
+    return CurrentUserResponse(
+        **UserResponse.model_validate(user).model_dump(),
+        providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
+    )
+
+
 @router.post(
     "/me/email",
     name="user_me_email_change",
@@ -409,7 +438,7 @@ async def update_current_user_password(
     )
     await update_user(
         user=current_user,
-        user_in=to_user_update_input(password_in),
+        user_in=to_user_update_input_from_password_update(password_in),
         keep_session_id=claims.session_id,
         uow=uow,
         password_hasher=password_hasher,

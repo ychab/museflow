@@ -14,6 +14,7 @@ from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User as UserEntity
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
@@ -26,6 +27,9 @@ class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     # turns an integrity error into an email already taken, and a broken check would answer a misleading 409
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    locale: Mapped[Locale] = mapped_column(
+        Enum(Locale), nullable=False, default=Locale.EN, server_default=Locale.EN.name
+    )
 
     is_active: Mapped[bool] = mapped_column(default=True)
 
@@ -34,6 +38,7 @@ class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             id=self.id,
             email=self.email,
             hashed_password=self.hashed_password,
+            locale=self.locale,
             is_active=self.is_active,
             created_at=self.created_at,
             updated_at=self.updated_at,
@@ -78,6 +83,8 @@ class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
         default=None,
     )
+    # Only a registration's link has one: the language of the account it creates
+    locale: Mapped[Locale | None] = mapped_column(Enum(Locale), default=None)
 
     # The hash, never the secret: a copy of the table opens no link
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
@@ -110,6 +117,7 @@ class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             purpose=self.purpose,
             email=self.email,
             user_id=self.user_id,
+            locale=self.locale,
             token_hash=self.token_hash,
             expires_at=self.expires_at,
             created_at=self.created_at,

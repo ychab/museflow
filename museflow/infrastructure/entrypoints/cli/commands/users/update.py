@@ -7,6 +7,7 @@ import typer
 
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.use_cases.user_update import update_user
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.users import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
@@ -15,14 +16,16 @@ from museflow.infrastructure.entrypoints.cli.parsers import parse_email
 from museflow.infrastructure.entrypoints.cli.parsers import parse_password
 
 
-@app.command("update", help="Update the email and/or password of a user.")
+@app.command("update", help="Update the email, password or locale of a user.")
 def users_update_command(
     user_id: Annotated[uuid.UUID, typer.Argument(help="User ID to update")],
     email: Annotated[str | None, typer.Option(help="User email address to change", parser=parse_email)] = None,
     password: Annotated[str | None, typer.Option(help="User password to change", parser=parse_password)] = None,
+    locale: Annotated[Locale | None, typer.Option(help="Language of the user's emails and of the LLM prose")] = None,
 ) -> None:
     # Only the options given: a field set to None is refused, one left unset is kept as it is
-    attributes = {k: v for k, v in {"email": email, "password": password}.items() if v is not None}
+    options = {"email": email, "password": password, "locale": locale}
+    attributes = {k: v for k, v in options.items() if v is not None}
 
     try:
         user_in = UserUpdateInput(**attributes)

@@ -4,6 +4,7 @@ import pytest
 
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import Locale
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 
@@ -38,6 +39,7 @@ class TestOpenRouterAdvisorAdapter:
             profile=taste_profile,
             focus=DiscoveryFocus.EXPANSION,
             artists_limit=5,
+            locale=Locale.EN,
         )
 
         assert strategy.strategy_label == "Progressive Horizons"
@@ -51,6 +53,7 @@ class TestOpenRouterAdvisorAdapter:
         strategy = await openrouter_advisor.get_discovery_artists(
             profile=taste_profile,
             artists_limit=5,
+            locale=Locale.EN,
             focus=DiscoveryFocus.EXPANSION,
             excluded_artists=["An Earlier Band"],
         )

@@ -31,6 +31,7 @@ from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 from museflow.domain.enums import MusicProvider
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
@@ -85,7 +86,7 @@ class TestUserRegister:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        response = await async_client.post(url, json={"email": email.upper()})
+        response = await async_client.post(url, json={"email": email.upper(), "locale": "fr"})
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert response.json() == {"message": "Check your mailbox to go on"}
@@ -93,7 +94,7 @@ class TestUserRegister:
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
         messages = search_response.json()["messages"]
         assert len(messages) == 1
-        assert messages[0]["Subject"] == "Confirm your email to create your MuseFlow account"
+        assert messages[0]["Subject"] == "Confirmez votre email pour créer votre compte MuseFlow"
         message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
         link = re.search(r"https://app\.example\.com/register/confirm#token=([\w-]+)", message_response.json()["Text"])
         assert link is not None
@@ -102,10 +103,11 @@ class TestUserRegister:
         email_token_db = await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == email))
         assert email_token_db is not None
         assert email_token_db.purpose == EmailTokenPurpose.REGISTRATION
+        assert email_token_db.locale == Locale.FR
         assert email_token_db.token_hash == email_token_manager.hash(link.group(1))
         assert await async_session_db.scalar(select(UserModel).where(UserModel.email == email)) is None
 
-    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com", "locale": Locale.FR}], indirect=True)
     async def test__nominal__email_taken(
         self,
         url: str,
@@ -114,16 +116,17 @@ class TestUserRegister:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        response = await async_client.post(url, json={"email": user.email})
+        response = await async_client.post(url, json={"email": user.email, "locale": "en"})
 
         # The same answer as for a free address: a registration reveals no account
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert response.json() == {"message": "Check your mailbox to go on"}
 
+        # In the owner's language, not in the one of whoever typed the address
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         messages = search_response.json()["messages"]
         assert [message["Subject"] for message in messages] == [
-            "Someone tried to register with your email on MuseFlow"
+            "Quelqu'un a tenté de s'inscrire avec votre email sur MuseFlow"
         ]
         assert (
             await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == user.email)) is None
@@ -138,8 +141,8 @@ class TestUserRegister:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        await async_client.post(url, json={"email": email})
-        await async_client.post(url, json={"email": email})
+        await async_client.post(url, json={"email": email, "locale": "en"})
+        await async_client.post(url, json={"email": email, "locale": "en"})
 
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
         # Newest first
@@ -154,7 +157,7 @@ class TestUserRegister:
         ]
 
     async def test__email_invalid(self, url: str, async_client: AsyncClient) -> None:
-        response = await async_client.post(url, json={"email": "not-an-email"})
+        response = await async_client.post(url, json={"email": "not-an-email", "locale": "en"})
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.headers["content-type"] == "application/problem+json"
@@ -168,12 +171,12 @@ class TestUserRegister:
         tight_rate_limits: None,
         async_client: AsyncClient,
     ) -> None:
-        response = await async_client.post(url, json={"email": email})
+        response = await async_client.post(url, json={"email": email, "locale": "en"})
         assert response.status_code == status.HTTP_202_ACCEPTED
-        response = await async_client.post(url, json={"email": user.email})
+        response = await async_client.post(url, json={"email": user.email, "locale": "en"})
         assert response.status_code == status.HTTP_202_ACCEPTED
 
-        response = await async_client.post(url, json={"email": f"{uuid.uuid4()}@example.com"})
+        response = await async_client.post(url, json={"email": f"{uuid.uuid4()}@example.com", "locale": "en"})
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert response.headers["content-type"] == "application/problem+json"
         retry_at = parsedate_to_datetime(response.headers["Retry-After"])
@@ -197,10 +200,10 @@ class TestUserRegister:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        await async_client.post(url, json={"email": email})
-        await async_client.post(url, json={"email": email})
+        await async_client.post(url, json={"email": email, "locale": "en"})
+        await async_client.post(url, json={"email": email, "locale": "en"})
 
-        response = await async_client.post(url, json={"email": email})
+        response = await async_client.post(url, json={"email": email, "locale": "en"})
 
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
@@ -213,7 +216,7 @@ class TestUserRegister:
         unavailable_redis_client: Redis,
         async_client: AsyncClient,
     ) -> None:
-        response = await async_client.post(url, json={"email": email})
+        response = await async_client.post(url, json={"email": email, "locale": "en"})
 
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert response.json()["detail"] == "Authentication is unavailable: try again later"
@@ -228,7 +231,7 @@ class TestUserRegister:
         # Nothing listens on port 1: the connection is refused at once
         monkeypatch.setattr(smtp_settings, "PORT", 1)
 
-        response = await async_client.post(url, json={"email": email})
+        response = await async_client.post(url, json={"email": email, "locale": "en"})
 
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert response.json()["detail"] == "The email could not be sent: try again later"
@@ -254,6 +257,7 @@ class TestUserRegisterConfirm:
         email_token_db = await EmailTokenModelFactory.create_async(**params)
         return email_token_db.to_entity()
 
+    @pytest.mark.parametrize("email_token", [{"locale": Locale.FR}], indirect=True)
     async def test__nominal(
         self,
         url: str,
@@ -270,6 +274,7 @@ class TestUserRegisterConfirm:
         assert response.headers["Cache-Control"] == "no-store"
         response_data = response.json()
         assert response_data["user"]["email"] == email_token.email
+        assert response_data["user"]["locale"] == Locale.FR
         assert response_data["user"]["is_active"] is True
         assert response_data["token_type"] == "Bearer"
         assert response_data["expires_in"] == app_settings.JWT_EXPIRE_MINUTES * 60
@@ -424,7 +429,7 @@ class TestUserPasswordReset:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        await async_client.post(app.url_path_for("user_register"), json={"email": user.email})
+        await async_client.post(app.url_path_for("user_register"), json={"email": user.email, "locale": "en"})
         await async_client.post(url, json={"email": user.email})
 
         # A mailbox gets a few emails an hour, whichever route sends them
@@ -440,7 +445,9 @@ class TestUserPasswordReset:
         tight_rate_limits: None,
         async_client: AsyncClient,
     ) -> None:
-        await async_client.post(app.url_path_for("user_register"), json={"email": f"{uuid.uuid4()}@example.com"})
+        await async_client.post(
+            app.url_path_for("user_register"), json={"email": f"{uuid.uuid4()}@example.com", "locale": "en"}
+        )
         await async_client.post(url, json={"email": f"{uuid.uuid4()}@example.com"})
 
         response = await async_client.post(url, json={"email": f"{uuid.uuid4()}@example.com"})
@@ -944,6 +951,7 @@ class TestUserCurrentInfo:
         response_data = response.json()
         assert response_data["id"] == str(user.id)
         assert response_data["email"] == str(user.email)
+        assert response_data["locale"] == user.locale
         assert response_data["is_active"] is True
         assert response_data["providers"] == []
 
@@ -974,6 +982,36 @@ class TestUserCurrentInfo:
 
         response_data = response.json()
         assert "User account is inactive" in response_data["detail"]
+
+
+class TestUserCurrentUpdate:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_update")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.patch(url, json={"locale": "fr"})
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.parametrize("user", [{"locale": Locale.EN}], indirect=True)
+    async def test__nominal(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.patch(url, json={"locale": "fr"})
+
+        assert response.status_code == status.HTTP_200_OK
+        response_data = response.json()
+        assert response_data["id"] == str(user.id)
+        assert response_data["locale"] == Locale.FR
+        assert response_data["providers"] == []
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
+        assert user_db is not None
+        assert user_db.locale == Locale.FR
 
 
 class TestUserCurrentEmailChange:
@@ -1188,7 +1226,7 @@ class TestUserCurrentEmailChange:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        await async_client.post(app.url_path_for("user_register"), json={"email": new_email})
+        await async_client.post(app.url_path_for("user_register"), json={"email": new_email, "locale": "en"})
         await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
 
         # A mailbox gets a few emails an hour, whichever route sends them
@@ -1205,7 +1243,9 @@ class TestUserCurrentEmailChange:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await async_client.post(app.url_path_for("user_register"), json={"email": f"{uuid.uuid4()}@example.com"})
+        await async_client.post(
+            app.url_path_for("user_register"), json={"email": f"{uuid.uuid4()}@example.com", "locale": "en"}
+        )
         await async_client.post(
             url,
             json={"new_email": f"{uuid.uuid4()}@example.com", "current_password": "testtest"},

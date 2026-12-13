@@ -8,6 +8,7 @@ from pytest_httpx import HTTPXMock
 
 from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfilerRateLimitExceededError
 from museflow.domain.value_objects.taste import TasteProfileData
@@ -75,7 +76,7 @@ class TestOpenRouterTasteProfileAdapter:
     ) -> None:
         httpx_mock.add_response(url=URL, method="POST", json=completion)
 
-        profile = await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build())
+        profile = await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build(), Locale.FR)
 
         assert profile["behavioral_traits"] == {}
         assert profile["core_identity"] == profile_data["core_identity"]
@@ -83,6 +84,7 @@ class TestOpenRouterTasteProfileAdapter:
         assert body["model"] == "google/gemini-2.5-flash-lite"
         assert body["response_format"]["json_schema"]["name"] == "TasteProfileResponse"
         assert [message["role"] for message in body["messages"]] == ["user"]
+        assert "free text value of the JSON in French" in body["messages"][0]["content"]
 
     async def test__merge_profiles__merge_model(
         self,
@@ -105,7 +107,7 @@ class TestOpenRouterTasteProfileAdapter:
             json={"choices": [{"message": {"content": '{"absorb": true, "oldest_label": null}'}}]},
         )
 
-        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3)
+        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3, Locale.FR)
 
         body = json.loads(httpx_mock.get_requests()[0].content)
         assert body["model"] == "google/gemini-2.5-flash"
@@ -115,6 +117,7 @@ class TestOpenRouterTasteProfileAdapter:
         assert "More Indie" in prompt
         assert "Early Days" not in prompt  # only the last era is compared while the timeline has room
         assert '- "oldest_label": null' in prompt
+        assert "free text value of the JSON in French" in prompt
         assert [(era["era_label"], era["time_range"]) for era in profile["taste_timeline"]] == [
             ("Early Days", foundation["taste_timeline"][0]["time_range"]),
             ("Late-Night Indie", "2021-01-01 to 2021-12-31"),
@@ -134,7 +137,7 @@ class TestOpenRouterTasteProfileAdapter:
             json={"choices": [{"message": {"content": '{"absorb": false, "oldest_label": "Formative Years"}'}}]},
         )
 
-        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3)
+        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3, Locale.EN)
 
         prompt = json.loads(httpx_mock.get_requests()[0].content)["messages"][0]["content"]
         assert "Era 0" in prompt
@@ -155,7 +158,7 @@ class TestOpenRouterTasteProfileAdapter:
         )
         segment = TasteProfileDataFactory.build(taste_timeline=[TasteEraFactory.build(era_label="More Indie")])
 
-        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3)
+        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3, Locale.EN)
 
         assert not httpx_mock.get_requests()
         assert [era["era_label"] for era in profile["taste_timeline"]] == ["Late-Night Indie", "More Indie"]
@@ -168,7 +171,7 @@ class TestOpenRouterTasteProfileAdapter:
         foundation = TasteProfileDataFactory.build(taste_timeline=[])
         segment = TasteProfileDataFactory.build(taste_timeline=[TasteEraFactory.build()])
 
-        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3)
+        profile = await openrouter_profiler.merge_profiles(foundation, segment, 0.3, Locale.EN)
 
         assert not httpx_mock.get_requests()
         assert profile["taste_timeline"] == segment["taste_timeline"]
@@ -182,12 +185,14 @@ class TestOpenRouterTasteProfileAdapter:
     ) -> None:
         httpx_mock.add_response(url=URL, method="POST", json=completion)
 
-        await openrouter_profiler.reflect_on_profile(profile_data)
+        await openrouter_profiler.reflect_on_profile(profile_data, Locale.FR)
 
         body = json.loads(httpx_mock.get_requests()[0].content)
         assert body["model"] == "google/gemini-2.5-pro"
         assert body["reasoning"] == {"effort": "high"}
-        assert '"mood": [{"key": "melancholic", "value": 0.4}]' in body["messages"][0]["content"]
+        prompt = body["messages"][0]["content"]
+        assert '"mood": [{"key": "melancholic", "value": 0.4}]' in prompt
+        assert "free text value of the JSON in French" in prompt
 
     async def test__rate_limit__raises_rate_limit_exceeded(
         self,
@@ -202,7 +207,7 @@ class TestOpenRouterTasteProfileAdapter:
         )
 
         with pytest.raises(TasteProfilerRateLimitExceededError, match="exceeds max wait"):
-            await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build())
+            await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build(), Locale.EN)
 
     async def test__request_rejected__raises_build_exception(
         self,
@@ -217,7 +222,7 @@ class TestOpenRouterTasteProfileAdapter:
         )
 
         with pytest.raises(TasteProfileBuildError, match="Insufficient credits"):
-            await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build())
+            await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build(), Locale.EN)
 
     async def test__invalid_response__raises_build_exception(
         self,
@@ -232,7 +237,7 @@ class TestOpenRouterTasteProfileAdapter:
         )
 
         with pytest.raises(TasteProfileBuildError, match="Invalid taste profile response"):
-            await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build())
+            await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build(), Locale.EN)
 
         assert len(httpx_mock.get_requests()) == 3  # initial call + 2 self-healing retries
 

@@ -15,6 +15,7 @@ from museflow.application.use_cases.user_update import update_user
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
@@ -70,6 +71,43 @@ class TestUpdateUserUseCase:
         # The password did not change: no notice
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         assert search_response.json()["messages_count"] == 0
+
+    async def test__update_locale__links_kept(
+        self,
+        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
+        user: User,
+        password_hasher: PasswordHasherPort,
+        user_notifier: UserNotifierPort,
+    ) -> None:
+        reset_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.PASSWORD_RESET,
+            email=user.email,
+        )
+        email_change_token_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.EMAIL_CHANGE,
+            user_id=user.id,
+        )
+
+        updated_user = await update_user(
+            user=user,
+            user_in=UserUpdateInput(locale=Locale.FR),
+            keep_session_id=None,
+            uow=uow,
+            password_hasher=password_hasher,
+            notifier=user_notifier,
+        )
+
+        assert updated_user.locale == Locale.FR
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
+        assert user_db is not None
+        assert user_db.locale == Locale.FR
+        assert user_db.email == user.email
+        # The locale guards nothing: the pending links still open
+        email_token_ids = await async_session_db.scalars(
+            select(EmailTokenModel.id).where(EmailTokenModel.id.in_([reset_token_db.id, email_change_token_db.id]))
+        )
+        assert set(email_token_ids) == {reset_token_db.id, email_change_token_db.id}
 
     async def test__update_email__same_as_before(
         self,

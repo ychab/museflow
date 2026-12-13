@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.users.update import users_update_logic
 from museflow.infrastructure.entrypoints.cli.main import app
@@ -21,17 +22,21 @@ class TestUsersUpdateParserCommand:
         with mock.patch(target_path, new_callable=mock.AsyncMock) as patched:
             yield patched
 
-    def test__nominal(self, runner: CliRunner) -> None:
+    def test__nominal(self, runner: CliRunner, mock_users_update_logic: mock.AsyncMock) -> None:
         # fmt: off
         cmd_args = [
             "users", "update", f"{uuid.uuid4()}",
             "--email", "test@example.com",
             "--password", "testtest",
+            "--locale", "fr",
         ]
         # fmt: on
 
         result = runner.invoke(app, cmd_args)
         assert result.exit_code == 0
+        assert mock_users_update_logic.call_args.kwargs["user_in"] == UserUpdateInput(
+            email="test@example.com", password="testtest", locale=Locale.FR
+        )
 
     @pytest.mark.parametrize("user_id", ["123456", "foo-bar-baz"])
     def test__user_id__invalid(self, runner: CliRunner, user_id: str, clean_typer_text: TextCleaner) -> None:

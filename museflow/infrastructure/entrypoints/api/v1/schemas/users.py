@@ -13,6 +13,7 @@ from pydantic import field_validator
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
 from museflow.application.outputs.security import UserSessionTokens
+from museflow.domain.enums import Locale
 from museflow.domain.enums import MusicProvider
 
 
@@ -21,6 +22,7 @@ class UserResponse(BaseModel):
 
     id: uuid.UUID
     email: EmailStr
+    locale: Locale = Field(description="The language of the user's emails and of the prose the LLM writes for them")
     is_active: bool
 
 
@@ -73,6 +75,11 @@ class UserWithToken(TokenResponse):
 
 class UserRegisterRequest(BaseModel):
     email: Email
+    locale: Locale = Field(description="The language of the account, its confirmation email included")
+
+
+class UserUpdateRequest(BaseModel):
+    locale: Locale
 
 
 class UserRegisterConfirmRequest(BaseModel):

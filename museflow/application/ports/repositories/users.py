@@ -11,6 +11,7 @@ from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 
 
 class UserRepository(ABC):
@@ -109,10 +110,14 @@ class EmailTokenRepository(ABC):
         token_hash: str,
         expires_at: datetime,
         user_id: uuid.UUID | None = None,
+        locale: Locale | None = None,
     ) -> None:
         """Saves the link of an address, replacing its previous one for this purpose: the older link no longer opens.
 
         A link of an account (an email change) replaces the account's previous one instead, whatever its address.
+
+        Args:
+            locale: The language of the account a registration creates; None for the other links.
         """
         ...
 

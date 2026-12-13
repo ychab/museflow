@@ -660,7 +660,7 @@ class TestBuildTasteProfileUseCase:
 
         mock_segment.assert_not_called()
         mock_merge.assert_not_called()
-        mock_reflect.assert_awaited_once_with(profile_data)
+        mock_reflect.assert_awaited_once_with(profile_data, user.locale)
         mock_taste_profile_repository.upsert_checkpoint.assert_not_called()
         mock_taste_profile_repository.upsert.assert_called_once()
 

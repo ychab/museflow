@@ -176,13 +176,15 @@ class BuildTasteProfileUseCase:
                     f"({period.start.date()} to {period.end.date()}, {len(period.tracks)} tracks)"
                 )
 
-                segment = await self._profiler.build_profile_segment(period)
+                segment = await self._profiler.build_profile_segment(period, user.locale)
                 # Weighted by plays, the core identity is the mean over the listening so far, whatever the period size
                 plays_processed = sum(done.plays for done in periods[:i])
                 current_profile = (
                     segment
                     if current_profile is None
-                    else await self._profiler.merge_profiles(current_profile, segment, period.plays / plays_processed)
+                    else await self._profiler.merge_profiles(
+                        current_profile, segment, period.plays / plays_processed, user.locale
+                    )
                 )
 
                 # One block per batch: a paid batch survives a later failure, and commits with its cost. Accepted risk:
@@ -224,7 +226,9 @@ class BuildTasteProfileUseCase:
 
             logger.debug("Processing psychographic reflection")
             await self._progress.publish(StepStarted(step=ProgressStep.TASTE_REFLECT))
-            current_profile = await self._profiler.reflect_on_profile(cast(TasteProfileData, current_profile))
+            current_profile = await self._profiler.reflect_on_profile(
+                cast(TasteProfileData, current_profile), user.locale
+            )
             await self._progress.publish(StepDone(step=ProgressStep.TASTE_REFLECT))
         except (TasteProfilerRateLimitExceededError, TasteProfileBuildError) as e:
             # The caller reports the pause from the exception: a warning here would print it twice

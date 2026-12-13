@@ -5,6 +5,7 @@ from museflow.domain.const import GENRE_MESO_TAGS
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import EnrichField
 from museflow.domain.enums import GenreTag
+from museflow.domain.enums import Locale
 from museflow.domain.enums import MoodTag
 from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.infrastructure.entrypoints.wiring import Wiring
@@ -63,7 +64,7 @@ class TestOpenRouterSchemasLive:
     )
     async def test__profiler_segment(self, wiring: Wiring, model: str | None, period: ListeningPeriod) -> None:
         async with wiring.build_profiler(segment_model=model) as profiler:
-            segment = await profiler.build_profile_segment(period)
+            segment = await profiler.build_profile_segment(period, Locale.EN)
 
         assert segment["core_identity"]
         valid_keys = {t.value for t in GenreTag} | {m.value for m in MoodTag}

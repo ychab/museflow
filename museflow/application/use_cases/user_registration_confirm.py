@@ -4,6 +4,7 @@ from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import EmailTokenInvalidError
 
 
@@ -34,6 +35,6 @@ async def confirm_user_registration(
 
     async with uow:
         return await uow.users.create(
-            UserCreateInput(email=email_token.email, password=password),
+            UserCreateInput(email=email_token.email, password=password, locale=email_token.locale or Locale.EN),
             hashed_password=hashed_password,
         )

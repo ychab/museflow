@@ -50,7 +50,7 @@ async def confirm_user_email_change(
 
     # A notice only: the email changed whatever, and an error would tell the user it did not
     try:
-        await notifier.send_email_change_notice(user.email)
+        await notifier.send_email_change_notice(user.email, user.locale)
     except EmailSendError:
         logger.warning(
             f"Email change notice of user {user.id} not sent",

@@ -7,6 +7,7 @@ from argon2 import PasswordHasher as Argon2Hasher
 from polyfactory import Use
 from polyfactory.decorators import post_generated
 
+from museflow.domain.enums import Locale
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
@@ -18,6 +19,8 @@ class UserModelFactory(BaseModelFactory[UserModel]):
     __model__ = UserModel
 
     email = Use(BaseModelFactory.__faker__.email)
+    # The column's default, which polyfactory doesn't read: a test asserting a text in another language sets it
+    locale = Locale.EN
 
     is_active = True
 

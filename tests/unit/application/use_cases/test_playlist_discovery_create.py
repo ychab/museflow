@@ -516,6 +516,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_track_repository.get_covered_artists.assert_not_called()
 
         advisor_kwargs = mock_advisor.get_discovery_artists.call_args.kwargs
+        assert advisor_kwargs["locale"] == user.locale
         assert advisor_kwargs["liked_tracks"] == [user_track.track for user_track in liked_tracks]
         assert advisor_kwargs["disliked_tracks"] == [
             *[user_track.track for user_track in disliked_tracks],

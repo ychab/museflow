@@ -4,6 +4,7 @@ from datetime import UTC
 from datetime import datetime
 
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -11,6 +12,7 @@ class User:
     id: uuid.UUID
     email: str
     hashed_password: str
+    locale: Locale = Locale.EN
 
     is_active: bool = True
 
@@ -47,6 +49,8 @@ class EmailToken:
     email: str
     # The account the link changes: None for a registration, which has none yet, and for a reset, found by its address
     user_id: uuid.UUID | None = None
+    # The language of the account a registration creates: None for the other links, whose account has its own
+    locale: Locale | None = None
     # The hash, never the secret: a copy of the table opens no link
     token_hash: str
     expires_at: datetime

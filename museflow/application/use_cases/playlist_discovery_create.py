@@ -176,6 +176,7 @@ class CreateDiscoveryPlaylistUseCase:
             strategy_now = await self._advisor.get_discovery_artists(
                 profile=profile,
                 artists_limit=config.advisor_limit,
+                locale=user.locale,
                 prompt=config.prompt,
                 focus=config.focus,
                 excluded_artists=list(artists_asked) or None,
