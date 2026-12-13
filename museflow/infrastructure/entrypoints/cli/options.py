@@ -7,6 +7,8 @@ from museflow.domain.enums import Locale
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.parsers import parse_email
 
+_LOCALE_HELP: Final[str] = "Language of the user's emails and of the LLM prose"
+
 
 def resolve_email(value: str | None) -> str:
     email = value or app_settings.CLI_DEFAULT_EMAIL
@@ -63,7 +65,6 @@ VerboseOption = Annotated[
     ),
 ]
 
-_LOCALE_HELP: Final[str] = "Language of the user's emails and of the LLM prose"
 LocaleOption = Annotated[Locale, typer.Option(help=_LOCALE_HELP)]
 # Of an update: None keeps the user's
 LocaleUpdateOption = Annotated[Locale | None, typer.Option(help=_LOCALE_HELP)]

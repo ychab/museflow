@@ -16,7 +16,7 @@ museflow users create --email <email> [--password <password>] [--locale <locale>
 | --- | --- | --- |
 | `--email` | required | User email address. |
 | `--password` | prompted | User password. When omitted, it is prompted for with hidden input and a confirmation. |
-| `--locale` | `en` | Language of the user's emails and of the prose the LLM writes (profile summary, playlist reasoning): `en` or `fr`. |
+| `--locale` | `en` | Language of the user's emails and of the prose the LLM writes (profile summary, playlist reasoning): `en`, `fr` or `es`. |
 
 **Example**
 
@@ -45,7 +45,7 @@ museflow users update <user_id> [--email <new_email>] [--password <new_password>
 | `user_id` | required | ID (UUID) of the user to update. |
 | `--email` | unchanged | New email address. |
 | `--password` | unchanged | New password. |
-| `--locale` | unchanged | New language, `en` or `fr`: the profiles built before keep theirs until rebuilt. |
+| `--locale` | unchanged | New language, `en`, `fr` or `es`: the profiles built before keep theirs until rebuilt. |
 
 **Example**
 

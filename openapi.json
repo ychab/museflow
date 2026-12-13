@@ -4961,7 +4961,8 @@
         "type": "string",
         "enum": [
           "en",
-          "fr"
+          "fr",
+          "es"
         ],
         "title": "Locale"
       },
