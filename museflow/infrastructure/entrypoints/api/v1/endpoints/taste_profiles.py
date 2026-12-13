@@ -19,10 +19,10 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import TasteBuildJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.taste_profiles import TasteProfileResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.taste_profiles import TasteProfileSummaryResponse
+from museflow.infrastructure.entrypoints.api.v1.utils import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
@@ -35,6 +35,7 @@ TasteProfileNamePath = Annotated[str, Path(pattern=TASTE_PROFILE_NAME_PATTERN, d
     name="taste_profile_build",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_202_ACCEPTED: JOB_QUEUED_RESPONSE,
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
             "description": "The profile is already built, was started with another rated_only, has no played track to start from, or a build is already running",
@@ -50,7 +51,7 @@ async def build_taste_profile(
     current_user: CurrentUserDep,
     default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
-) -> JobResponse:
+) -> TasteBuildJobResponse:
     """Queues the build of a taste profile from the listening history, by an LLM: poll the job it answers until it is
     done or failed, then read the profile by its name.
 
@@ -62,7 +63,7 @@ async def build_taste_profile(
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     set_job_retry_after(response, job)
-    return JobResponseAdapter.validate_python(job, from_attributes=True)
+    return TasteBuildJobResponse.model_validate(job)
 
 
 @router.get("", name="taste_profile_list")

@@ -189,8 +189,9 @@ class PlaylistHistoryCreateJobResponse(BaseJobResponse):
     result: PlaylistCreateJobResultResponse | None = Field(description="What the job returned, once done")
 
 
-# A job of any kind, its input and result typed by its `kind`
-JobResponse = Annotated[
+# A job of any kind, its input and result typed by its `kind`. A `type` statement: the schema gets its name, not the
+# whole union spelled out in the name of every page of jobs
+type JobResponse = Annotated[
     TrackHistoryImportJobResponse
     | TasteBuildJobResponse
     | PlaylistDiscoveryCreateJobResponse

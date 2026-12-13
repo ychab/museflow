@@ -12,7 +12,7 @@
         ],
         "summary": "User Register",
         "description": "Sends the address a link that creates its account. The same answer whether the address has an account or not:\nits owner gets a notice instead.",
-        "operationId": "user_register_api_v1_users_register_post",
+        "operationId": "user_register",
         "requestBody": {
           "content": {
             "application/json": {
@@ -30,6 +30,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -61,16 +71,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -82,7 +82,7 @@
         ],
         "summary": "User Register Confirm",
         "description": "Creates the account of the link's address, with the password its owner chooses, and logs them in.",
-        "operationId": "user_register_confirm_api_v1_users_register_confirm_post",
+        "operationId": "user_register_confirm",
         "requestBody": {
           "content": {
             "application/json": {
@@ -100,6 +100,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserWithToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -123,16 +133,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -144,7 +144,7 @@
         ],
         "summary": "User Password Reset",
         "description": "Sends the address a link that sets a new password. The same answer whether the address has an account or not:\nits owner gets a notice instead.",
-        "operationId": "user_password_reset_api_v1_users_password_reset_post",
+        "operationId": "user_password_reset",
         "requestBody": {
           "content": {
             "application/json": {
@@ -162,6 +162,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -193,16 +203,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -214,7 +214,7 @@
         ],
         "summary": "User Password Reset Confirm",
         "description": "Sets the password the owner of the link's address chooses, ends every session of the account, and logs them in\nagain.",
-        "operationId": "user_password_reset_confirm_api_v1_users_password_reset_confirm_post",
+        "operationId": "user_password_reset_confirm",
         "requestBody": {
           "content": {
             "application/json": {
@@ -232,6 +232,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserWithToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -255,16 +265,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -275,12 +275,12 @@
           "users"
         ],
         "summary": "User Login",
-        "operationId": "user_login_api_v1_users_login_post",
+        "operationId": "user_login",
         "requestBody": {
           "content": {
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/Body_user_login_api_v1_users_login_post"
+                "$ref": "#/components/schemas/UserLoginRequest"
               }
             }
           },
@@ -293,6 +293,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserWithToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -344,16 +354,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -365,7 +365,7 @@
         ],
         "summary": "User Token Refresh",
         "description": "Swaps a refresh token for a new pair. Send each refresh token once, one refresh at a time: a token sent twice\nends its session.",
-        "operationId": "user_token_refresh_api_v1_users_token_refresh_post",
+        "operationId": "user_token_refresh",
         "requestBody": {
           "content": {
             "application/json": {
@@ -387,8 +387,8 @@
               }
             }
           },
-          "401": {
-            "description": "The refresh token is unknown, already used or expired: log in again",
+          "422": {
+            "description": "The request is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -397,12 +397,12 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "401": {
+            "description": "The refresh token is unknown, already used or expired: log in again",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -416,10 +416,20 @@
           "users"
         ],
         "summary": "User Logout",
-        "operationId": "user_logout_api_v1_users_logout_post",
+        "operationId": "user_logout",
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
@@ -455,7 +465,7 @@
           "users"
         ],
         "summary": "User Me",
-        "operationId": "user_me_api_v1_users_me_get",
+        "operationId": "user_me",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -463,6 +473,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -498,9 +518,9 @@
         "tags": [
           "users"
         ],
-        "summary": "User",
+        "summary": "User Delete",
         "description": "Deletes the account and all of its data, given the current password, in a JSON body.",
-        "operationId": "user_api_v1_users_me_delete",
+        "operationId": "user_delete",
         "requestBody": {
           "content": {
             "application/json": {
@@ -514,6 +534,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
@@ -562,16 +592,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -588,7 +608,7 @@
         ],
         "summary": "User Me Email",
         "description": "Sends the new address a link that makes it the account's email, given the current password. The same answer\nwhether the address has an account or not: its owner gets a notice instead.",
-        "operationId": "user_me_email_api_v1_users_me_email_post",
+        "operationId": "user_me_email",
         "requestBody": {
           "content": {
             "application/json": {
@@ -610,6 +630,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid, or the address is already the account's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -622,16 +652,6 @@
           },
           "403": {
             "description": "The current password is wrong, or the account is inactive",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The request is invalid, or the address is already the account's",
             "content": {
               "application/json": {
                 "schema": {
@@ -683,7 +703,7 @@
         ],
         "summary": "User Me Email Confirm",
         "description": "Makes the link's address the email of the account that asked for it. The sessions go on.",
-        "operationId": "user_me_email_confirm_api_v1_users_me_email_confirm_post",
+        "operationId": "user_me_email_confirm",
         "requestBody": {
           "content": {
             "application/json": {
@@ -697,6 +717,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "400": {
             "description": "The link is unknown, already used or expired",
@@ -727,16 +757,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -748,7 +768,7 @@
         ],
         "summary": "User Me Password",
         "description": "Changes the password, given the current one. The other sessions end: the one asking stays logged in.",
-        "operationId": "user_me_password_api_v1_users_me_password_put",
+        "operationId": "user_me_password",
         "requestBody": {
           "content": {
             "application/json": {
@@ -763,6 +783,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "422": {
+            "description": "The request is invalid, or the new password is the current one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -775,16 +805,6 @@
           },
           "403": {
             "description": "The current password is wrong, or the account is inactive",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The request is invalid, or the new password is the current one",
             "content": {
               "application/json": {
                 "schema": {
@@ -836,7 +856,7 @@
         ],
         "summary": "Playlist List",
         "description": "The user's playlists, the newest first, without their tracks.",
-        "operationId": "playlist_list_api_v1_playlists_get",
+        "operationId": "playlist_list",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -918,6 +938,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -937,16 +967,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -958,7 +978,7 @@
         ],
         "summary": "Playlist Discovery Create",
         "description": "Queues a playlist of tracks the user does not know, suggested by an LLM from their taste profile: poll the job\nit answers until it is done or failed, then read the playlist by its ID.\n\nA job that failed saved no playlist: send the request again.",
-        "operationId": "playlist_discovery_create_api_v1_playlists_discovery_post",
+        "operationId": "playlist_discovery_create",
         "requestBody": {
           "content": {
             "application/json": {
@@ -971,38 +991,35 @@
         },
         "responses": {
           "202": {
-            "description": "Successful Response",
+            "description": "The job is queued",
+            "headers": {
+              "Location": {
+                "description": "The path of the job, to poll",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling the job again; absent once it has ended",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "title": "Response Playlist Discovery Create Api V1 Playlists Discovery Post",
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  }
+                  "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1064,16 +1081,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1090,7 +1097,7 @@
         ],
         "summary": "Playlist Exploration Create",
         "description": "Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the\njob it answers, at the pace of its `Retry-After`, until it is done or failed, then read the playlist by its ID.\n\nA job that failed saved no playlist: send the request again.",
-        "operationId": "playlist_exploration_create_api_v1_playlists_exploration_post",
+        "operationId": "playlist_exploration_create",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1103,38 +1110,35 @@
         },
         "responses": {
           "202": {
-            "description": "Successful Response",
+            "description": "The job is queued",
+            "headers": {
+              "Location": {
+                "description": "The path of the job, to poll",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling the job again; absent once it has ended",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "title": "Response Playlist Exploration Create Api V1 Playlists Exploration Post",
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  }
+                  "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1186,16 +1190,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1212,7 +1206,7 @@
         ],
         "summary": "Playlist History Create",
         "description": "Queues a playlist of the user's history tracks, filtered and ordered, with no LLM: poll the job it answers until\nit is done or failed, then read the playlist by its ID.\n\nA job that failed saved no playlist: send the request again.",
-        "operationId": "playlist_history_create_api_v1_playlists_history_post",
+        "operationId": "playlist_history_create",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1225,38 +1219,35 @@
         },
         "responses": {
           "202": {
-            "description": "Successful Response",
+            "description": "The job is queued",
+            "headers": {
+              "Location": {
+                "description": "The path of the job, to poll",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling the job again; absent once it has ended",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "title": "Response Playlist History Create Api V1 Playlists History Post",
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  }
+                  "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1290,16 +1281,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1316,7 +1297,7 @@
         ],
         "summary": "Playlist Get",
         "description": "A playlist with its tracks, in its order.",
-        "operationId": "playlist_get_api_v1_playlists__playlist_id__get",
+        "operationId": "playlist_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -1341,6 +1322,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlaylistResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1374,16 +1365,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       },
@@ -1393,7 +1374,7 @@
         ],
         "summary": "Playlist Delete",
         "description": "Deletes a playlist, from the provider's library too unless told otherwise: sent again after an error, it\nfinishes the deletion.",
-        "operationId": "playlist_delete_api_v1_playlists__playlist_id__delete",
+        "operationId": "playlist_delete",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -1426,6 +1407,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
@@ -1486,16 +1477,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -1507,7 +1488,7 @@
         ],
         "summary": "Job List",
         "description": "The user's background jobs, the newest first.",
-        "operationId": "job_list_api_v1_jobs_get",
+        "operationId": "job_list",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -1548,7 +1529,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_Annotated_Union_TrackHistoryImportJobResponse__TasteBuildJobResponse__PlaylistDiscoveryCreateJobResponse__PlaylistExplorationCreateJobResponse__PlaylistHistoryCreateJobResponse___FieldInfo_annotation_NoneType__required_True__discriminator__kind____"
+                  "$ref": "#/components/schemas/PageResponse_JobResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1572,16 +1563,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -1593,7 +1574,7 @@
         ],
         "summary": "Job Get",
         "description": "A background job, polled at the pace of its `Retry-After` until it is done or failed: another user's job is a\n404, as an unknown one.",
-        "operationId": "job_get_api_v1_jobs__job_id__get",
+        "operationId": "job_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -1613,38 +1594,29 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The job",
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  },
-                  "title": "Response Job Get Api V1 Jobs  Job Id  Get"
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before polling the job again; absent once it has ended",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1678,16 +1650,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -1699,7 +1661,7 @@
         ],
         "summary": "Track Search",
         "description": "The user's tracks matching the filters, sorted by name, one page at a time: to find the ones to delete.\n\nKeep the filters from one page to the next: the cursor only says where the previous page ended. A track added or\ndeleted meanwhile shifts no page.",
-        "operationId": "track_search_api_v1_tracks_get",
+        "operationId": "track_search",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -1812,6 +1774,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid, or its cursor is not one this API gave",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -1831,16 +1803,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "The request is invalid, or its cursor is not one this API gave",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -1852,7 +1814,7 @@
         ],
         "summary": "Track Batch Delete",
         "description": "Deletes the tracks picked from the search, with their plays and ratings.",
-        "operationId": "track_batch_delete_api_v1_tracks_batch_delete_post",
+        "operationId": "track_batch_delete",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1874,6 +1836,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -1893,16 +1865,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1918,13 +1880,13 @@
           "tracks"
         ],
         "summary": "Track Streaming History Import",
-        "description": "Queues the import of a streaming history export: poll the job it answers until it is done or failed.\n\nThe archive is stored as is; a worker extracts and imports it. Its size is capped by the reverse proxy in front.",
-        "operationId": "track_streaming_history_import_api_v1_tracks_streaming_history_post",
+        "description": "Queues the import of a streaming history export: poll the job it answers until it is done or failed.\n\nThe archive is stored as is; a worker extracts and imports it.",
+        "operationId": "track_streaming_history_import",
         "requestBody": {
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_track_streaming_history_import_api_v1_tracks_streaming_history_post"
+                "$ref": "#/components/schemas/TrackHistoryImportRequest"
               }
             }
           },
@@ -1932,38 +1894,35 @@
         },
         "responses": {
           "202": {
-            "description": "Successful Response",
+            "description": "The job is queued",
+            "headers": {
+              "Location": {
+                "description": "The path of the job, to poll",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling the job again; absent once it has ended",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "title": "Response Track Streaming History Import Api V1 Tracks Streaming History Post",
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  }
+                  "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid, or the archive holds no streaming history file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2017,16 +1976,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "The request is invalid, or the archive holds no streaming history file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2043,7 +1992,7 @@
         ],
         "summary": "Track Unrated List",
         "description": "The next tracks to rate: the history ones the most played first, without those whose rating was skipped for\ngood; the discovery ones the newest first.\n\nRate or skip them, then ask the first page again: a rated track leaves the list, and shifts the next pages. A\nplaylist's tracks, with their ratings, come with the playlist.",
-        "operationId": "track_unrated_list_api_v1_tracks_unrated_get",
+        "operationId": "track_unrated_list",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2124,6 +2073,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid, or filters the discovery tracks by artist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2143,16 +2102,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "The request is invalid, or filters the discovery tracks by artist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -2164,7 +2113,7 @@
         ],
         "summary": "Track Ratings Reset",
         "description": "Clears the ratings and the rating skips of every track of a source: they are offered for rating again.\n\nA track can come from both sources: one played after a discovery playlist suggested it is cleared with either.",
-        "operationId": "track_ratings_reset_api_v1_tracks_ratings_delete",
+        "operationId": "track_ratings_reset",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2193,6 +2142,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2212,16 +2171,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -2233,7 +2182,7 @@
         ],
         "summary": "Track Rate",
         "description": "Rates a track, or rates it again: the latest score wins.",
-        "operationId": "track_rate_api_v1_tracks__track_id__rating_put",
+        "operationId": "track_rate",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2265,6 +2214,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2294,16 +2253,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -2315,7 +2264,7 @@
         ],
         "summary": "Track Rating Skip",
         "description": "Skips the rating of a track for good: it never comes back among the unrated history tracks.",
-        "operationId": "track_rating_skip_api_v1_tracks__track_id__rating_skip_put",
+        "operationId": "track_rating_skip",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2337,6 +2286,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2366,16 +2325,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -2387,7 +2336,7 @@
         ],
         "summary": "Blacklist Artist List",
         "description": "The artists the user blacklisted, the newest first: no playlist suggests any of their tracks.",
-        "operationId": "blacklist_artist_list_api_v1_blacklist_artists_get",
+        "operationId": "blacklist_artist_list",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2433,6 +2382,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2452,16 +2411,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       },
@@ -2471,7 +2420,7 @@
         ],
         "summary": "Blacklist Artist Add",
         "description": "Blacklists an artist, matched whatever the case and accents: sent again, it answers the same entry.",
-        "operationId": "blacklist_artist_add_api_v1_blacklist_artists_post",
+        "operationId": "blacklist_artist_add",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2498,6 +2447,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2517,16 +2476,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -2538,7 +2487,7 @@
         ],
         "summary": "Blacklist Track List",
         "description": "The tracks the user blacklisted, the newest first: no playlist suggests them.",
-        "operationId": "blacklist_track_list_api_v1_blacklist_tracks_get",
+        "operationId": "blacklist_track_list",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2584,6 +2533,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2603,16 +2562,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       },
@@ -2622,7 +2571,7 @@
         ],
         "summary": "Blacklist Track Add",
         "description": "Blacklists a track by its name and primary artist, matched whatever the case and accents: sent again, it\nanswers the same entry.",
-        "operationId": "blacklist_track_add_api_v1_blacklist_tracks_post",
+        "operationId": "blacklist_track_add",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2649,6 +2598,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2668,16 +2627,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -2689,7 +2638,7 @@
         ],
         "summary": "Blacklist Remove",
         "description": "Removes an artist or a track from the blacklist.",
-        "operationId": "blacklist_remove_api_v1_blacklist__item_id__delete",
+        "operationId": "blacklist_remove",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2710,6 +2659,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
@@ -2740,16 +2699,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -2761,7 +2710,7 @@
         ],
         "summary": "Blacklist Purge",
         "description": "Removes every artist and track from the blacklist.",
-        "operationId": "blacklist_purge_api_v1_blacklist_delete",
+        "operationId": "blacklist_purge",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2769,6 +2718,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BlacklistPurgeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2808,7 +2767,7 @@
         ],
         "summary": "Taste Profile Build",
         "description": "Queues the build of a taste profile from the listening history, by an LLM: poll the job it answers until it is\ndone or failed, then read the profile by its name.\n\nA profile still `building` (its job failed, e.g. paused on a rate limit) resumes from its last period saved: send\nthe same request again. It reads back the periods of its first try, whatever was imported or rated since, so it\ntakes the same `rated_only`. A profile already built must be deleted first.",
-        "operationId": "taste_profile_build_api_v1_taste_profiles_post",
+        "operationId": "taste_profile_build",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2826,38 +2785,35 @@
         },
         "responses": {
           "202": {
-            "description": "Successful Response",
+            "description": "The job is queued",
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/TasteBuildJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  ],
-                  "discriminator": {
-                    "propertyName": "kind",
-                    "mapping": {
-                      "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse",
-                      "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                      "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                      "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                      "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                    }
-                  },
-                  "title": "Response Taste Profile Build Api V1 Taste Profiles Post"
+                  "$ref": "#/components/schemas/TasteBuildJobResponse"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "The path of the job, to poll",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling the job again; absent once it has ended",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2909,16 +2865,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       },
@@ -2928,7 +2874,7 @@
         ],
         "summary": "Taste Profile List",
         "description": "The user's taste profiles, the last updated first, without their data.",
-        "operationId": "taste_profile_list_api_v1_taste_profiles_get",
+        "operationId": "taste_profile_list",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -2974,6 +2920,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -2993,16 +2949,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -3014,7 +2960,7 @@
         ],
         "summary": "Taste Profile Get",
         "description": "A taste profile with its data: partial while its status is `building`.",
-        "operationId": "taste_profile_get_api_v1_taste_profiles__name__get",
+        "operationId": "taste_profile_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3041,6 +2987,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TasteProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -3074,16 +3030,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       },
@@ -3093,7 +3039,7 @@
         ],
         "summary": "Taste Profile Delete",
         "description": "Deletes a taste profile; the playlists built from it are kept. Rebuilding it takes a full, paid build.",
-        "operationId": "taste_profile_delete_api_v1_taste_profiles__name__delete",
+        "operationId": "taste_profile_delete",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3116,6 +3062,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
@@ -3156,16 +3112,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -3177,7 +3123,7 @@
         ],
         "summary": "Stats Top Artists Get",
         "description": "The user's artists, ranked: each one by its primary artist's tracks.",
-        "operationId": "stats_top_artists_get_api_v1_stats_artists_get",
+        "operationId": "stats_top_artists_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3292,6 +3238,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid, or its lowest rating is above its highest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -3311,16 +3267,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "The request is invalid, or its lowest rating is above its highest",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -3332,7 +3278,7 @@
         ],
         "summary": "Stats Top Tags Get",
         "description": "The user's genres, moods or locales, ranked: a track counts in each of its tags.",
-        "operationId": "stats_top_tags_get_api_v1_stats_tags_get",
+        "operationId": "stats_top_tags_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3476,6 +3422,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid, its lowest rating is above its highest, or it gives a genre tier to another field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -3495,16 +3451,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "The request is invalid, its lowest rating is above its highest, or it gives a genre tier to another field",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -3516,7 +3462,7 @@
         ],
         "summary": "Stats Top Tracks Get",
         "description": "The user's rated tracks, ranked; at equal rank, by primary artist.",
-        "operationId": "stats_top_tracks_get_api_v1_stats_tracks_get",
+        "operationId": "stats_top_tracks_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3600,6 +3546,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid, or its lowest rating is above its highest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -3619,16 +3575,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "The request is invalid, or its lowest rating is above its highest",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -3640,7 +3586,7 @@
         ],
         "summary": "Stats Artist Candidates Get",
         "description": "Artists to explore: few tracks in the library, but well rated. The best average first.",
-        "operationId": "stats_artist_candidates_get_api_v1_stats_artist_candidates_get",
+        "operationId": "stats_artist_candidates_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3711,6 +3657,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -3730,16 +3686,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -3751,7 +3697,7 @@
         ],
         "summary": "Llm Budget List",
         "description": "How much of the user's LLM budget each capped period has used, and when it resets: no amount.",
-        "operationId": "llm_budget_list_api_v1_llm_budgets_get",
+        "operationId": "llm_budget_list",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3759,6 +3705,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LLMBudgetsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -3798,7 +3754,7 @@
         ],
         "summary": "Provider Connect",
         "description": "Starts the OAuth flow: the client opens the URL, and the provider sends the browser back to `redirect_uri`.\n\nThe provider never calls the API: the client reads the code and the state back from its redirect URI, then hands\nthem to `connect/complete` with its own Bearer token.",
-        "operationId": "provider_connect_api_v1__provider__connect_post",
+        "operationId": "provider_connect",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3838,6 +3794,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -3867,16 +3833,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -3888,7 +3844,7 @@
         ],
         "summary": "Provider Connect Complete",
         "description": "Ends the OAuth flow: stores the provider tokens of the user who started it, and of no one else.\n\nThe state must have been issued to the user of the Bearer token: a code obtained by someone else, sent to this\nuser, can't link that person's provider account to the wrong user. `redirect_uri` is the one of `connect`:\nthe provider refuses the exchange otherwise.",
-        "operationId": "provider_connect_complete_api_v1__provider__connect_complete_post",
+        "operationId": "provider_connect_complete",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3938,6 +3894,16 @@
               }
             }
           },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The access token is missing, invalid or expired, or its session has ended",
             "content": {
@@ -3964,16 +3930,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4198,92 +4154,6 @@
           "created_at"
         ],
         "title": "BlacklistedTrackResponse"
-      },
-      "Body_track_streaming_history_import_api_v1_tracks_streaming_history_post": {
-        "properties": {
-          "archive": {
-            "type": "string",
-            "format": "binary",
-            "contentMediaType": "application/octet-stream",
-            "title": "Archive",
-            "description": "The zip archive of the extended streaming history, as Spotify delivers it"
-          },
-          "provider": {
-            "$ref": "#/components/schemas/MusicProvider",
-            "description": "The music provider the export comes from",
-            "default": "spotify"
-          },
-          "purge": {
-            "type": "boolean",
-            "title": "Purge",
-            "description": "Purges the existing tracks before the import",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "archive"
-        ],
-        "title": "Body_track_streaming_history_import_api_v1_tracks_streaming_history_post"
-      },
-      "Body_user_login_api_v1_users_login_post": {
-        "properties": {
-          "grant_type": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^password$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grant Type"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "password": {
-            "type": "string",
-            "format": "password",
-            "title": "Password"
-          },
-          "scope": {
-            "type": "string",
-            "title": "Scope",
-            "default": ""
-          },
-          "client_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Id"
-          },
-          "client_secret": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "format": "password",
-            "title": "Client Secret"
-          }
-        },
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "Body_user_login_api_v1_users_login_post"
       },
       "BuildTasteProfileJobInput": {
         "properties": {
@@ -4516,7 +4386,7 @@
           },
           "locales": {
             "items": {
-              "$ref": "#/components/schemas/LocaleCode_a-z__2____"
+              "$ref": "#/components/schemas/LocaleCodeInput"
             },
             "type": "array",
             "maxItems": 10,
@@ -4831,19 +4701,6 @@
         ],
         "title": "GenreTier"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
-      },
       "JobErrorCode": {
         "type": "string",
         "enum": [
@@ -4903,6 +4760,35 @@
         ],
         "title": "JobErrorResponse",
         "description": "Why the job failed: the code to switch on, what the user can do, and from when posting it again may succeed."
+      },
+      "JobResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
+          },
+          {
+            "$ref": "#/components/schemas/TasteBuildJobResponse"
+          },
+          {
+            "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
+          },
+          {
+            "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
+          },
+          {
+            "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
+            "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
+            "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse",
+            "taste_build": "#/components/schemas/TasteBuildJobResponse",
+            "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse"
+          }
+        }
       },
       "JobStatus": {
         "type": "string",
@@ -4967,7 +4853,7 @@
         ],
         "title": "LLMBudgetsResponse"
       },
-      "LocaleCode_a-z__2____": {
+      "LocaleCodeInput": {
         "type": "string",
         "pattern": "^[a-z]{2}$"
       },
@@ -4995,64 +4881,6 @@
           "spotify"
         ],
         "title": "MusicProvider"
-      },
-      "PageResponse_Annotated_Union_TrackHistoryImportJobResponse__TasteBuildJobResponse__PlaylistDiscoveryCreateJobResponse__PlaylistExplorationCreateJobResponse__PlaylistHistoryCreateJobResponse___FieldInfo_annotation_NoneType__required_True__discriminator__kind____": {
-        "properties": {
-          "items": {
-            "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/TrackHistoryImportJobResponse"
-                },
-                {
-                  "$ref": "#/components/schemas/TasteBuildJobResponse"
-                },
-                {
-                  "$ref": "#/components/schemas/PlaylistDiscoveryCreateJobResponse"
-                },
-                {
-                  "$ref": "#/components/schemas/PlaylistExplorationCreateJobResponse"
-                },
-                {
-                  "$ref": "#/components/schemas/PlaylistHistoryCreateJobResponse"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "kind",
-                "mapping": {
-                  "playlist_discovery_create": "#/components/schemas/PlaylistDiscoveryCreateJobResponse",
-                  "playlist_exploration_create": "#/components/schemas/PlaylistExplorationCreateJobResponse",
-                  "playlist_history_create": "#/components/schemas/PlaylistHistoryCreateJobResponse",
-                  "taste_build": "#/components/schemas/TasteBuildJobResponse",
-                  "track_history_import": "#/components/schemas/TrackHistoryImportJobResponse"
-                }
-              }
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "How many items the whole collection holds, all pages together"
-          },
-          "limit": {
-            "type": "integer",
-            "title": "Limit"
-          },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
-        "title": "PageResponse[Annotated[Union[TrackHistoryImportJobResponse, TasteBuildJobResponse, PlaylistDiscoveryCreateJobResponse, PlaylistExplorationCreateJobResponse, PlaylistHistoryCreateJobResponse], FieldInfo(annotation=NoneType, required=True, discriminator='kind')]]"
       },
       "PageResponse_BlacklistedArtistResponse_": {
         "properties": {
@@ -5117,6 +4945,38 @@
           "offset"
         ],
         "title": "PageResponse[BlacklistedTrackResponse]"
+      },
+      "PageResponse_JobResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many items the whole collection holds, all pages together"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PageResponse[JobResponse]"
       },
       "PageResponse_PlaylistSummaryResponse_": {
         "properties": {
@@ -6922,6 +6782,33 @@
         "title": "TrackHistoryImportJobResultResponse",
         "description": "The report of the import. A job resumed after its worker died counts the plays created by its last try only."
       },
+      "TrackHistoryImportRequest": {
+        "properties": {
+          "archive": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Archive",
+            "description": "The zip archive of the extended streaming history, as Spotify delivers it: 100 MB at most"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/MusicProvider",
+            "description": "The music provider the export comes from",
+            "default": "spotify"
+          },
+          "purge": {
+            "type": "boolean",
+            "title": "Purge",
+            "description": "Purges the existing tracks before the import",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "archive"
+        ],
+        "title": "TrackHistoryImportRequest"
+      },
       "TrackProviderLinkResponse": {
         "properties": {
           "provider": {
@@ -7129,6 +7016,30 @@
         ],
         "title": "UserEmailChangeRequest"
       },
+      "UserLoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Username",
+            "description": "The account's email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "UserLoginRequest",
+        "description": "The form of the OAuth2 password flow, which names the email `username`."
+      },
       "UserPasswordResetConfirmRequest": {
         "properties": {
           "token": {
@@ -7282,46 +7193,6 @@
           "user"
         ],
         "title": "UserWithToken"
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
       }
     },
     "securitySchemes": {

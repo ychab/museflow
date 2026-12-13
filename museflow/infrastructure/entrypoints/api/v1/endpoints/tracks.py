@@ -2,11 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import File
-from fastapi import Form
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
-from fastapi import UploadFile
 from fastapi import status
 
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
@@ -29,11 +27,12 @@ from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import TrackHistoryImportJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackHistoryImportRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
+from museflow.infrastructure.entrypoints.api.v1.utils import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
@@ -123,6 +122,7 @@ async def batch_delete_tracks(
     name="track_streaming_history_import",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_202_ACCEPTED: JOB_QUEUED_RESPONSE,
         status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "A history import is already running"},
         status.HTTP_413_CONTENT_TOO_LARGE: {"model": ProblemDetails, "description": "The archive is too large"},
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"model": ProblemDetails, "description": "Not a zip archive"},
@@ -134,13 +134,7 @@ async def batch_delete_tracks(
 )
 async def import_streaming_history(
     *,
-    archive: Annotated[
-        UploadFile, File(description="The zip archive of the extended streaming history, as Spotify delivers it")
-    ],
-    provider: Annotated[
-        MusicProvider, Form(description="The music provider the export comes from")
-    ] = MusicProvider.SPOTIFY,
-    purge: Annotated[bool, Form(description="Purges the existing tracks before the import")] = False,
+    history_in: Annotated[TrackHistoryImportRequest, File()],
     request: Request,
     response: Response,
     current_user: CurrentUserDep,
@@ -148,26 +142,26 @@ async def import_streaming_history(
     file_storage: FileStorageDep,
     archive_reader: ArchiveReaderDep,
     wiring: WiringDep,
-) -> JobResponse:
+) -> TrackHistoryImportJobResponse:
     """Queues the import of a streaming history export: poll the job it answers until it is done or failed.
 
-    The archive is stored as is; a worker extracts and imports it. Its size is capped by the reverse proxy in front.
+    The archive is stored as is; a worker extracts and imports it.
     """
-    content = await archive.read()
+    content = await history_in.archive.read()
 
     job = await queue_history_import(
         user=current_user,
         archive=content,
-        provider=provider,
+        provider=history_in.provider,
         # The server decides what a play is, not the API client: every user's data reads alike
         min_ms_played=ImportStreamingHistoryConfigInput.min_ms_played,
-        purge=purge,
+        purge=history_in.purge,
         uow=uow,
         file_storage=file_storage,
         archive_reader=archive_reader,
-        streaming_history=wiring.build_streaming_history(provider),
+        streaming_history=wiring.build_streaming_history(history_in.provider),
     )
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     set_job_retry_after(response, job)
-    return JobResponseAdapter.validate_python(job, from_attributes=True)
+    return TrackHistoryImportJobResponse.model_validate(job)

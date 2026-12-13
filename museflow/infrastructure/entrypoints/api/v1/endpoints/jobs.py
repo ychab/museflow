@@ -13,6 +13,7 @@ from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
+from museflow.infrastructure.entrypoints.api.v1.utils import JOB_RETRY_AFTER_HEADER
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
@@ -33,7 +34,10 @@ async def list_jobs(
 @router.get(
     "/{job_id}",
     name="job_get",
-    responses={status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such job"}},
+    responses={
+        status.HTTP_200_OK: {"description": "The job", "headers": {"Retry-After": JOB_RETRY_AFTER_HEADER}},
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such job"},
+    },
 )
 async def view_job(
     job_id: uuid.UUID,

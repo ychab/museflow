@@ -26,6 +26,7 @@ from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.dependencies import get_session_factory
 from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
 from museflow.infrastructure.entrypoints.api.errors import PROBLEMS
+from museflow.infrastructure.entrypoints.api.errors import VALIDATION_ERROR_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import ProblemDetailsHandler
 from museflow.infrastructure.entrypoints.api.middlewares import RequestIdMiddleware
 from museflow.infrastructure.entrypoints.api.schemas import HealthCheckResponse
@@ -71,6 +72,8 @@ app = FastAPI(
     debug=app_settings.DEBUG,
     # Without the schema's route, FastAPI serves neither Swagger nor ReDoc
     openapi_url="/openapi.json" if app_settings.API_DOCS_ENABLED else None,
+    # The route's name as its operation ID: the name of the function a generated client calls
+    generate_unique_id_function=lambda route: route.name,
 )
 ProblemDetailsHandler(PROBLEMS).register(app)
 
@@ -86,7 +89,8 @@ app.add_middleware(
 # Added last, so outside the CORS middleware: its answers to a preflight carry an ID too
 app.add_middleware(RequestIdMiddleware)
 
-api_v1_router = APIRouter()
+# Declared on the routes without a parameter too: no client tells this 422 apart from their 401
+api_v1_router = APIRouter(responses={status.HTTP_422_UNPROCESSABLE_CONTENT: VALIDATION_ERROR_RESPONSE})
 # Static prefixes first: "/{provider}" would otherwise shadow any of their "/connect" routes.
 # Every route but the users' needs a login: those declare their own answers
 authenticated_router = APIRouter(responses=AUTHENTICATION_RESPONSES)
