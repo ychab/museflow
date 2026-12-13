@@ -50,8 +50,8 @@ def _read_log() -> list[dict[str, str]]:
 
 
 def _summarize(transcript: Path) -> dict[str, Any]:
-    main_usage, date, models = _read(transcript)
-    subagents = [_read(path) for path in sorted((transcript.with_suffix("") / "subagents").glob("*.jsonl"))]
+    main_usage, date, models = _read_transcript(transcript)
+    subagents = [_read_transcript(path) for path in sorted((transcript.with_suffix("") / "subagents").glob("*.jsonl"))]
     return {
         "session": transcript.stem[:8],
         "date": date[:10],
@@ -65,7 +65,7 @@ def _summarize(transcript: Path) -> dict[str, Any]:
     }
 
 
-def _read(path: Path) -> tuple[dict[str, dict[str, int]], str, set[str]]:
+def _read_transcript(path: Path) -> tuple[dict[str, dict[str, int]], str, set[str]]:
     # A message is written once per content block: the last usage of an id is the one that counts
     usages: dict[str, dict[str, int]] = {}
     models: set[str] = set()
@@ -76,6 +76,7 @@ def _read(path: Path) -> tuple[dict[str, dict[str, int]], str, set[str]]:
         if isinstance(message, dict) and "usage" in message:
             usages[message["id"]] = message["usage"]
             date = date or entry.get("timestamp", "")
+
             if message.get("model", "").startswith("claude"):
                 models.add(message["model"])
     return usages, date, models
