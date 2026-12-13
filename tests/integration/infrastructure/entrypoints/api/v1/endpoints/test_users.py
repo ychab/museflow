@@ -871,7 +871,7 @@ class TestUserTokenRefresh:
 
         # The tokens the first refresh gave are ended too: the API can't tell the thief from the user
         response = await async_client.get(
-            app.url_path_for("user_me"),
+            app.url_path_for("user_me_get"),
             headers={"Authorization": f"Bearer {access_token}"},
         )
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -903,7 +903,7 @@ class TestUserLogout:
         )
 
         # Before its exp: the session is checked at each request
-        response = await async_client.get(app.url_path_for("user_me"))
+        response = await async_client.get(app.url_path_for("user_me_get"))
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.json()["detail"] == "Session has ended"
         assert response.json()["code"] == "user_session_ended"
@@ -929,12 +929,12 @@ class TestUserLogout:
 
 class TestUserCurrentInfo:
     async def test__not_authenticated(self, async_client: AsyncClient) -> None:
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
         response = await async_client.get(url)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__authenticated(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
         response = await async_client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
@@ -945,7 +945,7 @@ class TestUserCurrentInfo:
 
     @pytest.mark.parametrize("user", [{"is_active": False}], indirect=True)
     async def test__not_active(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
         response = await async_client.get(url)
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -956,7 +956,7 @@ class TestUserCurrentInfo:
 class TestUserCurrentEmailChange:
     @pytest.fixture
     def url(self) -> str:
-        return app.url_path_for("user_me_email")
+        return app.url_path_for("user_me_email_change")
 
     @pytest.fixture
     def new_email(self) -> str:
@@ -1364,7 +1364,7 @@ class TestUserCurrentEmailChangeConfirm:
 class TestUserCurrentPasswordUpdate:
     @pytest.fixture
     def url(self) -> str:
-        return app.url_path_for("user_me_password")
+        return app.url_path_for("user_me_password_update")
 
     async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
         response = await async_client.put(url, json={"current_password": "testtest", "new_password": "blahblah"})
@@ -1410,7 +1410,7 @@ class TestUserCurrentPasswordUpdate:
             select(EmailTokenModel.id).where(EmailTokenModel.id.in_([email_token_db.id, email_change_token_db.id]))
         )
         assert list(email_token_ids) == []
-        response = await async_client.get(app.url_path_for("user_me"))
+        response = await async_client.get(app.url_path_for("user_me_get"))
         assert response.status_code == status.HTTP_200_OK
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         messages = search_response.json()["messages"]
@@ -1466,7 +1466,7 @@ class TestUserCurrentPasswordUpdate:
 class TestUserCurrentDelete:
     async def test__not_authenticated(self, async_client: AsyncClient) -> None:
         payload: dict[str, Any] = {"current_password": "testtest"}
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
 
         response = await async_client.request("DELETE", url, json=payload)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -1479,7 +1479,7 @@ class TestUserCurrentDelete:
         async_client: AsyncClient,
     ) -> None:
         payload: dict[str, Any] = {"current_password": "testtest"}
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
 
         response = await async_client.request("DELETE", url, json=payload)
         assert response.status_code == status.HTTP_204_NO_CONTENT
@@ -1497,7 +1497,7 @@ class TestUserCurrentDelete:
         async_client: AsyncClient,
     ) -> None:
         payload: dict[str, Any] = {"current_password": "blahblah"}
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
 
         response = await async_client.request("DELETE", url, json=payload)
         assert response.status_code == status.HTTP_403_FORBIDDEN
@@ -1507,7 +1507,7 @@ class TestUserCurrentDelete:
         assert (await async_session_db.execute(stmt)).scalar_one_or_none() is not None
 
     async def test__current_password__missing(self, access_token: str, async_client: AsyncClient) -> None:
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
 
         response = await async_client.delete(url)
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -1519,7 +1519,7 @@ class TestUserCurrentDelete:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        url = app.url_path_for("user_me")
+        url = app.url_path_for("user_me_get")
         payload: dict[str, Any] = {"current_password": "blahblah"}
         response = await async_client.request("DELETE", url, json=payload)
         assert response.status_code == status.HTTP_403_FORBIDDEN

@@ -286,14 +286,14 @@ async def logout(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
     return None
 
 
-@router.get("/me", name="user_me", responses=AUTHENTICATION_RESPONSES)
+@router.get("/me", name="user_me_get", responses=AUTHENTICATION_RESPONSES)
 async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
     return UserResponse.model_validate(current_user)
 
 
 @router.post(
     "/me/email",
-    name="user_me_email",
+    name="user_me_email_change",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(check_email_rate_limit)],
     responses={
@@ -369,7 +369,7 @@ async def confirm_current_user_email(
 
 @router.put(
     "/me/password",
-    name="user_me_password",
+    name="user_me_password_update",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         **AUTHENTICATION_RESPONSES,
