@@ -19,6 +19,7 @@ from museflow.application.ports.profilers.taste import TasteProfilerPort
 from museflow.application.use_cases.taste_profile_build import BuildTasteProfileUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation
+from museflow.domain.enums import Locale
 from museflow.domain.enums import ProgressStep
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.exceptions import TasteProfileBuildError
@@ -219,6 +220,7 @@ class TestBuildTasteProfileUseCase:
             (10_000, 20),
         ],
     )
+    @pytest.mark.parametrize("user", [{"locale": Locale.FR}], indirect=True)
     @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
     async def test__periods__sized_from_played_tracks__merge_weighted_by_plays(
         self,
@@ -244,9 +246,12 @@ class TestBuildTasteProfileUseCase:
         mock_track_play_repository.get_periods.assert_awaited_once_with(
             user_id=user.id, periods=expected_periods, tracks_per_period=2000, min_score=None
         )
-        assert [call.args[0] for call in mock_segment.call_args_list] == periods
+        assert [call.args for call in mock_segment.call_args_list] == [(period, Locale.FR) for period in periods]
         # Each period weighs its share of the plays processed so far
-        assert [call.args[2] for call in mock_merge.call_args_list] == [300 / 400, 600 / 1000]
+        assert [call.args[2:] for call in mock_merge.call_args_list] == [
+            (300 / 400, Locale.FR),
+            (600 / 1000, Locale.FR),
+        ]
 
     @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
     async def test__seeds__part_of_plays(
@@ -634,6 +639,7 @@ class TestBuildTasteProfileUseCase:
         assert mock_taste_profile_repository.upsert_checkpoint.call_count == 3
         mock_taste_profile_repository.upsert.assert_not_called()
 
+    @pytest.mark.parametrize("user", [{"locale": Locale.FR}], indirect=True)
     @pytest.mark.parametrize("periods", [3], indirect=True)
     @pytest.mark.parametrize("mock_reflect", [None], indirect=True)
     async def test__resume__checkpoint_at_last_batch__only_reflects(
@@ -660,7 +666,7 @@ class TestBuildTasteProfileUseCase:
 
         mock_segment.assert_not_called()
         mock_merge.assert_not_called()
-        mock_reflect.assert_awaited_once_with(profile_data, user.locale)
+        mock_reflect.assert_awaited_once_with(profile_data, Locale.FR)
         mock_taste_profile_repository.upsert_checkpoint.assert_not_called()
         mock_taste_profile_repository.upsert.assert_called_once()
 

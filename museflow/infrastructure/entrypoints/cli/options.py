@@ -1,7 +1,9 @@
 from typing import Annotated
+from typing import Final
 
 import typer
 
+from museflow.domain.enums import Locale
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.parsers import parse_email
 
@@ -60,3 +62,8 @@ VerboseOption = Annotated[
         help="Show the details of the run: the LLM usage per step and model, and the steps of each attempt if any.",
     ),
 ]
+
+_LOCALE_HELP: Final[str] = "Language of the user's emails and of the LLM prose"
+LocaleOption = Annotated[Locale, typer.Option(help=_LOCALE_HELP)]
+# Of an update: None keeps the user's
+LocaleUpdateOption = Annotated[Locale | None, typer.Option(help=_LOCALE_HELP)]

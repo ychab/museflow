@@ -12,6 +12,7 @@ from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.infrastructure.entrypoints.cli.commands.users import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
+from museflow.infrastructure.entrypoints.cli.options import LocaleOption
 from museflow.infrastructure.entrypoints.cli.parsers import parse_email
 from museflow.infrastructure.entrypoints.cli.parsers import parse_password
 
@@ -32,7 +33,7 @@ def users_create_command(
             show_default=False,
         ),
     ],
-    locale: Annotated[Locale, typer.Option(help="Language of the user's emails and of the LLM prose")] = Locale.EN,
+    locale: LocaleOption = Locale.EN,
 ) -> None:
     try:
         run_logic(users_create_logic(email, password, locale))

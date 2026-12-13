@@ -46,7 +46,6 @@ from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_upd
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_update
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import CurrentUserResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.users import ProviderConnectionResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
@@ -295,10 +294,7 @@ async def logout(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
 @router.get("/me", name="user_me_get", responses=AUTHENTICATION_RESPONSES)
 async def get_current_user_info(current_user: CurrentUserDep, uow: UnitOfWorkDep) -> CurrentUserResponse:
     connections = await get_provider_connections(user=current_user, uow=uow)
-    return CurrentUserResponse(
-        **UserResponse.model_validate(current_user).model_dump(),
-        providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
-    )
+    return CurrentUserResponse.from_user(current_user, connections)
 
 
 @router.patch("/me", name="user_me_update", responses=AUTHENTICATION_RESPONSES)
@@ -319,12 +315,9 @@ async def update_current_user(
         password_hasher=password_hasher,
         notifier=notifier,
     )
-    connections = await get_provider_connections(user=user, uow=uow)
 
-    return CurrentUserResponse(
-        **UserResponse.model_validate(user).model_dump(),
-        providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
-    )
+    connections = await get_provider_connections(user=user, uow=uow)
+    return CurrentUserResponse.from_user(user, connections)
 
 
 @router.post(

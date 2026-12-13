@@ -1079,7 +1079,7 @@ class TestUserCurrentEmailChange:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
     ) -> None:
-        other_user_db = await UserModelFactory.create_async(email=f"{uuid.uuid4()}@example.com")
+        other_user_db = await UserModelFactory.create_async(email=f"{uuid.uuid4()}@example.com", locale=Locale.FR)
 
         response = await async_client.post(
             url,
@@ -1090,10 +1090,11 @@ class TestUserCurrentEmailChange:
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert response.json() == {"message": "Check your mailbox to go on"}
 
+        # In the owner's language, not in the one of the account asking
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{other_user_db.email}"'})
         messages = search_response.json()["messages"]
         assert [message["Subject"] for message in messages] == [
-            "Someone tried to use your email on a MuseFlow account"
+            "Quelqu'un a tenté d'utiliser votre email sur un compte MuseFlow"
         ]
         assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)) is None
 
