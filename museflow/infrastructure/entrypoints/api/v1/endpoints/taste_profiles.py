@@ -12,6 +12,7 @@ from museflow.application.use_cases.taste_profile_delete import delete_taste_pro
 from museflow.application.use_cases.taste_profile_get import get_taste_profile
 from museflow.application.use_cases.taste_profile_list import get_taste_profiles
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
+from museflow.infrastructure.entrypoints.api.const import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import DefaultLLMBudgetsDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
@@ -22,7 +23,6 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageRespon
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import TasteBuildJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.taste_profiles import TasteProfileResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.taste_profiles import TasteProfileSummaryResponse
-from museflow.infrastructure.entrypoints.api.v1.utils import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()

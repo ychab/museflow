@@ -1,3 +1,4 @@
+from typing import Any
 from typing import Final
 
 # Part of the API contract, published in the OpenAPI schema (the paths, the limits): clients rely on it, so it is
@@ -27,3 +28,18 @@ OAUTH_STATE_MAX_LENGTH: Final[int] = 128
 
 # The ID of a request, the client's own or the API's, sent back on every answer: a user reports it with an error
 REQUEST_ID_HEADER: Final[str] = "X-Request-ID"
+
+# The OpenAPI header of every route answering a job
+JOB_RETRY_AFTER_HEADER: Final[dict[str, Any]] = {
+    "description": "Seconds to wait before polling the job again; absent once it has ended",
+    "schema": {"type": "integer"},
+}
+
+# The OpenAPI answer of a route that queues a job
+JOB_QUEUED_RESPONSE: Final[dict[str, Any]] = {
+    "description": "The job is queued",
+    "headers": {
+        "Location": {"description": "The path of the job, to poll", "schema": {"type": "string"}},
+        "Retry-After": JOB_RETRY_AFTER_HEADER,
+    },
+}
