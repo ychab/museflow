@@ -3,7 +3,6 @@ from typing import Annotated
 from fastapi import APIRouter
 from fastapi import File
 from fastapi import Form
-from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
@@ -24,6 +23,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
+from museflow.infrastructure.entrypoints.api.exceptions import TrackCursorInvalidError
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
@@ -83,10 +83,7 @@ async def find_tracks(
     try:
         after = to_track_page_key(cursor) if cursor is not None else None
     except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The cursor is invalid: start again from the first page",
-        ) from e
+        raise TrackCursorInvalidError() from e
 
     page = await search_tracks(
         user_id=current_user.id,

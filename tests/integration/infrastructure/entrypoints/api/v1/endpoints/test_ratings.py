@@ -90,6 +90,7 @@ class TestTrackUnratedList:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["detail"] == "The artist filter applies to the history tracks only"
+        assert response.json()["code"] == "artist_filter_not_applicable"
 
     async def test__page(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
         await UserTrackModelFactory.create_batch_async(

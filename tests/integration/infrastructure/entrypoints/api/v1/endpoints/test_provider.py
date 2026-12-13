@@ -76,6 +76,7 @@ class TestProviderConnect:
         response = await async_client.post(url, params={"redirect_uri": redirect_uri})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["detail"] == "Redirect URI not allowed"
+        assert response.json()["code"] == "redirect_uri_not_allowed"
 
         assert await auth_state_repository.get(user_id=user.id, provider=MusicProvider.SPOTIFY) is None
 
@@ -254,6 +255,7 @@ class TestProviderConnectComplete:
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["detail"] == "Redirect URI not allowed"
+        assert response.json()["code"] == "redirect_uri_not_allowed"
 
         # Refused before the state is read: the flow can still end with the right redirect URI.
         assert await auth_state_repository.get(user_id=user.id, provider=MusicProvider.SPOTIFY) is not None

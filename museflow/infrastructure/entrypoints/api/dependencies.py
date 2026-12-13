@@ -5,11 +5,9 @@ from typing import Annotated
 from typing import Final
 
 from fastapi import Depends
-from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
-from fastapi import status
 from fastapi.security import OAuth2PasswordBearer
 
 from pydantic import AnyUrl
@@ -35,6 +33,7 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import TooManyAttemptsError
+from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.types import RateLimits
 from museflow.infrastructure.config.settings.app import app_settings
@@ -43,6 +42,10 @@ from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.const import STATS_CONFIDENCE_MAX
+from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenExpiredError
+from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
+from museflow.infrastructure.entrypoints.api.exceptions import RedirectUriNotAllowedError
+from museflow.infrastructure.entrypoints.api.exceptions import UserSessionEndedError
 from museflow.infrastructure.entrypoints.api.schemas import PageParams
 from museflow.infrastructure.entrypoints.wiring import Wiring
 
@@ -207,7 +210,7 @@ def get_redirect_uri(
             raise ValueError(f"Unknown provider: {provider}")
 
     if str(redirect_uri) not in {str(uri) for uri in allowed_uris}:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Redirect URI not allowed")
+        raise RedirectUriNotAllowedError()
 
     return redirect_uri
 
@@ -228,18 +231,10 @@ def get_access_token_claims(
     try:
         return access_token_manager.decode(token)
     except jwt.ExpiredSignatureError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has expired",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
+        raise AccessTokenExpiredError() from exc
     except jwt.InvalidTokenError as exc:
         logger.debug("Invalid token")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
+        raise AccessTokenInvalidError() from exc
 
 
 async def get_current_user(
@@ -254,14 +249,10 @@ async def get_current_user(
     # A deleted user's sessions went with it
     if user is None:
         logger.debug("Session has ended", extra={"session_id": str(claims.session_id)})
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session has ended",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise UserSessionEndedError()
     if not user.is_active:
         logger.debug("Inactive user", extra={"user_id": str(user.id)})
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive")
+        raise UserInactiveError()
 
     return user
 

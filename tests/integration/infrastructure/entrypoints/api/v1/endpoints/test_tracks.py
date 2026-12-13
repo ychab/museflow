@@ -140,6 +140,7 @@ class TestTrackSearch:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["detail"] == "The cursor is invalid: start again from the first page"
+        assert response.json()["code"] == "track_cursor_invalid"
 
     async def test__other_user(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         other_user_db = await UserModelFactory.create_async()
