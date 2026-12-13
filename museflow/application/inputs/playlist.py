@@ -27,7 +27,7 @@ from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
 
-# A `type` statement: the API schema of a locale gets this name, not one spelled from its pattern
+# A `type` statement: a schema generated from the inputs names a locale after it, not after its pattern
 type LocaleCodeInput = Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]
 
 

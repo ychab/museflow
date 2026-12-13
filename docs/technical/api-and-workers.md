@@ -160,9 +160,8 @@ loses its files.
 over 1 MB is refused (`413`, a problem details body as the API's), over the archive cap on the upload route: from its
 `Content-Length` before reading it, or as soon as it crosses the cap without one. It sets read timeouts against slow
 clients, and receives a body whole before passing it on, so that a slow upload holds no API worker. The API trusts it
-with the size of a body, and reads an upload whole: it is never reached without the proxy. The archive cap is part of
-the API contract, published in `openapi.json`: `HISTORY_ARCHIVE_MAX_SIZE_MB` (`api/const.py`), written again in the
-proxy's configuration, which a test keeps in step.
+with the size of a body, and reads an upload whole: it is never reached without the proxy. The archive cap is a constant of
+the [API contract](api-conventions.md#the-contract-openapijson-376), which the proxy's configuration repeats.
 It looks up the app's address through Docker's DNS again every few seconds: a recreated app container gets a new
 address, which a proxy resolving it once at startup would keep calling, answering `502` until it restarts.
 

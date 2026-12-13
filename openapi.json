@@ -464,8 +464,8 @@
         "tags": [
           "users"
         ],
-        "summary": "User Me",
-        "operationId": "user_me",
+        "summary": "User Me Get",
+        "operationId": "user_me_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -606,9 +606,9 @@
         "tags": [
           "users"
         ],
-        "summary": "User Me Email",
+        "summary": "User Me Email Change",
         "description": "Sends the new address a link that makes it the account's email, given the current password. The same answer\nwhether the address has an account or not: its owner gets a notice instead.",
-        "operationId": "user_me_email",
+        "operationId": "user_me_email_change",
         "requestBody": {
           "content": {
             "application/json": {
@@ -766,9 +766,9 @@
         "tags": [
           "users"
         ],
-        "summary": "User Me Password",
+        "summary": "User Me Password Update",
         "description": "Changes the password, given the current one. The other sessions end: the one asking stays logged in.",
-        "operationId": "user_me_password",
+        "operationId": "user_me_password_update",
         "requestBody": {
           "content": {
             "application/json": {
