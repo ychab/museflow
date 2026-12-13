@@ -293,9 +293,7 @@ async def logout(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
 async def get_current_user_info(current_user: CurrentUserDep, uow: UnitOfWorkDep) -> CurrentUserResponse:
     connections = await get_provider_connections(user=current_user, uow=uow)
     return CurrentUserResponse(
-        id=current_user.id,
-        email=current_user.email,
-        is_active=current_user.is_active,
+        **UserResponse.model_validate(current_user).model_dump(),
         providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
     )
 
