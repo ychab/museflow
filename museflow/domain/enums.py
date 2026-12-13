@@ -142,6 +142,7 @@ class Locale(StrEnum):
     # (`LocaleCode`), which can be any
     EN = "en"
     FR = "fr"
+    ES = "es"
 
 
 class RateLimitScope(StrEnum):

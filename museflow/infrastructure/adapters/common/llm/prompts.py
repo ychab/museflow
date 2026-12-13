@@ -5,6 +5,7 @@ from museflow.domain.enums import Locale
 _LANGUAGES: Final[dict[Locale, str]] = {
     Locale.EN: "English",
     Locale.FR: "French",
+    Locale.ES: "Spanish",
 }
 
 

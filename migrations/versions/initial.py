@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 48f5352be692
+Revision ID: c94555370838
 Revises:
-Create Date: 2026-12-13 20:59:01.759391
+Create Date: 2026-12-13 21:45:29.635851
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '48f5352be692'
+revision: str = 'c94555370838'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -41,7 +41,7 @@ def upgrade() -> None:
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('email', sa.String(length=255), nullable=False),
     sa.Column('hashed_password', sa.String(length=255), nullable=False),
-    sa.Column('locale', sa.Enum('EN', 'FR', name='locale'), server_default='EN', nullable=False),
+    sa.Column('locale', sa.Enum('EN', 'FR', 'ES', name='locale'), server_default='EN', nullable=False),
     sa.Column('is_active', sa.Boolean(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
@@ -166,7 +166,7 @@ def upgrade() -> None:
     sa.Column('purpose', sa.Enum('REGISTRATION', 'PASSWORD_RESET', 'EMAIL_CHANGE', name='emailtokenpurpose'), nullable=False),
     sa.Column('email', sa.String(length=255), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=True),
-    sa.Column('locale', sa.Enum('EN', 'FR', name='locale'), nullable=True),
+    sa.Column('locale', sa.Enum('EN', 'FR', 'ES', name='locale'), nullable=True),
     sa.Column('token_hash', sa.String(length=64), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
