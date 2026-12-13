@@ -118,6 +118,7 @@ erDiagram
         bytes token_access
         bytes token_refresh
         timestamp token_expires_at
+        timestamp connected_at
     }
     AUTH_STATE {
         int id PK
@@ -314,7 +315,7 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 
 `museflow_playlist` stores both kinds of playlists in one table with a `type` column (`PlaylistType`): `DISCOVERY` and `EXPLORE` (picked by the advisor, among new artists or among the favourite ones) and `HISTORY` (a persisted "best of" from the user's own library). They were once two separate concepts (an ephemeral playlist and a persisted discovery playlist) and were merged (commit `467a4ce`) so a new type does not need a new table. Columns specific to the advisor playlists (`profile_id`, `reasoning`, `prompt`, `focus`) are nullable and set only for those types, recording *why* the playlist exists. Membership and order live in `museflow_playlist_track` (`position`).
 
-`profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational: only the export reads it, to carry the link by the profile's name.
+`profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational: every read of a playlist joins the profile for its name, which the API answers and the export carries the link by.
 
 `job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
 retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created or imported.
@@ -364,7 +365,7 @@ deletes their rows (`CASCADE`), which never turn into the service's.
 - **Users.** `email` (unique, stored lowercased: another case is the same account) and an Argon2 password hash. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
 - **Sessions.** `museflow_user_session` holds one row per login on a device: the SHA-256 of its current refresh token, of the one it replaced, and when it ends unless refreshed. Each access token names its session, checked at every request: deleting the row is a logout (see [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow)). An index on `user_id` serves the cleanup of a user's expired sessions at their next login.
 - **Email links.** `museflow_user_email_token` holds the links sent by email (a registration, a password reset, an email change): the SHA-256 of a random secret, the address, the purpose and the expiry. One live link per address and purpose, or per account and purpose for an email change, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. Only an email change's row names its user: a registration's address has no account yet.
-- **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250)).
+- **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250)). `connected_at` dates the last OAuth flow, which `GET /users/me` shows: a token refresh rewrites the row but leaves it.
 
 ## Jobs and budgets
 
