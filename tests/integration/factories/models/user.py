@@ -51,5 +51,7 @@ class EmailTokenModelFactory(BaseModelFactory[EmailTokenModel]):
     email = Use(BaseModelFactory.__faker__.email)
     # A link of no account, as a registration's or a reset's: a drawn UUID would break the foreign key
     user_id = None
+    # Only a registration's link has one: its tests set it
+    locale = None
 
     expires_at = Use(lambda: datetime.now(UTC) + timedelta(days=1))

@@ -131,6 +131,7 @@ erDiagram
         uuid user_id FK
         string purpose
         string email
+        enum locale
         string token_hash UK
         timestamp expires_at
     }
@@ -363,7 +364,7 @@ deletes their rows (`CASCADE`), which never turn into the service's.
 ## Blacklist and authentication
 
 - **Blacklist.** Two tables, `museflow_blacklist_artist` and `museflow_blacklist_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
-- **Users.** `email` (unique, stored lowercased: another case is the same account) and an Argon2 password hash. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
+- **Users.** `email` (unique, stored lowercased: another case is the same account), an Argon2 password hash, and a `locale` (`en` by default), the language of the user's emails and of the prose the LLM writes for them. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
 - **Sessions.** `museflow_user_session` holds one row per login on a device: the SHA-256 of its current refresh token, of the one it replaced, and when it ends unless refreshed. Each access token names its session, checked at every request: deleting the row is a logout (see [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow)). An index on `user_id` serves the cleanup of a user's expired sessions at their next login.
 - **Email links.** `museflow_user_email_token` holds the links sent by email (a registration, a password reset, an email change): the SHA-256 of a random secret, the address, the purpose and the expiry. One live link per address and purpose, or per account and purpose for an email change, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. Only an email change's row names its user: a registration's address has no account yet, so its row keeps the `locale` of the account it creates instead.
 - **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250)). `connected_at` dates the last OAuth flow, which `GET /users/me` shows: a token refresh rewrites the row but leaves `connected_at` alone.

@@ -16,6 +16,7 @@ from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation
+from museflow.domain.enums import Locale
 from museflow.domain.enums import ProgressStep
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TasteProfileStatus
@@ -468,6 +469,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         # Initial reads, the known-tracks filter of each attempt, then the final writes
         assert mock_uow.__aenter__.await_count == 4
 
+    @pytest.mark.parametrize("user", [{"locale": Locale.FR}], indirect=True)
     async def test__advisor_inputs(
         self,
         user: User,
@@ -516,7 +518,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_track_repository.get_covered_artists.assert_not_called()
 
         advisor_kwargs = mock_advisor.get_discovery_artists.call_args.kwargs
-        assert advisor_kwargs["locale"] == user.locale
+        assert advisor_kwargs["locale"] == Locale.FR
         assert advisor_kwargs["liked_tracks"] == [user_track.track for user_track in liked_tracks]
         assert advisor_kwargs["disliked_tracks"] == [
             *[user_track.track for user_track in disliked_tracks],

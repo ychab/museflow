@@ -226,9 +226,11 @@ class BuildTasteProfileUseCase:
 
             logger.debug("Processing psychographic reflection")
             await self._progress.publish(StepStarted(step=ProgressStep.TASTE_REFLECT))
+
             current_profile = await self._profiler.reflect_on_profile(
                 cast(TasteProfileData, current_profile), user.locale
             )
+
             await self._progress.publish(StepDone(step=ProgressStep.TASTE_REFLECT))
         except (TasteProfilerRateLimitExceededError, TasteProfileBuildError) as e:
             # The caller reports the pause from the exception: a warning here would print it twice

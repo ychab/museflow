@@ -9,7 +9,7 @@ Rules for the FastAPI entrypoint under `museflow/infrastructure/entrypoints/api/
   per endpoint module, named alike (`v1/schemas/playlists.py` for `v1/endpoints/playlists.py`); `v1/schemas/common.py`
   holds what every theme of the version reuses (`PageResponse[T]`, `SuccessResponse`). A shape a later version reuses
   as is moves up to `api/schemas.py` then, not before. A request turned into an application input goes through a
-  standalone mapper in `v1/mappers/`, one module per schema module (`v1/mappers/users.py`: `to_user_update_input`),
+  standalone mapper in `v1/mappers/`, one module per schema module (`v1/mappers/users.py`: `to_user_update_input_from_update`),
   never a method of the schema.
 - **API errors** (`entrypoints/api/errors.py`): a route catches no domain exception. Each one it lets through gets a
   `Problem` (status, `ProblemCode`, fixed detail) in `PROBLEMS`, answered as an RFC 9457 problem details body. An error

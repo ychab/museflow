@@ -13,8 +13,10 @@ from pydantic import field_validator
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
 from museflow.application.outputs.security import UserSessionTokens
+from museflow.domain.entities.user import User
 from museflow.domain.enums import Locale
 from museflow.domain.enums import MusicProvider
+from museflow.domain.value_objects.auth import ProviderConnection
 
 
 class UserResponse(BaseModel):
@@ -37,6 +39,13 @@ class CurrentUserResponse(UserResponse):
     providers: list[ProviderConnectionResponse] = Field(
         description="The providers the user connected: a job that calls another one is refused"
     )
+
+    @classmethod
+    def from_user(cls, user: User, connections: list[ProviderConnection]) -> Self:
+        return cls(
+            **UserResponse.model_validate(user).model_dump(),
+            providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
+        )
 
 
 # Typed again: an access token alone must not change what logs in to the account, nor delete it. As long as a password
