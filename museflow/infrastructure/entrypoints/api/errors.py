@@ -96,13 +96,13 @@ class ProblemDetailsHandler:
 
     def register(self, app: FastAPI) -> None:
         for exc_class in self._problems:
-            app.add_exception_handler(exc_class, self.handle_domain_error)
+            app.add_exception_handler(exc_class, self.handle_problem)
 
         app.add_exception_handler(StarletteHTTPException, self.handle_http_error)
         app.add_exception_handler(RequestValidationError, self.handle_validation_error)
         app.add_exception_handler(Exception, self.handle_unexpected_error)
 
-    async def handle_domain_error(self, request: Request, exc: Exception) -> JSONResponse:
+    async def handle_problem(self, request: Request, exc: Exception) -> JSONResponse:
         # A subclass gets the problem of its closest mapped parent, as Starlette picked this handler
         problem = next(self._problems[cls] for cls in type(exc).__mro__ if cls in self._problems)
 

@@ -862,8 +862,12 @@ class TestUserTokenRefresh:
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.json()["detail"] == "Invalid refresh token: log in again"
+        assert response.json()["code"] == "refresh_token_invalid"
         assert f"Refresh token of session {user_session.id}" in caplog.text
-        assert await async_session_db.get(UserSessionModel, user_session.id) is None
+        assert (
+            await async_session_db.scalar(select(UserSessionModel).where(UserSessionModel.id == user_session.id))
+            is None
+        )
 
         # The tokens the first refresh gave are ended too: the API can't tell the thief from the user
         response = await async_client.get(
@@ -893,7 +897,10 @@ class TestUserLogout:
     ) -> None:
         response = await async_client.post(app.url_path_for("user_logout"))
         assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert await async_session_db.get(UserSessionModel, user_session.id) is None
+        assert (
+            await async_session_db.scalar(select(UserSessionModel).where(UserSessionModel.id == user_session.id))
+            is None
+        )
 
         # Before its exp: the session is checked at each request
         response = await async_client.get(app.url_path_for("user_me"))
