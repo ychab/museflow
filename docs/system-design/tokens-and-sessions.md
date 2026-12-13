@@ -121,10 +121,8 @@ open a session straight away ([API authentication](../technical/api-authenticati
     </script>
     </div>
 
-- **Accepted risk: the login form bounds neither field.** It is FastAPI's: Starlette caps each field at 1 MB,
-  Argon2 verifies such a password in the time of a short one (about 55 ms, measured), and the attempt is counted by
-  the [rate limit](rate-limiting.md#the-authentication-routes-264) before. A form of ours would bound them, for a cost
-  the measure did not justify.
+- **The login form is ours**, not FastAPI's: it bounds both fields, so a huge value is refused before the
+  [rate limit](rate-limiting.md#the-authentication-routes-264) counts it, and its schema gets a name in the contract.
 
 ### Refresh: each token used once
 

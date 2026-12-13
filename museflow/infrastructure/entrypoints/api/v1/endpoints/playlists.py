@@ -27,10 +27,12 @@ from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_R
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.playlists import to_playlist_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponse
-from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import JobResponseAdapter
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistDiscoveryCreateJobResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistExplorationCreateJobResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistHistoryCreateJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistSummaryResponse
+from museflow.infrastructure.entrypoints.api.v1.utils import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
@@ -62,6 +64,7 @@ async def list_playlists(
     name="playlist_discovery_create",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_202_ACCEPTED: JOB_QUEUED_RESPONSE,
         status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "No taste profile has this name"},
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
@@ -78,7 +81,7 @@ async def create_discovery_playlist(
     current_user: CurrentUserDep,
     default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
-) -> JobResponse:
+) -> PlaylistDiscoveryCreateJobResponse:
     """Queues a playlist of tracks the user does not know, suggested by an LLM from their taste profile: poll the job
     it answers until it is done or failed, then read the playlist by its ID.
 
@@ -90,7 +93,7 @@ async def create_discovery_playlist(
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     set_job_retry_after(response, job)
-    return JobResponseAdapter.validate_python(job, from_attributes=True)
+    return PlaylistDiscoveryCreateJobResponse.model_validate(job)
 
 
 @router.post(
@@ -98,6 +101,7 @@ async def create_discovery_playlist(
     name="playlist_exploration_create",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_202_ACCEPTED: JOB_QUEUED_RESPONSE,
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
             "description": "The provider is not connected, the user has no track, or an exploration is running",
@@ -113,7 +117,7 @@ async def create_exploration_playlist(
     current_user: CurrentUserDep,
     default_budgets: DefaultLLMBudgetsDep,
     uow: UnitOfWorkDep,
-) -> JobResponse:
+) -> PlaylistExplorationCreateJobResponse:
     """Queues a playlist of the tracks the user does not know from their favourite artists, picked by an LLM: poll the
     job it answers, at the pace of its `Retry-After`, until it is done or failed, then read the playlist by its ID.
 
@@ -125,7 +129,7 @@ async def create_exploration_playlist(
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     set_job_retry_after(response, job)
-    return JobResponseAdapter.validate_python(job, from_attributes=True)
+    return PlaylistExplorationCreateJobResponse.model_validate(job)
 
 
 @router.post(
@@ -133,6 +137,7 @@ async def create_exploration_playlist(
     name="playlist_history_create",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_202_ACCEPTED: JOB_QUEUED_RESPONSE,
         status.HTTP_409_CONFLICT: {
             "model": ProblemDetails,
             "description": "The provider is not connected, the user has no history track, or a history playlist is being created",
@@ -146,7 +151,7 @@ async def create_history_playlist(
     response: Response,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
-) -> JobResponse:
+) -> PlaylistHistoryCreateJobResponse:
     """Queues a playlist of the user's history tracks, filtered and ordered, with no LLM: poll the job it answers until
     it is done or failed, then read the playlist by its ID.
 
@@ -156,7 +161,7 @@ async def create_history_playlist(
 
     response.headers["Location"] = request.app.url_path_for("job_get", job_id=str(job.id))
     set_job_retry_after(response, job)
-    return JobResponseAdapter.validate_python(job, from_attributes=True)
+    return PlaylistHistoryCreateJobResponse.model_validate(job)
 
 
 @router.get(

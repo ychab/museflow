@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import Form
 from fastapi import status
-from fastapi.security import OAuth2PasswordRequestForm
 
 from museflow.application.use_cases.user_authenticate import authenticate_user
 from museflow.application.use_cases.user_delete import delete_user
@@ -48,6 +48,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRespon
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserLoginRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordUpdateRequest
@@ -213,9 +214,7 @@ async def password_reset_confirm(
     },
 )
 async def login(
-    # An accepted risk: FastAPI's form bounds neither field. Starlette caps each at 1 MB, Argon2 hashes such a password
-    # for little more than a short one, and the attempt is counted before
-    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    user_in: Annotated[UserLoginRequest, Form()],
     client_ip: ClientIpDep,
     limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
@@ -225,8 +224,8 @@ async def login(
     rate_limiter: RateLimiterDep,
 ) -> UserWithToken:
     user = await authenticate_user(
-        email=form_data.username,
-        password=form_data.password,
+        email=user_in.username,
+        password=user_in.password,
         client_ip=client_ip,
         limits=limits,
         uow=uow,
@@ -416,7 +415,7 @@ async def update_current_user_password(
 # string would land in the access logs
 @router.delete(
     "/me",
-    name="user",
+    name="user_delete",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         **AUTHENTICATION_RESPONSES,

@@ -66,6 +66,15 @@ class UserRegisterConfirmRequest(BaseModel):
     password: Password
 
 
+class UserLoginRequest(BaseModel):
+    """The form of the OAuth2 password flow, which names the email `username`."""
+
+    # Not an `Email`: a malformed address is a wrong credential, answered as an unknown account. Longer than any
+    # address stored: a bigger one is refused before the rate limiter counts it
+    username: str = Field(min_length=1, max_length=255, description="The account's email")
+    password: CurrentPassword
+
+
 class TokenRefreshRequest(BaseModel):
     # Longer than any token the API issues: a bigger one is refused before it is parsed
     refresh_token: str = Field(min_length=1, max_length=128)

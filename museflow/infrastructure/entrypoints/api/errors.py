@@ -413,6 +413,9 @@ EMAIL_UNAVAILABLE_RESPONSE: Final[dict[str, Any]] = {
     "description": "The email could not be sent, or the rate limiter is unavailable",
 }
 
+# The OpenAPI answer of every route: declared, it replaces the framework's own schema, which is not the body sent
+VALIDATION_ERROR_RESPONSE: Final[dict[str, Any]] = {"model": ProblemDetails, "description": "The request is invalid"}
+
 # The OpenAPI answers of a route that needs a logged-in user
 AUTHENTICATION_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
     status.HTTP_401_UNAUTHORIZED: {

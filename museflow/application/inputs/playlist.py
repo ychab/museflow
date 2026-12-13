@@ -27,6 +27,9 @@ from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
 
+# A `type` statement: the API schema of a locale gets this name, not one spelled from its pattern
+type LocaleCodeInput = Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]
+
 
 @dataclass(frozen=True, kw_only=True)
 class CreateHistoryPlaylistConfigInput:
@@ -76,7 +79,7 @@ class CreateHistoryPlaylistJobInput(BaseModel):
     moods: list[MoodTag] = Field(
         default_factory=list, max_length=len(MoodTag), description="Tracks of any of these moods"
     )
-    locales: list[Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]] = Field(
+    locales: list[LocaleCodeInput] = Field(
         default_factory=list,
         max_length=HISTORY_PLAYLIST_LOCALES_MAX,
         description="Tracks sung in any of these languages, ISO 639-1 codes",

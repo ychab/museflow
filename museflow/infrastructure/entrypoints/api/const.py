@@ -13,6 +13,10 @@ STATS_LIMIT_MAX: Final[int] = 200
 # A bound, not a tuning: long before it, every group's smoothed quality is the library's average
 STATS_CONFIDENCE_MAX: Final[int] = 100
 
+# The streaming history archive as uploaded, capped by the proxy, whose configuration a test keeps in step. An export
+# of a large history weighs a fraction of it
+HISTORY_ARCHIVE_MAX_SIZE_MB: Final[int] = 100
+
 # Bounds the body of a batch delete: a client deleting more sends several requests
 TRACK_BATCH_DELETE_MAX: Final[int] = 500
 

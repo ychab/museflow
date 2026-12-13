@@ -87,3 +87,7 @@ The web client, in its own repository, generates its API types from the schema c
 - **Regenerated at the commit, checked by the tests**: a pre-commit hook runs `make openapi` when the code changes and
   fails the commit when the file did, to be added; a test compares the file to the schema the app serves, so a route
   changed without it still fails the suite.
+- **Shaped for a generated client** (#499): each operation ID is the route's name, the function the client calls;
+  every schema has a name of its own, never one spelled from a Python type; each route declares what it answers, its
+  `422` and its headers (`Retry-After`, `Location`) included. A limit a client checks before sending (the size of the
+  history archive) is a constant of the contract, never a setting that could differ between deployments.

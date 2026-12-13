@@ -1,4 +1,8 @@
 import uuid
+from typing import Annotated
+
+from fastapi import File
+from fastapi import UploadFile
 
 from pydantic import BaseModel
 from pydantic import Field
@@ -6,6 +10,7 @@ from pydantic import Field
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
+from museflow.infrastructure.entrypoints.api.const import HISTORY_ARCHIVE_MAX_SIZE_MB
 from museflow.infrastructure.entrypoints.api.const import TRACK_BATCH_DELETE_MAX
 
 
@@ -40,3 +45,19 @@ class TrackBatchDeleteRequest(BaseModel):
 
 class TrackBatchDeleteResponse(BaseModel):
     deleted_count: int = Field(description="The tracks deleted, which the IDs of unknown tracks don't count")
+
+
+class TrackHistoryImportRequest(BaseModel):
+    archive: Annotated[
+        UploadFile,
+        File(
+            description=(
+                "The zip archive of the extended streaming history, as Spotify delivers it: "
+                f"{HISTORY_ARCHIVE_MAX_SIZE_MB} MB at most"
+            )
+        ),
+    ]
+    provider: MusicProvider = Field(
+        default=MusicProvider.SPOTIFY, description="The music provider the export comes from"
+    )
+    purge: bool = Field(default=False, description="Purges the existing tracks before the import")

@@ -156,12 +156,13 @@ behind, and a job failed after its last try keeps its files: [the sweep](../syst
 deletes both, an hour after their last write. **Accepted risk**: a CLI import (no job) running longer than an hour
 loses its files.
 
-**The proxy** (`conf/docker/nginx/default.conf.template`) is the only service of the stack with a published port. A body
+**The proxy** (`conf/docker/nginx/default.conf`) is the only service of the stack with a published port. A body
 over 1 MB is refused (`413`, a problem details body as the API's), over the archive cap on the upload route: from its
 `Content-Length` before reading it, or as soon as it crosses the cap without one. It sets read timeouts against slow
 clients, and receives a body whole before passing it on, so that a slow upload holds no API worker. The API trusts it
-with the size of a body, and reads an upload whole: it is never reached without the proxy. The archive cap is
-`MUSEFLOW_HISTORY_UPLOAD_ARCHIVE_MAX_SIZE_MB` in `docker-compose.yml`.
+with the size of a body, and reads an upload whole: it is never reached without the proxy. The archive cap is part of
+the API contract, published in `openapi.json`: `HISTORY_ARCHIVE_MAX_SIZE_MB` (`api/const.py`), written again in the
+proxy's configuration, which a test keeps in step.
 It looks up the app's address through Docker's DNS again every few seconds: a recreated app container gets a new
 address, which a proxy resolving it once at startup would keep calling, answering `502` until it restarts.
 
