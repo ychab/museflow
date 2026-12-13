@@ -1,5 +1,6 @@
 import pytest
 
+from museflow.domain.enums import Locale
 from museflow.domain.value_objects.taste import TasteProfileData
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
 
@@ -21,7 +22,7 @@ class TestOpenRouterTasteProfileAdapter:
         self,
         openrouter_profiler: OpenRouterTasteProfileAdapter,
     ) -> None:
-        profile = await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build())
+        profile = await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build(), Locale.EN)
 
         assert profile == TasteProfileData(
             taste_timeline=[
@@ -61,7 +62,7 @@ class TestOpenRouterTasteProfileAdapter:
         )
 
         # The stubbed model answers absorb: false, so the segment's era is appended
-        profile_merged = await openrouter_profiler.merge_profiles(foundation, segment, 0.3)
+        profile_merged = await openrouter_profiler.merge_profiles(foundation, segment, 0.3, Locale.EN)
 
         assert profile_merged == TasteProfileData(
             taste_timeline=[foundation["taste_timeline"][0], segment["taste_timeline"][0]],
@@ -79,7 +80,7 @@ class TestOpenRouterTasteProfileAdapter:
         profile_data: TasteProfileData,
         openrouter_profiler: OpenRouterTasteProfileAdapter,
     ) -> None:
-        profile_reflected = await openrouter_profiler.reflect_on_profile(profile_data)
+        profile_reflected = await openrouter_profiler.reflect_on_profile(profile_data, Locale.EN)
 
         assert profile_reflected == TasteProfileData(
             taste_timeline=profile_data["taste_timeline"],  # the code owns the timeline, not the model

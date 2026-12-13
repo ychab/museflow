@@ -54,7 +54,7 @@ async def confirm_user_password_reset(
 
     # A notice only: the password changed whatever, and an error would tell the user it did not
     try:
-        await notifier.send_password_change_notice(updated_user.email)
+        await notifier.send_password_change_notice(updated_user.email, updated_user.locale)
     except EmailSendError:
         logger.warning(
             f"Password change notice of user {user.id} not sent",

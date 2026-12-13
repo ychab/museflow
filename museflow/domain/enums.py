@@ -137,6 +137,13 @@ class EmailTokenPurpose(StrEnum):
     EMAIL_CHANGE = "email_change"  # the new address an account asked for is its owner's
 
 
+class Locale(StrEnum):
+    # A language the app writes to a user in, its emails and the prose of the LLM. Not a track's language
+    # (`LocaleCode`), which can be any
+    EN = "en"
+    FR = "fr"
+
+
 class RateLimitScope(StrEnum):
     # What a shared rate limit counts, per subject; the value is part of the Redis key
     LOGIN_EMAIL_IP = "login:email_ip"  # failed logins of one email from one address: the strict limit

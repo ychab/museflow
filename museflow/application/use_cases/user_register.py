@@ -7,6 +7,7 @@ from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import TooManyAttemptsError
 from museflow.domain.types import RateLimits
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 async def register_user(
     email: str,
+    locale: Locale,
     limits: RateLimits,
     uow: UnitOfWorkPort,
     rate_limiter: RateLimiterPort,
@@ -27,6 +29,10 @@ async def register_user(
     Whether the address has an account or not, it gets one email, a link if free, a notice if taken: the caller sees
     the same work and the same answer, so a registration reveals no account. The owner of the mailbox chooses the
     password when opening the link: nobody can create an account with a password of theirs on someone else's address.
+
+    Args:
+        locale: The language of the account to create, kept with its link. A notice is written in the language of the
+            owner of the address, not of whoever typed it.
 
     Raises:
         TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.
@@ -48,7 +54,7 @@ async def register_user(
 
     # Accepted risk: the free branch writes a token too, about a millisecond the delay of an email send hides
     if user is not None:
-        await notifier.send_registration_notice(email)
+        await notifier.send_registration_notice(email, user.locale)
         return
 
     secret = email_token_manager.generate()
@@ -57,8 +63,9 @@ async def register_user(
         await uow.email_tokens.upsert(
             purpose=EmailTokenPurpose.REGISTRATION,
             email=email,
+            locale=locale,
             token_hash=email_token_manager.hash(secret),
             expires_at=datetime.now(UTC) + email_token_manager.lifetime(EmailTokenPurpose.REGISTRATION),
         )
 
-    await notifier.send_registration_link(email, secret)
+    await notifier.send_registration_link(email, secret, locale)

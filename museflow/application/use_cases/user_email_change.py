@@ -60,7 +60,7 @@ async def change_user_email(
 
     # Accepted risk: the free branch writes a token too, about a millisecond the delay of an email send hides
     if owner is not None:
-        await notifier.send_email_change_attempt_notice(new_email)
+        await notifier.send_email_change_attempt_notice(new_email, owner.locale)
         return
 
     secret = email_token_manager.generate()
@@ -74,4 +74,4 @@ async def change_user_email(
             user_id=user.id,
         )
 
-    await notifier.send_email_change_link(new_email, secret)
+    await notifier.send_email_change_link(new_email, secret, user.locale)

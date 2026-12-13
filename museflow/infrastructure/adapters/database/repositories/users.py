@@ -21,6 +21,7 @@ from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
@@ -184,6 +185,7 @@ class EmailTokenSQLRepository(EmailTokenRepository):
         token_hash: str,
         expires_at: datetime,
         user_id: uuid.UUID | None = None,
+        locale: Locale | None = None,
     ) -> None:
         # PostgreSQL infers a partial unique index only from its columns and its condition
         if user_id is None:
@@ -200,6 +202,7 @@ class EmailTokenSQLRepository(EmailTokenRepository):
                 purpose=purpose,
                 email=email,
                 user_id=user_id,
+                locale=locale,
                 token_hash=token_hash,
                 expires_at=expires_at,
             )
@@ -208,6 +211,7 @@ class EmailTokenSQLRepository(EmailTokenRepository):
                 index_where=index_where,
                 set_={
                     "email": email,
+                    "locale": locale,
                     "token_hash": token_hash,
                     "expires_at": expires_at,
                     "updated_at": datetime.now(UTC),

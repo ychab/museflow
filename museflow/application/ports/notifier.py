@@ -1,14 +1,16 @@
 from abc import ABC
 from abc import abstractmethod
 
+from museflow.domain.enums import Locale
+
 
 class UserNotifierPort(ABC):
-    """Tells a user what happened to their account, or hands them a link: the use case picks the message, the
-    adapter writes it.
+    """Tells a user what happened to their account, or hands them a link: the use case picks the message and its
+    language, the adapter writes it.
     """
 
     @abstractmethod
-    async def send_registration_link(self, recipient: str, token: str) -> None:
+    async def send_registration_link(self, recipient: str, token: str, locale: Locale) -> None:
         """Sends the link that creates the account of this address.
 
         Raises:
@@ -16,7 +18,7 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_registration_notice(self, recipient: str) -> None:
+    async def send_registration_notice(self, recipient: str, locale: Locale) -> None:
         """Tells the owner of an account that someone tried to register with their address.
 
         Raises:
@@ -24,7 +26,7 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_password_reset_link(self, recipient: str, token: str) -> None:
+    async def send_password_reset_link(self, recipient: str, token: str, locale: Locale) -> None:
         """Sends the link that lets the owner of an account choose a new password.
 
         Raises:
@@ -42,7 +44,7 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_password_change_notice(self, recipient: str) -> None:
+    async def send_password_change_notice(self, recipient: str, locale: Locale) -> None:
         """Tells the owner of an account that its password changed.
 
         Raises:
@@ -50,7 +52,7 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_email_change_link(self, recipient: str, token: str) -> None:
+    async def send_email_change_link(self, recipient: str, token: str, locale: Locale) -> None:
         """Sends the link that makes this address the email of the account that asked for it.
 
         Raises:
@@ -58,7 +60,7 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_email_change_attempt_notice(self, recipient: str) -> None:
+    async def send_email_change_attempt_notice(self, recipient: str, locale: Locale) -> None:
         """Tells the owner of an account that someone tried to move another account to their address.
 
         Raises:
@@ -66,7 +68,7 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
-    async def send_email_change_notice(self, recipient: str) -> None:
+    async def send_email_change_notice(self, recipient: str, locale: Locale) -> None:
         """Tells the former address of an account that its email changed.
 
         Raises:

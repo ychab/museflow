@@ -11,6 +11,7 @@ from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import AdvisorRateLimitExceededError
 from museflow.domain.exceptions import DiscoveryTasteStrategyError
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
@@ -53,6 +54,7 @@ class TestOpenRouterAdvisorAdapter:
         strategy = await openrouter_advisor.get_discovery_artists(
             profile=taste_profile,
             artists_limit=5,
+            locale=Locale.FR,
             prompt="lo-fi jazz and soul for focus",
             focus=DiscoveryFocus.EXPANSION,
         )
@@ -66,6 +68,8 @@ class TestOpenRouterAdvisorAdapter:
         assert system_message["role"] == "system"
         assert "MuseFlow Navigator" in system_message["content"]
         assert "### FOCUS STRATEGY: expansion" in system_message["content"]
+        assert "free text value of the JSON in French" in system_message["content"]
+        assert "Except suggested_playlist_name, always in English" in system_message["content"]
         assert user_message == {
             "role": "user",
             "content": "Apply the 'expansion' focus strategy. User request: lo-fi jazz and soul for focus",
@@ -99,6 +103,7 @@ class TestOpenRouterAdvisorAdapter:
         await openrouter_advisor.get_discovery_artists(
             profile=taste_profile,
             artists_limit=5,
+            locale=Locale.EN,
             prompt=prompt,
             focus=focus,
         )
@@ -123,6 +128,7 @@ class TestOpenRouterAdvisorAdapter:
             profile=taste_profile,
             focus=DiscoveryFocus.EXPANSION,
             artists_limit=5,
+            locale=Locale.EN,
             excluded_artists=["Some Artist"],
         )
 
@@ -143,6 +149,7 @@ class TestOpenRouterAdvisorAdapter:
             profile=taste_profile,
             focus=DiscoveryFocus.EXPANSION,
             artists_limit=5,
+            locale=Locale.EN,
             blacklisted_artists=["Taylor Swift"],
             blacklisted_tracks=["Shake It Off by Taylor Swift"],
         )
@@ -167,6 +174,7 @@ class TestOpenRouterAdvisorAdapter:
             profile=taste_profile,
             focus=DiscoveryFocus.EXPANSION,
             artists_limit=5,
+            locale=Locale.EN,
             liked_tracks=liked,
         )
 
@@ -188,6 +196,7 @@ class TestOpenRouterAdvisorAdapter:
         await openrouter_advisor.get_discovery_artists(
             profile=taste_profile,
             artists_limit=5,
+            locale=Locale.EN,
             disliked_tracks=disliked,
         )
 
@@ -207,6 +216,7 @@ class TestOpenRouterAdvisorAdapter:
         await openrouter_advisor.get_discovery_artists(
             profile=taste_profile,
             artists_limit=5,
+            locale=Locale.EN,
             covered_artists={"The Fictional Band": 42},
         )
 
@@ -237,7 +247,7 @@ class TestOpenRouterAdvisorAdapter:
         httpx_mock.add_response(url=URL, method="POST", json=completion)
 
         await openrouter_advisor.get_discovery_artists(
-            profile=profile, focus=DiscoveryFocus.EXPANSION, artists_limit=5
+            profile=profile, focus=DiscoveryFocus.EXPANSION, artists_limit=5, locale=Locale.EN
         )
 
         assert expected in httpx_mock.get_requests()[0].read().decode()
@@ -255,6 +265,7 @@ class TestOpenRouterAdvisorAdapter:
                 profile=taste_profile,
                 focus=DiscoveryFocus.EXPANSION,
                 artists_limit=5,
+                locale=Locale.EN,
             )
 
     async def test__get_discovery_artists__schema_violation__self_heals_then_raises(
@@ -275,6 +286,7 @@ class TestOpenRouterAdvisorAdapter:
                 profile=taste_profile,
                 focus=DiscoveryFocus.EXPANSION,
                 artists_limit=5,
+                locale=Locale.EN,
             )
 
         assert len(httpx_mock.get_requests()) == 3  # initial call + 2 self-healing retries
@@ -297,6 +309,7 @@ class TestOpenRouterAdvisorAdapter:
                 profile=taste_profile,
                 focus=DiscoveryFocus.EXPANSION,
                 artists_limit=5,
+                locale=Locale.EN,
             )
 
     async def test__get_discovery_artists__request_rejected__raises(
@@ -317,6 +330,7 @@ class TestOpenRouterAdvisorAdapter:
                 profile=taste_profile,
                 focus=DiscoveryFocus.EXPANSION,
                 artists_limit=5,
+                locale=Locale.EN,
             )
 
     async def test__pick_discovery_tracks__candidates_listed_by_id(

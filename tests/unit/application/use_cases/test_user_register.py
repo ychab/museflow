@@ -5,6 +5,7 @@ import pytest
 
 from museflow.application.use_cases.user_register import register_user
 from museflow.domain.entities.user import User
+from museflow.domain.enums import Locale
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.rate_limit import RateLimit
@@ -39,6 +40,7 @@ class TestRegisterUserUseCase:
 
         await register_user(
             email=user.email,
+            locale=Locale.EN,
             limits=limits,
             uow=mock_uow,
             rate_limiter=mock_rate_limiter,

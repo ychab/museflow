@@ -13,6 +13,7 @@ from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
+from museflow.domain.enums import Locale
 from museflow.domain.enums import MoodTag
 from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfilerRateLimitExceededError
@@ -27,6 +28,7 @@ from museflow.infrastructure.adapters.common.llm.exceptions import LLMRateLimitE
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRequestError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
+from museflow.infrastructure.adapters.common.llm.prompts import language_rule
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.adapters.profilers.openrouter.schemas import TASTE_PROFILE_SCHEMA
 from museflow.infrastructure.adapters.profilers.openrouter.schemas import TIMELINE_MERGE_SCHEMA
@@ -77,7 +79,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             },
         }
 
-    async def build_profile_segment(self, period: ListeningPeriod) -> TasteProfileData:
+    async def build_profile_segment(self, period: ListeningPeriod, locale: Locale) -> TasteProfileData:
         date_range = f"{period.start.date()} to {period.end.date()}"
         prompt = (
             f"Analyze these {len(period.tracks)} tracks, the most played from [{date_range}] "
@@ -108,6 +110,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             f"| score=explicit user rating ({TRACK_SCORE_MIN}=actively disliked, {TRACK_SCORE_MAX}=loved, absent=not yet rated). "
             "Treat high-scored tracks as confirmed taste anchors; treat min-score tracks as anti-preferences; "
             "infer preference from play count for unrated tracks.\n"
+            f"\n{language_rule(locale)}\n"
             "\nTracks:\n"
             f"{_format_tracks(period.tracks)}"
         )
@@ -121,6 +124,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
         foundation: TasteProfileData,
         new_segment: TasteProfileData,
         segment_weight: float,
+        locale: Locale,
     ) -> TasteProfileData:
         # The code merges the weights and assembles the timeline: the model only takes the decisions that need
         # judgment, so it reads and writes a few eras instead of the whole profile.
@@ -152,6 +156,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             )
         else:
             prompt += '- "oldest_label": null\n'
+        prompt += f"\n{language_rule(locale)}\n"
 
         decision = await self._complete(prompt, TimelineMergeResponse, TIMELINE_MERGE_SCHEMA, self._merge_llm, "merge")
         return merge_taste_profiles(
@@ -162,7 +167,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             oldest_label=decision.oldest_label,
         )
 
-    async def reflect_on_profile(self, profile: TasteProfileData) -> TasteProfileData:
+    async def reflect_on_profile(self, profile: TasteProfileData, locale: Locale) -> TasteProfileData:
         profile_json = _profile_json(profile)
 
         prompt = (
@@ -172,7 +177,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             '- "personality_archetype": one evocative label (e.g. "The Architect of Sound")\n'
             '- "life_phase_insights": list of observed life transitions\n'
             '  (e.g. "Shift from high-energy industrial to calming ambient during 2024")\n'
-            '- "musical_identity_summary": 2-3 sentences in English describing the listener\'s '
+            '- "musical_identity_summary": 2-3 sentences describing the listener\'s '
             "musical evolution from the earliest to the most recent era. Be insightful and witty — "
             "capture the arc, not just the genres.\n"
             '- "behavioral_traits": object with float scores (0.0–1.0) for exactly these keys:\n'
@@ -182,7 +187,8 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             '"rhythmic_dependency" (how central rhythm/beat is vs. melody/texture)\n'
             '- "discovery_style": one short archetype label describing how this listener discovers music\n'
             '  (e.g. "The Digger", "The Loyalist", "The Trend-Hopper", "The Deep Diver")\n\n'
-            "Return the full profile JSON with all five fields populated. Keep all other fields unchanged."
+            "Return the full profile JSON with all five fields populated. Keep all other fields unchanged.\n\n"
+            f"{language_rule(locale)}"
         )
 
         reflected = await self._complete_profile(prompt, self._reflect_llm, "reflect")

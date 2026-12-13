@@ -4,6 +4,7 @@ from abc import abstractmethod
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import Locale
 from museflow.domain.value_objects.llm import LLMUsage
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
 from museflow.domain.value_objects.taste import TrackPicked
@@ -34,6 +35,7 @@ class AdvisorPort(ABC):
         self,
         profile: TasteProfile,
         artists_limit: int,
+        locale: Locale,
         prompt: str | None = None,
         focus: DiscoveryFocus | None = None,
         excluded_artists: list[str] | None = None,
@@ -46,6 +48,7 @@ class AdvisorPort(ABC):
         """Asks for artists matching the profile, each with the sound wanted from them: their tracks come later.
 
         Args:
+            locale: The language of the reasoning the model writes; the playlist name stays in English.
             excluded_artists: Artists already suggested in this session, not to be suggested again.
             liked_tracks: Tracks the user rated high, as taste anchors.
             disliked_tracks: Tracks the user rated low or kept skipping, as what to steer away from.

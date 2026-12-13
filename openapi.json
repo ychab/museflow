@@ -599,6 +599,71 @@
             "OAuth2PasswordBearer": []
           }
         ]
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Me Update",
+        "description": "Changes what guards nothing, without the current password: the email and the password have their own routes.",
+        "operationId": "user_me_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/users/me/email": {
@@ -4485,6 +4550,10 @@
             "format": "email",
             "title": "Email"
           },
+          "locale": {
+            "$ref": "#/components/schemas/Locale",
+            "description": "The language of the user's emails and of the prose the LLM writes for them"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -4502,6 +4571,7 @@
         "required": [
           "id",
           "email",
+          "locale",
           "is_active",
           "providers"
         ],
@@ -4886,6 +4956,14 @@
           "items"
         ],
         "title": "LLMBudgetsResponse"
+      },
+      "Locale": {
+        "type": "string",
+        "enum": [
+          "en",
+          "fr"
+        ],
+        "title": "Locale"
       },
       "LocaleCodeInput": {
         "type": "string",
@@ -7220,11 +7298,16 @@
             "type": "string",
             "format": "email",
             "title": "Email"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/Locale",
+            "description": "The language of the account, its confirmation email included"
           }
         },
         "type": "object",
         "required": [
-          "email"
+          "email",
+          "locale"
         ],
         "title": "UserRegisterRequest"
       },
@@ -7240,6 +7323,10 @@
             "format": "email",
             "title": "Email"
           },
+          "locale": {
+            "$ref": "#/components/schemas/Locale",
+            "description": "The language of the user's emails and of the prose the LLM writes for them"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -7249,9 +7336,22 @@
         "required": [
           "id",
           "email",
+          "locale",
           "is_active"
         ],
         "title": "UserResponse"
+      },
+      "UserUpdateRequest": {
+        "properties": {
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "locale"
+        ],
+        "title": "UserUpdateRequest"
       },
       "UserWithToken": {
         "properties": {

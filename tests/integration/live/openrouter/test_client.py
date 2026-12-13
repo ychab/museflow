@@ -5,6 +5,7 @@ import pytest
 from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import Locale
 from museflow.infrastructure.entrypoints.wiring import Wiring
 
 
@@ -41,6 +42,7 @@ class TestOpenRouterAdvisorLive:
             profile=taste_profile,
             focus=DiscoveryFocus.EXPANSION,
             artists_limit=5,
+            locale=Locale.EN,
         )
         assert strategy.strategy_label
         assert len(strategy.artists) > 0

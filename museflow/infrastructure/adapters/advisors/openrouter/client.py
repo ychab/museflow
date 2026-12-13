@@ -7,6 +7,7 @@ from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import AdvisorRateLimitExceededError
 from museflow.domain.exceptions import DiscoveryTasteStrategyError
 from museflow.domain.utils import taste as taste_utils
@@ -24,6 +25,7 @@ from museflow.infrastructure.adapters.common.llm.exceptions import LLMRateLimitE
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRequestError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
+from museflow.infrastructure.adapters.common.llm.prompts import language_rule
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
 
@@ -49,6 +51,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
         self,
         profile: TasteProfile,
         artists_limit: int,
+        locale: Locale,
         prompt: str | None = None,
         focus: DiscoveryFocus | None = None,
         excluded_artists: list[str] | None = None,
@@ -131,6 +134,8 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
             "- Quality over quantity: only include an artist if your confidence score would be ≥ 0.7.\n"
             "  Score interpretation: 0.9+ = near-certain fit; 0.7–0.9 = solid pick; below 0.7 = omit.\n"
             "- Keep suggested_playlist_name creative and thematic.\n"
+            f"- {language_rule(locale)} Except suggested_playlist_name, always in English. The language you write in\n"
+            "  says nothing of the artists wanted: it never favours artists who sing in it.\n"
         )
         content = await self._complete(
             system_prompt=self._profile_system_prompt(

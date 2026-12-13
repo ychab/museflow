@@ -4,6 +4,7 @@ from unittest import mock
 import pytest
 from typer.testing import CliRunner
 
+from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.main import app
@@ -18,12 +19,13 @@ class TestUsersCreateParserCommand:
         with mock.patch(target_path, new_callable=mock.AsyncMock) as patched:
             yield patched
 
-    def test__nominal(self, runner: CliRunner) -> None:
+    def test__nominal(self, runner: CliRunner, mock_create_user_logic: mock.AsyncMock) -> None:
         result = runner.invoke(
             app,
-            ["users", "create", "--email", "test@example.com", "--password", "testtest"],
+            ["users", "create", "--email", "test@example.com", "--password", "testtest", "--locale", "fr"],
         )
         assert result.exit_code == 0
+        mock_create_user_logic.assert_called_once_with("test@example.com", "testtest", Locale.FR)
 
     @pytest.fixture
     def cli_email(self) -> Iterable[str]:

@@ -7,6 +7,7 @@ from pydantic import Field
 from pydantic import model_validator
 
 from museflow.application.inputs.base import BaseInput
+from museflow.domain.enums import Locale
 from museflow.domain.utils.text import normalize_email
 
 # Stored as normalized: the unique index and the lookups then ignore the case
@@ -17,11 +18,13 @@ Password = Annotated[str, Field(min_length=8, max_length=100)]
 class UserCreateInput(BaseInput):
     email: Email
     password: Password
+    locale: Locale = Locale.EN
 
 
 class UserUpdateInput(BaseInput):
     email: Email | None = None
     password: str | None = Field(default=None, min_length=8, max_length=100)
+    locale: Locale | None = None
 
     @model_validator(mode="after")
     def validate_payload(self) -> Self:
@@ -29,7 +32,7 @@ class UserUpdateInput(BaseInput):
         if not self.model_fields_set & UserUpdateInput.model_fields.keys():
             raise ValueError("At least one field must be provided for update")
 
-        protected_fields = {"email", "password"}
+        protected_fields = {"email", "password", "locale"}
         for field in protected_fields:
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"The field '{field}' cannot be set to None")

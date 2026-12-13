@@ -9,13 +9,14 @@ is omitted.
 Creates a user account.
 
 ```bash
-museflow users create --email <email> [--password <password>]
+museflow users create --email <email> [--password <password>] [--locale <locale>]
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | required | User email address. |
 | `--password` | prompted | User password. When omitted, it is prompted for with hidden input and a confirmation. |
+| `--locale` | `en` | Language of the user's emails and of the prose the LLM writes (profile summary, playlist reasoning): `en` or `fr`. |
 
 **Example**
 
@@ -32,11 +33,11 @@ exits with an error.
 
 ## `users update`
 
-Changes the email and/or the password of an existing user. A new password logs the user out of the API on every
-device: each logs in again with it.
+Changes the email, the password or the locale of an existing user. A new password logs the user out of the API on
+every device: each logs in again with it.
 
 ```bash
-museflow users update <user_id> [--email <new_email>] [--password <new_password>]
+museflow users update <user_id> [--email <new_email>] [--password <new_password>] [--locale <locale>]
 ```
 
 | Argument / option | Default | Description |
@@ -44,6 +45,7 @@ museflow users update <user_id> [--email <new_email>] [--password <new_password>
 | `user_id` | required | ID (UUID) of the user to update. |
 | `--email` | unchanged | New email address. |
 | `--password` | unchanged | New password. |
+| `--locale` | unchanged | New language, `en` or `fr`: the profiles built before keep theirs until rebuilt. |
 
 **Example**
 

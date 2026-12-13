@@ -1,0 +1,163 @@
+from dataclasses import dataclass
+from typing import Final
+
+from museflow.domain.enums import Locale
+
+
+@dataclass(frozen=True, kw_only=True)
+class EmailText:
+    subject: str
+    body: str  # `{link}` where the message carries one
+
+
+REGISTRATION_LINK: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="Confirm your email to create your MuseFlow account",
+        body=(
+            "Hello,\n\n"
+            "Open this link to create your MuseFlow account and choose its password:\n\n"
+            "{link}\n\n"
+            "The link works only once, and expires soon. If you did not ask for an account, ignore this email: none is\n"
+            "created.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="Confirmez votre email pour créer votre compte MuseFlow",
+        body=(
+            "Bonjour,\n\n"
+            "Ouvrez ce lien pour créer votre compte MuseFlow et choisir son mot de passe :\n\n"
+            "{link}\n\n"
+            "Le lien ne sert qu'une fois, et expire bientôt. Si vous n'avez pas demandé de compte, ignorez cet email :\n"
+            "aucun n'est créé.\n"
+        ),
+    ),
+}
+
+REGISTRATION_NOTICE: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="Someone tried to register with your email on MuseFlow",
+        body=(
+            "Hello,\n\n"
+            "Someone tried to create a MuseFlow account with your email, which already has one. If it was you, log "
+            "in with your password instead.\n\n"
+            "If it was not you, ignore this email: your account has not changed.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="Quelqu'un a tenté de s'inscrire avec votre email sur MuseFlow",
+        body=(
+            "Bonjour,\n\n"
+            "Quelqu'un a tenté de créer un compte MuseFlow avec votre email, qui en a déjà un. Si c'était vous, "
+            "connectez-vous plutôt avec votre mot de passe.\n\n"
+            "Si ce n'était pas vous, ignorez cet email : votre compte n'a pas changé.\n"
+        ),
+    ),
+}
+
+PASSWORD_RESET_LINK: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="Reset your MuseFlow password",
+        body=(
+            "Hello,\n\n"
+            "Open this link to choose a new password for your MuseFlow account:\n\n"
+            "{link}\n\n"
+            "The link works only once, and expires within the hour. If you did not ask for it, ignore this email: your\n"
+            "password has not changed.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="Réinitialisez votre mot de passe MuseFlow",
+        body=(
+            "Bonjour,\n\n"
+            "Ouvrez ce lien pour choisir un nouveau mot de passe pour votre compte MuseFlow :\n\n"
+            "{link}\n\n"
+            "Le lien ne sert qu'une fois, et expire dans l'heure. Si vous ne l'avez pas demandé, ignorez cet email :\n"
+            "votre mot de passe n'a pas changé.\n"
+        ),
+    ),
+}
+
+PASSWORD_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="Your MuseFlow password changed",
+        body=(
+            "Hello,\n\n"
+            "The password of your MuseFlow account just changed, and every other device was logged out.\n\n"
+            "If it was not you, reset your password at once from the login page, then check the email of your\n"
+            "account.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="Votre mot de passe MuseFlow a changé",
+        body=(
+            "Bonjour,\n\n"
+            "Le mot de passe de votre compte MuseFlow vient de changer, et tous vos autres appareils ont été "
+            "déconnectés.\n\n"
+            "Si ce n'était pas vous, réinitialisez tout de suite votre mot de passe depuis la page de connexion, puis\n"
+            "vérifiez l'email de votre compte.\n"
+        ),
+    ),
+}
+
+EMAIL_CHANGE_LINK: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="Confirm the new email of your MuseFlow account",
+        body=(
+            "Hello,\n\n"
+            "Open this link to make this address the email of your MuseFlow account:\n\n"
+            "{link}\n\n"
+            "The link works only once, and expires soon. If you did not ask for it, ignore this email: no account\n"
+            "changes.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="Confirmez le nouvel email de votre compte MuseFlow",
+        body=(
+            "Bonjour,\n\n"
+            "Ouvrez ce lien pour faire de cette adresse l'email de votre compte MuseFlow :\n\n"
+            "{link}\n\n"
+            "Le lien ne sert qu'une fois, et expire bientôt. Si vous ne l'avez pas demandé, ignorez cet email : aucun\n"
+            "compte ne change.\n"
+        ),
+    ),
+}
+
+EMAIL_CHANGE_ATTEMPT_NOTICE: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="Someone tried to use your email on a MuseFlow account",
+        body=(
+            "Hello,\n\n"
+            "Someone tried to change the email of a MuseFlow account to yours, which already has one.\n\n"
+            "Ignore this email: your account has not changed.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="Quelqu'un a tenté d'utiliser votre email sur un compte MuseFlow",
+        body=(
+            "Bonjour,\n\n"
+            "Quelqu'un a tenté de remplacer l'email d'un compte MuseFlow par le vôtre, qui en a déjà un.\n\n"
+            "Ignorez cet email : votre compte n'a pas changé.\n"
+        ),
+    ),
+}
+
+EMAIL_CHANGE_NOTICE: Final[dict[Locale, EmailText]] = {
+    Locale.EN: EmailText(
+        subject="The email of your MuseFlow account changed",
+        body=(
+            "Hello,\n\n"
+            "Your MuseFlow account no longer uses this address: its email just changed.\n\n"
+            "If it was not you, someone knows your password: ask the administrator of your MuseFlow to restore your\n"
+            "email.\n"
+        ),
+    ),
+    Locale.FR: EmailText(
+        subject="L'email de votre compte MuseFlow a changé",
+        body=(
+            "Bonjour,\n\n"
+            "Votre compte MuseFlow n'utilise plus cette adresse : son email vient de changer.\n\n"
+            "Si ce n'était pas vous, quelqu'un connaît votre mot de passe : demandez à l'administrateur de votre\n"
+            "MuseFlow de rétablir votre email.\n"
+        ),
+    ),
+}
