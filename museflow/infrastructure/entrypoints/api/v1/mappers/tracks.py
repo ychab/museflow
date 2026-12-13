@@ -4,7 +4,9 @@ from typing import Final
 from pydantic import TypeAdapter
 
 from museflow.application.outputs.pagination import TrackPageKey
+from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
+from museflow.infrastructure.adapters.providers.links import build_track_url
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProviderLinkResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
@@ -38,8 +40,16 @@ def to_track_response(user_track: UserTrack) -> TrackResponse:
         genres=track.genres,
         moods=track.moods,
         locales=track.locales,
-        provider_links=[
-            TrackProviderLinkResponse(provider=link.provider, provider_id=link.provider_id)
-            for link in track.provider_links
-        ],
+        provider_links=to_track_provider_link_responses(track),
     )
+
+
+def to_track_provider_link_responses(track: Track) -> list[TrackProviderLinkResponse]:
+    return [
+        TrackProviderLinkResponse(
+            provider=link.provider,
+            provider_id=link.provider_id,
+            url=build_track_url(link.provider, link.provider_id),
+        )
+        for link in track.provider_links
+    ]

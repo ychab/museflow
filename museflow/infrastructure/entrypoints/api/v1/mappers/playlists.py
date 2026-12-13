@@ -1,18 +1,28 @@
 from museflow.domain.entities.playlist import Playlist
+from museflow.infrastructure.adapters.providers.links import build_playlist_url
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_provider_link_responses
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistSummaryResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistTrackResponse
 
 
-def to_playlist_response(playlist: Playlist) -> PlaylistResponse:
-    return PlaylistResponse(
+def to_playlist_summary_response(playlist: Playlist) -> PlaylistSummaryResponse:
+    return PlaylistSummaryResponse(
         id=playlist.id,
         name=playlist.name,
         type=playlist.type,
         provider=playlist.provider,
         provider_id=playlist.provider_id,
+        url=build_playlist_url(playlist.provider, playlist.provider_id),
         prompt=playlist.prompt,
         focus=playlist.focus,
         created_at=playlist.created_at,
+    )
+
+
+def to_playlist_response(playlist: Playlist) -> PlaylistResponse:
+    return PlaylistResponse(
+        **to_playlist_summary_response(playlist).model_dump(),
         reasoning=playlist.reasoning,
         profile_id=playlist.profile_id,
         tracks=[
@@ -22,6 +32,7 @@ def to_playlist_response(playlist: Playlist) -> PlaylistResponse:
                 artists=user_track.track.artists,
                 album_name=user_track.track.album_name,
                 score=user_track.score,
+                provider_links=to_track_provider_link_responses(user_track.track),
             )
             for user_track in playlist.tracks
         ],

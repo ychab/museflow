@@ -16,7 +16,8 @@ from museflow.infrastructure.entrypoints.api.const import TRACK_BATCH_DELETE_MAX
 
 class TrackProviderLinkResponse(BaseModel):
     provider: MusicProvider
-    provider_id: str = Field(description="The track's ID at the provider: a client opens it there to listen")
+    provider_id: str = Field(description="The track's ID at the provider")
+    url: str = Field(description="The track's page at the provider, to listen to it")
 
 
 class TrackResponse(BaseModel):

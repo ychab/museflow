@@ -2,22 +2,21 @@ import uuid
 from datetime import datetime
 
 from pydantic import BaseModel
-from pydantic import ConfigDict
 from pydantic import Field
 
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProviderLinkResponse
 
 
 class PlaylistSummaryResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
     name: str
     type: PlaylistType
     provider: MusicProvider
     provider_id: str
+    url: str = Field(description="The playlist's page at the provider")
     prompt: str | None
     focus: DiscoveryFocus | None
     created_at: datetime
@@ -29,6 +28,7 @@ class PlaylistTrackResponse(BaseModel):
     artists: list[str]
     album_name: str | None
     score: int | None = Field(description="The user's rating; none while unrated")
+    provider_links: list[TrackProviderLinkResponse]
 
 
 class PlaylistResponse(PlaylistSummaryResponse):

@@ -5669,6 +5669,11 @@
             "type": "string",
             "title": "Provider Id"
           },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The playlist's page at the provider"
+          },
           "prompt": {
             "anyOf": [
               {
@@ -5736,6 +5741,7 @@
           "type",
           "provider",
           "provider_id",
+          "url",
           "prompt",
           "focus",
           "created_at",
@@ -5765,6 +5771,11 @@
           "provider_id": {
             "type": "string",
             "title": "Provider Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The playlist's page at the provider"
           },
           "prompt": {
             "anyOf": [
@@ -5800,6 +5811,7 @@
           "type",
           "provider",
           "provider_id",
+          "url",
           "prompt",
           "focus",
           "created_at"
@@ -5846,6 +5858,13 @@
             ],
             "title": "Score",
             "description": "The user's rating; none while unrated"
+          },
+          "provider_links": {
+            "items": {
+              "$ref": "#/components/schemas/TrackProviderLinkResponse"
+            },
+            "type": "array",
+            "title": "Provider Links"
           }
         },
         "type": "object",
@@ -5854,7 +5873,8 @@
           "name",
           "artists",
           "album_name",
-          "score"
+          "score",
+          "provider_links"
         ],
         "title": "PlaylistTrackResponse"
       },
@@ -6870,13 +6890,19 @@
           "provider_id": {
             "type": "string",
             "title": "Provider Id",
-            "description": "The track's ID at the provider: a client opens it there to listen"
+            "description": "The track's ID at the provider"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The track's page at the provider, to listen to it"
           }
         },
         "type": "object",
         "required": [
           "provider",
-          "provider_id"
+          "provider_id",
+          "url"
         ],
         "title": "TrackProviderLinkResponse"
       },

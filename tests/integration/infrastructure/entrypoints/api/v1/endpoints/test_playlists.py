@@ -62,6 +62,7 @@ class TestPlaylistList:
             "type": playlists_db[1].type.value,
             "provider": playlists_db[1].provider.value,
             "provider_id": playlists_db[1].provider_id,
+            "url": f"https://open.spotify.com/playlist/{playlists_db[1].provider_id}",
             "prompt": playlists_db[1].prompt,
             "focus": playlists_db[1].focus.value if playlists_db[1].focus else None,
             "created_at": playlists_db[1].created_at.isoformat().replace("+00:00", "Z"),
@@ -406,6 +407,7 @@ class TestPlaylistGet:
             "type": playlist_db.type,
             "provider": playlist_db.provider,
             "provider_id": playlist_db.provider_id,
+            "url": f"https://open.spotify.com/playlist/{playlist_db.provider_id}",
             "prompt": playlist_db.prompt,
             "focus": playlist_db.focus,
             "created_at": playlist_db.created_at.isoformat().replace("+00:00", "Z"),
@@ -418,6 +420,14 @@ class TestPlaylistGet:
                     "artists": user_track.track.artists,
                     "album_name": user_track.track.album_name,
                     "score": score,
+                    "provider_links": [
+                        {
+                            "provider": link.provider,
+                            "provider_id": link.provider_id,
+                            "url": f"https://open.spotify.com/track/{link.provider_id}",
+                        }
+                        for link in user_track.track.provider_links
+                    ],
                 }
                 for user_track, score in ((second, None), (first, 8))
             ],
