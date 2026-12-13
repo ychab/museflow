@@ -472,7 +472,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
+                  "$ref": "#/components/schemas/CurrentUserResponse"
                 }
               }
             }
@@ -4473,6 +4473,40 @@
         "title": "CreateHistoryPlaylistJobInput",
         "description": "What a history playlist job runs on, kept as its input: the filters and the order of the history tracks.\n\nA Pydantic model: the API validates it as the request body, the job keeps it as JSON, read back with\n`model_validate`. No dry run: its outcome is a list of tracks, not a playlist a job can return."
       },
+      "CurrentUserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderConnectionResponse"
+            },
+            "type": "array",
+            "title": "Providers",
+            "description": "The providers the user connected: a job that calls another one is refused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "is_active",
+          "providers"
+        ],
+        "title": "CurrentUserResponse"
+      },
       "CursorPageResponse_TrackResponse_": {
         "properties": {
           "items": {
@@ -5972,6 +6006,25 @@
           "authorization_url"
         ],
         "title": "ProviderConnectResponse"
+      },
+      "ProviderConnectionResponse": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/MusicProvider"
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Connected At",
+            "description": "The last time the user connected it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "connected_at"
+        ],
+        "title": "ProviderConnectionResponse"
       },
       "RankingSortBy": {
         "type": "string",

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Annotated
 from typing import Self
 
@@ -12,6 +13,7 @@ from pydantic import field_validator
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
 from museflow.application.outputs.security import UserSessionTokens
+from museflow.domain.enums import MusicProvider
 
 
 class UserResponse(BaseModel):
@@ -20,6 +22,19 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     email: EmailStr
     is_active: bool
+
+
+class ProviderConnectionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    provider: MusicProvider
+    connected_at: datetime = Field(description="The last time the user connected it")
+
+
+class CurrentUserResponse(UserResponse):
+    providers: list[ProviderConnectionResponse] = Field(
+        description="The providers the user connected: a job that calls another one is refused"
+    )
 
 
 # Typed again: an access token alone must not change what logs in to the account, nor delete it. As long as a password

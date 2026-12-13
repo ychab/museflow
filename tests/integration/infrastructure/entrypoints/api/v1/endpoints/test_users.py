@@ -26,10 +26,12 @@ from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
+from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
+from museflow.domain.enums import MusicProvider
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
@@ -942,6 +944,22 @@ class TestUserCurrentInfo:
         assert response_data["id"] == str(user.id)
         assert response_data["email"] == str(user.email)
         assert response_data["is_active"] is True
+        assert response_data["providers"] == []
+
+    async def test__provider_connected(
+        self,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        url = app.url_path_for("user_me_get")
+        response = await async_client.get(url)
+        assert response.status_code == status.HTTP_200_OK
+
+        providers = response.json()["providers"]
+        assert len(providers) == 1
+        assert providers[0]["provider"] == MusicProvider.SPOTIFY
+        assert datetime.fromisoformat(providers[0]["connected_at"]).tzinfo is not None
 
     @pytest.mark.parametrize("user", [{"is_active": False}], indirect=True)
     async def test__not_active(self, user: User, access_token: str, async_client: AsyncClient) -> None:
