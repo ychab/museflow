@@ -7,6 +7,7 @@ from museflow.application.inputs.auth import OAuthProviderUserTokenUpdateInput
 from museflow.domain.entities.auth import OAuthProviderState
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.enums import MusicProvider
+from museflow.domain.value_objects.auth import ProviderConnection
 
 
 class OAuthProviderStateRepository(ABC):
@@ -39,6 +40,11 @@ class OAuthProviderTokenRepository(ABC):
     @abstractmethod
     async def get(self, user_id: uuid.UUID, provider: MusicProvider) -> OAuthProviderUserToken | None:
         """Returns the user's token for the provider, None if they never connected it."""
+        ...
+
+    @abstractmethod
+    async def get_connections(self, user_id: uuid.UUID) -> list[ProviderConnection]:
+        """The providers the user connected, without reading their tokens."""
         ...
 
     @abstractmethod

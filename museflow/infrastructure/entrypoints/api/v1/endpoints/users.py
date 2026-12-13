@@ -5,6 +5,7 @@ from fastapi import Depends
 from fastapi import Form
 from fastapi import status
 
+from museflow.application.use_cases.provider_connection_list import get_provider_connections
 from museflow.application.use_cases.user_authenticate import authenticate_user
 from museflow.application.use_cases.user_delete import delete_user
 from museflow.application.use_cases.user_email_change import change_user_email
@@ -43,6 +44,8 @@ from museflow.infrastructure.entrypoints.api.errors import WRONG_PASSWORD_RESPON
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import CurrentUserResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import ProviderConnectionResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
@@ -287,8 +290,14 @@ async def logout(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
 
 
 @router.get("/me", name="user_me_get", responses=AUTHENTICATION_RESPONSES)
-async def get_current_user_info(current_user: CurrentUserDep) -> UserResponse:
-    return UserResponse.model_validate(current_user)
+async def get_current_user_info(current_user: CurrentUserDep, uow: UnitOfWorkDep) -> CurrentUserResponse:
+    connections = await get_provider_connections(user=current_user, uow=uow)
+    return CurrentUserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        is_active=current_user.is_active,
+        providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
+    )
 
 
 @router.post(

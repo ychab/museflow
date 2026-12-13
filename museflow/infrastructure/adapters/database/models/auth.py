@@ -7,6 +7,7 @@ from sqlalchemy import ForeignKey
 from sqlalchemy import LargeBinary
 from sqlalchemy import String
 from sqlalchemy import UniqueConstraint
+from sqlalchemy import func
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
@@ -46,7 +47,7 @@ class AuthProviderStateModel(NumericIdMixin, DatetimeTrackMixin, Base, kw_only=T
 
 
 class AuthProviderTokenModel(NumericIdMixin, Base, kw_only=True):
-    """No `DatetimeTrackMixin`: a token row is dated by its expiry (`token_expires_at`)."""
+    """No `DatetimeTrackMixin`: a token row is dated by its expiry and its connection, as a refresh rewrites it."""
 
     __tablename__ = "museflow_provider_auth_token"
 
@@ -62,6 +63,13 @@ class AuthProviderTokenModel(NumericIdMixin, Base, kw_only=True):
     token_access: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     token_refresh: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     token_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The last OAuth flow: a reconnect moves it, a token refresh doesn't
+    connected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+        init=False,
+    )
 
     __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_museflow_provider_auth_token_user_provider"),)
 

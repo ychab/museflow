@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy import update
@@ -20,6 +21,7 @@ from museflow.domain.entities.auth import OAuthProviderState
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import TokenDecryptionError
+from museflow.domain.value_objects.auth import ProviderConnection
 from museflow.infrastructure.adapters.database.models import AuthProviderStateModel
 from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
 
@@ -114,6 +116,15 @@ class OAuthProviderTokenSQLRepository(OAuthProviderTokenRepository):
 
         return auth_token
 
+    async def get_connections(self, user_id: uuid.UUID) -> list[ProviderConnection]:
+        stmt = (
+            select(AuthProviderTokenModel.provider, AuthProviderTokenModel.connected_at)
+            .where(AuthProviderTokenModel.user_id == user_id)
+            .order_by(AuthProviderTokenModel.provider)
+        )
+        result = await self.session.execute(stmt)
+        return [ProviderConnection(provider=row.provider, connected_at=row.connected_at) for row in result]
+
     async def upsert(
         self,
         user_id: uuid.UUID,
@@ -128,7 +139,10 @@ class OAuthProviderTokenSQLRepository(OAuthProviderTokenRepository):
         stmt = (
             pg_insert(AuthProviderTokenModel)
             .values(user_id=user_id, provider=provider, **token_data)
-            .on_conflict_do_update(index_elements=["user_id", "provider"], set_=token_data)
+            .on_conflict_do_update(
+                index_elements=["user_id", "provider"],
+                set_=token_data | {"connected_at": func.now()},
+            )
             .returning(AuthProviderTokenModel)
         )
         result = await self.session.execute(stmt)

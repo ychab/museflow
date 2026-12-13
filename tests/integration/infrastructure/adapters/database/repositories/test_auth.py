@@ -8,6 +8,7 @@ from pydantic import SecretStr
 
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +23,7 @@ from museflow.domain.entities.auth import OAuthProviderState
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
+from museflow.domain.value_objects.auth import ProviderConnection
 from museflow.infrastructure.adapters.database.models import AuthProviderStateModel
 from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderTokenSQLRepository
@@ -33,6 +35,7 @@ from tests.unit.factories.inputs.auth import OAuthProviderUserTokenCreateInputFa
 
 FORMER_KEY: Final[SecretStr] = SecretStr("a-former-key-of-at-least-32-characters")
 UNKNOWN_KEY: Final[SecretStr] = SecretStr("a-key-no-setting-holds-of-32-characters")
+CONNECTED_AT_FORMER: Final[datetime] = datetime(2020, 1, 1, tzinfo=UTC)
 
 
 class TestOAuthProviderStateSQLRepository:
@@ -188,6 +191,25 @@ class TestOAuthProviderTokenSQLRepository:
         assert auth_token is None
         assert f"The spotify token of user {user.id} can't be decrypted" in caplog.text
 
+    async def test__get_connections__nominal(
+        self,
+        async_session_db: AsyncSession,
+        auth_token: OAuthProviderUserToken,
+        auth_token_repository: OAuthProviderTokenRepository,
+    ) -> None:
+        connections = await auth_token_repository.get_connections(auth_token.user_id)
+
+        stmt = select(AuthProviderTokenModel.connected_at).where(AuthProviderTokenModel.id == auth_token.id)
+        connected_at = (await async_session_db.execute(stmt)).scalar_one()
+        assert connections == [ProviderConnection(provider=MusicProvider.SPOTIFY, connected_at=connected_at)]
+
+    async def test__get_connections__none(
+        self,
+        auth_token: OAuthProviderUserToken,
+        auth_token_repository: OAuthProviderTokenRepository,
+    ) -> None:
+        assert await auth_token_repository.get_connections(uuid.uuid4()) == []
+
     async def test__upsert__create(
         self,
         user: User,
@@ -252,6 +274,53 @@ class TestOAuthProviderTokenSQLRepository:
             AuthProviderTokenModel.provider == auth_token.provider,
         )
         assert await async_session_db.scalar(stmt) == 1
+
+    async def test__upsert__replace__connected_at_moved(
+        self,
+        async_session_db: AsyncSession,
+        auth_token: OAuthProviderUserToken,
+        auth_token_create: OAuthProviderUserTokenCreateInput,
+        auth_token_repository: OAuthProviderTokenRepository,
+    ) -> None:
+        stmt_age = (
+            update(AuthProviderTokenModel)
+            .where(AuthProviderTokenModel.id == auth_token.id)
+            .values(connected_at=CONNECTED_AT_FORMER)
+        )
+        await async_session_db.execute(stmt_age)
+
+        await auth_token_repository.upsert(
+            user_id=auth_token.user_id,
+            provider=auth_token.provider,
+            auth_token_in=auth_token_create,
+        )
+
+        stmt = select(AuthProviderTokenModel.connected_at).where(AuthProviderTokenModel.id == auth_token.id)
+        assert (await async_session_db.execute(stmt)).scalar_one() > CONNECTED_AT_FORMER
+
+    async def test__update__connected_at_kept(
+        self,
+        async_session_db: AsyncSession,
+        auth_token: OAuthProviderUserToken,
+        auth_token_update: OAuthProviderUserTokenUpdateInput,
+        auth_token_repository: OAuthProviderTokenRepository,
+    ) -> None:
+        stmt_age = (
+            update(AuthProviderTokenModel)
+            .where(AuthProviderTokenModel.id == auth_token.id)
+            .values(connected_at=CONNECTED_AT_FORMER)
+        )
+        await async_session_db.execute(stmt_age)
+
+        await auth_token_repository.update(
+            user_id=auth_token.user_id,
+            provider=MusicProvider.SPOTIFY,
+            auth_token_in=auth_token_update,
+            expected_token_access=auth_token.token_access,
+        )
+
+        stmt = select(AuthProviderTokenModel.connected_at).where(AuthProviderTokenModel.id == auth_token.id)
+        assert await async_session_db.scalar(stmt) == CONNECTED_AT_FORMER
 
     async def test__update__partial(
         self,
