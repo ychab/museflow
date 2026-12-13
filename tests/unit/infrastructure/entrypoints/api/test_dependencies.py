@@ -3,8 +3,6 @@ import uuid
 from concurrent.futures import Executor
 from unittest import mock
 
-from fastapi import HTTPException
-
 from pydantic import AnyUrl
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -15,6 +13,7 @@ from redis.asyncio import Redis
 
 from museflow.application.outputs.security import AccessTokenClaims
 from museflow.domain.entities.user import User
+from museflow.domain.exceptions import UserInactiveError
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.entrypoints.api.dependencies import get_access_token_claims
 from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
@@ -22,6 +21,8 @@ from museflow.infrastructure.entrypoints.api.dependencies import get_current_use
 from museflow.infrastructure.entrypoints.api.dependencies import get_redirect_uri
 from museflow.infrastructure.entrypoints.api.dependencies import get_unit_of_work
 from museflow.infrastructure.entrypoints.api.dependencies import get_wiring
+from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
+from museflow.infrastructure.entrypoints.api.exceptions import UserSessionEndedError
 from museflow.infrastructure.entrypoints.wiring import Wiring
 
 
@@ -63,11 +64,9 @@ class TestGetAccessTokenClaims:
     def test__invalid_token(self, mock_access_token_manager: mock.Mock, caplog: pytest.LogCaptureFixture) -> None:
         mock_access_token_manager.decode.side_effect = InvalidTokenError()
 
-        with caplog.at_level(logging.DEBUG), pytest.raises(HTTPException) as exc_info:
+        with caplog.at_level(logging.DEBUG), pytest.raises(AccessTokenInvalidError):
             get_access_token_claims(token="dummy-access-token", access_token_manager=mock_access_token_manager)
 
-        assert exc_info.value.status_code == 401
-        assert exc_info.value.detail == "Could not validate credentials"
         assert "Invalid token" in caplog.text
 
 
@@ -84,11 +83,9 @@ class TestGetCurrentUser:
     ) -> None:
         mock_user_session_repository.get_user.return_value = None
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(UserSessionEndedError):
             await get_current_user(claims=claims, uow=mock_uow)
 
-        assert exc_info.value.status_code == 401
-        assert exc_info.value.detail == "Session has ended"
         mock_user_session_repository.get_user.assert_awaited_once_with(claims.session_id, user_id=claims.user_id)
 
     @pytest.mark.parametrize("user", [{"is_active": False}], indirect=True)
@@ -101,11 +98,8 @@ class TestGetCurrentUser:
     ) -> None:
         mock_user_session_repository.get_user.return_value = user
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(UserInactiveError):
             await get_current_user(claims=claims, uow=mock_uow)
-
-        assert exc_info.value.status_code == 403
-        assert exc_info.value.detail == "User account is inactive"
 
 
 class TestGetRedirectUri:

@@ -12,5 +12,6 @@ Rules for the FastAPI entrypoint under `museflow/infrastructure/entrypoints/api/
   standalone mapper in `v1/mappers/`, one module per schema module (`v1/mappers/users.py`: `to_user_update_input`),
   never a method of the schema.
 - **API errors** (`entrypoints/api/errors.py`): a route catches no domain exception. Each one it lets through gets a
-  `Problem` (status, fixed detail) in `PROBLEMS`, answered as an RFC 9457 problem details body; another user's object
-  is a 404, as an unknown one. A collection is paged with `PageParamsDep` and `PageResponse[T]`.
+  `Problem` (status, `ProblemCode`, fixed detail) in `PROBLEMS`, answered as an RFC 9457 problem details body; an error
+  the API decides itself (an expired token, an invalid cursor) is an exception of `api/exceptions.py` in the same
+  table, never an `HTTPException`. Another user's object is a 404, as an unknown one. A collection is paged with `PageParamsDep` and `PageResponse[T]`.

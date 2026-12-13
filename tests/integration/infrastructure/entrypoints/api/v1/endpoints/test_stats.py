@@ -129,6 +129,7 @@ class TestStatsTopArtists:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["detail"] == "The lowest rating cannot be above the highest"
+        assert response.json()["code"] == "rating_range_invalid"
 
 
 class TestStatsTopTags:
@@ -181,6 +182,7 @@ class TestStatsTopTags:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["detail"] == "A tier applies to the genres only"
+        assert response.json()["code"] == "tier_not_applicable"
 
 
 class TestStatsTopTracks:

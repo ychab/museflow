@@ -4,7 +4,8 @@ Set by #252, so that every route answers the same way.
 
 ## Errors: problem details (RFC 9457)
 
-Each domain exception maps to a status code; the routes catch none. The body is a *problem details* object:
+Each domain exception maps to a status code and a `code`; the routes catch none. The body is a *problem details*
+object:
 
 ```json
 {
@@ -12,9 +13,15 @@ Each domain exception maps to a status code; the routes catch none. The body is 
   "title": "Conflict",
   "status": 409,
   "detail": "A job of this kind is already pending or running",
-  "instance": "/api/v1/tracks/streaming-history"
+  "instance": "/api/v1/tracks/streaming-history",
+  "code": "job_already_active"
 }
 ```
+
+A client switches on `code`, never on `detail`: the detail is English prose that may change, while the code is a
+value of the `ProblemCode` enum of `openapi.json`, stable, which the web client translates. Several problems share a
+status (nine `409`s): a `401` with `access_token_expired` refreshes the token silently, any other `401` logs out. A
+code that the error of a failed job shares a meaning with has the same value: one translation for both.
 
 | Status | When |
 |---|---|

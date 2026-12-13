@@ -182,6 +182,7 @@ class TestUserRegister:
             "status": 429,
             "detail": "Too many attempts: try again after the date in Retry-After",
             "instance": url,
+            "code": "too_many_attempts",
         }
 
     @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_EMAIL_IP": 10}], indirect=True)
@@ -871,6 +872,7 @@ class TestUserTokenRefresh:
         )
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.json()["detail"] == "Session has ended"
+        assert response.json()["code"] == "user_session_ended"
 
     async def test__malformed(self, async_client: AsyncClient) -> None:
         url = app.url_path_for("user_token_refresh")
@@ -897,6 +899,7 @@ class TestUserLogout:
         response = await async_client.get(app.url_path_for("user_me"))
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.json()["detail"] == "Session has ended"
+        assert response.json()["code"] == "user_session_ended"
 
     async def test__other_sessions_kept(
         self,

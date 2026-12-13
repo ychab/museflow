@@ -3,7 +3,6 @@ from typing import Annotated
 from typing import Literal
 
 from fastapi import APIRouter
-from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
 
@@ -14,6 +13,7 @@ from museflow.domain.mappers.track import to_track_source
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.exceptions import ArtistFilterNotApplicableError
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
@@ -62,10 +62,7 @@ async def list_unrated_tracks(
     """
     # Not silently ignored: a client filtering by artist would take the whole list for that artist's
     if source == SourceFilter.DISCOVERY and artist is not None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The artist filter applies to the history tracks only",
-        )
+        raise ArtistFilterNotApplicableError()
 
     use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
     if source == SourceFilter.HISTORY:

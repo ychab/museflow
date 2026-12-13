@@ -43,6 +43,7 @@ class TestPlaylistList:
         assert response.headers["content-type"] == "application/problem+json"
         assert response.headers["www-authenticate"] == "Bearer"
         assert response.json()["detail"] == "Not authenticated"
+        assert response.json()["code"] == "not_authenticated"
 
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         playlists_db = [await PlaylistModelFactory.create_async(user_id=user.id) for _ in range(3)]

@@ -4,7 +4,6 @@ from typing import Final
 
 from fastapi import APIRouter
 from fastapi import Depends
-from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
 
@@ -26,6 +25,8 @@ from museflow.infrastructure.entrypoints.api.const import STATS_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import StatsConfidenceDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.exceptions import RatingRangeInvalidError
+from museflow.infrastructure.entrypoints.api.exceptions import TierNotApplicableError
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.stats import to_artist_ranking_response
 from museflow.infrastructure.entrypoints.api.v1.mappers.stats import to_tag_ranking_response
@@ -54,10 +55,7 @@ def get_score_range(
 ) -> ScoreRange:
     # Not an empty ranking: a client swapping the bounds would take it for a library without such ratings
     if score_min is not None and score_max is not None and score_min > score_max:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The lowest rating cannot be above the highest",
-        )
+        raise RatingRangeInvalidError()
 
     return ScoreRange(score_min=score_min, score_max=score_max)
 
@@ -126,10 +124,7 @@ async def view_top_tags(
     """The user's genres, moods or locales, ranked: a track counts in each of its tags."""
     # Not silently ignored: a client would take a ranking of all the moods for one of a tier
     if tier is not None and field != EnrichField.GENRE:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="A tier applies to the genres only",
-        )
+        raise TierNotApplicableError()
 
     result = await get_top_tags(
         user_id=current_user.id,
