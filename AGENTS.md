@@ -196,10 +196,10 @@ Three words of the login stay apart, so that a search finds one thing:
 - Every constant is `Final[T]`: in a class body too, where `Final` alone already makes it a class variable. A constant
   only one class uses lives in that class (`_`-prefixed when private); module level is for one several members of the
   module share, one imported elsewhere, or one only a Pydantic model uses (in a model body, `Final` turns into a field
-  or a private attribute). One imported elsewhere lives in the `const.py` of its layer or entrypoint
-  (`domain/const.py`, `api/const.py`), never in a `utils` module, which holds functions; a private one stays in the
-  module using it. An instance that stands for a type, a Pydantic `TypeAdapter`, is named in CapWords as the
-  type it adapts (`JobResponseAdapter`): it is used as that type, through its methods, never read as a value.
+  or a private attribute). One imported elsewhere goes in the module of its theme (`api/errors.py` for the error
+  answers) or the `const.py` of its layer or entrypoint, never in a `utils` module, which holds functions. An
+  instance that stands for a type, a Pydantic `TypeAdapter`, is named in CapWords as the type it adapts
+  (`JobResponseAdapter`): it is used as that type, through its methods, never read as a value.
 - **Blank lines** split a body into its steps, never inside one. A statement that exists only for its neighbour
   belongs to its step:
   - a block (`for`, `while`, `with`, `try`, an `if` chain, `match`) or a statement spanning several lines is a step,
