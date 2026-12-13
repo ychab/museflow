@@ -5725,6 +5725,18 @@
             "title": "Profile Id",
             "description": "The taste profile a discovery was built from"
           },
+          "profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Name",
+            "description": "The name of that taste profile, which its routes take"
+          },
           "tracks": {
             "items": {
               "$ref": "#/components/schemas/PlaylistTrackResponse"
@@ -5747,6 +5759,7 @@
           "created_at",
           "reasoning",
           "profile_id",
+          "profile_name",
           "tracks"
         ],
         "title": "PlaylistResponse"

@@ -290,7 +290,7 @@ class CreateDiscoveryPlaylistUseCase:
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
             run_id=run_id,
-            profile_id=profile.id,
+            profile=profile,
             reasoning=strategy.reasoning,
             prompt=config.prompt,
             focus=config.focus,

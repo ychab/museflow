@@ -43,6 +43,9 @@ async def import_playlists(
 
         profile_ids = {profile.name: profile.id for profile in profiles}
         for entry in entries_new:
+            # The profile link survives when a profile of that name was imported first.
+            profile_id = profile_ids.get(entry.profile_name) if entry.profile_name else None
+
             await uow.playlists.create(
                 Playlist(
                     user_id=user_id,
@@ -51,8 +54,8 @@ async def import_playlists(
                     snapshot_id=entry.snapshot_id,
                     type=entry.type,
                     name=entry.name,
-                    # The profile link survives when a profile of that name was imported first.
-                    profile_id=profile_ids.get(entry.profile_name) if entry.profile_name else None,
+                    profile_id=profile_id,
+                    profile_name=entry.profile_name if profile_id else None,
                     reasoning=entry.reasoning,
                     prompt=entry.prompt,
                     focus=entry.focus,

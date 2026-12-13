@@ -80,7 +80,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         playlist_db.created_at = entity.created_at
         return playlist_db
 
-    def to_entity(self) -> PlaylistEntity:
+    def to_entity(self, *, profile_name: str | None) -> PlaylistEntity:
         return PlaylistEntity(
             id=self.id,
             user_id=self.user_id,
@@ -90,6 +90,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             type=self.type,
             name=self.name,
             profile_id=self.profile_id,
+            profile_name=profile_name,
             reasoning=self.reasoning,
             prompt=self.prompt,
             focus=self.focus,

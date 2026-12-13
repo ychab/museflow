@@ -34,4 +34,5 @@ class PlaylistTrackResponse(BaseModel):
 class PlaylistResponse(PlaylistSummaryResponse):
     reasoning: str | None = Field(description="Why the LLM picked these tracks: discovery and exploration only")
     profile_id: uuid.UUID | None = Field(description="The taste profile a discovery was built from")
+    profile_name: str | None = Field(description="The name of that taste profile, which its routes take")
     tracks: list[PlaylistTrackResponse] = Field(description="In the playlist's order")
