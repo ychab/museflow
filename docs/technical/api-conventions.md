@@ -18,10 +18,14 @@ object:
 }
 ```
 
-A client switches on `code`, never on `detail`: the detail is English prose that may change, while the code is a
-value of the `ProblemCode` enum of `openapi.json`, stable, which the web client translates. Several problems share a
-status (nine `409`s): a `401` with `access_token_expired` refreshes the token silently, any other `401` logs out. A
-code that the error of a failed job shares a meaning with has the same value: one translation for both.
+A client switches on `code`, never on `detail`:
+- The detail is English prose that may change; the code is a stable value of the `ProblemCode` enum of
+  `openapi.json`, which the web client translates.
+- Several problems share a status. A `401` with `access_token_expired` refreshes the token silently; any other `401`
+  logs out.
+- A problem and a failed job's error of the same meaning share one code value, so one translation serves both.
+- The errors of the framework itself get a generic code by status: `not_found` for an unknown route,
+  `method_not_allowed`, `http_error` for the rest.
 
 | Status | When |
 |---|---|
@@ -30,6 +34,7 @@ code that the error of a failed job shares a meaning with has the same value: on
 | `403` | An inactive account, or a wrong current password on an account change or deletion: the access token is fine |
 | `404` | Not found, **or another user's**: a client never learns that an ID exists |
 | `409` | A conflict with the current state: a job of this kind already running, or nothing for a job to work on |
+| `413` | An uploaded archive too large |
 | `429` | A rate limit (#264), or the user's LLM quota used up (#263), with `Retry-After` |
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |
 | `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed. Also `503` when the rate limiter of the authentication cannot answer |
