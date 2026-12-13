@@ -392,9 +392,11 @@ class TestPlaylistGet:
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         first = await UserTrackModelFactory.create_entity_async(user_id=user.id, score=8)
         second = await UserTrackModelFactory.create_entity_async(user_id=user.id, score=None)
+        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id,
             type=PlaylistType.DISCOVERY,
+            profile_id=profile_db.id,
             user_track_ids=[second.id, first.id],
         )
 
@@ -412,7 +414,8 @@ class TestPlaylistGet:
             "focus": playlist_db.focus,
             "created_at": playlist_db.created_at.isoformat().replace("+00:00", "Z"),
             "reasoning": playlist_db.reasoning,
-            "profile_id": str(playlist_db.profile_id),
+            "profile_id": str(profile_db.id),
+            "profile_name": "winter",
             "tracks": [
                 {
                     "id": str(user_track.id),

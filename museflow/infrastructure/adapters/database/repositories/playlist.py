@@ -15,6 +15,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
+from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
@@ -33,7 +34,7 @@ class PlaylistSQLRepository(PlaylistRepository):
 
         await self.session.flush()
 
-        return replace(playlist_db.to_entity(), tracks=playlist.tracks)
+        return replace(playlist_db.to_entity(profile_name=playlist.profile_name), tracks=playlist.tracks)
 
     async def get_list(
         self,
@@ -44,7 +45,8 @@ class PlaylistSQLRepository(PlaylistRepository):
         offset: int = 0,
     ) -> list[Playlist]:
         stmt = (
-            select(PlaylistModel)
+            select(PlaylistModel, TasteProfileModel.name)
+            .outerjoin(TasteProfileModel, TasteProfileModel.id == PlaylistModel.profile_id)
             .where(*self._filters(user_id, type=type, provider=provider))
             # The ID breaks the ties: pages stay stable between two calls
             .order_by(PlaylistModel.created_at.desc(), PlaylistModel.id)
@@ -53,7 +55,7 @@ class PlaylistSQLRepository(PlaylistRepository):
         )
 
         result = await self.session.execute(stmt)
-        return [row.to_entity() for row in result.scalars()]
+        return [playlist_db.to_entity(profile_name=profile_name) for playlist_db, profile_name in result.tuples()]
 
     async def count(
         self,
@@ -74,7 +76,16 @@ class PlaylistSQLRepository(PlaylistRepository):
         track = aliased(TrackModel, name="track")
         plays = TrackPlaySQLRepository.plays_summary(user_track)
         stmt = (
-            select(playlist, user_track, track, plays.c.played_count, plays.c.played_at_first, plays.c.played_at_last)
+            select(
+                playlist,
+                TasteProfileModel.name.label("profile_name"),
+                user_track,
+                track,
+                plays.c.played_count,
+                plays.c.played_at_first,
+                plays.c.played_at_last,
+            )
+            .outerjoin(TasteProfileModel, TasteProfileModel.id == playlist.profile_id)
             .outerjoin(PlaylistTrackModel, PlaylistTrackModel.playlist_id == playlist.id)
             .outerjoin(user_track, user_track.id == PlaylistTrackModel.user_track_id)
             .outerjoin(track, track.id == user_track.track_id)
@@ -98,7 +109,7 @@ class PlaylistSQLRepository(PlaylistRepository):
             for row in rows
             if row.user_track is not None
         ]
-        return replace(playlist_db.to_entity(), tracks=tracks)
+        return replace(playlist_db.to_entity(profile_name=rows[0].profile_name), tracks=tracks)
 
     async def get_by_job_id(self, user_id: uuid.UUID, job_id: uuid.UUID) -> Playlist | None:
         stmt = select(PlaylistModel.id).where(PlaylistModel.user_id == user_id, PlaylistModel.job_id == job_id)

@@ -25,6 +25,7 @@ class Playlist:
 
     # Advisor playlists only (discovery, explore) — nullable, populated by the use case that creates them.
     profile_id: uuid.UUID | None = None
+    profile_name: str | None = None  # read with the profile, never stored on the playlist
     reasoning: str | None = None
     prompt: str | None = None
     focus: DiscoveryFocus | None = None

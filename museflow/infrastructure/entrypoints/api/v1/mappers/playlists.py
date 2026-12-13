@@ -25,6 +25,7 @@ def to_playlist_response(playlist: Playlist) -> PlaylistResponse:
         **to_playlist_summary_response(playlist).model_dump(),
         reasoning=playlist.reasoning,
         profile_id=playlist.profile_id,
+        profile_name=playlist.profile_name,
         tracks=[
             PlaylistTrackResponse(
                 id=user_track.id,

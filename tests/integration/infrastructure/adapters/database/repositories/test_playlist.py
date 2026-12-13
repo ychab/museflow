@@ -103,6 +103,24 @@ class TestPlaylistSQLRepository:
         # Newer should appear before older
         assert ids.index(playlist_newer.id) < ids.index(playlist_older.id)
 
+    async def test__get_list__profile_name(
+        self,
+        user: User,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")
+        discovery_db = await PlaylistModelFactory.create_async(
+            user_id=user.id,
+            type=PlaylistType.DISCOVERY,
+            profile_id=profile_db.id,
+        )
+        history_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY)
+
+        playlists = await playlist_repository.get_list(user.id)
+
+        profile_names = {playlist.id: playlist.profile_name for playlist in playlists}
+        assert profile_names == {discovery_db.id: "winter", history_db.id: None}
+
     async def test__get_list__type(
         self,
         user: User,

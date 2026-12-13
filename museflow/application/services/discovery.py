@@ -10,6 +10,7 @@ from museflow.application.utils.discovery import filter_by_artist
 from museflow.application.utils.discovery import is_live_or_medley
 from museflow.application.utils.discovery import keep_new_tracks
 from museflow.domain.entities.playlist import Playlist
+from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
@@ -118,7 +119,7 @@ class DiscoveryService:
         type: PlaylistType,
         tracks: list[Track],
         run_id: uuid.UUID,
-        profile_id: uuid.UUID | None = None,
+        profile: TasteProfile | None = None,
         reasoning: str | None = None,
         prompt: str | None = None,
         focus: DiscoveryFocus | None = None,
@@ -141,7 +142,8 @@ class DiscoveryService:
 
             playlist = replace(
                 playlist,
-                profile_id=profile_id,
+                profile_id=profile.id if profile else None,
+                profile_name=profile.name if profile else None,
                 reasoning=reasoning,
                 prompt=prompt,
                 focus=focus,
