@@ -66,7 +66,10 @@ class TestTrackSearch:
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": track_db.provider_links,
+            "provider_links": [
+                link | {"url": f"https://open.spotify.com/track/{link['provider_id']}"}
+                for link in track_db.provider_links
+            ],
         }
         assert next_response.status_code == status.HTTP_200_OK
         next_data = next_response.json()

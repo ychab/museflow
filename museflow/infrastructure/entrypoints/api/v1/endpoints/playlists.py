@@ -27,6 +27,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.errors import LLM_BUDGET_EXCEEDED_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.playlists import to_playlist_response
+from museflow.infrastructure.entrypoints.api.v1.mappers.playlists import to_playlist_summary_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import PageResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistDiscoveryCreateJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistExplorationCreateJobResponse
@@ -56,7 +57,12 @@ async def list_playlists(
         limit=page_params.limit,
         offset=page_params.offset,
     )
-    return PageResponse[PlaylistSummaryResponse].model_validate(page)
+    return PageResponse[PlaylistSummaryResponse](
+        items=[to_playlist_summary_response(playlist) for playlist in page.items],
+        total=page.total,
+        limit=page_params.limit,
+        offset=page.offset,
+    )
 
 
 @router.post(

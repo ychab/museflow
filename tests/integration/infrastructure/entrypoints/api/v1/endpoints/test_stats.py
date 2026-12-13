@@ -229,7 +229,10 @@ class TestStatsTopTracks:
             "genres": [],
             "moods": [],
             "locales": None,
-            "provider_links": track_db.provider_links,
+            "provider_links": [
+                link | {"url": f"https://open.spotify.com/track/{link['provider_id']}"}
+                for link in track_db.provider_links
+            ],
         }
 
     async def test__sort_and_limit(self, url: str, user: User, access_token: str, async_client: AsyncClient) -> None:
