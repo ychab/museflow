@@ -1,4 +1,4 @@
-"""The first journey of a user against the offline stack (`make up-e2e`), as a web client runs it: `make e2e-journey`.
+"""The first journey of a user against the offline stack (`make e2e-up`), as a web client runs it: `make e2e-journey`.
 
 Register through Mailpit, connect Spotify, import a streaming history, tag its tracks, build a taste profile, then
 create a discovery playlist, whose tracks the stubs decide.
