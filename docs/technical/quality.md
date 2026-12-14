@@ -297,9 +297,11 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main` | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
+| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main`, push of a `v*` tag | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
 | [`dependabot-auto-merge.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/dependabot-auto-merge.yml) | Pull requests from Dependabot | Enables auto-merge for patch and minor updates; major bumps stay manual |
+
+Once the tests pass, a push (not a pull request) also runs the `image` job of `ci.yml`, which publishes the `Dockerfile` to `ghcr.io/ychab/museflow`. A push on `main` is tagged `main-<run number>-<short sha>`, which Flux sorts by run number to find the newest; a `v*` tag is tagged with its version (`4.1.0`). There is no `latest`: a tag that moves would hide what is deployed.
 
 [`dependabot.yml`](https://github.com/ychab/museflow/blob/main/.github/dependabot.yml) updates Python dependencies (`uv`, grouped into one weekly PR), GitHub Actions, Dockerfile base images and Compose service images. `pydantic-core` is ignored because it is version-locked to Pydantic. Auto-merge only waits for CI if the repository's branch protection requires it; that setting is not visible from the code.
 
