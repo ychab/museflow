@@ -103,28 +103,6 @@ reset:  ## Remove volumes and images
 
 
 #####
-# E2E
-#####
-
-# The offline stack of a web client's e2e tests: a compose project of its own, next to the development stack
-E2E_COMPOSE = docker compose -p museflow-e2e -f docker-compose.yml -f e2e/compose.yml
-
-.PHONY: up-e2e down-e2e e2e-enrich e2e-journey
-
-up-e2e: ## Start the offline e2e stack: API http://127.0.0.1:8010, Mailpit http://127.0.0.1:8035, WireMock http://127.0.0.1:8090
-	$(E2E_COMPOSE) up --detach --build --wait
-
-down-e2e: ## Stop the e2e stack and drop its data
-	$(E2E_COMPOSE) down --remove-orphans --volumes
-
-e2e-enrich: ## Tag the tracks of the e2e streaming history, once it is imported
-	$(E2E_COMPOSE) exec app museflow enrich import --input e2e/assets/enrichment.yaml
-
-e2e-journey: ## Run a user's first journey against the e2e stack, from the registration to a discovery playlist
-	uv run python e2e/journey.py
-
-
-#####
 # App
 #####
 
@@ -259,6 +237,35 @@ test-unit: ## Run unit tests
 test-integration: up-test ## Run integration tests
 	uv run pytest ./tests/integration -n auto --dist=loadgroup -v || ($(MAKE) down && exit 1)
 	@$(MAKE) down
+
+
+#####
+# E2E
+#####
+
+# The offline stack of a web client's e2e tests: a compose project of its own, next to the development stack
+E2E_COMPOSE = docker compose -p museflow-e2e -f docker-compose.yml -f e2e/compose.yml
+
+.PHONY: e2e-up e2e-down e2e-ps e2e-logs e2e-enrich e2e-journey
+
+e2e-up: ## Start the offline e2e stack: API http://127.0.0.1:8010, Mailpit http://127.0.0.1:8035, WireMock http://127.0.0.1:8090
+	$(E2E_COMPOSE) up --detach --build --wait
+
+e2e-down: ## Stop the e2e stack and drop its data
+	$(E2E_COMPOSE) down --remove-orphans --volumes
+
+e2e-ps: ## List the containers of the e2e stack
+	$(E2E_COMPOSE) ps --all
+
+e2e-logs: ## Follow the e2e stack's logs: all, or some services (make e2e-logs s=worker-batch)
+	$(E2E_COMPOSE) logs -f $(s)
+
+e2e-enrich: ## Tag the tracks of the e2e streaming history, once it is imported
+	$(E2E_COMPOSE) exec app museflow enrich import --input e2e/assets/enrichment.yaml
+
+e2e-journey: ## Run a user's first journey against the e2e stack, from the registration to a discovery playlist
+	uv run python e2e/journey.py
+
 
 ###################
 # Local Development

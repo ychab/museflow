@@ -1,4 +1,4 @@
-# The offline stack a web client runs its e2e tests against: `make up-e2e`, never alone. A compose project of its own
+# The offline stack a web client runs its e2e tests against: `make e2e-up`, never alone. A compose project of its own
 # (`-p museflow-e2e`): its containers, volumes and network sit next to the development stack's, never on its database,
 # and `make down` or the backend's tests leave it running. Spotify and OpenRouter are WireMock, the emails Mailpit.
 

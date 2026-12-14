@@ -257,11 +257,11 @@ flowchart TB
 ```
 
 A web client runs its e2e tests against the real stack at the backend's commit it pins, with no external call:
-`make up-e2e` starts it, `make down-e2e` stops it and drops its data. It is a compose project of its own
+`make e2e-up` starts it, `make e2e-down` stops it and drops its data. It is a compose project of its own
 (`-p museflow-e2e`, the override [`e2e/compose.yml`](https://github.com/ychab/museflow/blob/main/e2e/compose.yml)):
 its containers, volumes and network never touch the development stack's, and `make down` or the backend's tests
 leave it running. Only its three ports above are published on the loopback. A client on another origin or other ports
-sets them in the environment of `make up-e2e` (see the compose file).
+sets them in the environment of `make e2e-up` (see the compose file).
 
 - **No way out.** The network of the app is `internal`: a call that no stub answers fails instead of reaching the real
   service. Nor does the developer's `.env` reach it; its settings are public values for fictional data.
