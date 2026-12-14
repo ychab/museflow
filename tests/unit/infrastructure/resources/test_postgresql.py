@@ -15,7 +15,9 @@ class TestCreateEngineFromSettings:
             yield patched
 
     def test__telemetry__enabled(
-        self, monkeypatch: pytest.MonkeyPatch, mock_sqlalchemy_instrumentor: mock.Mock
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_sqlalchemy_instrumentor: mock.Mock,
     ) -> None:
         monkeypatch.setattr(app_settings, "TELEMETRY_ENABLED", True)
 

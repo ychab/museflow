@@ -6,13 +6,16 @@ import httpx
 import pytest
 from opentelemetry.instrumentation.httpx import RequestInfo
 from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.resources import SERVICE_NAME
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.semconv._incubating.attributes.http_attributes import HTTP_TARGET
 from opentelemetry.semconv._incubating.attributes.http_attributes import HTTP_URL
+from opentelemetry.semconv._incubating.metrics.http_metrics import HTTP_SERVER_REQUEST_BODY_SIZE
 from opentelemetry.semconv.attributes.url_attributes import URL_FULL
 from opentelemetry.semconv.attributes.url_attributes import URL_QUERY
+from opentelemetry.semconv.metrics.http_metrics import HTTP_SERVER_REQUEST_DURATION
 from opentelemetry.trace import Span
 
 from museflow.infrastructure.config.settings.app import app_settings
@@ -45,6 +48,14 @@ class TestConfigureTelemetry:
             patched.call_args.args[0].shutdown()
 
     @pytest.fixture
+    def mock_periodic_exporting_metric_reader(self) -> Iterator[mock.Mock]:
+        # Read in the test instead of sent to an endpoint
+        with mock.patch(
+            f"{TARGET_PATH}.PeriodicExportingMetricReader", return_value=InMemoryMetricReader()
+        ) as patched:
+            yield patched
+
+    @pytest.fixture
     def mock_httpx_instrumentor(self) -> Iterator[mock.Mock]:
         with mock.patch(f"{TARGET_PATH}.HTTPXClientInstrumentor") as patched:
             yield patched
@@ -73,6 +84,33 @@ class TestConfigureTelemetry:
             async_request_hook=drop_client_url_query
         )
         mock_celery_instrumentor.return_value.instrument.assert_called_once_with()
+
+    def test__metrics__views(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_set_tracer_provider: mock.Mock,
+        mock_set_meter_provider: mock.Mock,
+        mock_periodic_exporting_metric_reader: mock.Mock,
+        mock_httpx_instrumentor: mock.Mock,
+        mock_celery_instrumentor: mock.Mock,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "TELEMETRY_ENABLED", True)
+
+        configure_telemetry("museflow-api")
+        meter = mock_set_meter_provider.call_args.args[0].get_meter("tests")
+        meter.create_histogram(HTTP_SERVER_REQUEST_DURATION, unit="s").record(0.3)
+        meter.create_histogram(HTTP_SERVER_REQUEST_BODY_SIZE, unit="By").record(512)
+        meter.create_histogram("flower.task.runtime.seconds").record(
+            42, {"task": "taste.build", "worker": "celery@pod-1"}
+        )
+
+        metrics_data = mock_periodic_exporting_metric_reader.return_value.get_metrics_data()
+        resource_metrics = metrics_data.resource_metrics[0]
+        assert resource_metrics.resource.attributes[SERVICE_NAME] == "museflow-api"
+        exported = [metric for scope in resource_metrics.scope_metrics for metric in scope.metrics]
+        assert [metric.name for metric in exported] == [HTTP_SERVER_REQUEST_DURATION, "flower.task.runtime.seconds"]
+        assert tuple(exported[0].data.data_points[0].explicit_bounds) == (0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
+        assert exported[1].data.data_points[0].attributes == {"task": "taste.build"}
 
     def test__disabled(
         self,

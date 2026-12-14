@@ -71,7 +71,7 @@ The principles behind the code, each taught through the MuseFlow code that appli
 
     ---
 
-    Traces, logs and metrics over OTLP to Grafana: what is measured, the series budget, what is left out and why.
+    Traces and metrics over OTLP, logs on stdout, all in Grafana: what is measured, the series budget, what is left out and why.
 
     [:octicons-arrow-right-24: Observability](observability.md)
 
