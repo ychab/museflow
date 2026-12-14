@@ -199,7 +199,7 @@ class AppSettings(BaseSettings):
     STATS_BAYESIAN_CONFIDENCE: int = 5
 
     BACKEND_CORS_ALLOW_ORIGINS: list[HttpUrl | Literal["*"]] = Field(default_factory=list)
-    BACKEND_CORS_ALLOW_METHODS: list[str] = Field(default=["HEAD", "GET", "POST", "PUT", "DELETE", "OPTIONS"])
+    BACKEND_CORS_ALLOW_METHODS: list[str] = Field(default=["HEAD", "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
     BACKEND_CORS_ALLOW_HEADERS: list[str] = Field(
         default=[
             "Content-Type",
