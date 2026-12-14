@@ -39,7 +39,7 @@ def configure_tracing(service_name: str) -> None:
 
     HTTPXClientInstrumentor().instrument(async_request_hook=drop_client_url_query)  # type: ignore[no-untyped-call]
     # Accepted risk: a task failing on a provider call records its exception, whose chained httpx error names the URL
-    # with its query. Scrubbed by the collector of production (#411); tracing is off by default until then.
+    # with its query. Scrubbed by the collector of production (museflow-infra#9); tracing is off by default until then.
     CeleryInstrumentor().instrument()  # type: ignore[no-untyped-call]
 
 
