@@ -105,7 +105,7 @@ services:
 
   rabbitmq:
     # The management plugin: its UI on 15672, and its HTTP API, which the tests use to create their virtual hosts
-    image: rabbitmq:4.2-management
+    image: rabbitmq:4.4-management
     container_name: museflow-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${BROKER_USER:-museflow}
