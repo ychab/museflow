@@ -4,6 +4,9 @@
     "method": "GET",
     "urlPath": "/spotify/authorize",
     "queryParameters": {
+      "client_id": {
+        "equalTo": "e2e-client-id"
+      },
       "redirect_uri": {
         "matches": ".+"
       },
