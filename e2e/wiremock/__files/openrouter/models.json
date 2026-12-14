@@ -1,0 +1,108 @@
+{
+  "data": [
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "canonical_slug": "anthropic/claude-sonnet-5.5",
+      "name": "anthropic/claude-sonnet-5.5",
+      "context_length": 1000000,
+      "pricing": {
+        "prompt": "0.000001",
+        "completion": "0.000005"
+      },
+      "supported_parameters": [
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "structured_outputs",
+        "temperature"
+      ],
+      "reasoning": {
+        "supported_efforts": [
+          "high",
+          "medium",
+          "low",
+          "none"
+        ],
+        "default_effort": "high"
+      }
+    },
+    {
+      "id": "google/gemini-3.1-flash-lite",
+      "canonical_slug": "google/gemini-3.1-flash-lite",
+      "name": "google/gemini-3.1-flash-lite",
+      "context_length": 1000000,
+      "pricing": {
+        "prompt": "0.000001",
+        "completion": "0.000005"
+      },
+      "supported_parameters": [
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "structured_outputs",
+        "temperature"
+      ],
+      "reasoning": {
+        "supported_efforts": [
+          "high",
+          "medium",
+          "low",
+          "minimal",
+          "none"
+        ],
+        "default_effort": "high"
+      }
+    },
+    {
+      "id": "google/gemini-3.5-flash",
+      "canonical_slug": "google/gemini-3.5-flash",
+      "name": "google/gemini-3.5-flash",
+      "context_length": 1000000,
+      "pricing": {
+        "prompt": "0.000001",
+        "completion": "0.000005"
+      },
+      "supported_parameters": [
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "structured_outputs",
+        "temperature"
+      ],
+      "reasoning": {
+        "supported_efforts": [
+          "high",
+          "medium",
+          "low",
+          "minimal"
+        ],
+        "default_effort": "high"
+      }
+    },
+    {
+      "id": "google/gemini-3.1-pro-preview",
+      "canonical_slug": "google/gemini-3.1-pro-preview",
+      "name": "google/gemini-3.1-pro-preview",
+      "context_length": 1000000,
+      "pricing": {
+        "prompt": "0.000001",
+        "completion": "0.000005"
+      },
+      "supported_parameters": [
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "structured_outputs",
+        "temperature"
+      ],
+      "reasoning": {
+        "supported_efforts": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "default_effort": "high"
+      }
+    }
+  ]
+}

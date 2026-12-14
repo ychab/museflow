@@ -1,0 +1,72 @@
+{
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search",
+    "items": [
+      {
+        "id": "e2ediscovery0000000010",
+        "name": "Orbit Letters",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000010",
+        "uri": "spotify:track:e2ediscovery0000000010",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Lumen Atlas",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Small Constellations",
+          "release_date": "2022-11-11",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000011",
+        "name": "Halo Avenue",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000011",
+        "uri": "spotify:track:e2ediscovery0000000011",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Lumen Atlas",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Small Constellations",
+          "release_date": "2022-11-11",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000012",
+        "name": "Satellite Garden",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000012",
+        "uri": "spotify:track:e2ediscovery0000000012",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Lumen Atlas",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Small Constellations",
+          "release_date": "2022-11-11",
+          "release_date_precision": "day"
+        }
+      }
+    ],
+    "limit": 10,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 3
+  }
+}

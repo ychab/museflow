@@ -1,0 +1,11 @@
+{
+  "id": "e2eplaylist00000000001",
+  "name": "{{jsonPath request.body '$.name'}}",
+  "href": "https://api.spotify.com/v1/playlists/e2eplaylist00000000001",
+  "uri": "spotify:playlist:e2eplaylist00000000001",
+  "type": "playlist",
+  "public": false,
+  "collaborative": false,
+  "description": "{{jsonPath request.body '$.description'}}",
+  "snapshot_id": "e2e-snapshot-created"
+}

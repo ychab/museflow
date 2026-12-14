@@ -1,0 +1,14 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/openrouter/api/v1/models"
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "openrouter/models.json",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

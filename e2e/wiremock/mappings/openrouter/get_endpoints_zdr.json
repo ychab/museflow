@@ -1,0 +1,14 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/openrouter/api/v1/endpoints/zdr"
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "openrouter/endpoints_zdr.json",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

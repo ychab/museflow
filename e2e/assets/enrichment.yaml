@@ -1,0 +1,97 @@
+# The tags of the tracks of streaming-history.zip, for `make e2e-enrich` once the history is imported
+- fingerprint: paper harbour|the velvet lanterns
+  genres:
+  - indie-rock
+  - alternative-rock
+  moods:
+  - melancholic
+  locales:
+  - en
+- fingerprint: slow neon|the velvet lanterns
+  genres:
+  - indie-rock
+  - alternative-rock
+  moods:
+  - melancholic
+  locales:
+  - en
+- fingerprint: wintergarden|the velvet lanterns
+  genres:
+  - indie-rock
+  - alternative-rock
+  moods:
+  - melancholic
+  locales:
+  - en
+- fingerprint: honey in the static|mira solenne
+  genres:
+  - neo-soul
+  - r-n-b
+  moods:
+  - romantic
+  - chill
+  locales:
+  - en
+- fingerprint: second morning|mira solenne
+  genres:
+  - neo-soul
+  - r-n-b
+  moods:
+  - romantic
+  - chill
+  locales:
+  - en
+- fingerprint: quiet engines|mira solenne
+  genres:
+  - neo-soul
+  - r-n-b
+  moods:
+  - romantic
+  - chill
+  locales:
+  - en
+- fingerprint: tidal index|kodo driftwood
+  genres:
+  - ambient-electronic
+  - electronic
+  moods:
+  - peaceful
+  - focus
+  locales: []
+- fingerprint: fog protocol|kodo driftwood
+  genres:
+  - ambient-electronic
+  - electronic
+  moods:
+  - peaceful
+  - focus
+  locales: []
+- fingerprint: low orbit lullaby|kodo driftwood
+  genres:
+  - ambient-electronic
+  - electronic
+  moods:
+  - peaceful
+  - focus
+  locales: []
+- fingerprint: sel et lumiere|les marees hautes
+  genres:
+  - indie-pop
+  moods:
+  - introspective
+  locales:
+  - fr
+- fingerprint: le phare eteint|les marees hautes
+  genres:
+  - indie-pop
+  moods:
+  - introspective
+  locales:
+  - fr
+- fingerprint: minuit calme|les marees hautes
+  genres:
+  - indie-pop
+  moods:
+  - introspective
+  locales:
+  - fr

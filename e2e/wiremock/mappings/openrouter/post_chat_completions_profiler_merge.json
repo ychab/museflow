@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/openrouter/api/v1/chat/completions",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.response_format.json_schema[?(@.name == 'TimelineMergeResponse')]"
+      },
+      {
+        "contains": "extending the taste timeline"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "openrouter/chat_completions_profiler_merge.json",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

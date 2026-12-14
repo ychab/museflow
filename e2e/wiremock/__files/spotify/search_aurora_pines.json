@@ -1,0 +1,72 @@
+{
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search",
+    "items": [
+      {
+        "id": "e2ediscovery0000000001",
+        "name": "Glass Meridian",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000001",
+        "uri": "spotify:track:e2ediscovery0000000001",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Aurora Pines",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Northern Hours",
+          "release_date": "2024-03-15",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000002",
+        "name": "Snowline Radio",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000002",
+        "uri": "spotify:track:e2ediscovery0000000002",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Aurora Pines",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Northern Hours",
+          "release_date": "2024-03-15",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000003",
+        "name": "Pale Fire Waltz",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000003",
+        "uri": "spotify:track:e2ediscovery0000000003",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Aurora Pines",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Northern Hours",
+          "release_date": "2024-03-15",
+          "release_date_precision": "day"
+        }
+      }
+    ],
+    "limit": 10,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 3
+  }
+}

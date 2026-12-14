@@ -1,0 +1,25 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/spotify/v1/search",
+    "queryParameters": {
+      "q": {
+        "equalTo": "artist:\"Night Ferry Collective\""
+      },
+      "offset": {
+        "equalTo": "0"
+      },
+      "type": {
+        "equalTo": "track"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "spotify/search_night_ferry_collective.json",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

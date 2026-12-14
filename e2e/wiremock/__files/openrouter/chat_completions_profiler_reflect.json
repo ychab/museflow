@@ -1,0 +1,27 @@
+{
+  "id": "gen-e2e-profiler_reflect",
+  "provider": "WireMock",
+  "model": "google/gemini-3.1-pro-preview",
+  "object": "chat.completion",
+  "created": 1767225600,
+  "choices": [
+    {
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "STOP",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"taste_timeline\": [{\"era_label\": \"Lantern-lit Evenings\", \"time_range\": \"2024-2025\", \"technical_fingerprint\": {\"energy\": 0.4, \"acousticness\": 0.6, \"rhythmic_complexity\": 0.4, \"atmospheric\": 0.8, \"instrumentalness\": 0.3}, \"dominant_moods\": [\"melancholic\", \"peaceful\"]}], \"core_identity\": {\"genre_macro\": [{\"key\": \"rock\", \"value\": 0.6}], \"genre_meso\": [{\"key\": \"indie-rock\", \"value\": 0.7}], \"genre_micro\": [], \"mood\": [{\"key\": \"melancholic\", \"value\": 0.6}]}, \"current_vibe\": {\"genre_macro\": [{\"key\": \"electronic\", \"value\": 0.5}], \"genre_meso\": [{\"key\": \"neo-soul\", \"value\": 0.6}], \"genre_micro\": [], \"mood\": [{\"key\": \"peaceful\", \"value\": 0.7}]}, \"personality_archetype\": \"The Night Harbour Keeper\", \"life_phase_insights\": [\"A drift from guitar ballads to ambient night drives over 2025\"], \"musical_identity_summary\": \"Warm guitars at dusk, soft soul after midnight, and the tide of ambient synths in between.\", \"behavioral_traits\": {\"openness\": 0.7, \"adventurousness\": 0.6, \"nostalgia_bias\": 0.5, \"rhythmic_dependency\": 0.3}, \"discovery_style\": \"The Deep Diver\"}",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 2000,
+    "completion_tokens": 200,
+    "total_tokens": 2200,
+    "cost": 0.001
+  }
+}

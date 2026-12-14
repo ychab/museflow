@@ -1,0 +1,72 @@
+{
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search",
+    "items": [
+      {
+        "id": "e2ediscovery0000000004",
+        "name": "Compass Rose",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000004",
+        "uri": "spotify:track:e2ediscovery0000000004",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Brass Cartography",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Maps for Trumpets",
+          "release_date": "2023-09-01",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000005",
+        "name": "Harbour Lights Suite",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000005",
+        "uri": "spotify:track:e2ediscovery0000000005",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Brass Cartography",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Maps for Trumpets",
+          "release_date": "2023-09-01",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000006",
+        "name": "Longitude",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000006",
+        "uri": "spotify:track:e2ediscovery0000000006",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Brass Cartography",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Maps for Trumpets",
+          "release_date": "2023-09-01",
+          "release_date_precision": "day"
+        }
+      }
+    ],
+    "limit": 10,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 3
+  }
+}
