@@ -177,7 +177,7 @@ services:
 
   proxy:
     # The only service a client reaches: it caps the request bodies before the API receives them (#304)
-    image: nginx:1.30.8-alpine
+    image: nginx:1.31.0-alpine
     container_name: museflow-proxy
     ports:
       - ${APP_PORT_LOCAL_FORWARD:-8000}:80
