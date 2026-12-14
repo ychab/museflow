@@ -91,14 +91,15 @@ flowchart LR
 - **One message at a time per process** (prefetch 1): a long task never holds others back in its prefetch, so a
   free process takes the next message. A worker runs `WORKER_CONCURRENCY` processes (2 by default).
 - **A process lost mid-task is retried**, like a transient error and up to the same limit
-  ([Retries](retries.md#in-museflow)), then dead-lettered: a requeue instead would loop forever on a task that kills
-  its process every time.
+  ([Retries](retries.md#in-museflow)), then dead-lettered: a requeue instead would run a task that kills its process
+  every time again, up to the delivery limit of the queue.
 - **Unexpected failures go to a dead-letter queue**, `museflow.dead_letter`, read with `make broker-dead-letters`: a
   failed task is rejected without a requeue, and RabbitMQ moves it there. Only what needs an operator lands there:
   an [expected failure](retries.md#in-museflow) ends the task normally.
 - **A consumer timeout per queue** catches a worker that hangs: 2 hours for the batch queue, 15 minutes for the
   interactive one. An enrichment run from the CLI, 51 LLM calls in a row, took 35 minutes: 2 hours leave room for a
-  longer job and its retries. A scheduled enrichment starts no batch after an hour.
+  longer job and its retries. A scheduled enrichment starts no batch after an hour. Both are quorum queues, on one
+  node: since RabbitMQ 4.3, a classic queue refuses the timeout.
 
 ### A message for a job already running (#298)
 
@@ -198,7 +199,7 @@ A worker starts its job by a [compare-and-swap](compare-and-swap.md),
 - **A log instead of a queue** (Kafka): the messages are kept and read by offset, in order within a partition, by
   key; a consumer group shares out the partitions.
 - **Scaling on the lag**: workers added while messages wait, removed when the queue is empty.
-- **A replicated broker**: RabbitMQ's quorum queues, replicated by Raft, survive the loss of a node.
+- **A replicated broker**: quorum queues spread over several nodes, replicated by Raft, survive the loss of one.
 - **Pushing back on producers**: a queue length limit refuses new messages, which the producer turns into a `429`
   or a `503` for its own clients.
 
