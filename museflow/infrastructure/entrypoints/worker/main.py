@@ -121,8 +121,8 @@ def declare_dead_letter_queue(**kwargs: Any) -> None:
 
 @worker_process_init.connect
 def open_worker_process(**kwargs: Any) -> None:
-    # In the child, after the fork: an engine, and the sockets of its pool, must never cross a fork; nor the thread
-    # that sends the spans. Tracing first: the engine is instrumented when built.
+    # In the child, after the fork: an engine, and the sockets of its pool, must never cross a fork; nor the threads
+    # that send the spans and the measures. Telemetry first: the engine is instrumented when built.
     configure_telemetry("museflow-worker")
     dependencies.open_process()
 

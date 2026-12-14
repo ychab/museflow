@@ -1,6 +1,6 @@
 # Observability
 
-What MuseFlow tells about itself once it runs: traces, logs and metrics, sent over OTLP to one backend. The code names
+What MuseFlow tells about itself once it runs: traces and metrics over OTLP, logs on stdout, all three in one Grafana. The code names
 no vendor: OpenTelemetry is the contract, Grafana the backend, locally as in production
 ([museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9)).
 
@@ -19,8 +19,8 @@ flowchart TB
 - **Logs**: what happened, in words, joined to the trace by its ID, [Logging & output](logging.md).
 - **Metrics**: how much and how often, over time: what a dashboard draws and an alert watches. This page.
 
-All three are off by default (`MUSEFLOW_TELEMETRY_ENABLED`, one switch: a deployment wants all or none). The CLI
-sends none: an admin tool, run by hand.
+Traces and metrics are off by default (`MUSEFLOW_TELEMETRY_ENABLED`, one switch: a deployment wants both or neither).
+The CLI sends neither: an admin tool, run by hand.
 
 ## Metrics
 
@@ -33,7 +33,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 | `http.server.active_requests` | UpDownCounter | method | FastAPI instrumentation | Load |
 | `http.client.request.duration` | Histogram (s) | host, method, status | httpx instrumentation | Spotify and OpenRouter latency and errors, retries included |
 | `db.client.connection.count` | UpDownCounter | pool, state (idle, used) | SQLAlchemy instrumentation | A pool running dry |
-| `flower.task.runtime.seconds` | Histogram (s) | task | Celery instrumentation | Task duration, scheduled ones included |
+| `flower.task.runtime.seconds` | Histogram (s) | task (the worker's host name dropped: it changes with every pod) | Celery instrumentation | Task duration, scheduled ones included |
 | `museflow.job.ended` | Counter | kind, status, error code | Ours, planned (#493) | **Alert**: a job failed on `unexpected`, `unavailable` or `stalled` |
 | `museflow.job.duration` | Histogram (s) | kind, status | Ours, planned (#493) | A slower taste build |
 | `museflow.job.wait` | Histogram (s) | kind | Ours, planned (#493) | From the request to the start: a late relay, busy workers |
@@ -67,7 +67,8 @@ Each combination of attribute values is a series, and each bucket of a histogram
 Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **272 series**,
 before our own metrics. Projected to every route of the API and to production's processes, about 2,000.
 
-- The HTTP duration histograms keep 9 buckets instead of 14.
+- The HTTP duration histograms keep fewer buckets than the conventions'
+  ([`config/telemetry.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/telemetry.py)).
 - The request and response body sizes are dropped: half of the journey's series, for no alert or dashboard.
 - Each process sends its own series, the SDK naming it (`service.instance.id`): the forked workers never overwrite
   each other's. The collector of production merges them (museflow-infra#9).

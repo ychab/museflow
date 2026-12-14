@@ -38,6 +38,9 @@ _URL_ATTRIBUTES: Final[tuple[str, ...]] = (HTTP_URL, URL_FULL, HTTP_TARGET)
 # them. Nine instead of the fourteen of the conventions.
 _HTTP_DURATION_BUCKETS: Final[tuple[float, ...]] = (0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
 
+# The Celery instrumentation's task duration, under a name of its own (no convention has one)
+_CELERY_TASK_RUNTIME: Final[str] = "flower.task.runtime.seconds"
+
 
 def configure_telemetry(service_name: str) -> None:
     """Sends the traces and the metrics of the process to the OTLP endpoint, when telemetry is enabled.
@@ -68,13 +71,17 @@ def configure_telemetry(service_name: str) -> None:
                 View(instrument_name=name, aggregation=DropAggregation())
                 for name in (HTTP_SERVER_REQUEST_BODY_SIZE, HTTP_SERVER_RESPONSE_BODY_SIZE)
             ),
+            # The task only: its other attribute, the host name of the worker, changes with every pod, its series too
+            View(instrument_name=_CELERY_TASK_RUNTIME, attribute_keys={"task"}),
         ],
     )
+
     metrics.set_meter_provider(meter_provider)
 
     HTTPXClientInstrumentor().instrument(async_request_hook=drop_client_url_query)  # type: ignore[no-untyped-call]
     # Accepted risk: a task failing on a provider call records its exception, whose chained httpx error names the URL
-    # with its query. Scrubbed by the collector of production (museflow-infra#9); tracing is off by default until then.
+    # with its query. Scrubbed by the collector of production (museflow-infra#9); telemetry is off by default until
+    # then.
     CeleryInstrumentor().instrument()  # type: ignore[no-untyped-call]
 
 
