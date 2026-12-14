@@ -68,15 +68,16 @@ async def test__api_docs__disabled__not_found(async_client: AsyncClient, path: s
 
 async def test__cors__preflight(async_client: AsyncClient) -> None:
     response = await async_client.options(
-        app.url_path_for("health_check"),
+        app.url_path_for("user_me_update"),
         headers={
             "Origin": "http://127.0.0.1:3000",
-            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Method": "PATCH",
             "Access-Control-Request-Headers": "X-Request-ID",
         },
     )
 
     assert response.status_code == status.HTTP_200_OK
+    assert "PATCH" in response.headers["Access-Control-Allow-Methods"]
     assert "X-Request-ID" in response.headers["Access-Control-Allow-Headers"]
     # The request ID middleware sits outside the CORS one
     assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
