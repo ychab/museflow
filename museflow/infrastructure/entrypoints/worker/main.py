@@ -10,8 +10,8 @@ from celery.signals import worker_process_shutdown
 from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.broker import broker_settings
-from museflow.infrastructure.config.tracing import configure_tracing
-from museflow.infrastructure.config.tracing import shutdown_tracing
+from museflow.infrastructure.config.telemetry import configure_telemetry
+from museflow.infrastructure.config.telemetry import shutdown_telemetry
 from museflow.infrastructure.entrypoints.worker import dependencies
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
 from museflow.infrastructure.entrypoints.worker.const import DEAD_LETTER_QUEUE
@@ -123,7 +123,7 @@ def declare_dead_letter_queue(**kwargs: Any) -> None:
 def open_worker_process(**kwargs: Any) -> None:
     # In the child, after the fork: an engine, and the sockets of its pool, must never cross a fork; nor the thread
     # that sends the spans. Tracing first: the engine is instrumented when built.
-    configure_tracing("museflow-worker")
+    configure_telemetry("museflow-worker")
     dependencies.open_process()
 
 
@@ -132,4 +132,4 @@ def close_worker_process(**kwargs: Any) -> None:
     try:
         dependencies.close_process()
     finally:
-        shutdown_tracing()
+        shutdown_telemetry()

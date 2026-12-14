@@ -49,9 +49,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---------------------------
 FROM python:${PYTHON_VERSION}-slim
 
+# The stable names of the HTTP spans and metrics (`http.server.request.duration`, in seconds): the dashboards query
+# them, so they ship with the image rather than with each deployment
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    OTEL_SEMCONV_STABILITY_OPT_IN=http
 
 WORKDIR /app
 

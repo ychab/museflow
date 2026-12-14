@@ -1,0 +1,92 @@
+# Observability
+
+What MuseFlow tells about itself once it runs: traces, logs and metrics, sent over OTLP to one backend. The code names
+no vendor: OpenTelemetry is the contract, Grafana the backend, locally as in production
+([museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9)).
+
+```mermaid
+flowchart TB
+    A["API, workers, relay"] -- "OTLP: traces, metrics" --> C["OpenTelemetry Collector"]
+    A -- "JSON logs on stdout,<br/>in production" --> L["Loki"]
+    C --> T["Tempo: traces"]
+    C --> P["Prometheus: metrics"]
+    T --> G["Grafana"]
+    P --> G
+    L --> G
+```
+
+- **Traces**: one request's path across the processes, [Distributed tracing](../system-design/distributed-tracing.md).
+- **Logs**: what happened, in words, joined to the trace by its ID, [Logging & output](logging.md).
+- **Metrics**: how much and how often, over time: what a dashboard draws and an alert watches. This page.
+
+All three are off by default (`MUSEFLOW_TELEMETRY_ENABLED`, one switch: a deployment wants all or none). The CLI
+sends none: an admin tool, run by hand.
+
+## Metrics
+
+Three sources: the OpenTelemetry instrumentations give the generic ones with no code of ours; our code measures what
+only MuseFlow knows; the services of the cluster expose their own, read by the collector.
+
+| Metric | Type | Attributes | Source | What for |
+|---|---|---|---|---|
+| `http.server.request.duration` | Histogram (s) | route, method, status | FastAPI instrumentation | API latency and errors |
+| `http.server.active_requests` | UpDownCounter | method | FastAPI instrumentation | Load |
+| `http.client.request.duration` | Histogram (s) | host, method, status | httpx instrumentation | Spotify and OpenRouter latency and errors, retries included |
+| `db.client.connection.count` | UpDownCounter | pool, state (idle, used) | SQLAlchemy instrumentation | A pool running dry |
+| `flower.task.runtime.seconds` | Histogram (s) | task | Celery instrumentation | Task duration, scheduled ones included |
+| `museflow.job.ended` | Counter | kind, status, error code | Ours, planned (#493) | **Alert**: a job failed on `unexpected`, `unavailable` or `stalled` |
+| `museflow.job.duration` | Histogram (s) | kind, status | Ours, planned (#493) | A slower taste build |
+| `museflow.job.wait` | Histogram (s) | kind | Ours, planned (#493) | From the request to the start: a late relay, busy workers |
+| `museflow.llm.cost` | Counter (USD) | step, model | Ours, planned (#493) | The spend over time |
+| `gen_ai.client.token.usage` | Histogram | token type, model | Ours, planned (#493) | Tokens per call |
+| `museflow.llm.errors` | Counter | type | Ours, planned (#493) | **Alert**: OpenRouter credits exhausted |
+| `museflow.provider.rate_limited` | Counter | provider, source (429, shared limit) | Ours, planned (#493) | The application's Spotify quota |
+| `museflow.provider.rate_limit_wait` | Histogram (s) | provider | Ours, planned (#493) | Time spent waiting for the shared limit |
+| `museflow.rate_limit.refused` | Counter | scope | Ours, planned (#493) | Failed logins and emails refused, per limit |
+| `museflow.llm.self_heal` | Counter | step, outcome | Ours, planned (#493) | How often a model needs a second try |
+| `museflow.email.sent` | Counter | purpose, outcome | Ours, planned (#493) | A failing SMTP relay blocks every registration |
+| `museflow.enrichment.tracks`, `.runs` | Counter | stop reason | Ours, planned (#493) | Whether the service budget runs out every day |
+| Queue depth, dead-letter queue | Gauge | queue | RabbitMQ, read by the collector | **Alert**: a message dead-lettered |
+| Connections, size | Gauge | | PostgreSQL (CloudNativePG) | |
+| CPU, memory, restarts | Gauge | pod | Kubernetes | |
+
+- **Names**: the OpenTelemetry semantic conventions when they have one (`http.*`, `db.*`, `gen_ai.*`),
+  `museflow.*` otherwise. The image opts into their stable HTTP names (`OTEL_SEMCONV_STABILITY_OPT_IN`, in the
+  `Dockerfile`): the dashboards query them.
+- **Attributes from closed lists**: a route template, a status, an enum of the domain. Never a user, an artist or a
+  URL: no personal data leaves in a metric ([Privacy & data](privacy-and-data.md)), and an open list would multiply
+  the series.
+- **Measured in the infrastructure only**: the instrumentations, the adapters and the worker. No port: the
+  OpenTelemetry API already is the abstraction, and OTLP the only contract with a backend.
+- **The LLM cost carries no payer**: the spend of each user stays in the database (`llm-usage`), the metric shows the
+  trend. The scheduled enrichment, the one step the service pays, has its own `step`.
+
+## The series budget
+
+Each combination of attribute values is a series, and each bucket of a histogram one more: the free tier of Grafana
+Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **272 series**,
+before our own metrics. Projected to every route of the API and to production's processes, about 2,000.
+
+- The HTTP duration histograms keep 9 buckets instead of 14.
+- The request and response body sizes are dropped: half of the journey's series, for no alert or dashboard.
+- Each process sends its own series, the SDK naming it (`service.instance.id`): the forked workers never overwrite
+  each other's. The collector of production merges them (museflow-infra#9).
+
+To count them, in Grafana (Explore, Prometheus), within a minute of the journey:
+
+```promql
+count({job=~"museflow.*"})
+```
+
+## What we don't measure, and why
+
+- **Business counters** (registrations, active users, tracks imported): for five users, a curve says nothing the
+  database doesn't.
+- **Jobs per status**, a gauge read from the database: the queue depth and `museflow.job.wait` tell a backlog already.
+- **What the sweep purges**: its log line has the counts; a stalled job shows in `museflow.job.ended`.
+- **CPU, memory and garbage collection from inside the app**: Kubernetes measures every pod already.
+
+## In development
+
+`make up` turns telemetry on and starts `grafana/otel-lgtm`: a collector, Tempo, Prometheus and Loki behind one
+Grafana, http://127.0.0.1:3001. A metric shows within a minute (`OTEL_METRIC_EXPORT_INTERVAL`).

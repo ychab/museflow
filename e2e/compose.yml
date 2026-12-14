@@ -19,7 +19,8 @@ x-e2e-env: &e2e-env
   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: e2e-encryption-key-public-not-a-secret
   MUSEFLOW_WEB_BASE_URL: ${E2E_WEB_ORIGIN:-http://127.0.0.1:3000}
   MUSEFLOW_BACKEND_CORS_ALLOW_ORIGINS: '["${E2E_WEB_ORIGIN:-http://127.0.0.1:3000}"]'
-  MUSEFLOW_TRACING_ENABLED: "false"
+  # On with `make e2e-up-telemetry` only: its Grafana counts the series a journey makes
+  MUSEFLOW_TELEMETRY_ENABLED: ${MUSEFLOW_TELEMETRY_ENABLED:-false}
   MUSEFLOW_LOG_LEVEL_API: INFO
   MUSEFLOW_LOG_LEVEL_WORKER: INFO
   SMTP_HOST: mailpit
@@ -90,6 +91,14 @@ services:
     # Its page and API, where the tests read the links; SMTP stays inside the network
     ports: !override
       - 127.0.0.1:${E2E_MAILPIT_PORT:-8035}:8025
+    networks:
+      - museflow-network
+      - e2e-edge
+
+  lgtm:
+    container_name: !reset null
+    ports: !override
+      - 127.0.0.1:${E2E_GRAFANA_PORT:-3011}:3000
     networks:
       - museflow-network
       - e2e-edge

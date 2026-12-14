@@ -133,7 +133,7 @@ You can run the application and the database using Docker Compose or the provide
     make up
     ```
     *The API answers on `http://127.0.0.1:8000`, its Swagger on `/docs`; the emails land in Mailpit on
-    `http://127.0.0.1:8025`, the traces in Jaeger on `http://127.0.0.1:16686`.*
+    `http://127.0.0.1:8025`, the traces and metrics in Grafana on `http://127.0.0.1:3001`.*
 
 *   **Run the API server locally (with hot reload):**
     ```bash
@@ -159,7 +159,7 @@ You can run the application and the database using Docker Compose or the provide
     make run-beat
     ```
 
-**Using Docker Compose directly**, as an operator: the stack alone, without Mailpit or Jaeger, its settings from
+**Using Docker Compose directly**, as an operator: the stack alone, without Mailpit or Grafana, its settings from
 the whole `.env`:
 
 ```bash

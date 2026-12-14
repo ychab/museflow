@@ -61,7 +61,7 @@ logs on several hosts.
 
 A request to the API that queues a job runs in three of our processes, RabbitMQ between them: the API, the relay and
 a worker. A trace follows it through all three, one span per step, so that a failed job leads back to the request
-that queued it ([`config/tracing.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/tracing.py),
+that queued it ([`config/telemetry.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/telemetry.py),
 [`utils/tracing.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/utils/tracing.py), #269).
 
 ```mermaid
@@ -80,7 +80,7 @@ flowchart TB
   spans: no use case knows a trace. The CLI has none: an admin tool, run by hand, whose logs suffice.
 - **The logs join the trace**: a JSON log line carries the `trace_id` and `span_id` of the span it was written in
   ([The JSON line](../technical/logging.md#the-json-line)).
-- **Off by default** (`MUSEFLOW_TRACING_ENABLED`): the tests and a host process pay nothing. Where the spans go comes
+- **Off by default** (`MUSEFLOW_TELEMETRY_ENABLED`, with the [metrics](../technical/observability.md)): the tests and a host process pay nothing. Where the spans go comes
   from the standard `OTEL_*` variables, which every backend speaks: the code never names one.
 - **Nothing private leaves in a span.** The SQL is recorded without its parameters, the URLs of the API and of the
   providers without their query (a search names artists), and Redis, whose keys hold emails and addresses, is not
@@ -90,8 +90,8 @@ flowchart TB
 - **A trace starts at the proxy**, which drops the trace headers a client sends: a client would otherwise choose the
   trace ID of the logs, whether its request is sampled, and the baggage sent on to the providers.
 
-In development, `make up` turns them on and its Jaeger receives them: its page shows each trace on a timeline,
-http://127.0.0.1:16686. A backend for production is museflow-infra#9.
+In development, `make up` turns them on and its Grafana receives them: its Tempo source shows each trace on a
+timeline, http://127.0.0.1:3001. A backend for production is museflow-infra#9.
 
 ## At a larger scale
 
@@ -102,4 +102,4 @@ http://127.0.0.1:16686. A backend for production is museflow-infra#9.
 - **Traces across services and teams**: the same `traceparent` through every service and API gateway, the context
   propagated by each.
 
-MuseFlow needs none of them yet: three processes of one application, every trace kept, in one Jaeger.
+MuseFlow needs none of them yet: three processes of one application, every trace kept, in one Tempo.

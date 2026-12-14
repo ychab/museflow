@@ -59,7 +59,7 @@ $(BUMP_TARGETS): bump-%:
 # Docker
 ########
 
-.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-jaeger up-test down restart reload reset
+.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-telemetry up-test down restart reload reset
 
 ps:  ## List containers
 	docker compose ps --all
@@ -67,8 +67,8 @@ ps:  ## List containers
 logs:  ## Follow the container logs: all, or some services (make logs s=app, make logs s="app redis")
 	docker compose logs -f $(s)
 
-up: up-mailpit up-jaeger ## Start the development stack, traces on: Mailpit http://127.0.0.1:8025, Jaeger http://127.0.0.1:16686, RabbitMQ http://127.0.0.1:15672
-	MUSEFLOW_TRACING_ENABLED=true docker compose up --detach --build --wait
+up: up-mailpit up-telemetry ## Start the development stack, telemetry on: Mailpit http://127.0.0.1:8025, Grafana http://127.0.0.1:3001, RabbitMQ http://127.0.0.1:15672
+	MUSEFLOW_TELEMETRY_ENABLED=true docker compose up --detach --build --wait
 
 up-db:  ## Start database container only
 	docker compose up --detach --wait db
@@ -85,8 +85,8 @@ up-wiremock:  ## Start wiremock containers only
 up-mailpit:  ## Start the Mailpit container only, which catches the emails: http://127.0.0.1:8025
 	docker compose up --detach --wait mailpit
 
-up-jaeger:  ## Start the Jaeger container only, which receives the traces (MUSEFLOW_TRACING_ENABLED=true): http://127.0.0.1:16686
-	docker compose up --detach --wait jaeger
+up-telemetry:  ## Start the Grafana container only, which receives the traces and metrics (MUSEFLOW_TELEMETRY_ENABLED=true): http://127.0.0.1:3001
+	docker compose up --detach --wait lgtm
 
 up-test: up-db up-broker up-redis up-wiremock up-mailpit  ## Start the DB, RabbitMQ, Redis, Wiremock and Mailpit containers
 
@@ -246,10 +246,13 @@ test-integration: up-test ## Run integration tests
 # The offline stack of a web client's e2e tests: a compose project of its own, next to the development stack
 E2E_COMPOSE = docker compose -p museflow-e2e -f docker-compose.yml -f e2e/compose.yml
 
-.PHONY: e2e-up e2e-down e2e-ps e2e-logs e2e-enrich e2e-journey
+.PHONY: e2e-up e2e-up-telemetry e2e-down e2e-ps e2e-logs e2e-enrich e2e-journey
 
 e2e-up: ## Start the offline e2e stack: API http://127.0.0.1:8010, Mailpit http://127.0.0.1:8035, WireMock http://127.0.0.1:8090
 	$(E2E_COMPOSE) up --detach --build --wait
+
+e2e-up-telemetry: ## Start the e2e stack, telemetry on, to count the series of a journey: Grafana http://127.0.0.1:3011
+	MUSEFLOW_TELEMETRY_ENABLED=true $(E2E_COMPOSE) --profile telemetry up --detach --build --wait
 
 e2e-down: ## Stop the e2e stack and drop its data
 	$(E2E_COMPOSE) down --remove-orphans --volumes

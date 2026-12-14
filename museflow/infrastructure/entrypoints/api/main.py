@@ -19,9 +19,9 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from museflow import __version__
 from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.tracing import configure_tracing
-from museflow.infrastructure.config.tracing import drop_server_url_query
-from museflow.infrastructure.config.tracing import shutdown_tracing
+from museflow.infrastructure.config.telemetry import configure_telemetry
+from museflow.infrastructure.config.telemetry import drop_server_url_query
+from museflow.infrastructure.config.telemetry import shutdown_telemetry
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.dependencies import get_session_factory
 from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         handlers=app_settings.LOG_HANDLERS_API,
     )
 
-    configure_tracing("museflow-api")
+    configure_telemetry("museflow-api")
 
     # Opened in the server's event loop, in the process that serves (never before a fork).
     try:
@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             app.state.wiring = wiring
             yield
     finally:
-        shutdown_tracing()
+        shutdown_telemetry()
 
 
 app = FastAPI(
@@ -109,10 +109,10 @@ api_v1_router.include_router(authenticated_router)
 
 app.include_router(api_v1_router, prefix=API_V1_PREFIX)
 
-# At import: the middleware stack is built at the first call, the lifespan's. Its spans record nothing until the
-# lifespan configures tracing, if enabled. The health check, polled every few seconds, would drown the traces: its
-# path only, anchored, since the pattern also reads the Host a client sends. Nor a span per chunk of a body read or
-# sent: an archive upload made a hundred of them.
+# At import: the middleware stack is built at the first call, the lifespan's. Its spans and measures record nothing
+# until the lifespan configures telemetry, if enabled. The health check, polled every few seconds, would drown the
+# traces: its path only, anchored, since the pattern also reads the Host a client sends. Nor a span per chunk of a body
+# read or sent: an archive upload made a hundred of them.
 FastAPIInstrumentor.instrument_app(
     app,
     excluded_urls=r"^https?://[^/]+/health$",
