@@ -37,3 +37,6 @@ docker-compose*.yml
 # Documentation & legal
 LICENSE
 docs/
+
+# E2E: mounted into the containers, never in the image
+e2e/

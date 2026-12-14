@@ -19,6 +19,8 @@ skill `/pre-pr` and the reviewer subagents it runs live in `.claude/`.
 - `make test` — all tests with 100% branch coverage (`make test-unit` / `make test-integration` for targeted runs)
 - `make up` / `make down` — Docker (DB + WireMock)
 - `make run` — FastAPI dev server; `make docs-build` — strict docs build
+- `make up-e2e` then `make e2e-journey` — the offline stack of the web client's e2e tests (`e2e/`), and a user's first
+  journey against it: run it after a change of a provider or LLM adapter, whose stubs live in `e2e/wiremock/` too
 - `make openapi` — regenerate `openapi.json`, the web client's contract, after any change of a route or an API schema;
   the `openapi` pre-commit hook runs it, and a test fails while the file is stale
 

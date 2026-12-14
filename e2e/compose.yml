@@ -1,0 +1,115 @@
+# The offline stack a web client runs its e2e tests against: `make up-e2e`, never alone. A compose project of its own
+# (`-p museflow-e2e`): its containers, volumes and network sit next to the development stack's, never on its database,
+# and `make down` or the backend's tests leave it running. Spotify and OpenRouter are WireMock, the emails Mailpit.
+
+# The settings of every process of the app. Public values, for this stack only: it holds fictional data.
+x-e2e-env: &e2e-env
+  SPOTIFY_CLIENT_ID: e2e-client-id
+  SPOTIFY_CLIENT_SECRET: e2e-client-secret
+  SPOTIFY_BASE_URL: http://wiremock:8080/spotify/v1
+  # Opened by the browser, on the host: the token endpoint below is called by the API, inside the network
+  SPOTIFY_AUTH_ENDPOINT: http://127.0.0.1:${E2E_WIREMOCK_PORT:-8090}/spotify/authorize
+  SPOTIFY_TOKEN_ENDPOINT: http://wiremock:8080/spotify/api/token
+  SPOTIFY_REDIRECT_URIS: '["${E2E_WEB_ORIGIN:-http://127.0.0.1:3000}/spotify/callback"]'
+  OPENROUTER_API_KEY: e2e-api-key
+  # HTTPS, which the setting requires, on WireMock's self-signed certificate
+  OPENROUTER_BASE_URL: https://wiremock:8443/openrouter/api/v1/
+  OPENROUTER_VERIFY_SSL: "false"
+  MUSEFLOW_JWT_SIGNING_KEY: e2e-jwt-signing-key-public-not-a-secret
+  MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: e2e-encryption-key-public-not-a-secret
+  MUSEFLOW_WEB_BASE_URL: ${E2E_WEB_ORIGIN:-http://127.0.0.1:3000}
+  MUSEFLOW_BACKEND_CORS_ALLOW_ORIGINS: '["${E2E_WEB_ORIGIN:-http://127.0.0.1:3000}"]'
+  MUSEFLOW_TRACING_ENABLED: "false"
+  MUSEFLOW_LOG_LEVEL_API: INFO
+  MUSEFLOW_LOG_LEVEL_WORKER: INFO
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  SMTP_SECURITY: none
+  SMTP_USERNAME: ""
+  SMTP_PASSWORD: ""
+  SMTP_FROM: MuseFlow <noreply@example.com>
+
+services:
+  # No published port, no fixed name: the development stack keeps both
+  db:
+    container_name: !reset null
+    ports: !reset []
+
+  rabbitmq:
+    container_name: !reset null
+    ports: !reset []
+
+  redis:
+    container_name: !reset null
+    ports: !reset []
+
+  migration:
+    container_name: !reset null
+
+  app:
+    container_name: !reset null
+    # Not the developer's .env: its keys, models and schedules would reach this stack
+    env_file: !reset []
+    environment: *e2e-env
+    volumes:
+      # What `make e2e-enrich` imports
+      - ./e2e/assets:/app/e2e/assets:ro
+
+  proxy:
+    container_name: !reset null
+    ports: !override
+      - 127.0.0.1:${E2E_API_PORT:-8010}:80
+    networks:
+      - museflow-network
+      - e2e-edge
+
+  worker-batch:
+    container_name: !reset null
+    env_file: !reset []
+    environment: *e2e-env
+
+  worker-interactive:
+    container_name: !reset null
+    env_file: !reset []
+    environment: *e2e-env
+
+  relay:
+    container_name: !reset null
+    env_file: !reset []
+    environment: *e2e-env
+
+  beat:
+    container_name: !reset null
+    env_file: !reset []
+    environment: *e2e-env
+
+  mailpit:
+    container_name: !reset null
+    # Started with the stack: the `test` profile would start the integration tests' WireMock too
+    profiles: !reset []
+    # Its page and API, where the tests read the links; SMTP stays inside the network
+    ports: !override
+      - 127.0.0.1:${E2E_MAILPIT_PORT:-8035}:8025
+    networks:
+      - museflow-network
+      - e2e-edge
+
+  wiremock:
+    # Spotify under /spotify, OpenRouter under /openrouter: the stubs of e2e/wiremock
+    image: wiremock/wiremock:3.13.2
+    # Only the HTTP port: the browser opens the authorize page there
+    ports:
+      - 127.0.0.1:${E2E_WIREMOCK_PORT:-8090}:8080
+    volumes:
+      - ./e2e/wiremock:/home/wiremock:ro
+    command: ["--https-port", "8443", "--global-response-templating"]
+    networks:
+      - museflow-network
+      - e2e-edge
+
+networks:
+  # No way out: a call to a real service fails instead of leaving, whatever a stub misses
+  museflow-network:
+    internal: true
+  # The services the host reaches, through their published ports
+  e2e-edge:

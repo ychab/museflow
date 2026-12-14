@@ -1,0 +1,27 @@
+{
+  "id": "gen-e2e-profiler_merge",
+  "provider": "WireMock",
+  "model": "google/gemini-3.5-flash",
+  "object": "chat.completion",
+  "created": 1767225600,
+  "choices": [
+    {
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "STOP",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"absorb\": false, \"oldest_label\": null}",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 2000,
+    "completion_tokens": 200,
+    "total_tokens": 2200,
+    "cost": 0.001
+  }
+}

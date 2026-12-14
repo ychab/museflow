@@ -1,0 +1,72 @@
+{
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search",
+    "items": [
+      {
+        "id": "e2ediscovery0000000007",
+        "name": "Deck Lamps",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000007",
+        "uri": "spotify:track:e2ediscovery0000000007",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Night Ferry Collective",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Crossing at Two",
+          "release_date": "2025-05-20",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000008",
+        "name": "Salt Air Static",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000008",
+        "uri": "spotify:track:e2ediscovery0000000008",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Night Ferry Collective",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Crossing at Two",
+          "release_date": "2025-05-20",
+          "release_date_precision": "day"
+        }
+      },
+      {
+        "id": "e2ediscovery0000000009",
+        "name": "Last Boat Home",
+        "href": "https://api.spotify.com/v1/tracks/e2ediscovery0000000009",
+        "uri": "spotify:track:e2ediscovery0000000009",
+        "type": "track",
+        "is_local": false,
+        "duration_ms": 200000,
+        "artists": [
+          {
+            "name": "Night Ferry Collective",
+            "type": "artist"
+          }
+        ],
+        "album": {
+          "name": "Crossing at Two",
+          "release_date": "2025-05-20",
+          "release_date_precision": "day"
+        }
+      }
+    ],
+    "limit": 10,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 3
+  }
+}

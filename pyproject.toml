@@ -125,7 +125,7 @@ version = "{new_version}"
 """
 
 [tool.ruff]
-src = ["museflow", "tests"]
+src = ["museflow", "tests", "e2e"]
 target-version = "py314"
 line-length = 119
 fix = true
@@ -189,7 +189,7 @@ sections.sqlalchemy = [
 
 [tool.mypy]
 python_version = "3.14"
-files = ["museflow", "tests"]
+files = ["museflow", "tests", "e2e"]
 plugins = "pydantic.mypy"
 strict = true
 

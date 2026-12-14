@@ -1,0 +1,27 @@
+{
+  "id": "gen-e2e-profiler_segment",
+  "provider": "WireMock",
+  "model": "google/gemini-3.1-flash-lite",
+  "object": "chat.completion",
+  "created": 1767225600,
+  "choices": [
+    {
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "STOP",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"taste_timeline\": [{\"era_label\": \"Lantern-lit Evenings\", \"time_range\": \"2024-2025\", \"technical_fingerprint\": {\"energy\": 0.4, \"acousticness\": 0.6, \"rhythmic_complexity\": 0.4, \"atmospheric\": 0.8, \"instrumentalness\": 0.3}, \"dominant_moods\": [\"melancholic\", \"peaceful\"]}], \"core_identity\": {\"genre_macro\": [{\"key\": \"rock\", \"value\": 0.6}], \"genre_meso\": [{\"key\": \"indie-rock\", \"value\": 0.7}], \"genre_micro\": [], \"mood\": [{\"key\": \"melancholic\", \"value\": 0.6}]}, \"current_vibe\": {\"genre_macro\": [{\"key\": \"electronic\", \"value\": 0.5}], \"genre_meso\": [{\"key\": \"neo-soul\", \"value\": 0.6}], \"genre_micro\": [], \"mood\": [{\"key\": \"peaceful\", \"value\": 0.7}]}, \"personality_archetype\": null, \"life_phase_insights\": [], \"musical_identity_summary\": null, \"behavioral_traits\": null, \"discovery_style\": null}",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 2000,
+    "completion_tokens": 200,
+    "total_tokens": 2200,
+    "cost": 0.001
+  }
+}

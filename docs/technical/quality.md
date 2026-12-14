@@ -240,6 +240,43 @@ The live tests are a deliberate manual step, never part of `make test` or CI.
 
 **Time.** `time-machine` freezes the clock through a `frozen_time` fixture where timestamps matter.
 
+## The offline stack of a client's e2e tests
+
+```mermaid
+flowchart TB
+    browser["Browser of the e2e tests<br/>app on 127.0.0.1:3000"]
+    proxy["proxy :8010"]
+    stack["API, workers, relay<br/>PostgreSQL, Redis, RabbitMQ"]
+    wiremock["WireMock :8090<br/>/spotify, /openrouter"]
+    mailpit["Mailpit :8035"]
+    browser -->|API calls| proxy --> stack
+    browser -->|opens authorization_url| wiremock
+    stack -->|token, search, playlists, LLM| wiremock
+    stack -->|emails| mailpit
+    browser -->|reads the links| mailpit
+```
+
+A web client runs its e2e tests against the real stack at the backend's commit it pins, with no external call:
+`make up-e2e` starts it, `make down-e2e` stops it and drops its data. It is a compose project of its own
+(`-p museflow-e2e`, the override [`e2e/compose.yml`](https://github.com/ychab/museflow/blob/main/e2e/compose.yml)):
+its containers, volumes and network never touch the development stack's, and `make down` or the backend's tests
+leave it running. Only its three ports above are published on the loopback.
+
+- **No way out.** The network of the app is `internal`: a call that no stub answers fails instead of reaching the real
+  service. Nor does the developer's `.env` reach it; its settings are public values for fictional data.
+- **One WireMock for both providers.** The browser opens the authorize page on the host's port, which redirects it to
+  `redirect_uri` with the code `e2e-authorization-code` and the state echoed; the API exchanges the code inside the
+  network: two host names for one server, two settings already (`SPOTIFY_AUTH_ENDPOINT`, `SPOTIFY_TOKEN_ENDPOINT`).
+- **One fictional world**, under `e2e/`, apart from the integration tests' stubs: the tracks of the streaming history
+  archive (`assets/streaming-history.zip`) are the ones `assets/enrichment.yaml` tags, and the advisor's artists are
+  the ones the search stubs find, so the discovery playlist is always the same ten tracks.
+- **The tags without an LLM.** `make e2e-enrich` loads them with `museflow enrich import`, once the history is
+  imported: the import tags only the tracks already in the database.
+- **The journey as proof.** `make e2e-journey` runs a user's first journey through the API, as a client would
+  ([`e2e/journey.py`](https://github.com/ychab/museflow/blob/main/e2e/journey.py)): register through Mailpit, connect
+  Spotify, import, tag, build a profile, create a discovery playlist and check its tracks. A change of an adapter that
+  the stubs no longer follow fails it here, before a client meets it.
+
 ## Static analysis
 
 | Tool | Role | Configuration |

@@ -11,6 +11,8 @@ repos:
       - id: check-json
       - id: check-toml
       - id: check-yaml
+        # Syntax only: the compose tags (`!reset`, `!override`) have no constructor in a plain YAML loader
+        args: [ --unsafe ]
       - id: check-ast
       - id: check-docstring-first
       - id: debug-statements
@@ -21,16 +23,16 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff-check
-        files: (museflow|tests)
+        files: (museflow|tests|e2e)
         args: [ --fix ]
       - id: ruff-format
-        files: (museflow|tests)
+        files: (museflow|tests|e2e)
 
   - repo: local
     hooks:
       - id: mypy
         name: mypy
-        files: (museflow|tests)
+        files: (museflow|tests|e2e)
         entry: uv run mypy
         language: system
         types: [python]
