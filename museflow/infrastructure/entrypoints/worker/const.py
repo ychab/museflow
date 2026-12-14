@@ -31,13 +31,17 @@ DEAD_LETTER_QUEUE: Final[Queue] = Queue(
 # shared by all its queues, and a priority never stops a task already running, so only workers apart keep a playlist
 # from waiting behind a taste build. A queue is never renamed, nor its arguments changed: RabbitMQ refuses to declare
 # it again with other ones (PRECONDITION_FAILED); it takes a new queue, drained, then the old one deleted.
-TASK_EXCHANGE: Final[Exchange] = Exchange("museflow", type="direct")
+# Quorum queues, as since RabbitMQ 4.3 a classic queue refuses `x-consumer-timeout`. A topic exchange, not a direct
+# one: Celery delays a retry through RabbitMQ only on a topic exchange, otherwise the worker holds the message until
+# its time, which counts against the consumer timeout.
+TASK_EXCHANGE: Final[Exchange] = Exchange("museflow", type="topic")
 # Background work no one watches, long and paid: history import, taste profile build, enrichment of the catalog
 BATCH_QUEUE: Final[Queue] = Queue(
     "museflow.batch",
     TASK_EXCHANGE,
     routing_key="museflow.batch",
     queue_arguments={
+        "x-queue-type": "quorum",
         "x-dead-letter-exchange": DEAD_LETTER_QUEUE.exchange.name,
         "x-dead-letter-routing-key": DEAD_LETTER_QUEUE.routing_key,
         "x-consumer-timeout": int(BATCH_CONSUMER_TIMEOUT.total_seconds() * 1000),
@@ -49,6 +53,7 @@ INTERACTIVE_QUEUE: Final[Queue] = Queue(
     TASK_EXCHANGE,
     routing_key="museflow.interactive",
     queue_arguments={
+        "x-queue-type": "quorum",
         "x-dead-letter-exchange": DEAD_LETTER_QUEUE.exchange.name,
         "x-dead-letter-routing-key": DEAD_LETTER_QUEUE.routing_key,
         "x-consumer-timeout": int(INTERACTIVE_CONSUMER_TIMEOUT.total_seconds() * 1000),
