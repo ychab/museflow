@@ -84,13 +84,14 @@ flowchart TB
   from the standard `OTEL_*` variables, which every backend speaks: the code never names one.
 - **Nothing private leaves in a span.** The SQL is recorded without its parameters, the URLs of the API and of the
   providers without their query (a search names artists), and Redis, whose keys hold emails and addresses, is not
-  traced. Accepted risk until #411: a task failing on a provider call records its exception, whose chained error
-  names the URL with its query; the collector of production will scrub it.
+  traced. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a task failing on
+  a provider call records its exception, whose chained error names the URL with its query; the collector of
+  production will scrub it.
 - **A trace starts at the proxy**, which drops the trace headers a client sends: a client would otherwise choose the
   trace ID of the logs, whether its request is sampled, and the baggage sent on to the providers.
 
 In development, `make up` turns them on and its Jaeger receives them: its page shows each trace on a timeline,
-http://127.0.0.1:16686. A backend for production is #411.
+http://127.0.0.1:16686. A backend for production is museflow-infra#9.
 
 ## At a larger scale
 
