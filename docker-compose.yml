@@ -127,7 +127,7 @@ services:
 
   redis:
     # The state the processes share: rate limits and locks
-    image: redis:8.4
+    image: redis:8.12
     container_name: museflow-redis
     ports:
       - 127.0.0.1:${REDIS_PORT:-6379}:6379
