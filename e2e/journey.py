@@ -21,7 +21,7 @@ MAILPIT_URL: Final[str] = "http://127.0.0.1:8035/api/v1"
 REDIRECT_URI: Final[str] = "http://127.0.0.1:3000/spotify/callback"
 ARCHIVE: Final[Path] = Path(__file__).parent / "assets" / "streaming-history.zip"
 TIMEOUT_SECONDS: Final[int] = 120
-# The ten first candidates of the advisor's artists, three per artist at most: see the picks stub
+# What the advisor stubs pick, among what the search stubs find
 PLAYLIST_TRACKS: Final[set[str]] = {
     "Glass Meridian",
     "Snowline Radio",
@@ -54,6 +54,7 @@ def main() -> None:
         response = httpx.get(response.json()["authorization_url"])
         if response.status_code != httpx.codes.FOUND:
             raise SystemExit(f"The authorize page answered {response.status_code}, not a redirect")
+
         callback = parse_qs(urlsplit(response.headers["Location"]).query)
         client.post(
             "/spotify/connect/complete",
@@ -64,6 +65,7 @@ def main() -> None:
         _step("Import the streaming history")
         with ARCHIVE.open("rb") as archive:
             response = client.post("/tracks/streaming-history", files={"archive": (ARCHIVE.name, archive)})
+
         job = _wait_for_job(client, response)
         print(f"  {job['result']['tracks_created']} tracks, {job['result']['plays_created']} plays")
 
@@ -92,7 +94,6 @@ def _step(title: str) -> None:
 def _read_link_token(email: str) -> str:
     """Returns the secret of the link the last email to `email` holds, waiting for it to arrive."""
     deadline = time.monotonic() + TIMEOUT_SECONDS
-
     while time.monotonic() < deadline:
         response = httpx.get(f"{MAILPIT_URL}/search", params={"query": f'to:"{email}"'}).raise_for_status()
         if messages := response.json()["messages"]:
@@ -106,9 +107,10 @@ def _read_link_token(email: str) -> str:
 
 def _wait_for_job(client: httpx.Client, response: httpx.Response) -> dict[str, Any]:
     """Polls the job a `202` answered until it ends, at the pace its `Retry-After` asks."""
+    # The job's JSON, read as a client reads it: no schema of ours on this side of the API
     job: dict[str, Any] = response.raise_for_status().json()
-    deadline = time.monotonic() + TIMEOUT_SECONDS
 
+    deadline = time.monotonic() + TIMEOUT_SECONDS
     while job["status"] in {"pending", "running"}:
         if time.monotonic() > deadline:
             raise SystemExit(f"Job {job['id']} ({job['kind']}) still {job['status']}")

@@ -260,13 +260,15 @@ A web client runs its e2e tests against the real stack at the backend's commit i
 `make up-e2e` starts it, `make down-e2e` stops it and drops its data. It is a compose project of its own
 (`-p museflow-e2e`, the override [`e2e/compose.yml`](https://github.com/ychab/museflow/blob/main/e2e/compose.yml)):
 its containers, volumes and network never touch the development stack's, and `make down` or the backend's tests
-leave it running. Only its three ports above are published on the loopback.
+leave it running. Only its three ports above are published on the loopback. A client on another origin or other ports
+sets them in the environment of `make up-e2e` (see the compose file).
 
 - **No way out.** The network of the app is `internal`: a call that no stub answers fails instead of reaching the real
   service. Nor does the developer's `.env` reach it; its settings are public values for fictional data.
-- **One WireMock for both providers.** The browser opens the authorize page on the host's port, which redirects it to
-  `redirect_uri` with the code `e2e-authorization-code` and the state echoed; the API exchanges the code inside the
-  network: two host names for one server, two settings already (`SPOTIFY_AUTH_ENDPOINT`, `SPOTIFY_TOKEN_ENDPOINT`).
+- **One WireMock for both providers.** Spotify answers under `/spotify`, OpenRouter under `/openrouter`, on WireMock's
+  HTTPS port as its setting requires. The browser opens the authorize page on the host's port, which redirects it to
+  `redirect_uri` with the code `e2e-authorization-code` and the state echoed. The API exchanges the code inside the
+  network, which the two settings `SPOTIFY_AUTH_ENDPOINT` and `SPOTIFY_TOKEN_ENDPOINT` already allow.
 - **One fictional world**, under `e2e/`, apart from the integration tests' stubs: the tracks of the streaming history
   archive (`assets/streaming-history.zip`) are the ones `assets/enrichment.yaml` tags, and the advisor's artists are
   the ones the search stubs find, so the discovery playlist is always the same ten tracks.
