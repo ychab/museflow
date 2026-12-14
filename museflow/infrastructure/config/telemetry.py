@@ -115,5 +115,6 @@ def _drop_url_query(span: Span) -> None:
     for attribute in _URL_ATTRIBUTES:
         if attribute in attributes:
             span.set_attribute(attribute, str(attributes[attribute]).split("?", 1)[0])
+
     if URL_QUERY in attributes:
         span.set_attribute(URL_QUERY, "")

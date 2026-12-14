@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from typing import Final
 from unittest import mock
 
 import httpx
@@ -13,8 +14,10 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.semconv._incubating.attributes.http_attributes import HTTP_TARGET
 from opentelemetry.semconv._incubating.attributes.http_attributes import HTTP_URL
 from opentelemetry.semconv._incubating.metrics.http_metrics import HTTP_SERVER_REQUEST_BODY_SIZE
+from opentelemetry.semconv._incubating.metrics.http_metrics import HTTP_SERVER_RESPONSE_BODY_SIZE
 from opentelemetry.semconv.attributes.url_attributes import URL_FULL
 from opentelemetry.semconv.attributes.url_attributes import URL_QUERY
+from opentelemetry.semconv.metrics.http_metrics import HTTP_CLIENT_REQUEST_DURATION
 from opentelemetry.semconv.metrics.http_metrics import HTTP_SERVER_REQUEST_DURATION
 from opentelemetry.trace import Span
 
@@ -24,7 +27,7 @@ from museflow.infrastructure.config.telemetry import drop_client_url_query
 from museflow.infrastructure.config.telemetry import drop_server_url_query
 from museflow.infrastructure.config.telemetry import shutdown_telemetry
 
-TARGET_PATH = "museflow.infrastructure.config.telemetry"
+TARGET_PATH: Final[str] = "museflow.infrastructure.config.telemetry"
 
 
 class TestConfigureTelemetry:
@@ -79,7 +82,6 @@ class TestConfigureTelemetry:
 
         tracer_provider = mock_set_tracer_provider.call_args.args[0]
         assert tracer_provider.resource.attributes[SERVICE_NAME] == "museflow-api"
-        assert isinstance(mock_set_meter_provider.call_args.args[0], MeterProvider)
         mock_httpx_instrumentor.return_value.instrument.assert_called_once_with(
             async_request_hook=drop_client_url_query
         )
@@ -99,7 +101,9 @@ class TestConfigureTelemetry:
         configure_telemetry("museflow-api")
         meter = mock_set_meter_provider.call_args.args[0].get_meter("tests")
         meter.create_histogram(HTTP_SERVER_REQUEST_DURATION, unit="s").record(0.3)
+        meter.create_histogram(HTTP_CLIENT_REQUEST_DURATION, unit="s").record(1.2)
         meter.create_histogram(HTTP_SERVER_REQUEST_BODY_SIZE, unit="By").record(512)
+        meter.create_histogram(HTTP_SERVER_RESPONSE_BODY_SIZE, unit="By").record(2048)
         meter.create_histogram("flower.task.runtime.seconds").record(
             42, {"task": "taste.build", "worker": "celery@pod-1"}
         )
@@ -108,9 +112,14 @@ class TestConfigureTelemetry:
         resource_metrics = metrics_data.resource_metrics[0]
         assert resource_metrics.resource.attributes[SERVICE_NAME] == "museflow-api"
         exported = [metric for scope in resource_metrics.scope_metrics for metric in scope.metrics]
-        assert [metric.name for metric in exported] == [HTTP_SERVER_REQUEST_DURATION, "flower.task.runtime.seconds"]
+        assert [metric.name for metric in exported] == [
+            HTTP_SERVER_REQUEST_DURATION,
+            HTTP_CLIENT_REQUEST_DURATION,
+            "flower.task.runtime.seconds",
+        ]
         assert tuple(exported[0].data.data_points[0].explicit_bounds) == (0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
-        assert exported[1].data.data_points[0].attributes == {"task": "taste.build"}
+        assert tuple(exported[1].data.data_points[0].explicit_bounds) == (0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
+        assert exported[2].data.data_points[0].attributes == {"task": "taste.build"}
 
     def test__disabled(
         self,
