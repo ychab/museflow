@@ -52,6 +52,7 @@ nav = [
     { "Data model" = "technical/data-model.md" },
     { "LLM pipeline" = "technical/llm-pipeline.md" },
     { "Logging & output" = "technical/logging.md" },
+    { "Observability" = "technical/observability.md" },
     { "API and workers" = "technical/api-and-workers.md" },
     { "API conventions" = "technical/api-conventions.md" },
     { "API authentication" = "technical/api-authentication.md" },

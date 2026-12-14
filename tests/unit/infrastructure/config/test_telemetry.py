@@ -5,6 +5,7 @@ import httpx
 
 import pytest
 from opentelemetry.instrumentation.httpx import RequestInfo
+from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.resources import SERVICE_NAME
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace import TracerProvider
@@ -15,19 +16,28 @@ from opentelemetry.semconv.attributes.url_attributes import URL_QUERY
 from opentelemetry.trace import Span
 
 from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.tracing import configure_tracing
-from museflow.infrastructure.config.tracing import drop_client_url_query
-from museflow.infrastructure.config.tracing import drop_server_url_query
-from museflow.infrastructure.config.tracing import shutdown_tracing
+from museflow.infrastructure.config.telemetry import configure_telemetry
+from museflow.infrastructure.config.telemetry import drop_client_url_query
+from museflow.infrastructure.config.telemetry import drop_server_url_query
+from museflow.infrastructure.config.telemetry import shutdown_telemetry
 
-TARGET_PATH = "museflow.infrastructure.config.tracing"
+TARGET_PATH = "museflow.infrastructure.config.telemetry"
 
 
-class TestConfigureTracing:
+class TestConfigureTelemetry:
     @pytest.fixture
     def mock_set_tracer_provider(self) -> Iterator[mock.Mock]:
         # The global provider is set once per process: never the test process's
         with mock.patch(f"{TARGET_PATH}.trace.set_tracer_provider") as patched:
+            yield patched
+
+        # The provider built stops its export thread
+        if patched.called:
+            patched.call_args.args[0].shutdown()
+
+    @pytest.fixture
+    def mock_set_meter_provider(self) -> Iterator[mock.Mock]:
+        with mock.patch(f"{TARGET_PATH}.metrics.set_meter_provider") as patched:
             yield patched
 
         # The provider built stops its export thread
@@ -48,39 +58,54 @@ class TestConfigureTracing:
         self,
         monkeypatch: pytest.MonkeyPatch,
         mock_set_tracer_provider: mock.Mock,
+        mock_set_meter_provider: mock.Mock,
         mock_httpx_instrumentor: mock.Mock,
         mock_celery_instrumentor: mock.Mock,
     ) -> None:
-        monkeypatch.setattr(app_settings, "TRACING_ENABLED", True)
+        monkeypatch.setattr(app_settings, "TELEMETRY_ENABLED", True)
 
-        configure_tracing("museflow-api")
+        configure_telemetry("museflow-api")
 
-        provider = mock_set_tracer_provider.call_args.args[0]
-        assert provider.resource.attributes[SERVICE_NAME] == "museflow-api"
+        tracer_provider = mock_set_tracer_provider.call_args.args[0]
+        assert tracer_provider.resource.attributes[SERVICE_NAME] == "museflow-api"
+        assert isinstance(mock_set_meter_provider.call_args.args[0], MeterProvider)
         mock_httpx_instrumentor.return_value.instrument.assert_called_once_with(
             async_request_hook=drop_client_url_query
         )
         mock_celery_instrumentor.return_value.instrument.assert_called_once_with()
 
-    def test__disabled(self, monkeypatch: pytest.MonkeyPatch, mock_set_tracer_provider: mock.Mock) -> None:
-        monkeypatch.setattr(app_settings, "TRACING_ENABLED", False)
+    def test__disabled(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_set_tracer_provider: mock.Mock,
+        mock_set_meter_provider: mock.Mock,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "TELEMETRY_ENABLED", False)
 
-        configure_tracing("museflow-api")
+        configure_telemetry("museflow-api")
 
         mock_set_tracer_provider.assert_not_called()
+        mock_set_meter_provider.assert_not_called()
 
 
-class TestShutdownTracing:
+class TestShutdownTelemetry:
     @pytest.fixture
     def mock_tracer_provider(self) -> Iterator[mock.Mock]:
         provider = mock.Mock(spec=TracerProvider)
         with mock.patch(f"{TARGET_PATH}.trace.get_tracer_provider", return_value=provider):
             yield provider
 
-    def test__nominal(self, mock_tracer_provider: mock.Mock) -> None:
-        shutdown_tracing()
+    @pytest.fixture
+    def mock_meter_provider(self) -> Iterator[mock.Mock]:
+        provider = mock.Mock(spec=MeterProvider)
+        with mock.patch(f"{TARGET_PATH}.metrics.get_meter_provider", return_value=provider):
+            yield provider
+
+    def test__nominal(self, mock_tracer_provider: mock.Mock, mock_meter_provider: mock.Mock) -> None:
+        shutdown_telemetry()
 
         mock_tracer_provider.shutdown.assert_called_once_with()
+        mock_meter_provider.shutdown.assert_called_once_with()
 
 
 class TestDropServerUrlQuery:

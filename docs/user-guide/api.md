@@ -19,7 +19,7 @@ flowchart TB
 ## Start the stack
 
 In development, `make up` starts the stack with its tools: the emails land in Mailpit (<http://127.0.0.1:8025>), the
-traces in Jaeger (<http://127.0.0.1:16686>). An operator starts the stack alone, which reads the whole `.env`:
+traces and metrics in Grafana (<http://127.0.0.1:3001>). An operator starts the stack alone, which reads the whole `.env`:
 
 ```bash
 docker compose up -d

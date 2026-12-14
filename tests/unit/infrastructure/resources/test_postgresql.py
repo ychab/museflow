@@ -14,8 +14,10 @@ class TestCreateEngineFromSettings:
         with mock.patch("museflow.infrastructure.resources.postgresql.SQLAlchemyInstrumentor") as patched:
             yield patched
 
-    def test__tracing__enabled(self, monkeypatch: pytest.MonkeyPatch, mock_sqlalchemy_instrumentor: mock.Mock) -> None:
-        monkeypatch.setattr(app_settings, "TRACING_ENABLED", True)
+    def test__telemetry__enabled(
+        self, monkeypatch: pytest.MonkeyPatch, mock_sqlalchemy_instrumentor: mock.Mock
+    ) -> None:
+        monkeypatch.setattr(app_settings, "TELEMETRY_ENABLED", True)
 
         engine = create_engine_from_settings()
 

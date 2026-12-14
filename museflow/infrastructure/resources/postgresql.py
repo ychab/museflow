@@ -44,9 +44,9 @@ def create_engine_from_settings() -> AsyncEngine:
         max_overflow=database_settings.MAX_OVERFLOW,
     )
 
-    # The statements, without their parameters. Instrumented once per process (a second engine would not be): each
-    # entrypoint builds one.
-    if app_settings.TRACING_ENABLED:
+    # The statements, without their parameters, and the connections of the pool. Instrumented once per process (a
+    # second engine would not be): each entrypoint builds one.
+    if app_settings.TELEMETRY_ENABLED:
         SQLAlchemyInstrumentor().instrument(engine=engine.sync_engine)  # type: ignore[no-untyped-call]
 
     return engine

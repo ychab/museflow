@@ -20,8 +20,8 @@ from museflow.infrastructure.adapters.queue.celery import CeleryJobPublisher
 from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.database import database_settings
-from museflow.infrastructure.config.tracing import configure_tracing
-from museflow.infrastructure.config.tracing import shutdown_tracing
+from museflow.infrastructure.config.telemetry import configure_telemetry
+from museflow.infrastructure.config.telemetry import shutdown_telemetry
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
@@ -91,12 +91,12 @@ def main() -> None:
         handlers=app_settings.LOG_HANDLERS_WORKER,
     )
 
-    configure_tracing("museflow-relay")
+    configure_telemetry("museflow-relay")
 
     try:
         asyncio.run(_run_relay())
     finally:
-        shutdown_tracing()
+        shutdown_telemetry()
 
 
 async def _run_relay() -> None:

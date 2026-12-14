@@ -67,6 +67,14 @@ The principles behind the code, each taught through the MuseFlow code that appli
 
     [:octicons-arrow-right-24: Logging & output](logging.md)
 
+-   **Observability**
+
+    ---
+
+    Traces, logs and metrics over OTLP to Grafana: what is measured, the series budget, what is left out and why.
+
+    [:octicons-arrow-right-24: Observability](observability.md)
+
 -   **API and workers**
 
     ---
