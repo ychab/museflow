@@ -20,12 +20,12 @@ from museflow.infrastructure.adapters.queue.celery import CeleryJobPublisher
 from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.database import database_settings
-from museflow.infrastructure.config.telemetry import configure_telemetry
-from museflow.infrastructure.config.telemetry import shutdown_telemetry
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.telemetry.setup import configure_telemetry
+from museflow.infrastructure.telemetry.setup import shutdown_telemetry
 
 logger = logging.getLogger(__name__)
 

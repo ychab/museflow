@@ -22,12 +22,12 @@ from opentelemetry.semconv.metrics.http_metrics import HTTP_SERVER_REQUEST_DURAT
 from opentelemetry.trace import Span
 
 from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.telemetry import configure_telemetry
-from museflow.infrastructure.config.telemetry import drop_client_url_query
-from museflow.infrastructure.config.telemetry import drop_server_url_query
-from museflow.infrastructure.config.telemetry import shutdown_telemetry
+from museflow.infrastructure.telemetry.setup import configure_telemetry
+from museflow.infrastructure.telemetry.setup import drop_client_url_query
+from museflow.infrastructure.telemetry.setup import drop_server_url_query
+from museflow.infrastructure.telemetry.setup import shutdown_telemetry
 
-TARGET_PATH: Final[str] = "museflow.infrastructure.config.telemetry"
+TARGET_PATH: Final[str] = "museflow.infrastructure.telemetry.setup"
 
 
 class TestConfigureTelemetry:
