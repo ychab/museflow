@@ -1,14 +1,25 @@
 import io
 import logging
 import zipfile
+from collections.abc import Callable
 from collections.abc import Iterable
 from datetime import UTC
 from datetime import datetime
 
 import pytest
+from opentelemetry import metrics
+from opentelemetry.sdk.metrics import Counter
+from opentelemetry.sdk.metrics import Histogram
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import AggregationTemporality
+from opentelemetry.sdk.metrics.export import DataPointT
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from time_machine import TimeMachineFixture
 
 from tests import ASSETS_DIR
+
+# Reads the points of our own metrics recorded since the last read, by metric name
+type MetricsCollector = Callable[[], dict[str, list[DataPointT]]]
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -87,6 +98,37 @@ def configure_logging() -> Iterable[None]:
     yield
 
     logging.shutdown()
+
+
+@pytest.fixture(scope="session")
+def metric_reader() -> InMemoryMetricReader:
+    """Set for the whole test process: OpenTelemetry takes one global meter provider, once."""
+    # Each read gives what was recorded since the last one, not since the start of the process
+    reader = InMemoryMetricReader(
+        preferred_temporality={Counter: AggregationTemporality.DELTA, Histogram: AggregationTemporality.DELTA}
+    )
+    metrics.set_meter_provider(MeterProvider(metric_readers=[reader]))
+    return reader
+
+
+@pytest.fixture
+def collect_metrics(metric_reader: InMemoryMetricReader) -> MetricsCollector:
+    def collect() -> dict[str, list[DataPointT]]:
+        metrics_data = metric_reader.get_metrics_data()
+        if metrics_data is None:
+            return {}
+
+        return {
+            metric.name: list(metric.data.data_points)
+            for resource_metrics in metrics_data.resource_metrics
+            for scope_metrics in resource_metrics.scope_metrics
+            if scope_metrics.scope.name == "museflow"
+            for metric in scope_metrics.metrics
+        }
+
+    # What the tests before this one recorded
+    collect()
+    return collect
 
 
 @pytest.fixture

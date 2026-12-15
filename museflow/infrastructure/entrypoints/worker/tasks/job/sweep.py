@@ -6,6 +6,7 @@ from museflow.application.use_cases.job_purge import purge_jobs
 from museflow.application.use_cases.job_stalled_fail import fail_stalled_jobs
 from museflow.application.use_cases.track_history_upload_purge import purge_history_uploads
 from museflow.application.use_cases.user_email_token_purge import purge_email_tokens
+from museflow.infrastructure.config.metrics import record_job_ended
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
@@ -34,6 +35,9 @@ async def job_sweep_work() -> None:
     uow = wiring.build_unit_of_work()
 
     failed = await fail_stalled_jobs(app_settings.WORKER_JOB_STALLED_AFTER, uow=uow)
+    for job in failed:
+        record_job_ended(job)
+
     deleted_count = await purge_jobs(app_settings.WORKER_JOB_RETENTION, uow=uow)
     files_count = await purge_history_uploads(_UPLOAD_ORPHAN_AFTER, uow=uow, file_storage=wiring.build_file_storage())
     email_tokens_count = await purge_email_tokens(uow=uow)

@@ -34,9 +34,9 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 | `http.client.request.duration` | Histogram (s) | host, method, status | httpx instrumentation | Spotify and OpenRouter latency and errors, retries included |
 | `db.client.connection.count` | UpDownCounter | pool, state (idle, used) | SQLAlchemy instrumentation | A pool running dry |
 | `flower.task.runtime.seconds` | Histogram (s) | task (the worker's host name dropped: it changes with every pod) | Celery instrumentation | Task duration, scheduled ones included |
-| `museflow.job.ended` | Counter | kind, status, error code | Ours, planned (#493) | **Alert**: a job failed on `unexpected`, `unavailable` or `stalled` |
-| `museflow.job.duration` | Histogram (s) | kind, status | Ours, planned (#493) | A slower taste build |
-| `museflow.job.wait` | Histogram (s) | kind | Ours, planned (#493) | From the request to the start: a late relay, busy workers |
+| `museflow.job.ended` | Counter | kind, status, error code (`error.type`, on a failure only) | Ours: the worker, and the sweep for a stalled job | **Alert**: a job failed on `unexpected`, `unavailable` or `stalled` |
+| `museflow.job.duration` | Histogram (s) | kind, status | Ours: the worker | A slower taste build |
+| `museflow.job.wait` | Histogram (s) | kind | Ours: the worker | From the request to the start: a late relay, busy workers |
 | `museflow.llm.cost` | Counter (USD) | step, model | Ours, planned (#493) | The spend over time |
 | `gen_ai.client.token.usage` | Histogram | token type, model | Ours, planned (#493) | Tokens per call |
 | `museflow.llm.errors` | Counter | type | Ours, planned (#493) | **Alert**: OpenRouter credits exhausted |
@@ -57,15 +57,19 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   URL: no personal data leaves in a metric ([Privacy & data](privacy-and-data.md)), and an open list would multiply
   the series.
 - **Measured in the infrastructure only**: the instrumentations, the adapters and the worker. No port: the
-  OpenTelemetry API already is the abstraction, and OTLP the only contract with a backend.
+  OpenTelemetry API already is the abstraction, and OTLP the only contract with a backend. Our instruments share one
+  module, [`config/metrics.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/metrics.py).
+- **A job counts once**, by whichever ended it: its attempt, or the sweep. A stalled job has no duration: it ends when
+  the sweep finds it, long after its work stopped.
 - **The LLM cost carries no payer**: the spend of each user stays in the database (`llm-usage`), the metric shows the
   trend. The scheduled enrichment, the one step the service pays, has its own `step`.
 
 ## The series budget
 
 Each combination of attribute values is a series, and each bucket of a histogram one more: the free tier of Grafana
-Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **272 series**,
-before our own metrics. Projected to every route of the API and to production's processes, about 2,000.
+Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **344 series**,
+72 of them for its three jobs. Projected to every route of the API and to production's processes, about 2,000 before
+our own metrics; the jobs add about 200 at most once the processes are merged, every kind done and failed.
 
 - The HTTP duration histograms keep fewer buckets than the conventions'
   ([`config/telemetry.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/telemetry.py)).

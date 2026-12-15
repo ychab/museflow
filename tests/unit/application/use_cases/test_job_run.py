@@ -33,12 +33,13 @@ class TestRunJobUseCase:
         mock_job_repository: mock.AsyncMock,
     ) -> None:
         job_id = uuid.uuid4()
-        mock_job_repository.finish.return_value = False
+        mock_job_repository.finish.return_value = None
         use_case = RunJobUseCase(user_id=uuid.uuid4(), job_id=job_id, uow=mock_uow)
 
         with caplog.at_level(logging.INFO):
-            await use_case.finish(None)
+            job = await use_case.finish(None)
 
+        assert job is None
         assert f"Job {job_id} not finished: no longer running" in caplog.text
         assert f"Job {job_id} done" not in caplog.text
 
@@ -49,10 +50,11 @@ class TestRunJobUseCase:
         mock_job_repository: mock.AsyncMock,
     ) -> None:
         job_id = uuid.uuid4()
-        mock_job_repository.fail.return_value = False
+        mock_job_repository.fail.return_value = None
         use_case = RunJobUseCase(user_id=uuid.uuid4(), job_id=job_id, uow=mock_uow)
 
         with caplog.at_level(logging.WARNING):
-            await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
+            job = await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
 
+        assert job is None
         assert f"Job {job_id} not failed: no longer running" in caplog.text

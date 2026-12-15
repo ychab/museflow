@@ -248,10 +248,11 @@ class TestJobSQLRepository:
         job_db: JobModel,
         job_repository: JobRepository,
     ) -> None:
-        finished = await job_repository.finish(user.id, job_db.id, {"tracks_count": 12})
+        job = await job_repository.finish(user.id, job_db.id, {"tracks_count": 12})
 
-        assert finished is True
-
+        assert job is not None
+        assert job.status == JobStatus.DONE
+        assert job.finished_at is not None
         await async_session_db.refresh(job_db)
         assert job_db.status == JobStatus.DONE
         assert job_db.result == {"tracks_count": 12}
@@ -265,12 +266,13 @@ class TestJobSQLRepository:
         job_db: JobModel,
         job_repository: JobRepository,
     ) -> None:
-        failed = await job_repository.fail(
-            user.id, job_db.id, JobError(code=JobErrorCode.LLM_BUDGET_EXCEEDED, retry_at=NOW + timedelta(days=1))
-        )
+        error = JobError(code=JobErrorCode.LLM_BUDGET_EXCEEDED, retry_at=NOW + timedelta(days=1))
 
-        assert failed is True
+        job = await job_repository.fail(user.id, job_db.id, error)
 
+        assert job is not None
+        assert job.error == error
+        assert job.finished_at is not None
         await async_session_db.refresh(job_db)
         assert job_db.status == JobStatus.FAILED
         assert job_db.error_code == JobErrorCode.LLM_BUDGET_EXCEEDED
@@ -283,9 +285,9 @@ class TestJobSQLRepository:
         job_db: JobModel,
         job_repository: JobRepository,
     ) -> None:
-        finished = await job_repository.finish(user.id, job_db.id, None)
+        job = await job_repository.finish(user.id, job_db.id, None)
 
-        assert finished is False
+        assert job is None
         await async_session_db.refresh(job_db)
         assert job_db.status == JobStatus.PENDING
 

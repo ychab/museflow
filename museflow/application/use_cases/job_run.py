@@ -50,22 +50,34 @@ class RunJobUseCase:
 
         return running
 
-    async def finish(self, result: dict[str, Any] | None) -> None:
-        async with self._uow as uow:
-            finished = await uow.jobs.finish(self._user_id, self._job_id, result)
+    async def finish(self, result: dict[str, Any] | None) -> Job | None:
+        """Moves the job to done.
 
-        if not finished:
+        Returns:
+            The ended job, or None if it was ended elsewhere.
+        """
+        async with self._uow as uow:
+            job = await uow.jobs.finish(self._user_id, self._job_id, result)
+
+        if job is None:
             self._warn_not_running("finished")
-            return
+            return None
 
         logger.info(f"Job {self._job_id} done", extra={"job_id": str(self._job_id)})
+        return job
 
-    async def fail(self, error: JobError) -> None:
+    async def fail(self, error: JobError) -> Job | None:
+        """Moves the job to failed.
+
+        Returns:
+            The ended job, or None if it was ended elsewhere.
+        """
         async with self._uow as uow:
-            failed = await uow.jobs.fail(self._user_id, self._job_id, error)
+            job = await uow.jobs.fail(self._user_id, self._job_id, error)
 
-        if not failed:
+        if job is None:
             self._warn_not_running("failed")
+        return job
 
     def _warn_not_running(self, outcome: str) -> None:
         # Another attempt ran the job too (its worker lost the broker but went on) and ended it first

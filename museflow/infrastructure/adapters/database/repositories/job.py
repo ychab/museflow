@@ -100,10 +100,10 @@ class JobSQLRepository(JobRepository):
         job_db = (await self.session.execute(stmt)).scalar_one_or_none()
         return job_db.to_entity() if job_db else None
 
-    async def finish(self, user_id: uuid.UUID, job_id: uuid.UUID, result: dict[str, Any] | None) -> bool:
+    async def finish(self, user_id: uuid.UUID, job_id: uuid.UUID, result: dict[str, Any] | None) -> Job | None:
         return await self._mark_ended(user_id, job_id, status=JobStatus.DONE, result=result)
 
-    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: JobError) -> bool:
+    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: JobError) -> Job | None:
         return await self._mark_ended(user_id, job_id, status=JobStatus.FAILED, error=error)
 
     async def heartbeat(self, user_id: uuid.UUID, job_id: uuid.UUID) -> bool:
@@ -160,7 +160,7 @@ class JobSQLRepository(JobRepository):
         status: JobStatus,
         result: dict[str, Any] | None = None,
         error: JobError | None = None,
-    ) -> bool:
+    ) -> Job | None:
         stmt = (
             update(JobModel)
             .where(JobModel.user_id == user_id, JobModel.id == job_id, JobModel.status == JobStatus.RUNNING)
@@ -171,7 +171,8 @@ class JobSQLRepository(JobRepository):
                 error_retry_at=error.retry_at if error else None,
                 finished_at=func.now(),
             )
-            .returning(JobModel.id)
+            .returning(JobModel)
         )
 
-        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
+        job_db = (await self.session.execute(stmt)).scalar_one_or_none()
+        return job_db.to_entity() if job_db else None

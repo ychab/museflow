@@ -13,6 +13,7 @@ import pytest
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobErrorCode
+from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import JobModel
@@ -20,6 +21,7 @@ from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.entrypoints.worker.tasks.job.sweep import job_sweep_task
 from museflow.infrastructure.entrypoints.worker.tasks.job.sweep import job_sweep_work
 
+from tests.conftest import MetricsCollector
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
@@ -52,6 +54,7 @@ class TestJobSweepWork:
         file_storage: LocalFileStorage,
         file_storage_dir: Path,
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         stalled_db = await JobModelFactory.create_async(
             user_id=user.id, status=JobStatus.RUNNING, heartbeat_at=datetime.now(UTC) - timedelta(hours=2)
@@ -80,3 +83,11 @@ class TestJobSweepWork:
             "Swept: 1 stalled job(s) failed, 1 old deleted, 1 orphan file(s) deleted, 1 expired email link(s) deleted"
             in caplog.text
         )
+        points = collect_metrics()
+        # No duration: the job ended when the sweep found it, not when its work stopped
+        assert points.keys() == {"museflow.job.ended"}
+        assert points["museflow.job.ended"][0].attributes == {
+            "museflow.job.kind": JobKind.TRACK_HISTORY_IMPORT,
+            "museflow.job.status": JobStatus.FAILED,
+            "error.type": JobErrorCode.STALLED,
+        }
