@@ -3,6 +3,9 @@
 No-ops until `configure_telemetry` sets the meter provider of the process, and for good when telemetry is off.
 """
 
+from datetime import timedelta
+from decimal import Decimal
+from enum import StrEnum
 from typing import Final
 
 from opentelemetry import metrics
@@ -13,9 +16,19 @@ from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobErrorCode
+from museflow.domain.enums import MusicProvider
 
 _JOB_KIND: Final[str] = "museflow.job.kind"
 _JOB_STATUS: Final[str] = "museflow.job.status"
+_LLM_STEP: Final[str] = "museflow.llm.step"
+_PROVIDER_NAME: Final[str] = "museflow.provider.name"
+_RATE_LIMIT_SOURCE: Final[str] = "museflow.rate_limit.source"
+
+# The names of the GenAI conventions, written out: they left the semconv package, which deprecates its constants
+_GEN_AI_MODEL: Final[str] = "gen_ai.response.model"
+_GEN_AI_OPERATION: Final[str] = "gen_ai.operation.name"
+_GEN_AI_PROVIDER: Final[str] = "gen_ai.provider.name"
+_GEN_AI_TOKEN_TYPE: Final[str] = "gen_ai.token.type"
 
 _meter: Final[Meter] = metrics.get_meter("museflow")
 
@@ -41,6 +54,46 @@ _job_wait: Final[Histogram] = _meter.create_histogram(
     explicit_bucket_boundaries_advisory=(0.1, 0.5, 1, 5, 15, 60, 300),
 )
 
+# --- LLM ---
+
+_llm_cost: Final[Counter] = _meter.create_counter(
+    "museflow.llm.cost",
+    unit="{USD}",
+    description="Cost of the LLM replies, unusable ones included",
+)
+_llm_tokens: Final[Histogram] = _meter.create_histogram(
+    "gen_ai.client.token.usage",
+    unit="{token}",
+    description="Tokens of each LLM call, reasoning counted in the output",
+    # A third of the conventions' bounds: from a short reply to the longest prompt, the tracks of a period
+    explicit_bucket_boundaries_advisory=(256, 1024, 4096, 16384, 65536),
+)
+_llm_errors: Final[Counter] = _meter.create_counter(
+    "museflow.llm.errors",
+    unit="{error}",
+    description="LLM calls lost, past their retries and self-healing",
+)
+
+# --- Providers ---
+
+_provider_rate_limited: Final[Counter] = _meter.create_counter(
+    "museflow.provider.rate_limited",
+    unit="{refusal}",
+    description="Provider calls refused by a rate limit, the provider's or the one our processes share",
+)
+_provider_rate_limit_wait: Final[Histogram] = _meter.create_histogram(
+    "museflow.provider.rate_limit_wait",
+    unit="s",
+    description="Wait of each provider call for its slot of the shared rate limit",
+    # The first bucket holds the calls that don't wait
+    explicit_bucket_boundaries_advisory=(0, 1, 5, 15, 30),
+)
+
+
+class RateLimitSource(StrEnum):
+    HTTP_429 = "http_429"  # each 429 received, the retried ones included
+    SHARED_LIMIT = "shared_limit"  # our own limit, when its next slot is too far to wait
+
 
 # The dates below are never None: the statements that start and end a job set them. No guard, which could only fail a
 # job for the sake of its metric.
@@ -62,3 +115,29 @@ def record_job_ended(job: Job) -> None:
         return
     duration = job.finished_at - job.started_at  # type: ignore[operator]
     _job_duration.record(duration.total_seconds(), attributes)
+
+
+def record_llm_usage(step: str, model: str, input_tokens: int, output_tokens: int, cost: Decimal) -> None:
+    """Call it for every reply billed.
+
+    Args:
+        model: The one that replied, which a fallback makes differ from the one asked.
+        output_tokens: Reasoning included.
+    """
+    _llm_cost.add(float(cost), {_LLM_STEP: step, _GEN_AI_MODEL: model})
+
+    attributes = {_GEN_AI_OPERATION: "chat", _GEN_AI_PROVIDER: "openrouter", _GEN_AI_MODEL: model}
+    _llm_tokens.record(input_tokens, {**attributes, _GEN_AI_TOKEN_TYPE: "input"})
+    _llm_tokens.record(output_tokens, {**attributes, _GEN_AI_TOKEN_TYPE: "output"})
+
+
+def record_llm_error(error_type: str) -> None:
+    _llm_errors.add(1, {ERROR_TYPE: error_type})
+
+
+def record_provider_rate_limited(provider: MusicProvider, source: RateLimitSource) -> None:
+    _provider_rate_limited.add(1, {_PROVIDER_NAME: provider, _RATE_LIMIT_SOURCE: source})
+
+
+def record_provider_rate_limit_wait(provider: MusicProvider, wait: timedelta) -> None:
+    _provider_rate_limit_wait.record(wait.total_seconds(), {_PROVIDER_NAME: provider})

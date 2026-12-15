@@ -32,7 +32,7 @@ class LLMUsageMeter:
     def elapsed(self) -> timedelta:
         return timedelta(seconds=time.monotonic() - self._started_at)
 
-    def record(
+    def add(
         self,
         step: str,
         model: str,
@@ -41,15 +41,15 @@ class LLMUsageMeter:
         duration: timedelta,
     ) -> None:
         for usages in (self._run_usages, self._pending):
-            self._add(usages, step, model, reasoning_effort, usage, duration)
+            self._add_to(usages, step, model, reasoning_effort, usage, duration)
 
     def pop_usages(self) -> list[LLMUsage]:
-        """What was recorded since the last pop, per step and model; the next pop starts afresh."""
+        """What was added since the last pop, per step and model; the next pop starts afresh."""
         popped = list(self._pending.values())
         self._pending.clear()
         return popped
 
-    def _add(
+    def _add_to(
         self,
         usages: dict[tuple[str, str], LLMUsage],
         step: str,

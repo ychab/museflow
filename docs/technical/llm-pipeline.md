@@ -262,7 +262,7 @@ time the reply took. The meter sums the calls, tokens, cost and time per step an
   recorded with the step and model, not as a key of its own: two runs of one model at two efforts can then be
   compared. The table printed at the end of a command has an `Effort` column, and `llm usage --by model --by effort`
   splits a model per effort.
-- **What counts**: every reply, recorded before it is parsed. A self-healing retry and an unusable reply count too,
+- **What counts**: every reply, added before it is parsed. A self-healing retry and an unusable reply count too,
   since they are billed. A rejected request (4xx, 503) or a rate-limited one returns no usage and counts nothing.
 - **Time**: from sending the request to receiving the reply, transient retries and rate-limit waits included: the time
   the step actually waited, to weigh a cheaper model against a slower one.

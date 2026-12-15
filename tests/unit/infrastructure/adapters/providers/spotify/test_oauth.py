@@ -14,6 +14,8 @@ from httpx import codes
 from pydantic import HttpUrl
 
 import pytest
+from opentelemetry.sdk.metrics.export import HistogramDataPoint
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 from pytest_httpx import HTTPXMock
 from time_machine import TimeMachineFixture
 
@@ -27,6 +29,8 @@ from museflow.infrastructure.adapters.providers.spotify.exceptions import Spotif
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
+
+from tests.conftest import MetricsCollector
 
 
 class TestSpotifyOAuthAdapter:
@@ -419,6 +423,7 @@ class TestSpotifyOAuthAdapter:
         httpx_mock: HTTPXMock,
         mock_tenacity_sleep: mock.AsyncMock,
         mock_sleep: mock.AsyncMock,
+        collect_metrics: MetricsCollector,
     ) -> None:
         retry_after: int = 1
         expected_attempt: int = 2  # One 429 then one 200
@@ -447,6 +452,17 @@ class TestSpotifyOAuthAdapter:
 
         assert response == {"success": True}
         assert len(httpx_mock.get_requests()) == expected_attempt
+
+        points = collect_metrics()
+        [refused] = points["museflow.provider.rate_limited"]
+        assert isinstance(refused, NumberDataPoint)
+        assert refused.value == 1
+        assert refused.attributes == {"museflow.provider.name": "spotify", "museflow.rate_limit.source": "http_429"}
+        # Both attempts took a slot that started at once
+        [wait] = points["museflow.provider.rate_limit_wait"]
+        assert isinstance(wait, HistogramDataPoint)
+        assert (wait.count, wait.sum) == (2, 0)
+        assert wait.bucket_counts[0] == 2
 
     async def test__make_api_call__retry__rate_limit__with_header__exceeds_max_wait(
         self,
@@ -487,6 +503,7 @@ class TestSpotifyOAuthAdapter:
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
         mock_tenacity_sleep: mock.AsyncMock,
+        collect_metrics: MetricsCollector,
     ) -> None:
         httpx_mock.add_response(
             url=f"{spotify_oauth.base_url}/foo/bar",
@@ -507,6 +524,11 @@ class TestSpotifyOAuthAdapter:
         )
         assert response == {"success": True}
         assert len(httpx_mock.get_requests()) == 2
+
+        [refused] = collect_metrics()["museflow.provider.rate_limited"]
+        assert isinstance(refused, NumberDataPoint)
+        assert refused.value == 1
+        assert refused.attributes == {"museflow.provider.name": "spotify", "museflow.rate_limit.source": "http_429"}
 
     async def test__make_api_call__ignored_status_code__no_log(
         self,
@@ -562,6 +584,7 @@ class TestSpotifyOAuthAdapter:
         mock_rate_limiter: mock.AsyncMock,
         httpx_mock: HTTPXMock,
         mock_sleep: mock.AsyncMock,
+        collect_metrics: MetricsCollector,
     ) -> None:
         mock_rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(seconds=2), reserved=True)
         httpx_mock.add_response(url=f"{spotify_oauth.base_url}/foo/bar", method="GET", json={})
@@ -576,6 +599,14 @@ class TestSpotifyOAuthAdapter:
         )
         mock_sleep.assert_awaited_once_with(2.0)
 
+        points = collect_metrics()
+        [wait] = points["museflow.provider.rate_limit_wait"]
+        assert isinstance(wait, HistogramDataPoint)
+        assert (wait.count, wait.sum) == (1, 2)
+        assert wait.attributes == {"museflow.provider.name": "spotify"}
+        # A call that waited its turn is not refused
+        assert "museflow.provider.rate_limited" not in points
+
     async def test__make_api_call__rate_limit__slot_too_late(
         self,
         spotify_oauth: SpotifyOAuthAdapter,
@@ -583,6 +614,7 @@ class TestSpotifyOAuthAdapter:
         mock_rate_limiter: mock.AsyncMock,
         httpx_mock: HTTPXMock,
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         mock_rate_limiter.reserve.return_value = RateLimitSlot(wait=timedelta(seconds=90), reserved=False)
 
@@ -596,6 +628,16 @@ class TestSpotifyOAuthAdapter:
 
         assert "Spotify shared rate limit wait 90s exceeds max 5s, aborting" in caplog.text
         assert httpx_mock.get_requests() == []
+
+        points = collect_metrics()
+        [refused] = points["museflow.provider.rate_limited"]
+        assert isinstance(refused, NumberDataPoint)
+        assert refused.value == 1
+        assert refused.attributes == {
+            "museflow.provider.name": "spotify",
+            "museflow.rate_limit.source": "shared_limit",
+        }
+        assert "museflow.provider.rate_limit_wait" not in points
 
     async def test__make_api_call__rate_limiter_unavailable__skipped_for_a_while(
         self,

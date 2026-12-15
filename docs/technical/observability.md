@@ -37,11 +37,11 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 | `museflow.job.ended` | Counter | kind, status, error code (`error.type`, on a failure only) | Ours: the worker, and the sweep for a stalled job | **Alert**: a job failed on `unexpected`, `unavailable` or `stalled` |
 | `museflow.job.duration` | Histogram (s) | kind, status | Ours: the worker | A slower taste build |
 | `museflow.job.wait` | Histogram (s) | kind | Ours: the worker | From the request to the start: a late relay, busy workers |
-| `museflow.llm.cost` | Counter (USD) | step, model | Ours, planned (#493) | The spend over time |
-| `gen_ai.client.token.usage` | Histogram | token type, model | Ours, planned (#493) | Tokens per call |
-| `museflow.llm.errors` | Counter | type | Ours, planned (#493) | **Alert**: OpenRouter credits exhausted |
-| `museflow.provider.rate_limited` | Counter | provider, source (429, shared limit) | Ours, planned (#493) | The application's Spotify quota |
-| `museflow.provider.rate_limit_wait` | Histogram (s) | provider | Ours, planned (#493) | Time spent waiting for the shared limit |
+| `museflow.llm.cost` | Counter (USD) | step, model (the one that replied, a fallback included) | Ours: the LLM client, for each reply billed | The spend over time |
+| `gen_ai.client.token.usage` | Histogram | token type (input, output), model | Ours: the LLM client, for each reply billed | Tokens per call |
+| `museflow.llm.errors` | Counter | type (`error.type`) | Ours: the LLM client, for each call lost | **Alert**: OpenRouter credits exhausted (`credits_exhausted`) |
+| `museflow.provider.rate_limited` | Counter | provider, source (`http_429`, `shared_limit`) | Ours: the Spotify client | The application's Spotify quota |
+| `museflow.provider.rate_limit_wait` | Histogram (s) | provider | Ours: the Spotify client, for each call | Time spent waiting for the shared limit |
 | `museflow.rate_limit.refused` | Counter | scope | Ours, planned (#493) | Failed logins and emails refused, per limit |
 | `museflow.llm.self_heal` | Counter | step, outcome | Ours, planned (#493) | How often a model needs a second try |
 | `museflow.email.sent` | Counter | purpose, outcome | Ours, planned (#493) | A failing SMTP relay blocks every registration |
@@ -63,14 +63,20 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   the sweep finds it, long after its work stopped.
 - **The LLM cost carries no payer**: the spend of each user stays in the database (`llm-usage`), the metric shows the
   trend. The scheduled enrichment, the one step the service pays, has its own `step`.
+- **The LLM model is the one list we don't close**: OpenRouter names the model that replied. Accepted: our settings
+  bound it, as no user picks a model.
+- **An LLM error is a call lost**, past its retries and its self-healing: a reply the model corrected is none.
+- **A Spotify 429 counts each time**, retried or not: it tells that the quota is short. Our shared limit counts only
+  the calls it refuses; the ones that wait for their turn are in the wait, zero for a call served at once.
 
 ## The series budget
 
 Each combination of attribute values is a series, and each bucket of a histogram one more: the free tier of Grafana
-Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **344 series**,
-72 of them for its three jobs. Projected to every route of the API and to production's processes, about 2,000 before
-our own metrics. The jobs add about 200, once production's collector merges the processes: every kind done and failed,
-plus one series per error code met.
+Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **404 series**, 72
+of them for its three jobs and 60 for its LLM and Spotify calls. Projected to every route of the API and to
+production's processes, about 2,000 before our own metrics. The jobs add about 200, once production's collector merges
+the processes: every kind done and failed, plus one series per error code met. The LLM and the providers add about 90,
+with the four models of the default settings: 64 for their tokens alone.
 
 - The HTTP duration histograms keep fewer buckets than the conventions'
   ([`telemetry/setup.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/telemetry/setup.py)).

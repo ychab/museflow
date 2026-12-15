@@ -92,7 +92,7 @@ class TestRichProgressAdapter:
         await adapter.publish(StepStarted(step=ProgressStep.DISCOVERY_SEARCH, attempt=1))
         await adapter.publish(CandidatesFound(attempt=1, searches=[]))
         await adapter.publish(StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=1))
-        meter.record(
+        meter.add(
             "advisor_picks", "openai/gpt-5-mini", ReasoningEffort.LOW, ChatUsage(cost=Decimal("0.0211")), timedelta(0)
         )
         await adapter.publish(PicksMade(attempt=1, picks=[], tracks=[], target=1))

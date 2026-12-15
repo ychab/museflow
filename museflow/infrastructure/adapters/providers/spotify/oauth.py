@@ -22,6 +22,7 @@ from tenacity import wait_exponential
 
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import RateLimiterUnavailableError
@@ -38,6 +39,9 @@ from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.types import SpotifyScope
 from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.telemetry.metrics import RateLimitSource
+from museflow.infrastructure.telemetry.metrics import record_provider_rate_limit_wait
+from museflow.infrastructure.telemetry.metrics import record_provider_rate_limited
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +222,8 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
                 raise SpotifyTokenExpiredError() from e
 
             if e.response.status_code == codes.TOO_MANY_REQUESTS:
+                record_provider_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.HTTP_429)
+
                 if retry_after := e.response.headers.get("Retry-After"):
                     wait_seconds = int(retry_after) + 1
                     # Told to every process, even when this one gives up: the others would only meet the same 429.
@@ -270,6 +276,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
         wait_seconds = slot.wait.total_seconds()
         if not slot.reserved:
+            record_provider_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.SHARED_LIMIT)
             logger.warning(
                 f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max {self.max_retry_wait}s, aborting",
                 extra={"wait_seconds": wait_seconds, "max_retry_wait": self.max_retry_wait},
@@ -277,6 +284,9 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             raise ProviderRateLimitExceededError(
                 f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max wait {self.max_retry_wait}"
             )
+
+        # A slot that starts now counts too: it gives the share of the calls that wait
+        record_provider_rate_limit_wait(MusicProvider.SPOTIFY, slot.wait)
 
         # Accepted risk: a slot whose call never comes (the task cancelled while it waits) is lost, not given back.
         # The budget then serves fewer calls than it could, never more than Spotify allows.

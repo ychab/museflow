@@ -15,7 +15,7 @@ class TestLLMUsageMeter:
         assert meter.run_usages == []
         assert meter.total_cost == Decimal(0)
 
-    def test__record__sums_per_step_and_model(self) -> None:
+    def test__add__sums_per_step_and_model(self) -> None:
         meter = LLMUsageMeter()
         usage = ChatUsage.model_validate(
             {
@@ -27,16 +27,16 @@ class TestLLMUsageMeter:
         )
 
         second = timedelta(seconds=1)
-        meter.record("profiler segment", "google/gemini-2.5-flash", ReasoningEffort.MINIMAL, usage, 2 * second)
-        meter.record("profiler segment", "google/gemini-2.5-flash", ReasoningEffort.MINIMAL, usage, 3 * second)
-        meter.record(
+        meter.add("profiler segment", "google/gemini-2.5-flash", ReasoningEffort.MINIMAL, usage, 2 * second)
+        meter.add("profiler segment", "google/gemini-2.5-flash", ReasoningEffort.MINIMAL, usage, 3 * second)
+        meter.add(
             "profiler segment",
             "openai/gpt-5-mini",
             ReasoningEffort.MINIMAL,
             ChatUsage(prompt_tokens=10, completion_tokens=5),
             second,
         )
-        meter.record(
+        meter.add(
             "profiler merge",
             "google/gemini-2.5-flash",
             ReasoningEffort.LOW,
@@ -80,11 +80,11 @@ class TestLLMUsageMeter:
         meter = LLMUsageMeter()
         usage = ChatUsage(prompt_tokens=10, completion_tokens=5, cost=Decimal("0.001"))
         second = timedelta(seconds=1)
-        meter.record("enricher", "google/gemini-2.5-flash-lite", ReasoningEffort.MINIMAL, usage, second)
+        meter.add("enricher", "google/gemini-2.5-flash-lite", ReasoningEffort.MINIMAL, usage, second)
 
         first = meter.pop_usages()
-        meter.record("enricher", "google/gemini-2.5-flash-lite", ReasoningEffort.MINIMAL, usage, second)
-        meter.record("enricher", "google/gemini-2.5-flash-lite", ReasoningEffort.MINIMAL, usage, second)
+        meter.add("enricher", "google/gemini-2.5-flash-lite", ReasoningEffort.MINIMAL, usage, second)
+        meter.add("enricher", "google/gemini-2.5-flash-lite", ReasoningEffort.MINIMAL, usage, second)
 
         expected = LLMUsage(
             step="enricher",
