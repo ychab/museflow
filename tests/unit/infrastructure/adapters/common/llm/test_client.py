@@ -15,20 +15,26 @@ from pydantic import BaseModel
 from pydantic import HttpUrl
 
 import pytest
+from opentelemetry.sdk.metrics.export import HistogramDataPoint
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 from pytest_httpx import HTTPXMock
 
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.llm import LLMUsage
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.client import _is_retryable_error
+from museflow.infrastructure.adapters.common.llm.exceptions import LLMCreditsExhaustedError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMModelError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRateLimitError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRequestError
+from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
+
+from tests.conftest import MetricsCollector
 
 URL = "https://openrouter.test/api/v1/chat/completions"
 MODELS_URL = "https://openrouter.test/api/v1/models"
@@ -211,6 +217,7 @@ class TestOpenRouterClient:
         messages: list[ChatMessage],
         httpx_mock: HTTPXMock,
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         usage = {
             "prompt_tokens": 100,
@@ -239,6 +246,128 @@ class TestOpenRouterClient:
         costs = [record.__dict__["cost"] for record in caplog.records if "cost" in record.__dict__]
         assert costs == [Decimal("0.0015"), Decimal("0.0015")]
 
+        points = collect_metrics()
+        [cost] = points["museflow.llm.cost"]
+        assert isinstance(cost, NumberDataPoint)
+        assert cost.value == pytest.approx(0.003)
+        assert cost.attributes == {
+            "museflow.llm.step": "test",
+            "gen_ai.response.model": "google/gemini-2.5-flash",
+        }
+        input_tokens, output_tokens = points["gen_ai.client.token.usage"]
+        assert isinstance(input_tokens, HistogramDataPoint)
+        assert (input_tokens.count, input_tokens.sum) == (2, 200)
+        assert input_tokens.attributes == {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.provider.name": "openrouter",
+            "gen_ai.response.model": "google/gemini-2.5-flash",
+            "gen_ai.token.type": "input",
+        }
+        # The reasoning tokens are part of the output already
+        assert isinstance(output_tokens, HistogramDataPoint)
+        assert (output_tokens.count, output_tokens.sum) == (2, 80)
+        assert output_tokens.attributes == {**input_tokens.attributes, "gen_ai.token.type": "output"}
+        # The model corrected its first reply: no call was lost
+        assert "museflow.llm.errors" not in points
+
+    async def test__complete__metrics__fallback_model(
+        self,
+        client: OpenRouterClient,
+        messages: list[ChatMessage],
+        httpx_mock: HTTPXMock,
+        collect_metrics: MetricsCollector,
+    ) -> None:
+        httpx_mock.add_response(
+            url=URL,
+            method="POST",
+            json={**VALID_RESPONSE, "model": "openai/gpt-5-mini", "usage": {"prompt_tokens": 100, "cost": 0.001}},
+        )
+        llm = LLMSettings(
+            MODEL="google/gemini-2.5-flash",
+            REASONING_EFFORT=ReasoningEffort.LOW,
+            FALLBACK_MODELS=["openai/gpt-5-mini"],
+        )
+
+        await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
+
+        [cost] = collect_metrics()["museflow.llm.cost"]
+        assert cost.attributes == {"museflow.llm.step": "test", "gen_ai.response.model": "openai/gpt-5-mini"}
+
+    @pytest.mark.parametrize(
+        ("response", "expected_error", "expected_type"),
+        [
+            pytest.param(
+                {
+                    "status_code": codes.PAYMENT_REQUIRED,
+                    "json": {
+                        "error": {
+                            "code": 402,
+                            "message": "Insufficient credits",
+                            "metadata": {"limit_source": "openrouter_credits"},
+                        }
+                    },
+                },
+                LLMCreditsExhaustedError,
+                "credits_exhausted",
+                id="credits_exhausted",
+            ),
+            pytest.param(
+                {"status_code": codes.BAD_REQUEST, "text": "Invalid request"},
+                LLMRequestError,
+                "request_rejected",
+                id="request_rejected",
+            ),
+            pytest.param(
+                {"status_code": codes.TOO_MANY_REQUESTS, "headers": {"Retry-After": "10"}},
+                LLMRateLimitError,
+                "rate_limited",
+                id="rate_limited",
+            ),
+            pytest.param({"json": {"choices": []}}, LLMResponseError, "no_choices", id="not_self_healable"),
+            pytest.param({"json": INVALID_RESPONSE}, LLMResponseError, "schema_violation", id="self_heal_exhausted"),
+        ],
+    )
+    async def test__complete__metrics__error(
+        self,
+        client: OpenRouterClient,
+        llm: LLMSettings,
+        messages: list[ChatMessage],
+        response: dict[str, Any],
+        expected_error: type[Exception],
+        expected_type: str,
+        httpx_mock: HTTPXMock,
+        collect_metrics: MetricsCollector,
+    ) -> None:
+        httpx_mock.add_response(url=URL, method="POST", is_reusable=True, **response)
+
+        with pytest.raises(expected_error):
+            await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
+
+        # Once per call lost, whatever the attempts
+        [error] = collect_metrics()["museflow.llm.errors"]
+        assert isinstance(error, NumberDataPoint)
+        assert error.value == 1
+        assert error.attributes == {"error.type": expected_type}
+
+    async def test__complete__metrics__unreachable(
+        self,
+        client: OpenRouterClient,
+        llm: LLMSettings,
+        messages: list[ChatMessage],
+        httpx_mock: HTTPXMock,
+        mock_tenacity_sleep: mock.AsyncMock,
+        collect_metrics: MetricsCollector,
+    ) -> None:
+        httpx_mock.add_exception(httpx.ConnectError("Connection refused"), url=URL, is_reusable=True)
+
+        with pytest.raises(httpx.ConnectError):
+            await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
+
+        [error] = collect_metrics()["museflow.llm.errors"]
+        assert isinstance(error, NumberDataPoint)
+        assert error.value == 1
+        assert error.attributes == {"error.type": "unreachable"}
+
     async def test__complete__reply_without_model_nor_usage__records_a_free_call(
         self,
         metered_client: OpenRouterClient,
@@ -246,6 +375,7 @@ class TestOpenRouterClient:
         llm: LLMSettings,
         messages: list[ChatMessage],
         httpx_mock: HTTPXMock,
+        collect_metrics: MetricsCollector,
     ) -> None:
         httpx_mock.add_response(url=URL, method="POST", json={"choices": VALID_RESPONSE["choices"]})
 
@@ -255,6 +385,8 @@ class TestOpenRouterClient:
         assert dataclasses.replace(recorded, duration=timedelta(0)) == LLMUsage(
             step="test", model="google/gemini-2.5-flash", reasoning_effort=ReasoningEffort.LOW, calls=1
         )
+        # Zeros would drag the tokens per call down
+        assert collect_metrics() == {}
 
     async def test__complete__records_the_reasoning_effort(
         self,

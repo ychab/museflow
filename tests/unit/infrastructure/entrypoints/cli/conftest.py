@@ -21,7 +21,7 @@ type TextCleaner = Callable[[str], str]
 
 def spend(meter: LLMUsageMeter) -> None:
     """Records one paid reply, as the OpenRouter client does: the CLI tests mock the logic that would call it."""
-    meter.record(
+    meter.add(
         "advisor",
         "google/gemini-2.5-flash",
         ReasoningEffort.LOW,

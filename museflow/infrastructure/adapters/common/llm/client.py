@@ -5,6 +5,7 @@ import time
 from collections import defaultdict
 from collections.abc import Mapping
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 from typing import Final
 from typing import cast
@@ -27,6 +28,7 @@ from museflow.infrastructure.adapters.common.llm.exceptions import LLMCreditsExh
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMModelError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRateLimitError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRequestError
+from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
 from museflow.infrastructure.adapters.common.llm.schemas import ChatCompletionError
 from museflow.infrastructure.adapters.common.llm.schemas import ChatCompletionRequest
@@ -49,6 +51,8 @@ from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.http import WaitRetryAfter
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.telemetry.metrics import record_llm_error
+from museflow.infrastructure.telemetry.metrics import record_llm_usage
 
 logger = logging.getLogger(__name__)
 
@@ -202,7 +206,6 @@ class OpenRouterClient(HttpClientMixin):
 
         logger.debug(f"OpenRouter models checked for steps: {', '.join(steps)}")
 
-    @self_heal()
     async def complete[T: BaseModel](
         self,
         messages: list[ChatMessage],
@@ -219,8 +222,29 @@ class OpenRouterClient(HttpClientMixin):
             LLMRateLimitError: If OpenRouter keeps rate-limiting past the retry budget.
             LLMRequestError: If OpenRouter rejects the request, e.g. 503 when no provider endpoint serves the model
                 with the required parameters and data policy.
-            LLMResponseError: If the reply is unusable.
+            LLMResponseError: If the reply is unusable, self-healing included.
+            httpx.RequestError: If OpenRouter stays unreachable past the retry budget.
         """
+        try:
+            return await self._complete(
+                messages, response_model=response_model, schema=schema, llm=llm, adapter=adapter
+            )
+        except (LLMRateLimitError, LLMRequestError, LLMResponseError, httpx.RequestError) as e:
+            # Out of the self-healing: a reply the model corrected is no error
+            record_llm_error(_to_error_type(e))
+            raise
+
+    @self_heal()
+    async def _complete[T: BaseModel](
+        self,
+        messages: list[ChatMessage],
+        /,
+        *,
+        response_model: type[T],
+        schema: JsonSchemaProperty,
+        llm: LLMSettings,
+        adapter: str,
+    ) -> T:
         request = ChatCompletionRequest(
             model=llm.MODEL,
             models=[llm.MODEL, *llm.FALLBACK_MODELS] if llm.FALLBACK_MODELS else None,
@@ -292,8 +316,10 @@ class OpenRouterClient(HttpClientMixin):
             f"LLM {adapter} reply from {model} (cost: {usage.cost})",
             extra={"adapter": adapter, "model": model, "cost": usage.cost},
         )
-        # Recorded before parsing: an unusable reply is billed too
-        self._meter.record(adapter, model, llm.REASONING_EFFORT, usage, duration)
+        # Counted before parsing: an unusable reply is billed too
+        self._meter.add(adapter, model, llm.REASONING_EFFORT, usage, duration)
+        if envelope.usage is not None:
+            record_llm_usage(adapter, model, usage.prompt_tokens, usage.completion_tokens, usage.cost or Decimal(0))
 
         return parse_completion(envelope, response_model, adapter)
 
@@ -324,6 +350,21 @@ class OpenRouterClient(HttpClientMixin):
                         step=step,
                         model=model_id,
                     )
+
+
+def _to_error_type(error: LLMRateLimitError | LLMRequestError | LLMResponseError | httpx.RequestError) -> str:
+    """The `error.type` of the metric: a closed list, never the message, which may quote the request."""
+    match error:
+        case LLMCreditsExhaustedError():
+            return "credits_exhausted"
+        case LLMRequestError():
+            return "request_rejected"
+        case LLMRateLimitError():
+            return "rate_limited"
+        case LLMResponseError():
+            return error.failure_kind
+        case _:
+            return "unreachable"
 
 
 def _required_parameters(llm: LLMSettings) -> list[str]:

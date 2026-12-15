@@ -44,8 +44,8 @@ class TestPrintLLMUsage:
     def test__prints_each_step_and_the_total(self, capsys: pytest.CaptureFixture[str]) -> None:
         meter = LLMUsageMeter()
         usage = ChatUsage(prompt_tokens=12000, cost=Decimal("0.1234"))
-        meter.record("advisor", "openai/gpt-5-mini", ReasoningEffort.LOW, usage, timedelta(seconds=50))
-        meter.record(
+        meter.add("advisor", "openai/gpt-5-mini", ReasoningEffort.LOW, usage, timedelta(seconds=50))
+        meter.add(
             "advisor",
             "openai/gpt-5-mini",
             ReasoningEffort.LOW,
@@ -66,7 +66,7 @@ class TestPrintLLMUsage:
 
     def test__prints_the_reasoning_effort(self, capsys: pytest.CaptureFixture[str]) -> None:
         meter = LLMUsageMeter()
-        meter.record("enricher", "openai/gpt-5-mini", ReasoningEffort.MINIMAL, ChatUsage(), timedelta(seconds=1))
+        meter.add("enricher", "openai/gpt-5-mini", ReasoningEffort.MINIMAL, ChatUsage(), timedelta(seconds=1))
 
         print_llm_usage(meter, verbose=True)
 
@@ -76,14 +76,14 @@ class TestPrintLLMUsage:
 
     def test__not_verbose__one_line(self, capsys: pytest.CaptureFixture[str]) -> None:
         meter = LLMUsageMeter()
-        meter.record(
+        meter.add(
             "advisor",
             "openai/gpt-5-mini",
             ReasoningEffort.LOW,
             ChatUsage(cost=Decimal("0.1234")),
             timedelta(seconds=5),
         )
-        meter.record(
+        meter.add(
             "advisor",
             "openai/gpt-5-mini",
             ReasoningEffort.LOW,
