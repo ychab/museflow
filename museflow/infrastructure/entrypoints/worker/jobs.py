@@ -15,6 +15,8 @@ from museflow.application.use_cases.job_run import RunJobUseCase
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobErrorCode
 from museflow.domain.value_objects.job import JobError
+from museflow.infrastructure.config.metrics import record_job_ended
+from museflow.infrastructure.config.metrics import record_job_started
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
@@ -60,6 +62,9 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
     if job is None:
         return
 
+    if not resumed:
+        record_job_started(job)
+
     try:
         result = await _work_with_heartbeat(job, work, use_case)
     except JobLost:
@@ -69,7 +74,9 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         return
     except Exception as e:
         if job_error := to_job_error(e):
-            await use_case.fail(job_error)
+            if failed_job := await use_case.fail(job_error):
+                record_job_ended(failed_job)
+
             # Not raised again: the task ends normally, acknowledged, so Celery logs no traceback and dead-letters
             # nothing
             logger.warning(
@@ -86,7 +93,9 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         # this write fails too (the database unreachable), or the process dies on every try, its heartbeat stops: the
         # sweeper fails it.
         error_code = JobErrorCode.UNAVAILABLE if transient else JobErrorCode.UNEXPECTED
-        await use_case.fail(JobError(code=error_code))
+        if failed_job := await use_case.fail(JobError(code=error_code)):
+            record_job_ended(failed_job)
+
         # Celery logs the traceback of the error raised again
         logger.warning(
             f"Job {job_id} failed: {type(e).__name__}", extra={"job_id": str(job_id), "error_code": error_code}
@@ -94,7 +103,9 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         raise
 
     # In JSON mode: a report may hold an ID, which JSON has no type for
-    await use_case.finish(TypeAdapter(type(result)).dump_python(result, mode="json") if result is not None else None)
+    job_result = TypeAdapter(type(result)).dump_python(result, mode="json") if result is not None else None
+    if done_job := await use_case.finish(job_result):
+        record_job_ended(done_job)
 
 
 async def _work_with_heartbeat(job: Job, work: JobWork, use_case: RunJobUseCase) -> JobReport | None:

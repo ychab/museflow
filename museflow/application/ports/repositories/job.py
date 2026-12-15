@@ -58,20 +58,20 @@ class JobRepository(ABC):
         ...
 
     @abstractmethod
-    async def finish(self, user_id: uuid.UUID, job_id: uuid.UUID, result: dict[str, Any] | None) -> bool:
+    async def finish(self, user_id: uuid.UUID, job_id: uuid.UUID, result: dict[str, Any] | None) -> Job | None:
         """Moves a running job to done, with its result.
 
         Returns:
-            False if the job was no longer running: ended elsewhere, nothing changed.
+            The ended job, or None if it was no longer running: ended elsewhere, nothing changed.
         """
         ...
 
     @abstractmethod
-    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: JobError) -> bool:
+    async def fail(self, user_id: uuid.UUID, job_id: uuid.UUID, error: JobError) -> Job | None:
         """Moves a running job to failed, with its error.
 
         Returns:
-            False if the job was no longer running: ended elsewhere, nothing changed.
+            The ended job, or None if it was no longer running: ended elsewhere, nothing changed.
         """
         ...
 
