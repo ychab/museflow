@@ -318,6 +318,7 @@ class OpenRouterClient(HttpClientMixin):
         )
         # Counted before parsing: an unusable reply is billed too
         self._meter.add(adapter, model, llm.REASONING_EFFORT, usage, duration)
+
         if envelope.usage is not None:
             record_llm_usage(adapter, model, usage.prompt_tokens, usage.completion_tokens, usage.cost or Decimal(0))
 

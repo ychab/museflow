@@ -66,6 +66,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 - **The LLM model is the one list we don't close**: OpenRouter names the model that replied. Accepted: our settings
   bound it, as no user picks a model.
 - **An LLM error is a call lost**, past its retries and its self-healing: a reply the model corrected is none.
+  Not counted: a reply that is not OpenRouter's format at all, which fails its job on `unexpected`, alerted already.
 - **A Spotify 429 counts each time**, retried or not: it tells that the quota is short. Our shared limit counts only
   the calls it refuses; the ones that wait for their turn are in the wait, zero for a call served at once.
 

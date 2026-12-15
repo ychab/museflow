@@ -277,6 +277,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         wait_seconds = slot.wait.total_seconds()
         if not slot.reserved:
             record_provider_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.SHARED_LIMIT)
+
             logger.warning(
                 f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max {self.max_retry_wait}s, aborting",
                 extra={"wait_seconds": wait_seconds, "max_retry_wait": self.max_retry_wait},

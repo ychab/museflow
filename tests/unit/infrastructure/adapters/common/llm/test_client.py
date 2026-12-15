@@ -293,6 +293,27 @@ class TestOpenRouterClient:
         [cost] = collect_metrics()["museflow.llm.cost"]
         assert cost.attributes == {"museflow.llm.step": "test", "gen_ai.response.model": "openai/gpt-5-mini"}
 
+    async def test__complete__metrics__usage_without_cost(
+        self,
+        client: OpenRouterClient,
+        llm: LLMSettings,
+        messages: list[ChatMessage],
+        httpx_mock: HTTPXMock,
+        collect_metrics: MetricsCollector,
+    ) -> None:
+        httpx_mock.add_response(url=URL, method="POST", json={**VALID_RESPONSE, "usage": {"prompt_tokens": 100}})
+
+        result = await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
+
+        assert result == Answer(value=42)
+        points = collect_metrics()
+        [cost] = points["museflow.llm.cost"]
+        assert isinstance(cost, NumberDataPoint)
+        assert cost.value == 0
+        input_tokens, _ = points["gen_ai.client.token.usage"]
+        assert isinstance(input_tokens, HistogramDataPoint)
+        assert input_tokens.sum == 100
+
     @pytest.mark.parametrize(
         ("response", "expected_error", "expected_type"),
         [
@@ -363,6 +384,7 @@ class TestOpenRouterClient:
         with pytest.raises(httpx.ConnectError):
             await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
+        assert len(httpx_mock.get_requests()) > 1
         [error] = collect_metrics()["museflow.llm.errors"]
         assert isinstance(error, NumberDataPoint)
         assert error.value == 1
