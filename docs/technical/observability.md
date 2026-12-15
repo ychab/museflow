@@ -69,7 +69,8 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 Each combination of attribute values is a series, and each bucket of a histogram one more: the free tier of Grafana
 Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **344 series**,
 72 of them for its three jobs. Projected to every route of the API and to production's processes, about 2,000 before
-our own metrics; the jobs add about 200 at most once the processes are merged, every kind done and failed.
+our own metrics. The jobs add about 200, once production's collector merges the processes: every kind done and failed,
+plus one series per error code met.
 
 - The HTTP duration histograms keep fewer buckets than the conventions'
   ([`config/telemetry.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/telemetry.py)).

@@ -42,6 +42,10 @@ _job_wait: Final[Histogram] = _meter.create_histogram(
 )
 
 
+# The dates below are never None: the statements that start and end a job set them. No guard, which could only fail a
+# job for the sake of its metric.
+
+
 def record_job_started(job: Job) -> None:
     """Call it on the first start only: a resumed job has waited once."""
     wait = job.started_at - job.created_at  # type: ignore[operator]
@@ -56,6 +60,5 @@ def record_job_ended(job: Job) -> None:
     # A stalled job ends when the sweep finds it, long after its work stopped: no duration of the work
     if job.error and job.error.code == JobErrorCode.STALLED:
         return
-
     duration = job.finished_at - job.started_at  # type: ignore[operator]
     _job_duration.record(duration.total_seconds(), attributes)

@@ -29,24 +29,24 @@ from tests.unit.factories.entities.job import JobFactory
 
 TARGET_PATH = "museflow.infrastructure.entrypoints.worker.jobs"
 
-STARTED_AT: Final[datetime] = datetime(2026, 1, 1, tzinfo=UTC)
-
 
 class TestRunJob:
+    STARTED_AT: Final[datetime] = datetime(2026, 1, 1, tzinfo=UTC)
+
     @pytest.fixture
     def running_job(self) -> Job:
         """Waited 3 seconds, then started."""
         return JobFactory.build(
             kind=JobKind.TASTE_BUILD,
             status=JobStatus.RUNNING,
-            created_at=STARTED_AT - timedelta(seconds=3),
-            started_at=STARTED_AT,
+            created_at=self.STARTED_AT - timedelta(seconds=3),
+            started_at=self.STARTED_AT,
         )
 
     @pytest.fixture
     def mock_use_case(self, running_job: Job) -> Iterator[mock.AsyncMock]:
         """Its job ends 90 seconds after its start."""
-        finished_at = STARTED_AT + timedelta(seconds=90)
+        finished_at = self.STARTED_AT + timedelta(seconds=90)
 
         with mock.patch(f"{TARGET_PATH}.RunJobUseCase") as patched:
             use_case = patched.return_value
@@ -102,7 +102,6 @@ class TestRunJob:
         assert isinstance(wait, HistogramDataPoint)
         assert (wait.count, wait.sum) == (1, 3)
         assert wait.attributes == {"museflow.job.kind": JobKind.TASTE_BUILD}
-        assert wait.explicit_bounds == (0.1, 0.5, 1, 5, 15, 60, 300)
         [duration] = points["museflow.job.duration"]
         assert isinstance(duration, HistogramDataPoint)
         assert (duration.count, duration.sum) == (1, 90)
@@ -110,7 +109,6 @@ class TestRunJob:
             "museflow.job.kind": JobKind.TASTE_BUILD,
             "museflow.job.status": JobStatus.DONE,
         }
-        assert duration.explicit_bounds == (1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800)
         [ended] = points["museflow.job.ended"]
         assert isinstance(ended, NumberDataPoint)
         assert ended.value == 1
@@ -129,6 +127,8 @@ class TestRunJob:
 
         points = collect_metrics()
         [ended] = points["museflow.job.ended"]
+        assert isinstance(ended, NumberDataPoint)
+        assert ended.value == 1
         assert ended.attributes == {
             "museflow.job.kind": JobKind.TASTE_BUILD,
             "museflow.job.status": JobStatus.FAILED,

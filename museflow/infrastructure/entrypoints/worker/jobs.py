@@ -62,6 +62,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
     if job is None:
         return
 
+    # Accepted risk: a job whose first message failed before starting it starts on a resumed one, its wait not measured
     if not resumed:
         record_job_started(job)
 
@@ -93,6 +94,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         # this write fails too (the database unreachable), or the process dies on every try, its heartbeat stops: the
         # sweeper fails it.
         error_code = JobErrorCode.UNAVAILABLE if transient else JobErrorCode.UNEXPECTED
+
         if failed_job := await use_case.fail(JobError(code=error_code)):
             record_job_ended(failed_job)
 
