@@ -10,14 +10,14 @@ from celery.signals import worker_process_shutdown
 from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.config.settings.broker import broker_settings
-from museflow.infrastructure.config.telemetry import configure_telemetry
-from museflow.infrastructure.config.telemetry import shutdown_telemetry
 from museflow.infrastructure.entrypoints.worker import dependencies
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
 from museflow.infrastructure.entrypoints.worker.const import DEAD_LETTER_QUEUE
 from museflow.infrastructure.entrypoints.worker.const import INTERACTIVE_QUEUE
 from museflow.infrastructure.entrypoints.worker.const import TASK_EXCHANGE
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
+from museflow.infrastructure.telemetry.setup import configure_telemetry
+from museflow.infrastructure.telemetry.setup import shutdown_telemetry
 
 
 class MuseflowTask(Task):  # type: ignore[type-arg]

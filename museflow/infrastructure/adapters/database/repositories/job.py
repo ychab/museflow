@@ -17,7 +17,7 @@ from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.value_objects.job import JobError
 from museflow.infrastructure.adapters.database.models import JOB_CHANNEL
 from museflow.infrastructure.adapters.database.models import JobModel
-from museflow.infrastructure.utils.tracing import get_trace_context
+from museflow.infrastructure.telemetry.tracing import get_trace_context
 
 
 class JobSQLRepository(JobRepository):

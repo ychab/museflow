@@ -61,8 +61,8 @@ logs on several hosts.
 
 A request to the API that queues a job runs in three of our processes, RabbitMQ between them: the API, the relay and
 a worker. A trace follows it through all three, one span per step, so that a failed job leads back to the request
-that queued it ([`config/telemetry.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/config/telemetry.py),
-[`utils/tracing.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/utils/tracing.py), #269).
+that queued it ([`telemetry/setup.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/telemetry/setup.py),
+[`telemetry/tracing.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/telemetry/tracing.py), #269).
 
 ```mermaid
 flowchart TB

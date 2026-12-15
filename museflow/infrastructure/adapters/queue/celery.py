@@ -9,7 +9,7 @@ from museflow.application.ports.queue import JobPublisherPort
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
 from museflow.domain.exceptions import JobPublishError
-from museflow.infrastructure.utils.tracing import attach_trace_context
+from museflow.infrastructure.telemetry.tracing import attach_trace_context
 
 
 class CeleryJobPublisher(JobPublisherPort):
