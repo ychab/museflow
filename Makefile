@@ -255,7 +255,7 @@ e2e-up-telemetry: ## Start the e2e stack, telemetry on, to count the series of a
 	MUSEFLOW_TELEMETRY_ENABLED=true $(E2E_COMPOSE) --profile telemetry up --detach --build --wait
 
 e2e-down: ## Stop the e2e stack and drop its data
-	$(E2E_COMPOSE) down --remove-orphans --volumes
+	$(E2E_COMPOSE) --profile telemetry down --remove-orphans --volumes
 
 e2e-ps: ## List the containers of the e2e stack
 	$(E2E_COMPOSE) ps --all
