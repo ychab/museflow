@@ -50,7 +50,7 @@ museflow/
 │   └── types.py     # type aliases only
 ├── application/     # Orchestration — depends ONLY on domain
 │   ├── use_cases/
-│   ├── services/    # application services, shared by use cases (e.g., record_llm_usage)
+│   ├── services/    # application services, shared by use cases (e.g., LLMUsageService)
 │   ├── utils/       # pure helpers shared by use cases
 │   ├── inputs/      # command/input schemas
 │   ├── outputs/     # shapes handed to the entrypoints for display, by theme (stats, LLM usage, progress events)
@@ -169,6 +169,9 @@ Three words of the login stay apart, so that a search finds one thing:
   `outputs/security.py`, `utils/security.py`, `adapters/security.py`);
 - `user_session` is the business object, one login on a device (`UserSession`, `uow.user_sessions`,
   `user_session_refresh.py`). A bare `session` is always the SQLAlchemy one.
+
+A function named `record_*` records a measure in an OpenTelemetry instrument, the verb of its API
+(`record_job_ended`): never a write to the database, which has the verbs of the repositories.
 
 ## Types & style
 - Strict type hints everywhere, tests included. `str | None`; IDs are `uuid.UUID`, except the technical
