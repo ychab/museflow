@@ -16,10 +16,12 @@ class TestRunJobUseCase:
         use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow)
 
         job = await use_case.start(resumed=False)
-        await use_case.finish({"tracks_count": 3})
+        done_job = await use_case.finish({"tracks_count": 3})
 
         assert job is not None
         assert job.status == JobStatus.RUNNING
+        assert done_job is not None
+        assert done_job.status == JobStatus.DONE
         await async_session_db.refresh(job_db)
         assert (job_db.status, job_db.result) == (JobStatus.DONE, {"tracks_count": 3})
 
@@ -28,8 +30,11 @@ class TestRunJobUseCase:
         use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow)
 
         await use_case.start(resumed=False)
-        await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
+        failed_job = await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
 
+        assert failed_job is not None
+        assert failed_job.status == JobStatus.FAILED
+        assert failed_job.error == JobError(code=JobErrorCode.UNEXPECTED)
         await async_session_db.refresh(job_db)
         assert (job_db.status, job_db.error_code) == (JobStatus.FAILED, JobErrorCode.UNEXPECTED)
 

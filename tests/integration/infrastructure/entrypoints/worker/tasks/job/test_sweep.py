@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobErrorCode
@@ -57,7 +58,10 @@ class TestJobSweepWork:
         collect_metrics: MetricsCollector,
     ) -> None:
         stalled_db = await JobModelFactory.create_async(
-            user_id=user.id, status=JobStatus.RUNNING, heartbeat_at=datetime.now(UTC) - timedelta(hours=2)
+            user_id=user.id,
+            kind=JobKind.TRACK_HISTORY_IMPORT,
+            status=JobStatus.RUNNING,
+            heartbeat_at=datetime.now(UTC) - timedelta(hours=2),
         )
         old_db = await JobModelFactory.create_async(
             status=JobStatus.DONE, finished_at=datetime.now(UTC) - timedelta(days=31)
@@ -86,7 +90,10 @@ class TestJobSweepWork:
         points = collect_metrics()
         # No duration: the job ended when the sweep found it, not when its work stopped
         assert points.keys() == {"museflow.job.ended"}
-        assert points["museflow.job.ended"][0].attributes == {
+        [ended] = points["museflow.job.ended"]
+        assert isinstance(ended, NumberDataPoint)
+        assert ended.value == 1
+        assert ended.attributes == {
             "museflow.job.kind": JobKind.TRACK_HISTORY_IMPORT,
             "museflow.job.status": JobStatus.FAILED,
             "error.type": JobErrorCode.STALLED,
