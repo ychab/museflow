@@ -2,10 +2,12 @@ import uuid
 from dataclasses import replace
 
 from sqlalchemy import ColumnElement
+from sqlalchemy import Subquery
 from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import true
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -152,11 +154,10 @@ class PlaylistSQLRepository(PlaylistRepository):
         return frozenset(result.scalars().all())
 
     async def delete(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> bool:
-        stmt = (
-            delete(PlaylistModel)
-            .where(PlaylistModel.id == playlist_id, PlaylistModel.user_id == user_id)
-            .returning(PlaylistModel.id)
-        )
+        filters = [PlaylistModel.id == playlist_id, PlaylistModel.user_id == user_id]
+        await self._freeze_verdicts(filters)
+
+        stmt = delete(PlaylistModel).where(*filters).returning(PlaylistModel.id)
         result = await self.session.execute(stmt)
         deleted = result.scalar_one_or_none() is not None
         return deleted
@@ -167,9 +168,11 @@ class PlaylistSQLRepository(PlaylistRepository):
         type: PlaylistType | None = None,
         provider: MusicProvider | None = None,
     ) -> int:
-        stmt = delete(PlaylistModel).where(*self._filters(user_id, type=type, provider=provider))
+        filters = self._filters(user_id, type=type, provider=provider)
+        await self._freeze_verdicts(filters)
 
-        result = await self.session.execute(stmt.returning(PlaylistModel.id))
+        stmt = delete(PlaylistModel).where(*filters).returning(PlaylistModel.id)
+        result = await self.session.execute(stmt)
         deleted_ids = result.scalars().all()
         return len(deleted_ids)
 
@@ -189,6 +192,37 @@ class PlaylistSQLRepository(PlaylistRepository):
             PlaylistVerdictModel.user_id == user_id, PlaylistVerdictModel.playlist_id == playlist_id
         )
         await self.session.execute(stmt)
+
+    async def _freeze_verdicts(self, filters: list[ColumnElement[bool]]) -> None:
+        """Saves the ratings of the playlists' tracks on their verdicts, before the playlists go with their tracks."""
+        ratings = self._ratings(filters)
+        stmt = (
+            update(PlaylistVerdictModel)
+            .where(PlaylistVerdictModel.playlist_id == ratings.c.playlist_id)
+            .values(
+                tracks_count=ratings.c.tracks_count,
+                rated_count=ratings.c.rated_count,
+                rated_sum=ratings.c.rated_sum,
+            )
+        )
+        await self.session.execute(stmt)
+
+    @staticmethod
+    def _ratings(filters: list[ColumnElement[bool]]) -> Subquery:
+        """The ratings of the tracks of each playlist matching the filters; no row for one without tracks."""
+        return (
+            select(
+                PlaylistTrackModel.playlist_id,
+                func.count().label("tracks_count"),
+                func.count(UserTrackModel.score).label("rated_count"),
+                func.coalesce(func.sum(UserTrackModel.score), 0).label("rated_sum"),
+            )
+            .join(PlaylistModel, PlaylistModel.id == PlaylistTrackModel.playlist_id)
+            .join(UserTrackModel, UserTrackModel.id == PlaylistTrackModel.user_track_id)
+            .where(*filters)
+            .group_by(PlaylistTrackModel.playlist_id)
+            .subquery("ratings")
+        )
 
     @staticmethod
     def _filters(
