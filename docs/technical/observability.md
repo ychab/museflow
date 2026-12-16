@@ -58,7 +58,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   the series.
 - **Measured in the infrastructure only**: the instrumentations, the adapters and the worker. No port: the
   OpenTelemetry API already is the abstraction, and OTLP the only contract with a backend. Our instruments share one
-  package, [`telemetry/metrics/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/telemetry/metrics),
+  package, [`telemetry/metrics/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/observability/telemetry/metrics),
   a class per theme.
 - **A job counts once**, by whichever ended it: its attempt, or the sweep. A stalled job has no duration: it ends when
   the sweep finds it, long after its work stopped.
@@ -81,7 +81,7 @@ the processes: every kind done and failed, plus one series per error code met. T
 with the four models of the default settings: 64 for their tokens alone.
 
 - The HTTP duration histograms keep fewer buckets than the conventions'
-  ([`telemetry/setup.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/telemetry/setup.py)).
+  ([`telemetry/setup.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/observability/telemetry/setup.py)).
 - The request and response body sizes are dropped: half of the journey's series, for no alert or dashboard.
 - Each process sends its own series, the SDK naming it (`service.instance.id`): the forked workers never overwrite
   each other's. The collector of production merges them (museflow-infra#9).

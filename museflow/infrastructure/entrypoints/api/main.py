@@ -37,10 +37,10 @@ from museflow.infrastructure.entrypoints.api.v1.endpoints.tracks import router a
 from museflow.infrastructure.entrypoints.api.v1.endpoints.users import router as user_router
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.observability.loggers.setup import configure_loggers
+from museflow.infrastructure.observability.telemetry.setup import configure_telemetry
+from museflow.infrastructure.observability.telemetry.setup import drop_server_url_query
+from museflow.infrastructure.observability.telemetry.setup import shutdown_telemetry
 from museflow.infrastructure.settings.app import app_settings
-from museflow.infrastructure.telemetry.setup import configure_telemetry
-from museflow.infrastructure.telemetry.setup import drop_server_url_query
-from museflow.infrastructure.telemetry.setup import shutdown_telemetry
 
 logger = logging.getLogger(__name__)
 

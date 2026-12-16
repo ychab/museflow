@@ -19,8 +19,8 @@ from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.errors import to_job_error
+from museflow.infrastructure.observability.telemetry.metrics.job import JobMetrics
 from museflow.infrastructure.settings.app import app_settings
-from museflow.infrastructure.telemetry.metrics.job import JobMetrics
 
 logger = logging.getLogger(__name__)
 
