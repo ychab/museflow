@@ -36,6 +36,7 @@ dependencies = [
     "kombu>=5.7",
     "redis>=8.2",
     "aiosmtplib>=5.1.3",
+    "obstore>=0.12.1",
     "opentelemetry-sdk>=1.46.1",
     "opentelemetry-exporter-otlp-proto-http>=1.46.1",
     "opentelemetry-instrumentation-fastapi>=0.67b1",
@@ -231,6 +232,7 @@ forbidden_modules = [
     "fastapi",
     "httpx",
     "kombu",
+    "obstore",
     "pydantic",
     "pydantic_settings",
     "sqlalchemy",
@@ -251,6 +253,7 @@ forbidden_modules = [
     "fastapi",
     "httpx",
     "kombu",
+    "obstore",
     "pathlib",
     "pydantic_settings",
     "sqlalchemy",
@@ -371,6 +374,14 @@ env = [
     'SMTP_PASSWORD=',
     'SMTP_FROM=MuseFlow <noreply@example.com>',
     'MAILPIT_API_URL=http://localhost:8025',
+    # The storage on the disk unless a test asks for S3, then Garage, whatever a local .env names: a test never reaches
+    # a real bucket, except the live ones
+    'MUSEFLOW_FILE_STORAGE=local',
+    'S3_ENDPOINT=http://127.0.0.1:3900',
+    'S3_REGION=auto',
+    'S3_BUCKET=museflow',
+    'S3_ACCESS_KEY_ID=GK000000000000000000000001',
+    'S3_SECRET_ACCESS_KEY=0000000000000000000000000000000000000000000000000000000000000001',
 ]
 filterwarnings = [
     "always",  # Equivalent to -W always

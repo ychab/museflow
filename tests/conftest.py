@@ -36,6 +36,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="A valid Spotify Refresh Token to run live API tests.",
     )
     parser.addoption(
+        "--s3-live",
+        action="store_true",
+        default=False,
+        help="Run live tests on the real bucket of .env (requires the S3_ settings).",
+    )
+    parser.addoption(
         "--openrouter-live",
         action="store_true",
         default=False,
@@ -46,6 +52,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "slow: mark test as slow (not executed by default)")
     config.addinivalue_line("markers", "spotify_live: mark test as requiring live Spotify API access")
+    config.addinivalue_line("markers", "s3_live: mark test as requiring the real bucket of .env")
     config.addinivalue_line("markers", "openrouter_live: mark test as requiring live OpenRouter API access")
     config.addinivalue_line(
         "markers",
@@ -70,6 +77,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
         if item.get_closest_marker("spotify_live") and not config.getoption("--spotify-refresh-token"):
             item.add_marker(skip_spotify)
+
+        if item.get_closest_marker("s3_live") and not config.getoption("--s3-live"):
+            item.add_marker(pytest.mark.skip(reason="need --s3-live option to run"))
 
         if item.get_closest_marker("openrouter_live") and not config.getoption("--openrouter-live"):
             item.add_marker(pytest.mark.skip(reason="need --openrouter-live option to run"))

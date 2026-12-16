@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import uuid
 from collections.abc import AsyncGenerator
 from collections.abc import Iterable
 from collections.abc import Iterator
@@ -29,6 +30,7 @@ from sqlalchemy.orm import ORMExecuteState
 import pytest
 from kombu import Connection
 from kombu import Queue
+from obstore.store import S3Store
 from redis.asyncio import Redis
 from rich.console import Console
 from tenacity import stop_after_attempt
@@ -99,12 +101,14 @@ from museflow.infrastructure.adapters.security import JwtAccessTokenManager
 from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
+from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
 from museflow.infrastructure.entrypoints.api.dependencies import get_auth_rate_limits
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
 from museflow.infrastructure.entrypoints.worker.main import celery_app
 from museflow.infrastructure.resources.postgresql import create_session_factory
 from museflow.infrastructure.resources.redis import create_redis_client_from_settings
+from museflow.infrastructure.resources.s3 import create_s3_store_from_settings
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.broker import broker_settings
 from museflow.infrastructure.settings.database import database_settings
@@ -556,6 +560,33 @@ def file_storage_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def file_storage(file_storage_dir: Path) -> LocalFileStorage:
     return LocalFileStorage(root=file_storage_dir)
+
+
+@pytest.fixture
+def s3_store() -> S3Store:
+    """The bucket of Garage, under a prefix of the test's own: a cleanup reaches no file of another test."""
+    store = create_s3_store_from_settings()
+    return S3Store(
+        prefix=f"test-{uuid.uuid4()}",
+        config=store.config,
+        client_options=store.client_options,
+        retry_config=store.retry_config,
+    )
+
+
+@pytest.fixture
+def unavailable_s3_store(s3_store: S3Store) -> S3Store:
+    """A service that doesn't exist: nothing listens on port 1, the connection is refused at once."""
+    return S3Store(
+        config={**s3_store.config, "endpoint": "http://127.0.0.1:1"},
+        client_options=s3_store.client_options,
+        retry_config={"max_retries": 0},
+    )
+
+
+@pytest.fixture
+def s3_file_storage(s3_store: S3Store) -> S3FileStorage:
+    return S3FileStorage(s3_store)
 
 
 # --- Archive impl ---

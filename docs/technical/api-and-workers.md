@@ -28,7 +28,7 @@ flowchart LR
         WK["workers<br/>Celery, prefork<br/>batch, interactive"]
         PG[("PostgreSQL<br/>jobs table")]
         RD[("Redis<br/>rate limits, locks")]
-        VOL[["named volume<br/>uploaded files"]]
+        VOL[["file storage<br/>volume, or S3 bucket"]]
     end
     EXT["Spotify<br/>OpenRouter"]
 
@@ -54,7 +54,7 @@ flowchart LR
 | Shared state | Redis: one [rate limiter](../system-design/rate-limiting.md#in-museflow) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
 | Job state | A `jobs` table (#261), [polled](../system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
 | Publishing a job | A relay reads the `jobs` table (#261), [the outbox](../system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
-| Files | A storage port on a named volume (#249) | A cloud bucket: a cost for now, one more adapter later |
+| Files | A storage port (#249): a named volume, or [a bucket](#on-a-bucket-in-production) through the S3 API (#511) | A volume only: in production, the pods would share a disk |
 | Task queues | Two, [by who waits](../system-design/api-and-long-work.md#two-queues-by-who-waits): batch and interactive | One queue: a playlist would wait behind a taste build |
 | In front of the API | An nginx reverse proxy (#304): the only service a client reaches, capping the request bodies | Uvicorn facing the clients: it receives a body whole before any check |
 | Services | One application, three entrypoints | Microservices: out of scope, see [lessons learned](../product/lessons-learned.md#if-it-grew-services-not-one-app) |
@@ -110,8 +110,8 @@ tracing a request across the API, the broker and the worker comes with #269.
 
 ## Files go through the storage port
 
-An upload can't travel in a task message: the API stores it through `FileStoragePort` (#249), on a volume the workers
-share, and the job's input says where. The streaming history export (#265) is a zip archive, untrusted input:
+An upload can't travel in a task message: the API stores it through `FileStoragePort` (#249), on a volume or
+[a bucket](#on-a-bucket-in-production) the workers share, and the job's input says where. The streaming history export (#265) is a zip archive, untrusted input:
 
 ```mermaid
 flowchart TB
@@ -151,6 +151,9 @@ flowchart TB
 | A path climbing out (`../`, absolute) | Worker | Nothing: the file is kept under its name |
 | No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 
+A storage that does not answer is no fault of the upload: the API answers `503` and queues nothing, the worker retries
+as for a database that is down.
+
 **Left behind, then swept.** The API dying between storing the archive and committing its job leaves the archive
 behind, and a job failed after its last try keeps its files: [the sweep](../system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299)
 deletes both, an hour after their last write. **Accepted risk**: a CLI import (no job) running longer than an hour
@@ -164,6 +167,37 @@ with the size of a body, and reads an upload whole: it is never reached without 
 the [API contract](api-conventions.md#the-contract-openapijson-376), which the proxy's configuration repeats.
 It looks up the app's address through Docker's DNS again every few seconds: a recreated app container gets a new
 address, which a proxy resolving it once at startup would keep calling, answering `502` until it restarts.
+
+### On a bucket, in production
+
+`MUSEFLOW_FILE_STORAGE=s3` sends the files to a bucket instead of the volume (#511), under the same keys,
+`<user_id>/history/<job_id>/…`. Any service speaking the S3 API will do: only the settings name one
+(`S3_*` in [`.env.example`](https://github.com/ychab/museflow/blob/main/.env.example)). Production uses Cloudflare R2.
+
+Three levels delete a file, each catching what the one before missed:
+
+```mermaid
+flowchart TB
+    W["The worker, when the job ends"] -- "a dead process,<br/>a job out of retries" --> S["The sweep,<br/>an hour after the last write"]
+    S -- "the workers down,<br/>the storage unreachable" --> L["The bucket's lifecycle rule,<br/>after 3 days"]
+```
+
+The bucket, set up once by hand:
+
+1. **A bucket for the uploads alone**, private: the sweep lists all of it, and the rule deletes anything old. On R2,
+   pick the **European Union** jurisdiction, which can't be changed later; its endpoint is
+   `https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`.
+2. **A lifecycle rule** deleting the objects older than 3 days, on the whole bucket. R2 may take one more day to apply
+   it. The rule knows no job: it is the longest an upload may wait for a worker.
+3. **A key limited to this bucket**, reading and writing objects (on R2, an account API token, *Object Read & Write*),
+   one per environment, apart from the key of the backups.
+
+- **The sweep lists the whole bucket at once**, one request per 1,000 files: about 9,000 requests a month at its pace,
+  under 1% of R2's free million.
+- **An upload has about a minute**, retries included: past it the proxy would give up on the API first.
+- **The client is `obstore`**, a binding of Rust's `object_store`: signing, retries and paging are not ours to
+  maintain. `aioboto3` weighs 20 packages and lags behind the AWS client it wraps. **Accepted limit**: its calls show
+  in no trace.
 
 ## The long flows as jobs
 

@@ -14,9 +14,11 @@ flowchart LR
     SPO -->|"catalogue matches,<br/>playlist id"| DB
     U["User"] -->|"email, password hash,<br/>OAuth consent"| DB
     DB -->|"address, link"| SMTP["SMTP relay"]
+    EXP -->|"upload, as is,<br/>until its import ends"| S3["S3 bucket<br/>(if enabled)"]
+    S3 --> IMP
 ```
 
-MuseFlow runs on one server, its owner's, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, and to the SMTP relay that sends the emails (the address and a link). Nothing phones home. The [traces and metrics](observability.md), off by default, go where the operator points them (the stack's Grafana in development). The metrics carry counts and durations only, their attributes from closed lists (a route, a status, a job kind), never a user. The [traces](../system-design/distributed-tracing.md#in-museflow) carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
+MuseFlow runs on one server, its owner's, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, to the SMTP relay that sends the emails (the address and a link), and, when the uploads are kept [in a bucket](#to-the-bucket-of-the-uploads), to the service hosting it. Nothing phones home. The [traces and metrics](observability.md), off by default, go where the operator points them (the stack's Grafana in development). The metrics carry counts and durations only, their attributes from closed lists (a route, a status, a job kind), never a user. The [traces](../system-design/distributed-tracing.md#in-museflow) carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
 
 ## What is stored
 
@@ -37,7 +39,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | Email links | `museflow_user_email_token` | The address and the SHA-256 of the link's secret, deleted once expired |
 | Rate limit counters | Redis | Keyed by the SHA-256 of an email or an address, never in clear; they expire with their window |
 | Spotify OAuth tokens | `museflow_provider_auth_token` | Access and refresh token, encrypted (see [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250)) |
-| Raw export files | Wherever the user keeps them; a copy in the file storage (`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` by default) during an import | An upload to the API is kept there until its job ends. `tracks history` extracts the history files from the archive, or copies them from the directory, under the user's own directory, imports them, then deletes the copy, also when the import fails. The originals are never modified |
+| Raw export files | Wherever the user keeps them; a copy in the file storage during an import: a directory (`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` by default) or [a bucket](#to-the-bucket-of-the-uploads) (`MUSEFLOW_FILE_STORAGE=s3`) | An upload to the API is kept there until its job ends. `tracks history` extracts the history files from the archive, or copies them from the directory, under the user's own directory, imports them, then deletes the copy, also when the import fails. The originals are never modified |
 
 ## What is dropped at import
 
@@ -53,7 +55,7 @@ A Spotify extended streaming-history export contains much more than listening da
 | `master_metadata_album_artist_name` | Artist |
 | `master_metadata_album_album_name` | Album |
 
-IP address, country, device platform and the rest of the playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has six fields, one of them the skip flag), so they cannot reach the database, a prompt or a log. Each play or skip keeps its timestamp alone.
+IP address, country, device platform and the rest of the playback behaviour are never read into the application's data structures (`StreamingHistoryEntryInput` has six fields, one of them the skip flag), so they cannot reach the database, a prompt or a log. The raw files do hold them, for as long as [the file storage](#to-the-bucket-of-the-uploads) keeps them. Each play or skip keeps its timestamp alone.
 
 ## What leaves the server
 
@@ -86,13 +88,27 @@ Two properties to be aware of. First, the listening history itself is sent (as a
 
 The listening history is **not** read from Spotify's API; it comes only from the export file. No read scope on the user profile or email is requested.
 
+### To the bucket of the uploads
+
+Only with `MUSEFLOW_FILE_STORAGE=s3`, as in production, where the bucket is on Cloudflare R2 ([its setup](api-and-workers.md#on-a-bucket-in-production)). Off by default: the files then stay on the server's disk.
+
+| What | Content |
+|---|---|
+| The uploaded archive | The export as Spotify made it, **IP addresses included**, with any other file the user left in it |
+| The history files extracted from it | Every field, those [dropped at import](#what-is-dropped-at-import) included |
+| The object names | The user's and the job's IDs, the names of the files; no email |
+
+- **How long**: until the import ends, usually minutes. The sweep deletes what a dead process left, an hour after its last write, the files of a deleted account included; a rule of the bucket deletes anything older than 3 days.
+- **Who can read it**: the bucket is private, its key limited to it, and the transfers use `https`.
+- **Accepted risk**: the host can read the files. R2 encrypts them at rest with keys of its own, and MuseFlow adds no encryption. The European Union jurisdiction of the bucket says where the files are stored, not which law its host answers to: Cloudflare is an American company, which a court of its country may order to hand data over. A European host is a change of settings, as any service speaking the S3 API will do.
+
 ## Secrets handling
 
-- Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, as are the passwords and the connection URLs of the database, the broker and Redis (`DATABASE_URI`, `BROKER_URL`, `REDIS_URL`: a `Secret` of a URL type, which still checks the scheme at startup), and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history.
+- Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`, `S3_SECRET_ACCESS_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, as are the passwords and the connection URLs of the database, the broker and Redis (`DATABASE_URI`, `BROKER_URL`, `REDIS_URL`: a `Secret` of a URL type, which still checks the scheme at startup), and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history.
 - Passwords are hashed with Argon2. OAuth `state` values come from `random.SystemRandom`, are single-use and expire after 10 minutes.
 - An OAuth flow ends only for the user who started it (#101): the state is stored with that user, and the API accepts the code only with their Bearer token ([Binding a flow to its user](../system-design/flow-binding.md#in-museflow)). Each flow, step by step: [OAuth flows](oauth-flows.md).
 - Logging policy forbids secrets (tokens, passwords, API keys); logs carry user ids, not emails. A grep of the logging calls finds no token or key being logged. This is enforced by convention and review, not by a redaction layer. The validation errors of a Spotify token response hide their input, as the OAuth code exchange logs them. When an LLM reply is unusable, the warning carries the failure kind only; the start of the reply, which may quote the user's taste, is logged at DEBUG.
-- The tests use dummy credentials set in `pyproject.toml`; WireMock stands in for both APIs, so the test suite never sends real data anywhere.
+- The tests use dummy credentials set in `pyproject.toml`; WireMock stands in for both APIs and a local Garage for the bucket, so the test suite never sends real data anywhere.
 
 ## Known gaps
 

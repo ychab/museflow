@@ -241,6 +241,10 @@ class DiscoveryTasteStrategyError(Exception): ...
 class FileStorageKeyNotFoundError(Exception): ...
 
 
+class FileStorageUnavailableError(Exception):
+    """The storage did not answer, past the retries, or refused the call: a later try may pass."""
+
+
 # --- Archive exceptions ---
 
 

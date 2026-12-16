@@ -233,6 +233,7 @@ The other tests change the middle only:
 |---|---|
 | `spotify_live` | Hits the real Spotify API; skipped unless `--spotify-refresh-token` is passed |
 | `openrouter_live` | Hits the real OpenRouter API; skipped unless `--openrouter-live` is passed. Spends real money |
+| `s3_live` | Writes then deletes a few bytes in the real bucket of `.env`; skipped unless `--s3-live` is passed |
 | `slow` | Skipped unless `--slow` is passed (registered; no test currently uses it) |
 | `wiremock(*servers)` | Grouping marker described above |
 
@@ -297,7 +298,7 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main`, push of a `v*` tag | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers and Mailpit, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
+| [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main`, push of a `v*` tag | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers, Mailpit and Garage, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
 | [`dependabot-auto-merge.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/dependabot-auto-merge.yml) | Pull requests from Dependabot | Enables auto-merge for patch and minor updates; major bumps stay manual |
 

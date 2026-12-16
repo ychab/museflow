@@ -17,8 +17,10 @@ from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
+from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
 from museflow.infrastructure.entrypoints.worker.tasks.track.history_import import track_history_import_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.history_import import track_history_import_work
+from museflow.infrastructure.resources.s3 import create_s3_store_from_settings
 from museflow.infrastructure.settings.app import app_settings
 
 from tests import ASSETS_DIR
@@ -45,6 +47,12 @@ async def job(user: User, zip_archive: bytes, file_storage: LocalFileStorage) ->
 
 
 class TestTrackHistoryImportTask:
+    @pytest.fixture
+    def worker_file_storage(self, monkeypatch: pytest.MonkeyPatch) -> S3FileStorage:
+        """The bucket a worker started after it reads: the whole one, where the test has a user of its own."""
+        monkeypatch.setenv("MUSEFLOW_FILE_STORAGE", "s3")
+        return S3FileStorage(create_s3_store_from_settings())
+
     async def test__nominal(
         self,
         worker: CeleryWorker,
@@ -74,6 +82,25 @@ class TestTrackHistoryImportTask:
         }
         assert await async_session_trans.scalar(select(func.count()).select_from(UserTrackModel)) == 4
         assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
+
+    # Before the worker, which starts with the environment it sets
+    @pytest.mark.usefixtures("worker_file_storage", "worker")
+    async def test__s3(
+        self,
+        worker_file_storage: S3FileStorage,
+        zip_archive: bytes,
+        job: Job,
+        wait_for_job: JobWaiter,
+    ) -> None:
+        archive_key = ImportStreamingHistoryJobInput.model_validate(job.input).archive_key
+        await worker_file_storage.put(user_id=job.user_id, key=archive_key, content=zip_archive)
+
+        track_history_import_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
+
+        job_db = await wait_for_job(job.id, JobStatus.DONE)
+        assert job_db.result is not None
+        assert job_db.result["tracks_created"] == 4
+        assert await worker_file_storage.list_keys(user_id=job.user_id, prefix="") == []
 
 
 @pytest.mark.usefixtures("worker_wiring")

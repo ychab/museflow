@@ -89,7 +89,12 @@ async def async_client(
     else:
         redis = redis_client
 
-    wiring = Wiring(session_factory, redis, password_hashing_executor)
+    # The files go to the test's directory, unless the test asks for the unavailable bucket
+    s3_store = None
+    if "unavailable_s3_store" in request.fixturenames:
+        s3_store = request.getfixturevalue("unavailable_s3_store")
+
+    wiring = Wiring(session_factory, redis, password_hashing_executor, s3_store)
     app.dependency_overrides[get_wiring] = lambda: wiring
 
     # Override Spotify client if fixture is used

@@ -4,11 +4,11 @@ import uuid
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
-from pathlib import PurePosixPath
 
 from museflow.application.outputs.storage import StoredPrefix
 from museflow.application.ports.storage import FileStoragePort
 from museflow.domain.exceptions import FileStorageKeyNotFoundError
+from museflow.infrastructure.adapters.storage.keys import to_relative_path
 
 
 class LocalFileStorage(FileStoragePort):
@@ -84,11 +84,9 @@ class LocalFileStorage(FileStoragePort):
         """The path of the key, inside the user's directory.
 
         Raises:
-            ValueError: If the key is empty (unless allowed), absolute, or climbs out of the user's directory.
+            ValueError: If the key is invalid, or climbs out of the user's directory.
         """
-        relative = PurePosixPath(key)
-        if relative.is_absolute() or ".." in relative.parts or (not relative.parts and not allow_empty):
-            raise ValueError(f"Invalid storage key: {key!r}")
+        relative = to_relative_path(key, allow_empty=allow_empty)
 
         user_root = self._user_root(user_id)
         path = (user_root / relative).resolve()
