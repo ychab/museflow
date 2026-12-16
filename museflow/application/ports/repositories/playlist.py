@@ -54,7 +54,10 @@ class PlaylistRepository(ABC):
 
     @abstractmethod
     async def delete(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> bool:
-        """Delete a single playlist. Returns True if found and deleted, False otherwise."""
+        """Delete a single playlist. Returns True if found and deleted, False otherwise.
+
+        Its verdict stays, with the ratings its tracks have by then.
+        """
         ...
 
     @abstractmethod
@@ -64,7 +67,10 @@ class PlaylistRepository(ABC):
         type: PlaylistType | None = None,
         provider: MusicProvider | None = None,
     ) -> int:
-        """Delete playlists matching the given filters. Returns the number of playlists deleted."""
+        """Delete playlists matching the given filters. Returns the number of playlists deleted.
+
+        Their verdicts stay, as with `delete`.
+        """
         ...
 
     @abstractmethod
