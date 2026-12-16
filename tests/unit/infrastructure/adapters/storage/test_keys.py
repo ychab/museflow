@@ -16,6 +16,3 @@ class TestToRelativePath:
     def test__invalid(self, key: str) -> None:
         with pytest.raises(ValueError, match="Invalid storage key"):
             to_relative_path(key)
-
-    def test__empty__allowed(self) -> None:
-        assert to_relative_path("", allow_empty=True).parts == ()

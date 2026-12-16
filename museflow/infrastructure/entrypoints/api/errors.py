@@ -377,11 +377,6 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         detail="No track yet: import a streaming history first",
     ),
     # The checks of an upload, before it is stored
-    FileStorageUnavailableError: Problem(
-        status=status.HTTP_503_SERVICE_UNAVAILABLE,
-        code=ProblemCode.STORAGE_UNAVAILABLE,
-        detail="The file could not be stored: try again later, nothing was changed",
-    ),
     ArchiveInvalidError: Problem(
         status=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
         code=ProblemCode.ARCHIVE_INVALID,
@@ -399,6 +394,12 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         status=status.HTTP_422_UNPROCESSABLE_CONTENT,
         code=ProblemCode.HISTORY_FILES_NOT_FOUND,
         detail="The archive holds no streaming history file",
+    ),
+    # The upload itself is fine: its storage failed
+    FileStorageUnavailableError: Problem(
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        code=ProblemCode.STORAGE_UNAVAILABLE,
+        detail="The file could not be stored: try again later, nothing was changed",
     ),
 }
 

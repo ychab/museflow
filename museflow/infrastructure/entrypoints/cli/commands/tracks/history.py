@@ -123,25 +123,18 @@ async def tracks_history_logic(
     provider: MusicProvider,
     progress: ProgressPort,
 ) -> ImportStreamingHistoryReport:
-    """Puts the export files into the user's file storage, extracted from the source when it is an archive, copied
-    from it when it is a directory, imports them, then deletes them.
+    """Puts the export files into a storage of the command's own, extracted from the source when it is an archive,
+    copied from it when it is a directory, then imports them.
 
     The CLI reads the files through the storage like the worker does with an upload: one import path for both.
     """
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()
     streaming_history = wiring.build_streaming_history(provider)
-    file_storage = wiring.build_file_storage()
 
     user = await get_user(email=email, uow=uow)
 
-    use_case = ImportStreamingHistoryUseCase(
-        uow=uow,
-        streaming_history=streaming_history,
-        file_storage=file_storage,
-        progress=progress,
-    )
-    try:
+    with wiring.build_scratch_file_storage() as file_storage:
         if source.is_dir():
             paths = sorted(source.glob(streaming_history.file_pattern))
             if not paths:
@@ -161,8 +154,10 @@ async def tracks_history_logic(
                 streaming_history=streaming_history,
             )
 
-        report = await use_case.import_history(user=user, config=config)
-    finally:
-        await file_storage.delete(user_id=user.id, prefix=config.prefix)
-
-    return report
+        use_case = ImportStreamingHistoryUseCase(
+            uow=uow,
+            streaming_history=streaming_history,
+            file_storage=file_storage,
+            progress=progress,
+        )
+        return await use_case.import_history(user=user, config=config)

@@ -10,7 +10,6 @@ from museflow.application.use_cases.track_history_import import ImportStreamingH
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
-from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.entrypoints.cli.commands.tracks.history import tracks_history_logic
 
 from tests import ASSETS_DIR
@@ -20,24 +19,23 @@ HISTORY_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "samples"
 
 class TestTracksHistoryLogic:
     """
-    The purpose of this test is to check that the user is loaded and the export files go through the user's file
+    The purpose of this test is to check that the user is loaded and the export files go through a scratch
     storage. Otherwise, we trust use case integration tests and prevent duplicate.
     """
 
     PREFIX: Final[str] = "history/batch"
 
     @pytest.fixture
-    def mock_use_case(self) -> Iterable[mock.AsyncMock]:
+    def mock_use_case_cls(self) -> Iterable[mock.Mock]:
         target_path = "museflow.infrastructure.entrypoints.cli.commands.tracks.history.ImportStreamingHistoryUseCase"
         with mock.patch(target_path, autospec=True) as patched:
             patched.return_value = mock.AsyncMock()
-            yield patched.return_value
+            yield patched
 
     async def test__nominal(
         self,
         user: User,
-        mock_use_case: mock.AsyncMock,
-        file_storage: LocalFileStorage,
+        mock_use_case_cls: mock.Mock,
         progress: RichProgressAdapter,
     ) -> None:
         keys_during_import: list[str] = []
@@ -45,10 +43,11 @@ class TestTracksHistoryLogic:
         async def import_history(
             user: User, config: ImportStreamingHistoryConfigInput
         ) -> ImportStreamingHistoryReport:
+            file_storage = mock_use_case_cls.call_args.kwargs["file_storage"]
             keys_during_import.extend(await file_storage.list_keys(user_id=user.id, prefix=config.prefix))
             return ImportStreamingHistoryReport(items_read=6)
 
-        mock_use_case.import_history.side_effect = import_history
+        mock_use_case_cls.return_value.import_history.side_effect = import_history
 
         report = await tracks_history_logic(
             progress=progress,
@@ -59,16 +58,15 @@ class TestTracksHistoryLogic:
         )
 
         assert report.items_read == 6
-        # The export files were in the user's storage during the import, and are deleted after it
+        # The export files were in the storage during the import, and are deleted after it
         assert keys_during_import == [f"{self.PREFIX}/{path.name}" for path in sorted(HISTORY_DIR.iterdir())]
-        assert await file_storage.list_keys(user_id=user.id, prefix=self.PREFIX) == []
+        assert await mock_use_case_cls.call_args.kwargs["file_storage"].list_keys(user.id, prefix=self.PREFIX) == []
 
     async def test__archive__nominal(
         self,
         user: User,
-        mock_use_case: mock.AsyncMock,
+        mock_use_case_cls: mock.Mock,
         zip_archive: bytes,
-        file_storage: LocalFileStorage,
         progress: RichProgressAdapter,
         tmp_path: Path,
     ) -> None:
@@ -79,10 +77,11 @@ class TestTracksHistoryLogic:
         async def import_history(
             user: User, config: ImportStreamingHistoryConfigInput
         ) -> ImportStreamingHistoryReport:
+            file_storage = mock_use_case_cls.call_args.kwargs["file_storage"]
             keys_during_import.extend(await file_storage.list_keys(user_id=user.id, prefix=config.prefix))
             return ImportStreamingHistoryReport(items_read=6)
 
-        mock_use_case.import_history.side_effect = import_history
+        mock_use_case_cls.return_value.import_history.side_effect = import_history
 
         report = await tracks_history_logic(
             progress=progress,
@@ -93,8 +92,8 @@ class TestTracksHistoryLogic:
         )
 
         assert report.items_read == 6
-        # The files extracted from the archive were in the user's storage during the import, and are deleted after it
+        # The files extracted from the archive were in the storage during the import, and are deleted after it
         assert keys_during_import == [
             f"{self.PREFIX}/{rank}/{path.name}" for rank, path in enumerate(sorted(HISTORY_DIR.iterdir()))
         ]
-        assert await file_storage.list_keys(user_id=user.id, prefix=self.PREFIX) == []
+        assert await mock_use_case_cls.call_args.kwargs["file_storage"].list_keys(user.id, prefix=self.PREFIX) == []

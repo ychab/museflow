@@ -37,7 +37,7 @@ A client switches on `code`, never on `detail`:
 | `413` | An uploaded archive too large |
 | `429` | A rate limit (#264), or the user's LLM quota used up (#263), with `Retry-After` |
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |
-| `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed. Also `503` when the rate limiter of the authentication cannot answer |
+| `502` / `503` | A provider called inside the request still fails past its adapter's retries (`ProviderRequestError`), or rate limits it: nothing was changed. Also `503` when the rate limiter of the authentication cannot answer, or the storage of an upload |
 
 ## A request ID on every answer (#503)
 

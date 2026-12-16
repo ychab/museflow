@@ -42,7 +42,7 @@ class ImportStreamingHistoryJobInput(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    prefix: str  # every file of the job, in the user's file storage: the archive, then the files extracted from it
+    prefix: str  # the job's own folder in the user's file storage, where the archive waits
     provider: MusicProvider
     min_ms_played: int = ImportStreamingHistoryConfigInput.min_ms_played
     purge: bool = ImportStreamingHistoryConfigInput.purge
@@ -50,7 +50,3 @@ class ImportStreamingHistoryJobInput(BaseModel):
     @property
     def archive_key(self) -> str:
         return f"{self.prefix}/archive.zip"
-
-    @property
-    def files_prefix(self) -> str:
-        return f"{self.prefix}/files"

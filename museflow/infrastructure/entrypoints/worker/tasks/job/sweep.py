@@ -40,8 +40,9 @@ async def job_sweep_work() -> None:
         JobMetrics.record_ended(job)
 
     deleted_count = await purge_jobs(app_settings.WORKER_JOB_RETENTION, uow=uow)
-    files_count = await purge_history_uploads(_UPLOAD_ORPHAN_AFTER, uow=uow, file_storage=wiring.build_file_storage())
     email_tokens_count = await purge_email_tokens(uow=uow)
+    # Last: a storage that does not answer ends the round, and holds back none of the rest
+    files_count = await purge_history_uploads(_UPLOAD_ORPHAN_AFTER, uow=uow, file_storage=wiring.build_file_storage())
 
     logger.info(
         f"Swept: {len(failed)} stalled job(s) failed, {deleted_count} old deleted, {files_count} orphan file(s) "

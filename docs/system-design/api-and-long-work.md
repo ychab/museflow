@@ -102,7 +102,7 @@ flowchart TB
     PG -- "4 · NOTIFY wakes the relay" --> RL["Relay"]
     RL -- "5 · the task message (job_id, user_id)" --> MQ["RabbitMQ"]
     MQ -- "6 · delivers it" --> WK["Worker"]
-    WK -- "7 · extracts, imports, deletes the files" --> FS
+    WK -- "7 · reads it, imports, deletes it" --> FS
     WK -- "8 · running, then done or failed" --> PG
     CLIENT -. "9 · GET /jobs/{id}, polled" .-> API
 ```
@@ -137,11 +137,11 @@ flowchart TB
         {"phase": "Run, in a worker"},
         {"from": "mq", "to": "worker", "text": "Delivers the message", "detail": "One at a time per process (prefetch 1), acknowledged at the end (acks late)"},
         {"from": "worker", "to": "db", "text": "Block: starts the job, <code>pending → running</code>, by a compare-and-swap", "detail": "A message for a job already running is a duplicate, dropped, unless its attempt died: <a href=\"../message-queues/#a-message-for-a-job-already-running-298\">a message for a job already running</a>"},
-        {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time, stores each"},
+        {"from": "worker", "to": "fs", "text": "Reads the archive, extracts the history files one at a time on its own disk"},
         {"note": "worker", "text": "The import use case, on the files extracted, as on the CLI", "detail": "A block per chunk of tracks; a play already saved is skipped, so a second run creates none"},
         {"from": "worker", "to": "db", "text": "Block: <code>done</code>, the report as the result"},
         {"from": "worker", "to": "db", "text": "Or, after the retries: <code>failed</code>, with its error code", "style": "fail", "detail": "Transient errors only are retried, with backoff; an unexpected error then goes to the dead-letter queue"},
-        {"from": "worker", "to": "fs", "text": "Deletes the archive and the files extracted", "detail": "Kept after a transient error, for the next try"},
+        {"from": "worker", "to": "fs", "text": "Deletes the archive", "detail": "Kept after a transient error, for the next try"},
         {"from": "worker", "to": "mq", "text": "Acknowledges the message"},
         {"phase": "Poll"},
         {"from": "client", "to": "api", "text": "<code>GET /api/v1/jobs/{id}</code>, every few seconds"},

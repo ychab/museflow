@@ -4,6 +4,7 @@ from celery import Task
 
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
+from museflow.application.ports.storage import FileStoragePort
 from museflow.application.use_cases.track_history_archive_extract import extract_history_archive
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryUseCase
@@ -27,10 +28,9 @@ def track_history_import_task(task: Task[[str, str], None], job_id: str, user_id
 
 
 async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
-    """Extracts the uploaded archive into the user's file storage, imports the files, then deletes them all.
+    """Extracts the uploaded archive on the worker's disk, imports its files, then deletes the upload.
 
-    A second run (the message redelivered) does it again: the files extracted are written under the same keys, and
-    the import creates no play twice.
+    A second run (the message redelivered) does it again: the import creates no play twice.
     """
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()
@@ -39,15 +39,8 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
     job_in = ImportStreamingHistoryJobInput.model_validate(job.input)
     streaming_history = wiring.build_streaming_history(job_in.provider)
 
-    use_case = ImportStreamingHistoryUseCase(
-        uow=uow,
-        streaming_history=streaming_history,
-        file_storage=file_storage,
-        progress=LogProgressAdapter(),
-    )
-
     config = ImportStreamingHistoryConfigInput(
-        prefix=job_in.files_prefix,
+        prefix=job_in.prefix,
         min_ms_played=job_in.min_ms_played,
         purge=job_in.purge,
     )
@@ -56,31 +49,44 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
         user = await get_user_by_id(job.user_id, uow=uow)
         archive = await file_storage.get(user_id=job.user_id, key=job_in.archive_key)
 
-        files_count = await extract_history_archive(
-            user=user,
-            archive=archive,
-            prefix=job_in.files_prefix,
-            file_storage=file_storage,
-            archive_reader=archive_reader,
-            streaming_history=streaming_history,
-        )
-        logger.info(
-            f"Job {job.id}: archive extracted, {files_count} file(s)",
-            extra={"job_id": str(job.id), "files_count": files_count},
-        )
+        # Never back to the storage, which may be a remote one: only this process reads the extracted files
+        with wiring.build_scratch_file_storage() as scratch_storage:
+            files_count = await extract_history_archive(
+                user=user,
+                archive=archive,
+                prefix=job_in.prefix,
+                file_storage=scratch_storage,
+                archive_reader=archive_reader,
+                streaming_history=streaming_history,
+            )
+            logger.info(
+                f"Job {job.id}: archive extracted, {files_count} file(s)",
+                extra={"job_id": str(job.id), "files_count": files_count},
+            )
 
-        report = await use_case.import_history(user=user, config=config)
+            use_case = ImportStreamingHistoryUseCase(
+                uow=uow,
+                streaming_history=streaming_history,
+                file_storage=scratch_storage,
+                progress=LogProgressAdapter(),
+            )
+            report = await use_case.import_history(user=user, config=config)
     except TRANSIENT_ERRORS:
-        # Kept for the next try; after the last one, the job fails with its files left: the sweep deletes them.
+        # Kept for the next try; after the last one, the job fails with its upload left: the sweep deletes it.
         raise
     except Exception:
-        await file_storage.delete(user_id=job.user_id, prefix=job_in.prefix)
+        await _delete_upload(job, prefix=job_in.prefix, file_storage=file_storage)
         raise
 
-    try:
-        await file_storage.delete(user_id=job.user_id, prefix=job_in.prefix)
-    except FileStorageUnavailableError:
-        # The history is imported: a retry would do it all again to delete files the sweep deletes anyway
-        logger.warning(f"Job {job.id}: files left for the sweep, the storage is unavailable", exc_info=True)
-
+    await _delete_upload(job, prefix=job_in.prefix, file_storage=file_storage)
     return report
+
+
+async def _delete_upload(job: Job, prefix: str, file_storage: FileStoragePort) -> None:
+    try:
+        await file_storage.delete(user_id=job.user_id, prefix=prefix)
+    except FileStorageUnavailableError:
+        # The job's outcome is known: a retry would import it all again only to delete what the sweep deletes anyway
+        logger.warning(
+            f"Job {job.id}: upload left for the sweep, the storage is unavailable", extra={"job_id": str(job.id)}
+        )

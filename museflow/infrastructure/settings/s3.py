@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic import HttpUrl
 from pydantic import SecretStr
 from pydantic import field_validator
@@ -26,7 +27,7 @@ class S3Settings(BaseSettings):
     # Signed with each request: `auto` for the services without regions
     REGION: str = "auto"
     # For the uploads alone: the cleanup lists all of it, and its lifecycle rule deletes whatever is old
-    BUCKET: str | None = None
+    BUCKET: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
     ACCESS_KEY_ID: str | None = None
     SECRET_ACCESS_KEY: SecretStr | None = None
 
