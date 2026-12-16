@@ -73,6 +73,7 @@ class TestTrackEnrichWork:
         [tracks] = points["museflow.enrichment.tracks"]
         assert isinstance(tracks, NumberDataPoint)
         assert tracks.value == 1
+        assert tracks.attributes == {}
 
     async def test__service_budget__spent__stopped(
         self,

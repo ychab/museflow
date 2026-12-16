@@ -30,7 +30,7 @@ class EnrichmentMetrics:
 
     @classmethod
     def record_aborted(cls, enriched_count: int) -> None:
-        """Records a run its enricher could not serve to the end; the tracks of its first batches are saved."""
+        """Records a run stopped by its failures; the tracks enriched before are saved."""
         cls._record_run(enriched_count, "aborted")
 
     @classmethod

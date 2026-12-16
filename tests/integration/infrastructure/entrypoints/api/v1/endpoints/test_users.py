@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 from redis.asyncio import Redis
 
 from museflow.application.outputs.security import AccessTokenClaims
@@ -43,6 +44,7 @@ from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.smtp import smtp_settings
 
+from tests.conftest import MetricsCollector
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
@@ -85,6 +87,7 @@ class TestUserRegister:
         email_token_manager: EmailTokenManagerPort,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         response = await async_client.post(url, json={"email": email.upper(), "locale": "fr"})
 
@@ -107,6 +110,14 @@ class TestUserRegister:
         assert email_token_db.token_hash == email_token_manager.hash(link.group(1))
         assert await async_session_db.scalar(select(UserModel).where(UserModel.email == email)) is None
 
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "registration_link",
+            "museflow.email.outcome": "sent",
+        }
+
     @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com", "locale": Locale.FR}], indirect=True)
     async def test__nominal__email_taken(
         self,
@@ -115,6 +126,7 @@ class TestUserRegister:
         async_session_db: AsyncSession,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         response = await async_client.post(url, json={"email": user.email, "locale": "en"})
 
@@ -131,6 +143,14 @@ class TestUserRegister:
         assert (
             await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == user.email)) is None
         )
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "registration_notice",
+            "museflow.email.outcome": "sent",
+        }
 
     async def test__link_replaced(
         self,
@@ -227,6 +247,7 @@ class TestUserRegister:
         email: str,
         async_client: AsyncClient,
         monkeypatch: pytest.MonkeyPatch,
+        collect_metrics: MetricsCollector,
     ) -> None:
         # Nothing listens on port 1: the connection is refused at once
         monkeypatch.setattr(smtp_settings, "PORT", 1)
@@ -235,6 +256,14 @@ class TestUserRegister:
 
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert response.json()["detail"] == "The email could not be sent: try again later"
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "registration_link",
+            "museflow.email.outcome": "failed",
+        }
 
 
 class TestUserRegisterConfirm:
@@ -361,6 +390,7 @@ class TestUserPasswordReset:
         email_token_manager: EmailTokenManagerPort,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         response = await async_client.post(url, json={"email": user.email.upper()})
 
@@ -388,6 +418,14 @@ class TestUserPasswordReset:
         expires_at = datetime.now(UTC) + timedelta(minutes=app_settings.PASSWORD_RESET_LINK_EXPIRE_MINUTES)
         assert expires_at - timedelta(minutes=1) < email_token_db.expires_at <= expires_at
 
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "password_reset_link",
+            "museflow.email.outcome": "sent",
+        }
+
     async def test__nominal__no_account(
         self,
         url: str,
@@ -395,6 +433,7 @@ class TestUserPasswordReset:
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
         monkeypatch: pytest.MonkeyPatch,
+        collect_metrics: MetricsCollector,
     ) -> None:
         email = f"{uuid.uuid4()}@example.com"
         # A decoy mailbox of the test's own: the test processes share one Mailpit
@@ -418,6 +457,14 @@ class TestUserPasswordReset:
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
         assert search_response.json()["messages_count"] == 0
         assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == email)) is None
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "password_reset_decoy",
+            "museflow.email.outcome": "sent",
+        }
 
     @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
     @pytest.mark.parametrize("tight_rate_limits", [{"RATE_LIMIT_EMAIL_IP": 10}], indirect=True)
@@ -511,6 +558,7 @@ class TestUserPasswordResetConfirm:
         user_repository: UserRepository,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         email_change_token_db = await EmailTokenModelFactory.create_async(
             purpose=EmailTokenPurpose.EMAIL_CHANGE,
@@ -542,6 +590,14 @@ class TestUserPasswordResetConfirm:
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         messages = search_response.json()["messages"]
         assert [message["Subject"] for message in messages] == ["Your MuseFlow password changed"]
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "password_change_notice",
+            "museflow.email.outcome": "sent",
+        }
 
     @pytest.mark.parametrize("email_token", [{"purpose": EmailTokenPurpose.REGISTRATION}], indirect=True)
     async def test__token__other_purpose(
@@ -1039,6 +1095,7 @@ class TestUserCurrentEmailChange:
         email_token_manager: EmailTokenManagerPort,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         response = await async_client.post(
             url,
@@ -1070,6 +1127,14 @@ class TestUserCurrentEmailChange:
         assert user_db is not None
         assert user_db.email == user.email
 
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "email_change_link",
+            "museflow.email.outcome": "sent",
+        }
+
     async def test__nominal__email_taken(
         self,
         url: str,
@@ -1078,6 +1143,7 @@ class TestUserCurrentEmailChange:
         async_session_db: AsyncSession,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         other_user_db = await UserModelFactory.create_async(email=f"{uuid.uuid4()}@example.com", locale=Locale.FR)
 
@@ -1097,6 +1163,14 @@ class TestUserCurrentEmailChange:
             "Quelqu'un a tenté d'utiliser votre email sur un compte MuseFlow"
         ]
         assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)) is None
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "email_change_attempt_notice",
+            "museflow.email.outcome": "sent",
+        }
 
     # An address of the test's own, as the other tests find their emails in the shared Mailpit
     @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
@@ -1315,6 +1389,7 @@ class TestUserCurrentEmailChangeConfirm:
         async_session_db: AsyncSession,
         mailpit_client: httpx.AsyncClient,
         async_client: AsyncClient,
+        collect_metrics: MetricsCollector,
     ) -> None:
         reset_token_db = await EmailTokenModelFactory.create_async(
             purpose=EmailTokenPurpose.PASSWORD_RESET,
@@ -1344,6 +1419,14 @@ class TestUserCurrentEmailChangeConfirm:
         assert [message["Subject"] for message in messages] == ["The email of your MuseFlow account changed"]
         message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
         assert email_token.email not in message_response.json()["Text"]
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "email_change_notice",
+            "museflow.email.outcome": "sent",
+        }
 
     @pytest.mark.parametrize(
         ("email_token", "token"),
