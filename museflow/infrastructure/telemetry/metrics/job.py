@@ -9,10 +9,10 @@ from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobErrorCode
 
-_meter: Final[Meter] = metrics.get_meter("museflow")
-
 
 class JobMetrics:
+    _meter: Final[Meter] = metrics.get_meter("museflow")
+
     _KIND: Final[str] = "museflow.job.kind"
     _STATUS: Final[str] = "museflow.job.status"
 
