@@ -20,8 +20,7 @@ from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.errors import to_job_error
-from museflow.infrastructure.telemetry.metrics import record_job_ended
-from museflow.infrastructure.telemetry.metrics import record_job_started
+from museflow.infrastructure.telemetry.metrics.job import JobMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +63,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
 
     # Accepted risk: a job whose first message failed before starting it starts on a resumed one, its wait not measured
     if not resumed:
-        record_job_started(job)
+        JobMetrics.record_started(job)
 
     try:
         result = await _work_with_heartbeat(job, work, use_case)
@@ -76,7 +75,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
     except Exception as e:
         if job_error := to_job_error(e):
             if failed_job := await use_case.fail(job_error):
-                record_job_ended(failed_job)
+                JobMetrics.record_ended(failed_job)
 
             # Not raised again: the task ends normally, acknowledged, so Celery logs no traceback and dead-letters
             # nothing
@@ -96,7 +95,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         error_code = JobErrorCode.UNAVAILABLE if transient else JobErrorCode.UNEXPECTED
 
         if failed_job := await use_case.fail(JobError(code=error_code)):
-            record_job_ended(failed_job)
+            JobMetrics.record_ended(failed_job)
 
         # Celery logs the traceback of the error raised again
         logger.warning(
@@ -107,7 +106,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
     # In JSON mode: a report may hold an ID, which JSON has no type for
     job_result = TypeAdapter(type(result)).dump_python(result, mode="json") if result is not None else None
     if done_job := await use_case.finish(job_result):
-        record_job_ended(done_job)
+        JobMetrics.record_ended(done_job)
 
 
 async def _work_with_heartbeat(job: Job, work: JobWork, use_case: RunJobUseCase) -> JobReport | None:

@@ -51,8 +51,7 @@ from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.http import WaitRetryAfter
 from museflow.infrastructure.config.settings.openrouter import LLMSettings
 from museflow.infrastructure.config.settings.openrouter import openrouter_settings
-from museflow.infrastructure.telemetry.metrics import record_llm_error
-from museflow.infrastructure.telemetry.metrics import record_llm_usage
+from museflow.infrastructure.telemetry.metrics.llm import LLMMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +230,7 @@ class OpenRouterClient(HttpClientMixin):
             )
         except (LLMRateLimitError, LLMRequestError, LLMResponseError, httpx.RequestError) as e:
             # Out of the self-healing: a reply the model corrected is no error
-            record_llm_error(_to_error_type(e))
+            LLMMetrics.record_error(_to_error_type(e))
             raise
 
     @self_heal()
@@ -320,7 +319,9 @@ class OpenRouterClient(HttpClientMixin):
         self._meter.add(adapter, model, llm.REASONING_EFFORT, usage, duration)
 
         if envelope.usage is not None:
-            record_llm_usage(adapter, model, usage.prompt_tokens, usage.completion_tokens, usage.cost or Decimal(0))
+            LLMMetrics.record_usage(
+                adapter, model, usage.prompt_tokens, usage.completion_tokens, usage.cost or Decimal(0)
+            )
 
         return parse_completion(envelope, response_model, adapter)
 

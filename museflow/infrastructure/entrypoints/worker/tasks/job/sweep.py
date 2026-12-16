@@ -10,7 +10,7 @@ from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.main import celery_app
-from museflow.infrastructure.telemetry.metrics import record_job_ended
+from museflow.infrastructure.telemetry.metrics.job import JobMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ async def job_sweep_work() -> None:
     failed = await fail_stalled_jobs(app_settings.WORKER_JOB_STALLED_AFTER, uow=uow)
 
     for job in failed:
-        record_job_ended(job)
+        JobMetrics.record_ended(job)
 
     deleted_count = await purge_jobs(app_settings.WORKER_JOB_RETENTION, uow=uow)
     files_count = await purge_history_uploads(_UPLOAD_ORPHAN_AFTER, uow=uow, file_storage=wiring.build_file_storage())
