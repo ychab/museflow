@@ -6,6 +6,8 @@ from typing import Concatenate
 
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
+from museflow.infrastructure.observability.telemetry.metrics.llm import LLMMetrics
+from museflow.infrastructure.observability.telemetry.metrics.llm import SelfHealOutcome
 from museflow.infrastructure.settings.openrouter import openrouter_settings
 
 logger = logging.getLogger(__name__)
@@ -26,7 +28,8 @@ def self_heal[T, S, **P](
     failures (truncated, refused, empty replies, provider errors) are not retried, and transport errors are left to
     tenacity on `make_api_call`.
 
-    The decorated method must take the conversation (`list[ChatMessage]`) as its first parameter after `self`.
+    The decorated method must take the conversation (`list[ChatMessage]`) as its first parameter after `self`, and be
+    called with the step as the keyword `adapter`, which the metrics count by.
     Removing this decorator disables the behavior without any other change.
 
     Raises:
@@ -44,7 +47,7 @@ def self_heal[T, S, **P](
             conversation = list(messages)
             max_attempts = max_retries + 1
             attempt = 0
-            adapter = ""  # of the last invalid reply, for the recovery log
+            adapter = str(kwargs["adapter"])
 
             while True:
                 attempt += 1
@@ -55,19 +58,19 @@ def self_heal[T, S, **P](
                         raise
 
                     extra = {
-                        "adapter": e.adapter,
+                        "adapter": adapter,
                         "attempt": attempt,
                         "max_attempts": max_attempts,
                         "failure_kind": e.failure_kind.value,
                     }
-                    adapter = e.adapter
                     if attempt >= max_attempts:
                         logger.exception(
-                            f"LLM {e.adapter} self-healing exhausted ({attempt}/{max_attempts})", extra=extra
+                            f"LLM {adapter} self-healing exhausted ({attempt}/{max_attempts})", extra=extra
                         )
+                        LLMMetrics.record_self_heal(adapter, SelfHealOutcome.EXHAUSTED)
                         raise
 
-                    logger.debug(f"LLM {e.adapter} reply invalid, retrying ({attempt}/{max_attempts})", extra=extra)
+                    logger.debug(f"LLM {adapter} reply invalid, retrying ({attempt}/{max_attempts})", extra=extra)
                     conversation = [
                         *conversation,
                         ChatMessage(role="assistant", content=e.raw_text),
@@ -80,11 +83,15 @@ def self_heal[T, S, **P](
                         ),
                     ]
                 else:
+                    outcome = SelfHealOutcome.FIRST_TRY
                     if attempt > 1:
+                        outcome = SelfHealOutcome.HEALED
                         logger.warning(
                             f"LLM {adapter} self-healing recovered after {attempt} attempts",
                             extra={"adapter": adapter, "attempt": attempt, "max_attempts": max_attempts},
                         )
+
+                    LLMMetrics.record_self_heal(adapter, outcome)
                     return result
 
         return wrapper
