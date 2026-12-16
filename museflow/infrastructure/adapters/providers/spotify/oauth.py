@@ -38,9 +38,9 @@ from museflow.infrastructure.adapters.providers.spotify.exceptions import Spotif
 from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_token_payload
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.types import SpotifyScope
+from museflow.infrastructure.observability.telemetry.metrics.provider import ProviderMetrics
+from museflow.infrastructure.observability.telemetry.metrics.provider import RateLimitSource
 from museflow.infrastructure.settings.spotify import spotify_settings
-from museflow.infrastructure.telemetry.metrics.provider import ProviderMetrics
-from museflow.infrastructure.telemetry.metrics.provider import RateLimitSource
 
 logger = logging.getLogger(__name__)
 

@@ -62,10 +62,10 @@ museflow/
     │                # storage, archive, queue, rate limiter
     ├── entrypoints/ # api (FastAPI), cli (Typer), worker (Celery, and the relay publishing the jobs), wiring.py (the
     │                # adapters, built for all of them)
-    ├── observability/ # loggers/: the setup of the logs
+    ├── observability/ # loggers/: the setup of the logs; telemetry/: OpenTelemetry's setup, our metrics, the trace
+    │                # context carried between processes
     ├── resources/   # the clients of the process, one module per server: postgresql (engine, session factory), redis
     ├── settings/
-    ├── telemetry/   # OpenTelemetry: its setup, our metrics, the trace context carried between processes
     └── utils/       # pure helpers shared by adapters and entrypoints (formatting)
 ```
 
@@ -174,8 +174,8 @@ Three words of the login stay apart, so that a search finds one thing:
 
 A method named `record_*` records a measure in an OpenTelemetry instrument, the verb of its API
 (`JobMetrics.record_ended`): never a write to the database, which has the verbs of the repositories. Our instruments
-live in `telemetry/metrics/`, one module and one class per theme, all class methods: an instrument is global to the
-process, as a logger is, so the class is never built nor injected.
+live in `observability/telemetry/metrics/`, one module and one class per theme, all class methods: an instrument is
+global to the process, as a logger is, so the class is never built nor injected.
 
 ## Types & style
 - Strict type hints everywhere, tests included. `str | None`; IDs are `uuid.UUID`, except the technical

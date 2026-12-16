@@ -14,10 +14,10 @@ from museflow.infrastructure.entrypoints.worker.const import INTERACTIVE_QUEUE
 from museflow.infrastructure.entrypoints.worker.const import TASK_EXCHANGE
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.observability.loggers.setup import configure_loggers
+from museflow.infrastructure.observability.telemetry.setup import configure_telemetry
+from museflow.infrastructure.observability.telemetry.setup import shutdown_telemetry
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.broker import broker_settings
-from museflow.infrastructure.telemetry.setup import configure_telemetry
-from museflow.infrastructure.telemetry.setup import shutdown_telemetry
 
 
 class MuseflowTask(Task):  # type: ignore[type-arg]

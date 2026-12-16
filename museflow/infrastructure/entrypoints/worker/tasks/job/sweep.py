@@ -9,8 +9,8 @@ from museflow.application.use_cases.user_email_token_purge import purge_email_to
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.observability.telemetry.metrics.job import JobMetrics
 from museflow.infrastructure.settings.app import app_settings
-from museflow.infrastructure.telemetry.metrics.job import JobMetrics
 
 logger = logging.getLogger(__name__)
 
