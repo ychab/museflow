@@ -1,5 +1,4 @@
 import time
-import uuid
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated
@@ -67,7 +66,7 @@ def tracks_history_command(
     start_time = time.perf_counter()
 
     config = ImportStreamingHistoryConfigInput(
-        prefix=f"{HISTORY_UPLOAD_PREFIX}/{uuid.uuid4()}",
+        prefix=HISTORY_UPLOAD_PREFIX,
         min_ms_played=min_duration_played * 1_000,
         batch_size=batch_size,
         purge=purge,

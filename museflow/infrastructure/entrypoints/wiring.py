@@ -187,9 +187,10 @@ class Wiring:
     def build_scratch_file_storage(self) -> Iterator[FileStoragePort]:
         """A storage on the disk of this process alone, deleted with its files on exit: for what no other one reads.
 
-        Accepted risk: a process killed meanwhile leaves its files in the temporary directory of the machine.
+        Accepted risk: a process killed meanwhile, or a deletion that fails, leaves its files in the temporary
+        directory of the machine.
         """
-        with TemporaryDirectory(prefix="museflow-") as directory:
+        with TemporaryDirectory(prefix="museflow-", ignore_cleanup_errors=True) as directory:
             yield LocalFileStorage(root=Path(directory))
 
     def build_archive_reader(self) -> ArchivePort:

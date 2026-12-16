@@ -18,7 +18,7 @@ async def extract_history_archive(
 
     Each file goes under a folder of its rank in the archive: two files of the same name, from two folders of the
     archive, are both kept (the import skips the plays saved twice). A second run writes them under the same keys. On
-    an error, the files already written stay: the caller deletes the prefix, as it does after the import.
+    an error, the files already written stay in the storage.
 
     Raises:
         ArchiveInvalidError: If the archive can't be read.
