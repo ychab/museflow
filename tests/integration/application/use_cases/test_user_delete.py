@@ -26,6 +26,7 @@ from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
+from tests.integration.factories.models.playlist import PlaylistVerdictModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
@@ -61,6 +62,7 @@ class TestDeleteUserUseCase:
                 profile_id=profile_db.id,
                 user_track_ids=[user_track_db.id],
             )
+            await PlaylistVerdictModelFactory.create_async(user_id=user_id, playlist_id=playlist_db.id)
             await LLMUsageModelFactory.create_async(
                 user_id=user_id, profile_id=profile_db.id, playlist_id=playlist_db.id
             )

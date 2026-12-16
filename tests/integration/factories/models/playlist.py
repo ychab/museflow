@@ -7,6 +7,7 @@ from polyfactory.decorators import post_generated
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
+from museflow.infrastructure.adapters.database.models.playlist import PlaylistVerdictModel
 
 from tests.integration.factories.models.base import BaseModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
@@ -67,3 +68,21 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
             await session.flush()  # type: ignore[union-attr]
 
         return playlist
+
+
+class PlaylistVerdictModelFactory(BaseModelFactory[PlaylistVerdictModel]):
+    __model__ = PlaylistVerdictModel
+
+    # An entity rule: only a verdict down takes a reason
+    reason = None
+    # Set when the playlist is deleted
+    tracks_count = None
+    rated_count = None
+    rated_sum = None
+
+    @classmethod
+    async def create_async(cls, **kwargs: Any) -> PlaylistVerdictModel:
+        if "playlist_id" not in kwargs:
+            playlist_db = await PlaylistModelFactory.create_async(type=PlaylistType.DISCOVERY)
+            kwargs |= {"user_id": playlist_db.user_id, "playlist_id": playlist_db.id, "type": playlist_db.type}
+        return await super().create_async(**kwargs)

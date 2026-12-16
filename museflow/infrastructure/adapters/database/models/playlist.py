@@ -11,9 +11,12 @@ from sqlalchemy.orm import mapped_column
 from museflow.domain.const import PLAYLIST_NAME_MAX_LENGTH
 from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.entities.playlist import Playlist as PlaylistEntity
+from museflow.domain.entities.playlist import PlaylistVerdict
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
+from museflow.domain.enums import Verdict
+from museflow.domain.enums import VerdictReason
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
@@ -80,7 +83,13 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         playlist_db.created_at = entity.created_at
         return playlist_db
 
-    def to_entity(self, *, profile_name: str | None) -> PlaylistEntity:
+    def to_entity(
+        self,
+        *,
+        profile_name: str | None,
+        verdict: Verdict | None,
+        verdict_reason: VerdictReason | None,
+    ) -> PlaylistEntity:
         return PlaylistEntity(
             id=self.id,
             user_id=self.user_id,
@@ -95,6 +104,8 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             prompt=self.prompt,
             focus=self.focus,
             job_id=self.job_id,
+            verdict=verdict,
+            verdict_reason=verdict_reason,
             created_at=self.created_at,
             updated_at=self.updated_at,
         )
@@ -119,3 +130,49 @@ class PlaylistTrackModel(UUIDIdMixin, Base, kw_only=True):
         sort_order=-49,
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False, sort_order=-48)
+
+
+class PlaylistVerdictModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
+    """Outlives its playlist: the user most likely deletes the bad ones, whose verdicts must still count."""
+
+    __tablename__ = "museflow_playlist_verdict"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("museflow_user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+        sort_order=-50,
+    )
+    # NULL once the playlist is deleted
+    playlist_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("museflow_playlist.id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+        sort_order=-49,
+    )
+
+    verdict: Mapped[Verdict] = mapped_column(Enum(Verdict), nullable=False)
+    reason: Mapped[VerdictReason | None] = mapped_column(Enum(VerdictReason), nullable=True, default=None)
+
+    # Copied from the playlist, gone with it. No foreign key on the run: it has no table of its own
+    type: Mapped[PlaylistType] = mapped_column(Enum(PlaylistType), nullable=False)
+    focus: Mapped[DiscoveryFocus | None] = mapped_column(Enum(DiscoveryFocus), nullable=True, default=None)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, default=None)
+
+    # The ratings of the playlist's tracks, set when it is deleted: NULL before, or when it had no track
+    tracks_count: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    rated_count: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    rated_sum: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+    @classmethod
+    def from_entity(cls, entity: PlaylistVerdict) -> PlaylistVerdictModel:
+        return cls(
+            id=entity.id,
+            user_id=entity.user_id,
+            playlist_id=entity.playlist_id,
+            verdict=entity.verdict,
+            reason=entity.reason,
+            type=entity.type,
+            focus=entity.focus,
+            run_id=entity.run_id,
+        )

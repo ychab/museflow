@@ -23,6 +23,20 @@ class PlaylistType(StrEnum):
     EXPLORE = "explore"  # `playlist explore`: unknown tracks of the favourite artists, picked by the advisor
 
 
+class Verdict(StrEnum):
+    # What the user thinks of a generated playlist as a whole; a track has a rating instead
+    UP = "up"
+    DOWN = "down"
+
+
+class VerdictReason(StrEnum):
+    # Why a verdict is down, each one pointing at another part of the generation
+    ALREADY_KNOWN = "already_known"  # the user knows the tracks: the known-tracks filter
+    OFF_TOPIC = "off_topic"  # not what was asked: the prompt or the focus
+    TOO_REPETITIVE = "too_repetitive"  # the same artists or sounds: the variety of the picks
+    NOT_MY_TASTE = "not_my_taste"  # the taste profile
+
+
 class EnrichField(StrEnum):
     GENRE = "genre"
     MOOD = "mood"

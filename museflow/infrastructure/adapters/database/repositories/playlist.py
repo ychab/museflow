@@ -6,15 +6,18 @@ from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import true
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.domain.entities.playlist import Playlist
+from museflow.domain.entities.playlist import PlaylistVerdict
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
+from museflow.infrastructure.adapters.database.models.playlist import PlaylistVerdictModel
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
 from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.adapters.database.models.track import UserTrackModel
@@ -34,7 +37,10 @@ class PlaylistSQLRepository(PlaylistRepository):
 
         await self.session.flush()
 
-        return replace(playlist_db.to_entity(profile_name=playlist.profile_name), tracks=playlist.tracks)
+        return replace(
+            playlist_db.to_entity(profile_name=playlist.profile_name, verdict=None, verdict_reason=None),
+            tracks=playlist.tracks,
+        )
 
     async def get_list(
         self,
@@ -45,8 +51,14 @@ class PlaylistSQLRepository(PlaylistRepository):
         offset: int = 0,
     ) -> list[Playlist]:
         stmt = (
-            select(PlaylistModel, TasteProfileModel.name)
+            select(
+                PlaylistModel,
+                TasteProfileModel.name.label("profile_name"),
+                PlaylistVerdictModel.verdict,
+                PlaylistVerdictModel.reason,
+            )
             .outerjoin(TasteProfileModel, TasteProfileModel.id == PlaylistModel.profile_id)
+            .outerjoin(PlaylistVerdictModel, PlaylistVerdictModel.playlist_id == PlaylistModel.id)
             .where(*self._filters(user_id, type=type, provider=provider))
             # The ID breaks the ties: pages stay stable between two calls
             .order_by(PlaylistModel.created_at.desc(), PlaylistModel.id)
@@ -55,7 +67,10 @@ class PlaylistSQLRepository(PlaylistRepository):
         )
 
         result = await self.session.execute(stmt)
-        return [playlist_db.to_entity(profile_name=profile_name) for playlist_db, profile_name in result.tuples()]
+        return [
+            playlist_db.to_entity(profile_name=profile_name, verdict=verdict, verdict_reason=reason)
+            for playlist_db, profile_name, verdict, reason in result.tuples()
+        ]
 
     async def count(
         self,
@@ -79,6 +94,8 @@ class PlaylistSQLRepository(PlaylistRepository):
             select(
                 playlist,
                 TasteProfileModel.name.label("profile_name"),
+                PlaylistVerdictModel.verdict,
+                PlaylistVerdictModel.reason,
                 user_track,
                 track,
                 plays.c.played_count,
@@ -86,6 +103,7 @@ class PlaylistSQLRepository(PlaylistRepository):
                 plays.c.played_at_last,
             )
             .outerjoin(TasteProfileModel, TasteProfileModel.id == playlist.profile_id)
+            .outerjoin(PlaylistVerdictModel, PlaylistVerdictModel.playlist_id == playlist.id)
             .outerjoin(PlaylistTrackModel, PlaylistTrackModel.playlist_id == playlist.id)
             .outerjoin(user_track, user_track.id == PlaylistTrackModel.user_track_id)
             .outerjoin(track, track.id == user_track.track_id)
@@ -109,7 +127,14 @@ class PlaylistSQLRepository(PlaylistRepository):
             for row in rows
             if row.user_track is not None
         ]
-        return replace(playlist_db.to_entity(profile_name=rows[0].profile_name), tracks=tracks)
+        return replace(
+            playlist_db.to_entity(
+                profile_name=rows[0].profile_name,
+                verdict=rows[0].verdict,
+                verdict_reason=rows[0].reason,
+            ),
+            tracks=tracks,
+        )
 
     async def get_by_job_id(self, user_id: uuid.UUID, job_id: uuid.UUID) -> Playlist | None:
         stmt = select(PlaylistModel.id).where(PlaylistModel.user_id == user_id, PlaylistModel.job_id == job_id)
@@ -147,6 +172,23 @@ class PlaylistSQLRepository(PlaylistRepository):
         result = await self.session.execute(stmt.returning(PlaylistModel.id))
         deleted_ids = result.scalars().all()
         return len(deleted_ids)
+
+    async def upsert_verdict(self, verdict: PlaylistVerdict) -> None:
+        row = PlaylistVerdictModel.from_entity(verdict)
+        columns = PlaylistVerdictModel.__table__.columns
+
+        stmt = pg_insert(PlaylistVerdictModel).values({column.key: getattr(row, column.key) for column in columns})
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["playlist_id"],
+            set_={"verdict": stmt.excluded.verdict, "reason": stmt.excluded.reason, "updated_at": func.now()},
+        )
+        await self.session.execute(stmt)
+
+    async def delete_verdict(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> None:
+        stmt = delete(PlaylistVerdictModel).where(
+            PlaylistVerdictModel.user_id == user_id, PlaylistVerdictModel.playlist_id == playlist_id
+        )
+        await self.session.execute(stmt)
 
     @staticmethod
     def _filters(

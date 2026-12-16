@@ -44,6 +44,11 @@ class LLMUsageRepository(ABC):
         ...
 
     @abstractmethod
+    async def get_run_id(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> uuid.UUID | None:
+        """The run that created the playlist, or None when no usage was saved for it."""
+        ...
+
+    @abstractmethod
     async def sum_cost(self, user_id: uuid.UUID | None, since: datetime) -> Decimal:
         """What the runs of the user, or of the service when None, cost from `since` on, by the date of their rows; 0
         without any."""
