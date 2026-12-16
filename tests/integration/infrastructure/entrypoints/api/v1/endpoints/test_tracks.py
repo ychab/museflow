@@ -3,6 +3,7 @@ import uuid
 from fastapi import status
 from httpx import AsyncClient
 
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +14,7 @@ from museflow.domain.enums import GenreTag
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import TrackSource
+from museflow.infrastructure.adapters.database.models import JobModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.entrypoints.api.main import app
@@ -251,6 +253,22 @@ class TestTrackStreamingHistoryImport:
         # Stored as is: the worker extracts it
         archive_key = f"history/{job_id}/archive.zip"
         assert await file_storage.get(user_id=user.id, key=archive_key) == zip_archive
+
+    @pytest.mark.usefixtures("unavailable_s3_store")
+    async def test__storage_unavailable(
+        self,
+        url: str,
+        zip_archive: bytes,
+        access_token: str,
+        async_client: AsyncClient,
+        async_session_db: AsyncSession,
+    ) -> None:
+        response = await async_client.post(url, files={"archive": ("export.zip", zip_archive, "application/zip")})
+
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["code"] == "storage_unavailable"
+        # No job without its file
+        assert await async_session_db.scalar(select(func.count()).select_from(JobModel)) == 0
 
     @pytest.mark.parametrize(
         ("file_name", "content_type"),

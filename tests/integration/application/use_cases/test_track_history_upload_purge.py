@@ -10,6 +10,7 @@ from museflow.application.use_cases.track_history_upload_purge import purge_hist
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
+from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
 
 from tests.integration.factories.models.job import JobModelFactory
 
@@ -39,6 +40,17 @@ class TestPurgeHistoryUploads:
         assert await file_storage.list_keys(user_id=user.id, prefix=f"history/{active_db.id}") == [
             f"history/{active_db.id}/archive.zip"
         ]
+
+    async def test__s3(self, user: User, uow: UnitOfWorkPort, s3_file_storage: S3FileStorage) -> None:
+        active_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
+        for name in (active_db.id, uuid.uuid4()):
+            await s3_file_storage.put(user_id=user.id, key=f"history/{name}/archive.zip", content=b"zip")
+
+        # The dates are the bucket's, set at the upload: every file is old enough here
+        deleted_count = await purge_history_uploads(timedelta(0), uow=uow, file_storage=s3_file_storage)
+
+        assert deleted_count == 1
+        assert await s3_file_storage.list_keys(user_id=user.id, prefix="") == [f"history/{active_db.id}/archive.zip"]
 
     async def test__no_upload(self, uow: UnitOfWorkPort, file_storage: LocalFileStorage) -> None:
         assert await purge_history_uploads(timedelta(hours=1), uow=uow, file_storage=file_storage) == 0

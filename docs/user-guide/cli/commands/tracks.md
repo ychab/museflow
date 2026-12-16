@@ -29,9 +29,9 @@ museflow tracks history [--email <email>] (--archive <file> | --directory <path>
   `Userdata.json`, ...) are ignored.
 
 The history files are extracted from the archive, or copied from the directory, into the file storage
-(`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` at the repository root by default) for the time of the import, the same path
-an upload through the API takes, then deleted, also when the import fails. Your export is left as it is. The archive
-is extracted within the caps of an upload (`MUSEFLOW_HISTORY_EXTRACTED_*`, `MUSEFLOW_HISTORY_UPLOAD_ARCHIVE_MAX_ENTRIES`):
+(`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` at the repository root by default, or the bucket of the server) for the time
+of the import, the same path an upload through the API takes, then deleted, also when the import fails. Your export is
+left as it is. The archive is extracted within the caps of an upload (`MUSEFLOW_HISTORY_EXTRACTED_*`, `MUSEFLOW_HISTORY_UPLOAD_ARCHIVE_MAX_ENTRIES`):
 an export of a decade weighs about 12 MB, far below them.
 
 **Example**

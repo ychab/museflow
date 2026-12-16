@@ -127,7 +127,7 @@ class JobErrorCode(StrEnum):
     DISCOVERY_STRATEGY_FAILED = "discovery_strategy_failed"  # the advisor gave no usable search strategy
     PLAYLIST_NO_TRACKS = "playlist_no_tracks"  # no track matched the playlist's filters
     STALLED = "stalled"  # its attempts stopped their heartbeat: failed by the sweeper
-    UNAVAILABLE = "unavailable"  # the database or the network stayed unreachable past the retries
+    UNAVAILABLE = "unavailable"  # the database, the storage or the network stayed unreachable past the retries
     UNEXPECTED = "unexpected"  # a bug: the logs hold the traceback
 
 

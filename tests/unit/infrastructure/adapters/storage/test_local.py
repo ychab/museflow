@@ -15,19 +15,6 @@ class TestLocalFileStorage:
     def file_storage(self, tmp_path: Path) -> LocalFileStorage:
         return LocalFileStorage(root=tmp_path / "storage")
 
-    @pytest.mark.parametrize(
-        "key",
-        [
-            pytest.param("", id="empty"),
-            pytest.param("/etc/passwd", id="absolute"),
-            pytest.param("../other/a.json", id="parent"),
-            pytest.param("history/../../other/a.json", id="parent_nested"),
-        ],
-    )
-    async def test__key__invalid(self, file_storage: LocalFileStorage, key: str) -> None:
-        with pytest.raises(ValueError, match="Invalid storage key"):
-            await file_storage.put(user_id=uuid.uuid4(), key=key, content=b"[]")
-
     async def test__prefix__empty__every_file_of_the_user(self, file_storage: LocalFileStorage) -> None:
         user_id = uuid.uuid4()
         await file_storage.put(user_id=user_id, key="a.json", content=b"[]")

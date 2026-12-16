@@ -12,6 +12,8 @@ class FileStoragePort(ABC):
     Every key belongs to one user: the storage keeps each user's files apart, so a caller can never reach another
     user's file, except a cleanup, which lists every user's (`list_prefixes`). A key is a relative path
     (`history/<batch>/file.json`), with `/` as the separator.
+
+    Every method raises `FileStorageUnavailableError` when a remote storage can't be reached.
     """
 
     @abstractmethod

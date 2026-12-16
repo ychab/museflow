@@ -20,6 +20,7 @@ from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import BlacklistItemNotFoundError
 from museflow.domain.exceptions import EmailSendError
 from museflow.domain.exceptions import EmailTokenInvalidError
+from museflow.domain.exceptions import FileStorageUnavailableError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
 from museflow.domain.exceptions import LLMBudgetExceededError
@@ -376,6 +377,11 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         detail="No track yet: import a streaming history first",
     ),
     # The checks of an upload, before it is stored
+    FileStorageUnavailableError: Problem(
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        code=ProblemCode.STORAGE_UNAVAILABLE,
+        detail="The file could not be stored: try again later, nothing was changed",
+    ),
     ArchiveInvalidError: Problem(
         status=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
         code=ProblemCode.ARCHIVE_INVALID,

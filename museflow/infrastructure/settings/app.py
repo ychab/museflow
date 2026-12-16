@@ -15,6 +15,7 @@ from pydantic_settings import SettingsConfigDict
 from museflow import BASE_DIR
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.value_objects.rate_limit import RateLimit
+from museflow.infrastructure.types import FileStorageBackend
 from museflow.infrastructure.types import LogHandler
 from museflow.infrastructure.types import LogLevel
 
@@ -96,8 +97,10 @@ class AppSettings(BaseSettings):
 
     HTTP_MAX_RETRIES: int = 5
 
-    # Root of the files kept between their upload and their processing (streaming history exports), one directory
-    # per user: a volume shared by the API and the workers once deployed.
+    # Where the files are kept between their upload and their processing (streaming history exports). The API and the
+    # workers must see the same ones: `s3` reads the S3_* settings, `local` needs a volume they share.
+    FILE_STORAGE: FileStorageBackend = "local"
+    # Root of the local storage, one directory per user
     FILE_STORAGE_DIR: Path = BASE_DIR / ".storage"
 
     # The streaming history export is an untrusted zip archive: a small one may extract to far more (a zip bomb). Its

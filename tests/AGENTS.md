@@ -4,7 +4,7 @@ Tests are the **contract with our users**: clean, clear and easy to maintain, no
 
 ## Philosophy
 - **100% branch coverage** is mandatory.
-- **Integration tests** are the primary focus: full flows with a real DB and WireMock.
+- **Integration tests** are the primary focus: full flows with a real DB, WireMock, and Garage for the S3 bucket.
 - **Plain over DRY** (DAMP: descriptive and meaningful phrases): a test reads top to bottom on its own, arrange, act,
   assert. Share the arrange only (factories, fixtures named after what they give); write the act and the asserts out
   in each test, even when repeated. A helper never hides a condition, a branch or the value asserted. Unlike the
@@ -141,6 +141,7 @@ Coverage measures those processes too (`patch` in `[tool.coverage.run]`), except
 ## Markers
 - `@pytest.mark.slow`: skipped by default, run with `--slow`.
 - `@pytest.mark.spotify_live`: requires `--spotify-refresh-token`, hits real Spotify.
+- `@pytest.mark.s3_live`: requires `--s3-live`, hits the real bucket of `.env`.
 - `@pytest.mark.wiremock`: required on any integration test using WireMock, on its class when all of them do (prevents
   xdist flakiness): a marked test runs in the serial group, so a test that never calls WireMock goes unmarked.
 

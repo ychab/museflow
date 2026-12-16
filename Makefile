@@ -59,7 +59,7 @@ $(BUMP_TARGETS): bump-%:
 # Docker
 ########
 
-.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-telemetry up-test down restart reload reset
+.PHONY: ps logs up up-db up-broker up-redis up-wiremock up-mailpit up-garage up-telemetry up-test down restart reload reset
 
 ps:  ## List containers
 	docker compose ps --all
@@ -85,10 +85,13 @@ up-wiremock:  ## Start wiremock containers only
 up-mailpit:  ## Start the Mailpit container only, which catches the emails: http://127.0.0.1:8025
 	docker compose up --detach --wait mailpit
 
+up-garage:  ## Start the Garage container only, the S3 bucket of the integration tests
+	docker compose up --detach --wait garage
+
 up-telemetry:  ## Start the Grafana container only, which receives the traces and metrics (MUSEFLOW_TELEMETRY_ENABLED=true): http://127.0.0.1:3001
 	docker compose up --detach --wait lgtm
 
-up-test: up-db up-broker up-redis up-wiremock up-mailpit  ## Start the DB, RabbitMQ, Redis, Wiremock and Mailpit containers
+up-test: up-db up-broker up-redis up-wiremock up-mailpit up-garage  ## Start the DB, RabbitMQ, Redis, Wiremock, Mailpit and Garage containers
 
 down: ## Stop containers
 	docker compose --profile "*" down --remove-orphans

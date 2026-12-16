@@ -9,6 +9,7 @@ from pydantic import AnyUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from obstore.store import S3Store
 from redis.asyncio import Redis
 
 from museflow.application.ports.advisors.agent import AdvisorPort
@@ -54,9 +55,11 @@ from museflow.infrastructure.adapters.security import Sha256EmailTokenManager
 from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
+from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
 from museflow.infrastructure.resources.postgresql import create_engine_from_settings
 from museflow.infrastructure.resources.postgresql import create_session_factory
 from museflow.infrastructure.resources.redis import create_redis_client_from_settings
+from museflow.infrastructure.resources.s3 import create_s3_store_from_settings
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.openrouter import openrouter_settings
 from museflow.infrastructure.settings.redis import redis_settings
@@ -78,10 +81,13 @@ class Wiring:
         session_factory: async_sessionmaker[AsyncSession],
         redis_client: Redis,
         password_hashing_executor: Executor,
+        s3_store: S3Store | None = None,
     ) -> None:
+        """`s3_store`: the bucket of the uploaded files; None keeps them on the disk."""
         self._session_factory = session_factory
         self._redis_client = redis_client
         self._password_hashing_executor = password_hashing_executor
+        self._s3_store = s3_store
 
     @classmethod
     @asynccontextmanager
@@ -91,6 +97,8 @@ class Wiring:
         Its resources are created in the running event loop, which their pooled connections are bound to, and closed
         on exit.
         """
+        # First, as it connects to nothing and raises on a missing setting: no other resource is left to close
+        s3_store = create_s3_store_from_settings() if app_settings.FILE_STORAGE == "s3" else None
         engine = create_engine_from_settings()
         redis_client = create_redis_client_from_settings()
         # Threads of their own: a flood of logins never makes the rest of the process wait for a thread
@@ -99,7 +107,7 @@ class Wiring:
             thread_name_prefix="password-hashing",
         )
         try:
-            yield cls(create_session_factory(engine), redis_client, password_hashing_executor)
+            yield cls(create_session_factory(engine), redis_client, password_hashing_executor, s3_store)
         finally:
             password_hashing_executor.shutdown()
             await redis_client.aclose()
@@ -167,6 +175,8 @@ class Wiring:
     # --- Files ---
 
     def build_file_storage(self) -> FileStoragePort:
+        if self._s3_store is not None:
+            return S3FileStorage(self._s3_store)
         return LocalFileStorage(root=app_settings.FILE_STORAGE_DIR)
 
     def build_archive_reader(self) -> ArchivePort:

@@ -10,6 +10,7 @@ from museflow.application.use_cases.track_history_import import ImportStreamingH
 from museflow.application.use_cases.user_get import get_user_by_id
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
+from museflow.domain.exceptions import FileStorageUnavailableError
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
@@ -76,5 +77,10 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
         await file_storage.delete(user_id=job.user_id, prefix=job_in.prefix)
         raise
 
-    await file_storage.delete(user_id=job.user_id, prefix=job_in.prefix)
+    try:
+        await file_storage.delete(user_id=job.user_id, prefix=job_in.prefix)
+    except FileStorageUnavailableError:
+        # The history is imported: a retry would do it all again to delete files the sweep deletes anyway
+        logger.warning(f"Job {job.id}: files left for the sweep, the storage is unavailable", exc_info=True)
+
     return report

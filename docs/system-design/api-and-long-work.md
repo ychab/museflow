@@ -115,7 +115,7 @@ flowchart TB
       "lanes": [
         {"id": "client", "name": "Client", "sub": "app, curl", "color": "grey"},
         {"id": "api", "name": "API", "sub": "FastAPI", "color": "teal"},
-        {"id": "fs", "name": "Storage", "sub": "shared volume", "color": "amber"},
+        {"id": "fs", "name": "Storage", "sub": "shared volume or bucket", "color": "amber"},
         {"id": "db", "name": "PostgreSQL", "sub": "museflow_job", "color": "indigo"},
         {"id": "relay", "name": "Relay", "sub": "publishes", "color": "green"},
         {"id": "mq", "name": "RabbitMQ", "sub": "task queue", "color": "amber"},

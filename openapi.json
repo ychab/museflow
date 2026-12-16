@@ -2203,6 +2203,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The archive could not be stored: no import is queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6262,6 +6272,7 @@
           "archive_invalid",
           "archive_too_large",
           "archive_empty",
+          "storage_unavailable",
           "history_files_not_found"
         ],
         "title": "ProblemCode",

@@ -9,6 +9,7 @@ from kombu import Exchange
 from kombu import Queue
 
 from museflow.domain.enums import JobKind
+from museflow.domain.exceptions import FileStorageUnavailableError
 
 # How long RabbitMQ lets a consumer hold a message unacknowledged before it closes its channel (30 minutes by default).
 # A task acknowledges its message once it ends (acks late): the timeout of a queue must outlast its longest task, and
@@ -60,14 +61,15 @@ INTERACTIVE_QUEUE: Final[Queue] = Queue(
     },
 )
 
-# The errors a new try may not meet: the database or the network briefly unreachable. Any other error (a domain
-# error, a bug) would fail the same way again. The HTTP adapters already retry their own calls.
+# The errors a new try may not meet: the database, the file storage or the network briefly unreachable. Any other error
+# (a domain error, a bug) would fail the same way again. The HTTP adapters already retry their own calls.
 TRANSIENT_ERRORS: Final[tuple[type[Exception], ...]] = (
     ConnectionError,
     TimeoutError,
     socket.gaierror,
     OperationalError,
     InterfaceError,
+    FileStorageUnavailableError,
 )
 
 # The task each kind of job runs: `<theme>.<verb>`, which routes it to its queue (`task_routes`)

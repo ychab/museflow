@@ -300,6 +300,29 @@ services:
       - museflow-network
     restart: unless-stopped
 
+  garage:
+    # The S3 bucket of the integration tests, in place of the hosted one of production: `make up` leaves it out,
+    # `make up-garage` names it
+    profiles: [test]
+    image: dxflrs/garage:v2.6.0
+    container_name: museflow-garage
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      # Those of the pytest settings (pyproject.toml): they open nothing but this container
+      GARAGE_DEFAULT_BUCKET: museflow
+      GARAGE_DEFAULT_ACCESS_KEY: GK000000000000000000000001
+      GARAGE_DEFAULT_SECRET_KEY: "0000000000000000000000000000000000000000000000000000000000000001"
+    ports:
+      - "127.0.0.1:3900:3900"
+    volumes:
+      - ./conf/docker/garage/garage.toml:/etc/garage.toml:ro
+    healthcheck:
+      # The bucket is created after the server starts. No shell in the image: the binary alone
+      test: ["CMD", "/garage", "bucket", "info", "museflow"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
   lgtm:
     # Receives the traces and the metrics of the API, the workers and the relay, for development: an OpenTelemetry
     # Collector, Tempo, Prometheus and Loki behind one Grafana, as in production. `make up` starts it, a bare

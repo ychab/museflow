@@ -130,6 +130,10 @@ async def batch_delete_tracks(
             "model": ProblemDetails,
             "description": "The request is invalid, or the archive holds no streaming history file",
         },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ProblemDetails,
+            "description": "The archive could not be stored: no import is queued",
+        },
     },
 )
 async def import_streaming_history(

@@ -65,6 +65,7 @@ class ProblemCode(StrEnum):
     ARCHIVE_INVALID = "archive_invalid"  # not a readable zip
     ARCHIVE_TOO_LARGE = "archive_too_large"
     ARCHIVE_EMPTY = "archive_empty"
+    STORAGE_UNAVAILABLE = "storage_unavailable"  # the file could not be stored: nothing was queued
     HISTORY_FILES_NOT_FOUND = "history_files_not_found"  # the zip holds no streaming history file
 
 
