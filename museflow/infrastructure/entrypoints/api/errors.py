@@ -48,7 +48,6 @@ from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
 from museflow.domain.exceptions import UserPasswordInvalidError
 from museflow.domain.exceptions import UserSessionInvalidError
-from museflow.infrastructure.config.loggers.context import request_id_var
 from museflow.infrastructure.entrypoints.api.const import REQUEST_ID_HEADER
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenExpiredError
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
@@ -60,6 +59,7 @@ from museflow.infrastructure.entrypoints.api.exceptions import TrackCursorInvali
 from museflow.infrastructure.entrypoints.api.exceptions import UserSessionEndedError
 from museflow.infrastructure.entrypoints.api.schemas import ProblemCode
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.observability.loggers.context import request_id_var
 
 logger = logging.getLogger(__name__)
 

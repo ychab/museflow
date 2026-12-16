@@ -13,7 +13,6 @@ from museflow.domain.enums import EnrichField
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
-from museflow.infrastructure.config.loggers.setup import console_stderr
 from museflow.infrastructure.entrypoints.cli.commands.enrich import app
 from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import EnrichmentEntryInputsAdapter
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
@@ -22,6 +21,7 @@ from museflow.infrastructure.entrypoints.cli.options import VerboseOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
+from museflow.infrastructure.observability.loggers.setup import console_stderr
 
 
 @app.command(

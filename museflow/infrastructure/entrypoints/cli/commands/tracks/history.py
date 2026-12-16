@@ -22,13 +22,13 @@ from museflow.domain.exceptions import StreamingHistoryError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
-from museflow.infrastructure.config.loggers.setup import console_stderr
 from museflow.infrastructure.entrypoints.cli.commands.tracks import app
 from museflow.infrastructure.entrypoints.cli.commands.tracks import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
+from museflow.infrastructure.observability.loggers.setup import console_stderr
 from museflow.infrastructure.utils.formatting import format_duration
 
 

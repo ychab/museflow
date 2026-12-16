@@ -17,11 +17,11 @@ from museflow.application.use_cases.job_publish import publish_jobs
 from museflow.infrastructure.adapters.database.listener import PostgresListener
 from museflow.infrastructure.adapters.database.models import JOB_CHANNEL
 from museflow.infrastructure.adapters.queue.celery import CeleryJobPublisher
-from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.observability.loggers.setup import configure_loggers
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.database import database_settings
 from museflow.infrastructure.telemetry.setup import configure_telemetry

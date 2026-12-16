@@ -5,11 +5,11 @@ from collections.abc import Iterable
 import pytest
 from rich.logging import RichHandler
 
-from museflow.infrastructure.config.loggers.filters import HealthCheckAccessFilter
-from museflow.infrastructure.config.loggers.formatters import JsonFormatter
-from museflow.infrastructure.config.loggers.setup import LOGGER_MUSEFLOW
-from museflow.infrastructure.config.loggers.setup import configure_loggers
-from museflow.infrastructure.config.loggers.setup import console_stderr
+from museflow.infrastructure.observability.loggers.filters import HealthCheckAccessFilter
+from museflow.infrastructure.observability.loggers.formatters import JsonFormatter
+from museflow.infrastructure.observability.loggers.setup import LOGGER_MUSEFLOW
+from museflow.infrastructure.observability.loggers.setup import configure_loggers
+from museflow.infrastructure.observability.loggers.setup import console_stderr
 
 
 class TestConfigureLoggers:

@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 
 import pytest
 
-from museflow.infrastructure.config.loggers.formatters import JsonFormatter
 from museflow.infrastructure.entrypoints.api.errors import PROBLEMS
 from museflow.infrastructure.entrypoints.api.errors import Problem
 from museflow.infrastructure.entrypoints.api.errors import ProblemDetailsHandler
 from museflow.infrastructure.entrypoints.api.middlewares import RequestIdMiddleware
 from museflow.infrastructure.entrypoints.api.schemas import ProblemCode
+from museflow.infrastructure.observability.loggers.formatters import JsonFormatter
 
 
 class _ParentError(Exception): ...

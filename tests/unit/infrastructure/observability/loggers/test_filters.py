@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from museflow.infrastructure.config.loggers.filters import HealthCheckAccessFilter
+from museflow.infrastructure.observability.loggers.filters import HealthCheckAccessFilter
 
 
 class TestHealthCheckAccessFilter:

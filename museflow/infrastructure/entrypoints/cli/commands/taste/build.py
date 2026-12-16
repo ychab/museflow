@@ -22,7 +22,6 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.domain.utils.text import slugify
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
-from museflow.infrastructure.config.loggers.setup import console_stderr
 from museflow.infrastructure.entrypoints.cli.commands.taste import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
@@ -32,6 +31,7 @@ from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_
 from museflow.infrastructure.entrypoints.cli.utils.display import console
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
+from museflow.infrastructure.observability.loggers.setup import console_stderr
 from museflow.infrastructure.settings.app import app_settings
 
 

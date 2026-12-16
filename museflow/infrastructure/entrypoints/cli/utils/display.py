@@ -12,7 +12,7 @@ from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import RankingSortBy
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
-from museflow.infrastructure.config.loggers.setup import LOGGER_MUSEFLOW
+from museflow.infrastructure.observability.loggers.setup import LOGGER_MUSEFLOW
 from museflow.infrastructure.utils.formatting import format_duration
 
 console = Console()

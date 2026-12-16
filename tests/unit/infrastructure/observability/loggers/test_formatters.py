@@ -8,8 +8,8 @@ import pytest
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 
-from museflow.infrastructure.config.loggers.context import request_id_var
-from museflow.infrastructure.config.loggers.formatters import JsonFormatter
+from museflow.infrastructure.observability.loggers.context import request_id_var
+from museflow.infrastructure.observability.loggers.formatters import JsonFormatter
 
 
 class TestJsonFormatter:
