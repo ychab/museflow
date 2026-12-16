@@ -575,7 +575,7 @@ class TestPlaylistVerdictSet:
         assert (item["verdict"], item["verdict_reason"]) == ("down", "off_topic")
 
     async def test__changed__reason_dropped(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
         url = app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id))
         await async_client.put(url, json={"verdict": "down", "reason": "off_topic"})
 
@@ -593,7 +593,7 @@ class TestPlaylistVerdictSet:
     async def test__body__invalid(
         self, body: dict[str, str], user: User, access_token: str, async_client: AsyncClient
     ) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
 
         response = await async_client.put(
             app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id)), json=body
@@ -614,7 +614,7 @@ class TestPlaylistVerdictSet:
     async def test__other_user__not_found(
         self, async_session_db: AsyncSession, access_token: str, async_client: AsyncClient
     ) -> None:
-        playlist_db = await PlaylistModelFactory.create_async()
+        playlist_db = await PlaylistModelFactory.create_async(type=PlaylistType.DISCOVERY)
 
         response = await async_client.put(
             app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id)), json={"verdict": "up"}
@@ -635,7 +635,7 @@ class TestPlaylistVerdictDelete:
     async def test__nominal(
         self, async_session_db: AsyncSession, user: User, access_token: str, async_client: AsyncClient
     ) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
         await PlaylistVerdictModelFactory.create_async(user_id=user.id, playlist_id=playlist_db.id)
 
         response = await async_client.delete(
@@ -646,7 +646,7 @@ class TestPlaylistVerdictDelete:
         assert await async_session_db.scalar(select(PlaylistVerdictModel)) is None
 
     async def test__no_verdict(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
 
         response = await async_client.delete(
             app.url_path_for("playlist_verdict_delete", playlist_id=str(playlist_db.id))

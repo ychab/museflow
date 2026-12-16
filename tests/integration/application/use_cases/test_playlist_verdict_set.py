@@ -43,7 +43,7 @@ class TestSetPlaylistVerdictUseCase:
         assert verdict_db.run_id == run_id
 
     async def test__no_usage(self, async_session_db: AsyncSession, uow: UnitOfWorkPort, user: User) -> None:
-        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
 
         await set_playlist_verdict(user=user, playlist_id=playlist_db.id, verdict=Verdict.UP, reason=None, uow=uow)
 

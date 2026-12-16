@@ -142,10 +142,12 @@ class TestDeletePlaylistUseCase:
     ) -> None:
         tracks_db = [await UserTrackModelFactory.create_async(user_id=user.id, score=score) for score in (8, 3, None)]
         playlist_db = await PlaylistModelFactory.create_async(
-            user_id=user.id, user_track_ids=[track_db.id for track_db in tracks_db]
+            user_id=user.id,
+            type=PlaylistType.DISCOVERY,
+            user_track_ids=[track_db.id for track_db in tracks_db],
         )
         await PlaylistVerdictModelFactory.create_async(
-            user_id=user.id, playlist_id=playlist_db.id, verdict=Verdict.DOWN
+            user_id=user.id, playlist_id=playlist_db.id, type=playlist_db.type, verdict=Verdict.DOWN
         )
 
         await DeletePlaylistUseCase(user_id=user.id, uow=uow).delete(playlist_id=playlist_db.id)
