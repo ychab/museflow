@@ -12,6 +12,7 @@ from museflow.infrastructure.entrypoints.worker.const import BATCH_CONSUMER_TIME
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.observability.telemetry.metrics.enrichment import EnrichmentMetrics
 from museflow.infrastructure.settings.app import app_settings
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,10 @@ async def track_enrich_work() -> None:
     except TrackEnrichmentAbortedError as e:
         # Not worth a retry nor the dead-letter queue: the next round tries again
         logger.warning(f"Scheduled enrichment aborted: {e}")
+        EnrichmentMetrics.record_aborted(e.enriched_count)
         return
+
+    EnrichmentMetrics.record_ended(report.enriched_count, report.stop_reason)
 
     logger.info(
         f"Scheduled enrichment: {report.enriched_count} track(s) enriched, {report.error_count} batch(es) failed"

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.adapters.database.models import TrackModel
@@ -14,6 +15,7 @@ from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 from museflow.infrastructure.settings.app import app_settings
 
+from tests.conftest import MetricsCollector
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
@@ -49,6 +51,7 @@ class TestTrackEnrichWork:
         async_session_db: AsyncSession,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         monkeypatch.setattr(app_settings, "ENRICH_MAX_TRACKS_PER_LISTENER", 1)
         user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
@@ -62,11 +65,21 @@ class TestTrackEnrichWork:
         assert genres == {user_track_db.track_id: ["folk", "indie-folk"], orphan_db.id: []}
         assert "Scheduled enrichment: 1 track(s) enriched, 0 batch(es) failed" in caplog.messages
 
+        points = collect_metrics()
+        [run] = points["museflow.enrichment.runs"]
+        assert isinstance(run, NumberDataPoint)
+        assert run.value == 1
+        assert run.attributes == {"museflow.enrichment.stop_reason": "completed"}
+        [tracks] = points["museflow.enrichment.tracks"]
+        assert isinstance(tracks, NumberDataPoint)
+        assert tracks.value == 1
+
     async def test__service_budget__spent__stopped(
         self,
         async_session_db: AsyncSession,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         monkeypatch.setattr(app_settings, "LLM_SERVICE_BUDGETS", {LLMBudgetPeriod.WEEK: Decimal(2)})
         await LLMUsageModelFactory.create_async(user_id=None, cost=Decimal(2))
@@ -80,3 +93,12 @@ class TestTrackEnrichWork:
         assert (
             "Scheduled enrichment: 0 track(s) enriched, 0 batch(es) failed, stopped by its budget" in caplog.messages
         )
+
+        points = collect_metrics()
+        [run] = points["museflow.enrichment.runs"]
+        assert isinstance(run, NumberDataPoint)
+        assert run.value == 1
+        assert run.attributes == {"museflow.enrichment.stop_reason": "budget"}
+        [tracks] = points["museflow.enrichment.tracks"]
+        assert isinstance(tracks, NumberDataPoint)
+        assert tracks.value == 0
