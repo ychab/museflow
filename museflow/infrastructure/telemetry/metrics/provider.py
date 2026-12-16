@@ -9,8 +9,6 @@ from opentelemetry.metrics import Meter
 
 from museflow.domain.enums import MusicProvider
 
-_meter: Final[Meter] = metrics.get_meter("museflow")
-
 
 class RateLimitSource(StrEnum):
     HTTP_429 = "http_429"  # each 429 received, the retried ones included
@@ -18,6 +16,8 @@ class RateLimitSource(StrEnum):
 
 
 class ProviderMetrics:
+    _meter: Final[Meter] = metrics.get_meter("museflow")
+
     _NAME: Final[str] = "museflow.provider.name"
     _RATE_LIMIT_SOURCE: Final[str] = "museflow.rate_limit.source"
 

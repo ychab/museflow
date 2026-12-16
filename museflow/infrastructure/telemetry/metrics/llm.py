@@ -7,10 +7,10 @@ from opentelemetry.metrics import Histogram
 from opentelemetry.metrics import Meter
 from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 
-_meter: Final[Meter] = metrics.get_meter("museflow")
-
 
 class LLMMetrics:
+    _meter: Final[Meter] = metrics.get_meter("museflow")
+
     _STEP: Final[str] = "museflow.llm.step"
     # The names of the GenAI conventions, written out: they left the semconv package, which deprecates its constants
     _MODEL: Final[str] = "gen_ai.response.model"
