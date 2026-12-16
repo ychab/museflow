@@ -85,6 +85,9 @@ The reads (tracks, ratings, stats, the blacklist, the playlists, the taste profi
 next page. `GET /api/v1/tracks/unrated` needs the `source` (`history` or `discovery`): rate the tracks of its page,
 then ask the first page again, as a rated track leaves the list.
 
+`PUT /api/v1/playlists/{playlist_id}/verdict` says whether a discovery or an exploration is any good as a whole, `up`
+or `down`, with an optional reason when it is down; `DELETE` takes it back.
+
 No route tags the tracks with their genres, moods and languages: the operator does, with
 [`enrich tracks`](cli/commands/enrich.md#enrich-tracks). Until then, the tag filters of a history playlist match
 nothing, and the tag stats are empty.

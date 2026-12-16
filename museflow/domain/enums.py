@@ -207,6 +207,12 @@ class LLMUsageGroupBy(StrEnum):
     RUN = "run"  # one command run, shown by its start, oldest first
 
 
+class PlaylistQualityGroupBy(StrEnum):
+    MODEL = "model"  # each model that worked on the playlist, fallbacks included: it counts in all of them
+    FOCUS = "focus"  # discovery only
+    TYPE = "type"  # discovery or explore
+
+
 class PlaylistHistoryOrderBy(StrEnum):
     PLAYED_COUNT = "played_count"  # Sort by how many times the track was played
     SCORE = "score"  # Sort by the track's rating score

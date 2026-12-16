@@ -10,6 +10,7 @@ and manage them.
 | [`playlist history`](#playlist-history) | No | A "best of" from tracks already in the library. |
 | [`playlist list`](#playlist-list) | No | List playlists. |
 | [`playlist view`](#playlist-view) | No | Show a playlist and its ratings. |
+| [`playlist quality`](#playlist-quality) | No | Show the verdicts and ratings per model, focus or type. |
 | [`playlist delete`](#playlist-delete) | No | Delete one or many playlists. |
 | [`playlist export`](#playlist-export) | No | Save the playlists and their tracks to a YAML file. |
 | [`playlist import`](#playlist-import) | No | Restore them, after a database reset. |
@@ -264,6 +265,33 @@ museflow playlist view <playlist_id> [--email <email>]
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 
 **Output.** The playlist header, then a table of tracks with their position, ID, artists, name and score.
+
+## `playlist quality`
+
+Shows what the users think of the discovery and exploration playlists: their verdicts, given through the API, and the
+ratings of the tracks.
+
+```bash
+museflow playlist quality [--email <email>] [--by <grouping>]
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--email` | all the users | User email address. |
+| `--by` | `model` | Group by `model`, `focus` or `type`. Repeatable, to combine groupings. |
+
+**Output.** One row per group, then the total (fictional figures):
+
+| Model | Playlists | Verdicts | Up | Mean rating | Tracks rated |
+| --- | --- | --- | --- | --- | --- |
+| vendor/model-a | 12 | 7 | 71% | 6.4 | 40% |
+| vendor/model-b | 4 | 0 | — | 5.1 | 15% |
+
+- **`Up`** is the share of the verdicts given: read it with their number, as a few verdicts show a gross failure, not
+  which of two close models is better.
+- **A playlist made by two models** (a fallback served) counts in both, and once in the total.
+- **A deleted playlist** still counts when it had a verdict, with the ratings its tracks had then
+  ([why](../../../technical/data-model.md#the-verdict-outlives-its-playlist)).
 
 ## `playlist delete`
 
