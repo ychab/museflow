@@ -64,7 +64,7 @@ museflow/
     │                # adapters, built for all of them)
     ├── observability/ # loggers/: the setup of the logs; telemetry/: OpenTelemetry's setup, our metrics, the trace
     │                  # context carried between processes
-    ├── resources/   # the clients of the process, one module per server: postgresql (engine, session factory), redis
+    ├── resources/   # the clients of the process, one module per server: postgresql (engine, session factory), redis, s3
     ├── settings/
     └── utils/       # pure helpers shared by adapters and entrypoints (formatting)
 ```

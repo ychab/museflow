@@ -57,19 +57,21 @@ class TestTrackHistoryImportWork:
             report = await track_history_import_work(job)
 
         assert report.items_read == 6
-        assert "files left for the sweep" in caplog.text
+        assert "upload left for the sweep" in caplog.text
 
-    async def test__transient_error__files_kept(
+    @pytest.mark.parametrize("error", [ConnectionError(), FileStorageUnavailableError()])
+    async def test__transient_error__upload_kept(
         self,
+        error: Exception,
         mock_get_wiring: mock.Mock,
         mock_get_user_by_id: mock.AsyncMock,
         mock_file_storage: mock.AsyncMock,
     ) -> None:
-        mock_get_user_by_id.side_effect = ConnectionError("The database is unreachable")
+        mock_get_user_by_id.side_effect = error
         job_in = ImportStreamingHistoryJobInput(prefix="history/1", provider=MusicProvider.SPOTIFY)
         job = JobFactory.build(input=job_in.model_dump(mode="json"))
 
-        with pytest.raises(ConnectionError):
+        with pytest.raises(type(error)):
             await track_history_import_work(job)
 
         # The next try extracts the archive again

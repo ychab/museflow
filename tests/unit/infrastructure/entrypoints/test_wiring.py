@@ -10,9 +10,7 @@ from redis.asyncio import Redis
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
-from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
 from museflow.infrastructure.entrypoints.wiring import Wiring
-from museflow.infrastructure.settings.app import app_settings
 
 from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory
 
@@ -20,16 +18,6 @@ from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory
 @pytest.fixture
 def wiring() -> Wiring:
     return Wiring(mock.Mock(spec=async_sessionmaker[AsyncSession]), mock.Mock(spec=Redis), mock.Mock(spec=Executor))
-
-
-class TestBuildFileStorage:
-    async def test__s3(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(app_settings, "FILE_STORAGE", "s3")
-
-        async with Wiring.open() as wiring:
-            file_storage = wiring.build_file_storage()
-
-        assert isinstance(file_storage, S3FileStorage)
 
 
 class TestBuildProviderOAuth:

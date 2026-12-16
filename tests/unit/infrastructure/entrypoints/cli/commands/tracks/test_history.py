@@ -13,7 +13,6 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
-from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.tracks.history import tracks_history_logic
 from museflow.infrastructure.entrypoints.cli.main import app
@@ -324,7 +323,7 @@ class TestTracksHistoryLogic:
         mock_file_storage: mock.AsyncMock,
     ) -> None:
         mock_wiring.build_streaming_history.return_value = mock_streaming_history
-        mock_wiring.build_file_storage.return_value = mock_file_storage
+        mock_wiring.build_scratch_file_storage.return_value.__enter__.return_value = mock_file_storage
 
     @pytest.fixture
     def mock_use_case_cls(self) -> Iterable[mock.Mock]:
@@ -377,54 +376,3 @@ class TestTracksHistoryLogic:
             )
 
         mock_file_storage.put.assert_not_awaited()
-
-    async def test__import__error__files_deleted(
-        self,
-        user: User,
-        mock_user_repository: mock.AsyncMock,
-        mock_file_storage: mock.AsyncMock,
-        mock_use_case_cls: mock.Mock,
-        mock_progress: mock.AsyncMock,
-        history_dir: Path,
-    ) -> None:
-        mock_user_repository.get_by_email.return_value = user
-        mock_use_case_cls.return_value.import_history.side_effect = StreamingHistoryInvalidFormatError("Invalid file")
-
-        with pytest.raises(StreamingHistoryInvalidFormatError):
-            await tracks_history_logic(
-                progress=mock_progress,
-                email=user.email,
-                source=history_dir,
-                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
-                provider=MusicProvider.SPOTIFY,
-            )
-
-        mock_file_storage.delete.assert_awaited_once_with(user_id=user.id, prefix=self.PREFIX)
-
-    async def test__archive__error__files_deleted(
-        self,
-        user: User,
-        mock_user_repository: mock.AsyncMock,
-        mock_file_storage: mock.AsyncMock,
-        mock_use_case_cls: mock.Mock,
-        mock_progress: mock.AsyncMock,
-        tmp_path: Path,
-    ) -> None:
-        mock_user_repository.get_by_email.return_value = user
-        archive = tmp_path / "my_spotify_data.zip"
-        archive.write_bytes(b"PK\x03\x04")
-
-        with (
-            mock.patch(f"{self.TARGET_PATH}.extract_history_archive", side_effect=ArchiveTooLargeError()),
-            pytest.raises(ArchiveTooLargeError),
-        ):
-            await tracks_history_logic(
-                progress=mock_progress,
-                email=user.email,
-                source=archive,
-                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
-                provider=MusicProvider.SPOTIFY,
-            )
-
-        mock_use_case_cls.return_value.import_history.assert_not_awaited()
-        mock_file_storage.delete.assert_awaited_once_with(user_id=user.id, prefix=self.PREFIX)

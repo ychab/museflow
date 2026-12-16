@@ -15,8 +15,6 @@ async def purge_history_uploads(older_than: timedelta, uow: UnitOfWorkPort, file
     between storing it and committing the job) or ended (failed after its last try). Only those untouched for
     `older_than`: a request stores its upload before it commits its job.
 
-    Accepted risk: a CLI import (`history/<random id>`, no job) running longer than `older_than` loses its files.
-
     Returns:
         How many files were deleted.
     """

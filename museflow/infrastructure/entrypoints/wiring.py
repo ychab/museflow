@@ -1,7 +1,11 @@
 from collections.abc import AsyncGenerator
+from collections.abc import Iterator
 from concurrent.futures import Executor
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Self
 
 from pydantic import AnyUrl
@@ -178,6 +182,15 @@ class Wiring:
         if self._s3_store is not None:
             return S3FileStorage(self._s3_store)
         return LocalFileStorage(root=app_settings.FILE_STORAGE_DIR)
+
+    @contextmanager
+    def build_scratch_file_storage(self) -> Iterator[FileStoragePort]:
+        """A storage on the disk of this process alone, deleted with its files on exit: for what no other one reads.
+
+        Accepted risk: a process killed meanwhile leaves its files in the temporary directory of the machine.
+        """
+        with TemporaryDirectory(prefix="museflow-") as directory:
+            yield LocalFileStorage(root=Path(directory))
 
     def build_archive_reader(self) -> ArchivePort:
         return ZipArchiveAdapter(

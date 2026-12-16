@@ -1,3 +1,4 @@
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Final
@@ -115,7 +116,7 @@ class TestTrackHistoryImportWork:
         "zip_archive",
         [
             {
-                "../../../../Streaming_History_Audio_2017_2018.json": SAMPLE_2017,
+                "../../../../../Streaming_History_Audio_2017_2018.json": SAMPLE_2017,
                 "/etc/Streaming_History_Audio_2023_2024.json": SAMPLE_2023,
             }
         ],
@@ -123,14 +124,17 @@ class TestTrackHistoryImportWork:
     )
     async def test__path_traversal__file_name_only(
         self,
-        file_storage_dir: Path,
         job: Job,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
         report = await track_history_import_work(job)
 
-        # Imported under their name alone: nothing written out of the user's storage
+        # Imported under their name alone: nothing written out of the scratch storage, which is deleted
         assert report.tracks_created == 4
-        assert [path.name for path in file_storage_dir.parent.rglob("Streaming_History_Audio_*")] == []
+        assert list(tmp_path.rglob("Streaming_History_Audio_*")) == []
 
     @pytest.mark.parametrize(
         "zip_archive",

@@ -44,6 +44,7 @@ class S3FileStorage(FileStoragePort):
 
     async def delete(self, user_id: uuid.UUID, prefix: str) -> int:
         paths = await self._list_paths(user_id, prefix)
+
         if paths:
             with self._raise_unavailable():
                 await self._store.delete_async(paths)
@@ -82,7 +83,12 @@ class S3FileStorage(FileStoragePort):
         if not key.startswith(f"{prefix}/") or not file:
             return None
 
-        return StoredPrefix(user_id=uuid.UUID(user_dir), prefix=f"{prefix}/{folder}")
+        try:
+            user_id = uuid.UUID(user_dir)
+        except ValueError:
+            return None  # not a user's folder
+
+        return StoredPrefix(user_id=user_id, prefix=f"{prefix}/{folder}")
 
     @staticmethod
     @contextmanager

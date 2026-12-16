@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 from datetime import UTC
@@ -5,6 +6,7 @@ from datetime import datetime
 from datetime import timedelta
 
 import pytest
+from obstore.exceptions import PermissionDeniedError
 from obstore.store import S3Store
 
 from museflow.application.outputs.storage import StoredPrefix
@@ -49,13 +51,19 @@ class TestS3FileStorage:
 
         assert await s3_file_storage.list_keys(user_id=other_user_id, prefix="history") == ["history/a.json"]
 
-    async def test__list_prefixes__nominal(self, user: User, s3_file_storage: S3FileStorage) -> None:
+    async def test__list_prefixes__nominal(
+        self,
+        user: User,
+        s3_file_storage: S3FileStorage,
+        s3_store: S3Store,
+    ) -> None:
         other_user_id = uuid.uuid4()
         await s3_file_storage.put(user_id=user.id, key="history/old/a.json", content=b"[1]")
         await s3_file_storage.put(user_id=user.id, key="history/old/nested/b.json", content=b"[2]")
         await s3_file_storage.put(user_id=user.id, key="history/loose.json", content=b"[3]")
         await s3_file_storage.put(user_id=other_user_id, key="history/old/a.json", content=b"[4]")
         await s3_file_storage.put(user_id=other_user_id, key="other/old/a.json", content=b"[5]")
+        await s3_store.put_async("not-a-user/history/old/a.json", b"[6]")
 
         now = datetime.now(UTC)
         prefixes = await s3_file_storage.list_prefixes("history", modified_before=now + timedelta(minutes=1))
@@ -68,10 +76,18 @@ class TestS3FileStorage:
         }
         assert older_prefixes == []
 
-    async def test__list_prefixes__newest_file(self, user: User, s3_file_storage: S3FileStorage) -> None:
+    async def test__list_prefixes__newest_file(
+        self,
+        user: User,
+        s3_file_storage: S3FileStorage,
+        s3_store: S3Store,
+    ) -> None:
         # The last file written is not the last one listed
         await s3_file_storage.put(user_id=user.id, key="history/job/b.json", content=b"[1]")
-        between = datetime.now(UTC)
+        # The dates of the bucket alone, in milliseconds: neither its clock nor its rounding is the test's
+        oldest = await s3_store.head_async(f"{user.id}/history/job/b.json")
+        between = oldest["last_modified"] + timedelta(milliseconds=1)
+        await asyncio.sleep(0.01)
         await s3_file_storage.put(user_id=user.id, key="history/job/a.json", content=b"[2]")
 
         assert await s3_file_storage.list_prefixes("history", modified_before=between) == []
@@ -95,8 +111,10 @@ class TestS3FileStorage:
             client_options=s3_store.client_options,
         )
 
-        with pytest.raises(FileStorageUnavailableError):
+        with pytest.raises(FileStorageUnavailableError) as exc_info:
             await S3FileStorage(store).get(user_id=user.id, key="history/a.json")
+
+        assert isinstance(exc_info.value.__cause__, PermissionDeniedError)
 
     async def test__bucket__not_found(self, user: User, s3_store: S3Store) -> None:
         store = S3Store(
@@ -104,5 +122,7 @@ class TestS3FileStorage:
             client_options=s3_store.client_options,
         )
 
-        with pytest.raises(FileStorageUnavailableError):
+        with pytest.raises(FileStorageUnavailableError) as exc_info:
             await S3FileStorage(store).put(user_id=user.id, key="history/a.json", content=b"[1]")
+
+        assert isinstance(exc_info.value.__cause__, FileNotFoundError)
