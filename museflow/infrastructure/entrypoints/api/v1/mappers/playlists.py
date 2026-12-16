@@ -16,6 +16,8 @@ def to_playlist_summary_response(playlist: Playlist) -> PlaylistSummaryResponse:
         url=build_playlist_url(playlist.provider, playlist.provider_id),
         prompt=playlist.prompt,
         focus=playlist.focus,
+        verdict=playlist.verdict,
+        verdict_reason=playlist.verdict_reason,
         created_at=playlist.created_at,
     )
 

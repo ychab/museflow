@@ -57,6 +57,7 @@ class ProblemCode(StrEnum):
     TASTE_BUILD_IN_PROGRESS = "taste_build_in_progress"
     TASTE_NO_SEED = "taste_no_seed"  # no track to build the profile from
     PLAYLIST_NOT_FOUND = "playlist_not_found"
+    PLAYLIST_VERDICT_NOT_APPLICABLE = "playlist_verdict_not_applicable"  # a history playlist
     TRACK_NOT_FOUND = "track_not_found"
     TRACK_LIBRARY_EMPTY = "track_library_empty"
     BLACKLIST_ENTRY_NOT_FOUND = "blacklist_entry_not_found"
