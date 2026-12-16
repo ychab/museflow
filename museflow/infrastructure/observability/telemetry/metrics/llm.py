@@ -10,6 +10,7 @@ from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 
 
 class SelfHealOutcome(StrEnum):
+    # None for a call lost for another reason, even while it was healing (a truncated reply, an outage): an LLM error
     FIRST_TRY = "first_try"  # nothing to heal: the calls the two others are a share of
     HEALED = "healed"  # the model corrected its reply
     EXHAUSTED = "exhausted"  # still invalid after the last try: the call is lost

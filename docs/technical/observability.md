@@ -77,8 +77,8 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   another reason (a truncated reply, an outage) is in `museflow.llm.errors` only; an `exhausted` one is in both.
 - **An email `sent` was taken by the SMTP relay**, which may still fail to deliver it. The decoy of a password reset has
   a purpose of its own: the resets asked for addresses with no account.
-- **An enrichment aborted** found no enricher to serve it (credits, outage): the tracks of its first batches count, as
-  they are saved. The tracks carry no stop reason, which tells how the run ended, not what they are.
+- **An enrichment aborted** lost its enricher (credits, outage) or failed several batches in a row: the tracks enriched
+  before count, as they are saved. The tracks carry no stop reason, which tells how the run ended, not what they are.
 
 ## The series budget
 

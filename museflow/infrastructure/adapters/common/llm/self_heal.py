@@ -67,6 +67,7 @@ def self_heal[T, S, **P](
                         logger.exception(
                             f"LLM {adapter} self-healing exhausted ({attempt}/{max_attempts})", extra=extra
                         )
+
                         LLMMetrics.record_self_heal(adapter, SelfHealOutcome.EXHAUSTED)
                         raise
 
