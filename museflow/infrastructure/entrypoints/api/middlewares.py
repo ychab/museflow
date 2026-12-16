@@ -12,8 +12,8 @@ from starlette.types import Send
 
 from opentelemetry import trace
 
-from museflow.infrastructure.config.loggers.context import request_id_var
 from museflow.infrastructure.entrypoints.api.const import REQUEST_ID_HEADER
+from museflow.infrastructure.observability.loggers.context import request_id_var
 
 
 class RequestIdMiddleware:

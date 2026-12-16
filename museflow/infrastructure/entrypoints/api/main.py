@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
 from museflow import __version__
-from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.dependencies import get_session_factory
 from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
@@ -37,6 +36,7 @@ from museflow.infrastructure.entrypoints.api.v1.endpoints.taste_profiles import 
 from museflow.infrastructure.entrypoints.api.v1.endpoints.tracks import router as track_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.users import router as user_router
 from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.observability.loggers.setup import configure_loggers
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.telemetry.setup import configure_telemetry
 from museflow.infrastructure.telemetry.setup import drop_server_url_query

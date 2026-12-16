@@ -5,8 +5,8 @@ from typing import Final
 
 from rich.console import Console
 
-from museflow.infrastructure.config.loggers.filters import HealthCheckAccessFilter
-from museflow.infrastructure.config.loggers.formatters import JsonFormatter
+from museflow.infrastructure.observability.loggers.filters import HealthCheckAccessFilter
+from museflow.infrastructure.observability.loggers.formatters import JsonFormatter
 from museflow.infrastructure.types import LogHandler
 from museflow.infrastructure.types import LogLevel
 

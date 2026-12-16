@@ -4,7 +4,6 @@ from typing import cast
 import typer
 
 from museflow import __version__
-from museflow.infrastructure.config.loggers.setup import configure_loggers
 from museflow.infrastructure.entrypoints.cli.commands import blacklist
 from museflow.infrastructure.entrypoints.cli.commands import enrich
 from museflow.infrastructure.entrypoints.cli.commands import llm
@@ -16,6 +15,7 @@ from museflow.infrastructure.entrypoints.cli.commands import taste
 from museflow.infrastructure.entrypoints.cli.commands import tracks
 from museflow.infrastructure.entrypoints.cli.commands import users
 from museflow.infrastructure.entrypoints.cli.parsers import parse_log_handlers
+from museflow.infrastructure.observability.loggers.setup import configure_loggers
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.types import LogHandler
 from museflow.infrastructure.types import LogLevel

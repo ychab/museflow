@@ -7,7 +7,7 @@ from typing import Final
 
 from opentelemetry import trace
 
-from museflow.infrastructure.config.loggers.context import request_id_var
+from museflow.infrastructure.observability.loggers.context import request_id_var
 
 
 class JsonFormatter(logging.Formatter):

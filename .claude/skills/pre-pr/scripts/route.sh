@@ -45,7 +45,7 @@ for file in "${files[@]}"; do
     esac
     case $file in
         museflow/infrastructure/entrypoints/api/* | museflow/infrastructure/adapters/* | \
-            museflow/infrastructure/config/* | museflow/infrastructure/settings/* | \
+            museflow/infrastructure/observability/* | museflow/infrastructure/settings/* | \
             museflow/application/use_cases/user_* | \
             *security* | *auth* | pyproject.toml | uv.lock | docker-compose.yml | conf/* | .claude/hooks/*)
             [[ $file == *.md ]] || route_behaviour security-reviewer "$file" ;;
