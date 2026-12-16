@@ -4,12 +4,15 @@ from unittest.mock import AsyncMock
 from pydantic import BaseModel
 
 import pytest
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMFailureKind
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.adapters.common.llm.self_heal import self_heal
 from museflow.infrastructure.settings.openrouter import openrouter_settings
+
+from tests.conftest import MetricsCollector
 
 INVALID_ERROR = LLMResponseError(
     "invalid",
@@ -30,11 +33,11 @@ class Backend:
         self.api = api
 
     @self_heal()
-    async def request(self, messages: list[ChatMessage], flag: str, *, suffix: str = "") -> Answer:
+    async def request(self, messages: list[ChatMessage], flag: str, *, adapter: str, suffix: str = "") -> Answer:
         return await self.api(messages, flag, suffix=suffix)  # type: ignore[no-any-return]
 
     @self_heal(max_retries=0)
-    async def request_without_retry(self, messages: list[ChatMessage]) -> Answer:
+    async def request_without_retry(self, messages: list[ChatMessage], *, adapter: str) -> Answer:
         return await self.api(messages)  # type: ignore[no-any-return]
 
 
@@ -53,13 +56,21 @@ class TestSelfHeal:
         api: AsyncMock,
         messages: list[ChatMessage],
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         with caplog.at_level(logging.DEBUG):
-            result = await Backend(api).request(messages, "flag", suffix="suffix")
+            result = await Backend(api).request(messages, "flag", adapter="test", suffix="suffix")
 
         assert result == Answer(value=42)
         api.assert_awaited_once_with(messages, "flag", suffix="suffix")
         assert caplog.records == []
+        [self_heal_point] = collect_metrics()["museflow.llm.self_heal"]
+        assert isinstance(self_heal_point, NumberDataPoint)
+        assert self_heal_point.value == 1
+        assert self_heal_point.attributes == {
+            "museflow.llm.step": "test",
+            "museflow.llm.self_heal.outcome": "first_try",
+        }
 
     @pytest.mark.parametrize("api", [[INVALID_ERROR, Answer(value=42)]], indirect=True)
     async def test__invalid_then_valid__retries_with_feedback_and_logs_recovery(
@@ -67,9 +78,10 @@ class TestSelfHeal:
         api: AsyncMock,
         messages: list[ChatMessage],
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         with caplog.at_level(logging.DEBUG):
-            result = await Backend(api).request(messages, "flag", suffix="suffix")
+            result = await Backend(api).request(messages, "flag", adapter="test", suffix="suffix")
 
         assert result == Answer(value=42)
         first_call, second_call = api.await_args_list
@@ -83,6 +95,13 @@ class TestSelfHeal:
         assert len(messages) == 1  # the caller's conversation is never mutated
         assert [record.levelno for record in caplog.records] == [logging.DEBUG, logging.WARNING]
         assert caplog.records[-1].__dict__["attempt"] == 2
+        [self_heal_point] = collect_metrics()["museflow.llm.self_heal"]
+        assert isinstance(self_heal_point, NumberDataPoint)
+        assert self_heal_point.value == 1
+        assert self_heal_point.attributes == {
+            "museflow.llm.step": "test",
+            "museflow.llm.self_heal.outcome": "healed",
+        }
 
     @pytest.mark.parametrize("api", [[INVALID_ERROR] * 3], indirect=True)
     async def test__attempts_exhausted__reraises_last_error_and_logs_error(
@@ -90,9 +109,10 @@ class TestSelfHeal:
         api: AsyncMock,
         messages: list[ChatMessage],
         caplog: pytest.LogCaptureFixture,
+        collect_metrics: MetricsCollector,
     ) -> None:
         with caplog.at_level(logging.ERROR), pytest.raises(LLMResponseError) as exc_info:
-            await Backend(api).request(messages, "flag")
+            await Backend(api).request(messages, "flag", adapter="test")
 
         assert exc_info.value is INVALID_ERROR
         assert api.await_count == openrouter_settings.VALIDATION_MAX_RETRIES + 1
@@ -100,18 +120,27 @@ class TestSelfHeal:
         assert record.levelno == logging.ERROR
         assert record.__dict__["failure_kind"] == LLMFailureKind.SCHEMA_VIOLATION.value
         assert record.__dict__["max_attempts"] == 3
+        [self_heal_point] = collect_metrics()["museflow.llm.self_heal"]
+        assert isinstance(self_heal_point, NumberDataPoint)
+        assert self_heal_point.value == 1
+        assert self_heal_point.attributes == {
+            "museflow.llm.step": "test",
+            "museflow.llm.self_heal.outcome": "exhausted",
+        }
 
     @pytest.mark.parametrize("api", [[TRUNCATED_ERROR]], indirect=True)
     async def test__non_self_healable_error__is_not_retried(
         self,
         api: AsyncMock,
         messages: list[ChatMessage],
+        collect_metrics: MetricsCollector,
     ) -> None:
         with pytest.raises(LLMResponseError) as exc_info:
-            await Backend(api).request(messages, "flag")
+            await Backend(api).request(messages, "flag", adapter="test")
 
         assert exc_info.value is TRUNCATED_ERROR
         assert api.await_count == 1
+        assert "museflow.llm.self_heal" not in collect_metrics()
 
     @pytest.mark.parametrize("api", [[INVALID_ERROR]], indirect=True)
     async def test__explicit_max_retries__overrides_default(
@@ -120,7 +149,7 @@ class TestSelfHeal:
         messages: list[ChatMessage],
     ) -> None:
         with pytest.raises(LLMResponseError):
-            await Backend(api).request_without_retry(messages)
+            await Backend(api).request_without_retry(messages, adapter="test")
 
         assert api.await_count == 1
 

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from enum import StrEnum
 from typing import Final
 
 from opentelemetry import metrics
@@ -8,10 +9,17 @@ from opentelemetry.metrics import Meter
 from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 
 
+class SelfHealOutcome(StrEnum):
+    FIRST_TRY = "first_try"  # nothing to heal: the calls the two others are a share of
+    HEALED = "healed"  # the model corrected its reply
+    EXHAUSTED = "exhausted"  # still invalid after the last try: the call is lost
+
+
 class LLMMetrics:
     _meter: Final[Meter] = metrics.get_meter("museflow")
 
     _STEP: Final[str] = "museflow.llm.step"
+    _SELF_HEAL_OUTCOME: Final[str] = "museflow.llm.self_heal.outcome"
     # The names of the GenAI conventions, written out: they left the semconv package, which deprecates its constants
     _MODEL: Final[str] = "gen_ai.response.model"
     _OPERATION: Final[str] = "gen_ai.operation.name"
@@ -35,6 +43,11 @@ class LLMMetrics:
         unit="{error}",
         description="LLM calls lost, past their retries and self-healing",
     )
+    _self_heal: Final[Counter] = _meter.create_counter(
+        "museflow.llm.self_heal",
+        unit="{call}",
+        description="LLM calls by the tries they took to give a valid reply",
+    )
 
     @classmethod
     def record_usage(cls, step: str, model: str, input_tokens: int, output_tokens: int, cost: Decimal) -> None:
@@ -53,3 +66,7 @@ class LLMMetrics:
     @classmethod
     def record_error(cls, error_type: str) -> None:
         cls._errors.add(1, {ERROR_TYPE: error_type})
+
+    @classmethod
+    def record_self_heal(cls, step: str, outcome: SelfHealOutcome) -> None:
+        cls._self_heal.add(1, {cls._STEP: step, cls._SELF_HEAL_OUTCOME: outcome})

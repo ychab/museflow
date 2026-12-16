@@ -407,8 +407,8 @@ class TestOpenRouterClient:
         assert dataclasses.replace(recorded, duration=timedelta(0)) == LLMUsage(
             step="test", model="google/gemini-2.5-flash", reasoning_effort=ReasoningEffort.LOW, calls=1
         )
-        # Zeros would drag the tokens per call down
-        assert collect_metrics() == {}
+        # No cost nor tokens: zeros would drag the tokens per call down
+        assert collect_metrics().keys() == {"museflow.llm.self_heal"}
 
     async def test__complete__records_the_reasoning_effort(
         self,
