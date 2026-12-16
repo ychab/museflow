@@ -24,9 +24,9 @@ from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.enums import TrackSource
 from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory

@@ -12,7 +12,6 @@ from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import RankingSortBy
 from museflow.domain.enums import SourceFilter
 from museflow.domain.exceptions import UserNotFoundError
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.stats import app
 from museflow.infrastructure.entrypoints.cli.commands.stats import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
@@ -20,6 +19,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.parsers import validate_score_range
 from museflow.infrastructure.entrypoints.cli.utils.display import build_ranking_table
+from museflow.infrastructure.settings.app import app_settings
 
 
 @app.command("artists", help="Show top artists ranked by overall score (breadth x depth x quality).")

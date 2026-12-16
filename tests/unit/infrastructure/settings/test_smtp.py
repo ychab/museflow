@@ -2,7 +2,7 @@ from pydantic import ValidationError
 
 import pytest
 
-from museflow.infrastructure.config.settings.smtp import SmtpSettings
+from museflow.infrastructure.settings.smtp import SmtpSettings
 
 
 class TestSmtpSettings:

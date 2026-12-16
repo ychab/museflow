@@ -8,11 +8,11 @@ from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import BATCH_CONSUMER_TIMEOUT
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.settings.app import app_settings
 
 logger = logging.getLogger(__name__)
 

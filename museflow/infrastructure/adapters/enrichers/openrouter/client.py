@@ -24,7 +24,7 @@ from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseEr
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.adapters.enrichers.openrouter.schemas import EnrichmentResponse
 from museflow.infrastructure.adapters.enrichers.openrouter.schemas import build_enrichment_schema
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import LLMSettings
 
 
 class OpenRouterTrackEnricherAdapter(OpenRouterAdapterMixin, TrackEnricherPort):

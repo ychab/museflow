@@ -14,8 +14,8 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.utils.llm import get_period_bounds
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory

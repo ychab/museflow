@@ -7,8 +7,8 @@ import pytest
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import TrackSource
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory

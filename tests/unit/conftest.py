@@ -52,7 +52,7 @@ from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRou
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOAuthSessionClient
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import LLMSettings
 
 from tests.unit.factories.entities.auth import OAuthProviderStateFactory
 from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory

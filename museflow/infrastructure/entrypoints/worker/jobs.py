@@ -15,11 +15,11 @@ from museflow.application.use_cases.job_run import RunJobUseCase
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobErrorCode
 from museflow.domain.value_objects.job import JobError
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.errors import to_job_error
+from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.telemetry.metrics.job import JobMetrics
 
 logger = logging.getLogger(__name__)

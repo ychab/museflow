@@ -5,8 +5,8 @@ import pytest
 from typer.testing import CliRunner
 
 from museflow import __version__
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.main import app
+from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.types import LogLevel
 
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner

@@ -12,11 +12,11 @@ from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.settings.app import app_settings
 
 logger = logging.getLogger(__name__)
 

@@ -1,7 +1,7 @@
 from fastapi import Response
 
 from museflow.domain.entities.job import Job
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 
 def set_job_retry_after(response: Response, job: Job) -> None:

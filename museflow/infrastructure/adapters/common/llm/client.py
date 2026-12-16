@@ -49,8 +49,8 @@ from museflow.infrastructure.adapters.common.llm.validation import parse_complet
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.http import WaitRetryAfter
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
-from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import openrouter_settings
 from museflow.infrastructure.telemetry.metrics.llm import LLMMetrics
 
 logger = logging.getLogger(__name__)

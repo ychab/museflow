@@ -10,9 +10,9 @@ import pytest
 
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.adapters.database.models import TrackModel
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.track import TrackModelFactory

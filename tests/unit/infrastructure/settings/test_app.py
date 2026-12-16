@@ -2,7 +2,7 @@ from pydantic import ValidationError
 
 import pytest
 
-from museflow.infrastructure.config.settings.app import AppSettings
+from museflow.infrastructure.settings.app import AppSettings
 
 
 class TestAppSettings:

@@ -19,7 +19,7 @@ from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
-from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.settings.spotify import spotify_settings
 
 logger = logging.getLogger(__name__)
 

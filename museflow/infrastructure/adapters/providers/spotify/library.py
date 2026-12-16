@@ -32,7 +32,7 @@ from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyTr
 from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOAuthSessionClient
 from museflow.infrastructure.adapters.providers.spotify.types import SPOTIFY_PLAYLIST_ITEMS_LIMIT
 from museflow.infrastructure.adapters.providers.spotify.types import LocalUnsupported
-from museflow.infrastructure.config.settings.spotify import spotify_settings
+from museflow.infrastructure.settings.spotify import spotify_settings
 from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)

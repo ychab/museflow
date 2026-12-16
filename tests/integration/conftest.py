@@ -99,19 +99,19 @@ from museflow.infrastructure.adapters.security import JwtAccessTokenManager
 from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
-from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.settings.broker import broker_settings
-from museflow.infrastructure.config.settings.database import database_settings
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
-from museflow.infrastructure.config.settings.openrouter import openrouter_settings
-from museflow.infrastructure.config.settings.redis import redis_settings
-from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.api.dependencies import get_auth_rate_limits
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.entrypoints.worker.const import BATCH_QUEUE
 from museflow.infrastructure.entrypoints.worker.main import celery_app
 from museflow.infrastructure.resources.postgresql import create_session_factory
 from museflow.infrastructure.resources.redis import create_redis_client_from_settings
+from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.broker import broker_settings
+from museflow.infrastructure.settings.database import database_settings
+from museflow.infrastructure.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import openrouter_settings
+from museflow.infrastructure.settings.redis import redis_settings
+from museflow.infrastructure.settings.spotify import spotify_settings
 
 from tests.integration.factories.models.auth import AuthProviderStateModelFactory
 from tests.integration.factories.models.base import BaseModelFactory

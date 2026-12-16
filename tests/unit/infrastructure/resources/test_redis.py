@@ -1,7 +1,7 @@
 import pytest
 
-from museflow.infrastructure.config.settings.redis import redis_settings
 from museflow.infrastructure.resources.redis import create_redis_client_from_settings
+from museflow.infrastructure.settings.redis import redis_settings
 
 
 class TestCreateRedisClientFromSettings:

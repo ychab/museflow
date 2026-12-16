@@ -15,8 +15,8 @@ from museflow.domain.enums import MoodTag
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.track import TrackModelFactory

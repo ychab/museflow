@@ -5,11 +5,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import PayerEmailOption
 from museflow.infrastructure.entrypoints.cli.options import ServiceOption
 from museflow.infrastructure.entrypoints.cli.options import resolve_payer_email
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 

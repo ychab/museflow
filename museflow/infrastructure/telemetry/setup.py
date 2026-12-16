@@ -28,7 +28,7 @@ from opentelemetry.semconv.metrics.http_metrics import HTTP_CLIENT_REQUEST_DURAT
 from opentelemetry.semconv.metrics.http_metrics import HTTP_SERVER_REQUEST_DURATION
 from opentelemetry.trace import Span
 
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 # The attributes a span of a request records its URL in, under the old or the stable conventions, as
 # OTEL_SEMCONV_STABILITY_OPT_IN picks

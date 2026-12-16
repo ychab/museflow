@@ -36,8 +36,6 @@ from museflow.domain.exceptions import TooManyAttemptsError
 from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.types import RateLimits
-from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.entrypoints.api.const import API_V1_PREFIX
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
@@ -48,6 +46,8 @@ from museflow.infrastructure.entrypoints.api.exceptions import RedirectUriNotAll
 from museflow.infrastructure.entrypoints.api.exceptions import UserSessionEndedError
 from museflow.infrastructure.entrypoints.api.schemas import PageParams
 from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.spotify import spotify_settings
 
 logger = logging.getLogger(__name__)
 

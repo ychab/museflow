@@ -9,7 +9,7 @@ from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 
 @dataclass(frozen=True, kw_only=True)

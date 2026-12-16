@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 import pytest
 
-from museflow.infrastructure.config.settings.database import database_settings
+from museflow.infrastructure.settings.database import database_settings
 
 ROOT_DIR = Path(__file__).parents[3]
 

@@ -6,8 +6,8 @@ from typer.testing import CliRunner
 
 from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserAlreadyExistsError
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
