@@ -286,10 +286,12 @@ museflow playlist quality [--email <email>] [--by <grouping>]
 | --- | --- | --- | --- | --- | --- |
 | vendor/model-a | 12 | 7 | 71% | 6.4 | 40% |
 | vendor/model-b | 4 | 0 | — | 5.1 | 15% |
+| Total | 15 | 7 | 71% | 6.2 | 34% |
 
 - **`Up`** is the share of the verdicts given: read it with their number, as a few verdicts show a gross failure, not
   which of two close models is better.
 - **A playlist made by two models** (a fallback served) counts in both, and once in the total.
+- **`(none)`** groups the playlists without a focus (every exploration) or without any LLM usage saved.
 - **A deleted playlist** still counts when it had a verdict, with the ratings its tracks had then
   ([why](../../../technical/data-model.md#the-verdict-outlives-its-playlist)).
 
@@ -324,7 +326,8 @@ museflow playlist delete --purge --type history --include-remote
 Using `--include-remote` requires a connected account on the provider of each playlist deleted.
 
 !!! note
-    Deleting history playlists makes their tracks eligible again for the next `playlist history` run.
+    Deleting history playlists makes their tracks eligible again for the next `playlist history` run. The verdict on a
+    deleted playlist is kept: see [`playlist quality`](#playlist-quality).
 
 ## `playlist export`
 

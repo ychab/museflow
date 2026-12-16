@@ -68,7 +68,8 @@ def playlist_quality_command(
 
 
 async def playlist_quality_logic(
-    email: EmailStr | None, group_by: list[PlaylistQualityGroupBy]
+    email: EmailStr | None,
+    group_by: list[PlaylistQualityGroupBy],
 ) -> PlaylistQualitySummary:
     uow = get_wiring().build_unit_of_work()
 

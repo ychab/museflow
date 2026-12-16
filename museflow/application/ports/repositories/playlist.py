@@ -87,7 +87,9 @@ class PlaylistRepository(ABC):
 
     @abstractmethod
     async def get_quality(
-        self, user_id: uuid.UUID | None, group_by: list[PlaylistQualityGroupBy]
+        self,
+        user_id: uuid.UUID | None,
+        group_by: list[PlaylistQualityGroupBy],
     ) -> PlaylistQualitySummary:
         """Sum the verdicts and the ratings of the generated playlists per group, sorted by the groups' values.
 

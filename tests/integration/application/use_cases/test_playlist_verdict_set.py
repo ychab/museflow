@@ -44,6 +44,7 @@ class TestSetPlaylistVerdictUseCase:
 
     async def test__no_usage(self, async_session_db: AsyncSession, uow: UnitOfWorkPort, user: User) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
+        await LLMUsageModelFactory.create_async(user_id=user.id)  # another run, linked to no playlist
 
         await set_playlist_verdict(user=user, playlist_id=playlist_db.id, verdict=Verdict.UP, reason=None, uow=uow)
 

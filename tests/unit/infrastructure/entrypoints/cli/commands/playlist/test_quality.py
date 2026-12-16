@@ -42,7 +42,10 @@ class TestPlaylistQualityParserCommand:
         )
 
     def test__by__repeated(
-        self, runner: CliRunner, mock_playlist_quality_logic: mock.AsyncMock, clean_typer_text: TextCleaner
+        self,
+        runner: CliRunner,
+        mock_playlist_quality_logic: mock.AsyncMock,
+        clean_typer_text: TextCleaner,
     ) -> None:
         result = runner.invoke(app, ["playlist", "quality", "--by", "model", "--by", "model"])
 
@@ -71,7 +74,10 @@ class TestPlaylistQualityCommand:
         assert "No discovery nor exploration playlist yet." in result.output
 
     def test__groups(
-        self, runner: CliRunner, mock_playlist_quality_logic: mock.AsyncMock, clean_typer_text: TextCleaner
+        self,
+        runner: CliRunner,
+        mock_playlist_quality_logic: mock.AsyncMock,
+        clean_typer_text: TextCleaner,
     ) -> None:
         mock_playlist_quality_logic.return_value = PlaylistQualitySummary(
             groups=[
@@ -97,7 +103,10 @@ class TestPlaylistQualityCommand:
         assert "Total 6 4 75% 6.5 25%" in output
 
     def test__user_not_found(
-        self, runner: CliRunner, mock_playlist_quality_logic: mock.AsyncMock, clean_typer_text: TextCleaner
+        self,
+        runner: CliRunner,
+        mock_playlist_quality_logic: mock.AsyncMock,
+        clean_typer_text: TextCleaner,
     ) -> None:
         mock_playlist_quality_logic.side_effect = UserNotFoundError()
 
@@ -107,7 +116,10 @@ class TestPlaylistQualityCommand:
         assert "User not found with email: test@example.com" in clean_typer_text(result.output)
 
     def test__exceptions(
-        self, runner: CliRunner, mock_playlist_quality_logic: mock.AsyncMock, clean_typer_text: TextCleaner
+        self,
+        runner: CliRunner,
+        mock_playlist_quality_logic: mock.AsyncMock,
+        clean_typer_text: TextCleaner,
     ) -> None:
         mock_playlist_quality_logic.side_effect = Exception("Boom")
 
