@@ -39,9 +39,8 @@ from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.types import SpotifyScope
 from museflow.infrastructure.config.settings.spotify import spotify_settings
-from museflow.infrastructure.telemetry.metrics import RateLimitSource
-from museflow.infrastructure.telemetry.metrics import record_provider_rate_limit_wait
-from museflow.infrastructure.telemetry.metrics import record_provider_rate_limited
+from museflow.infrastructure.telemetry.metrics.provider import ProviderMetrics
+from museflow.infrastructure.telemetry.metrics.provider import RateLimitSource
 
 logger = logging.getLogger(__name__)
 
@@ -222,7 +221,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
                 raise SpotifyTokenExpiredError() from e
 
             if e.response.status_code == codes.TOO_MANY_REQUESTS:
-                record_provider_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.HTTP_429)
+                ProviderMetrics.record_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.HTTP_429)
 
                 if retry_after := e.response.headers.get("Retry-After"):
                     wait_seconds = int(retry_after) + 1
@@ -276,7 +275,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
         wait_seconds = slot.wait.total_seconds()
         if not slot.reserved:
-            record_provider_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.SHARED_LIMIT)
+            ProviderMetrics.record_rate_limited(MusicProvider.SPOTIFY, RateLimitSource.SHARED_LIMIT)
 
             logger.warning(
                 f"Spotify shared rate limit wait {wait_seconds:.0f}s exceeds max {self.max_retry_wait}s, aborting",
@@ -287,7 +286,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             )
 
         # A slot that starts now counts too: it gives the share of the calls that wait
-        record_provider_rate_limit_wait(MusicProvider.SPOTIFY, slot.wait)
+        ProviderMetrics.record_rate_limit_wait(MusicProvider.SPOTIFY, slot.wait)
 
         # Accepted risk: a slot whose call never comes (the task cancelled while it waits) is lost, not given back.
         # The budget then serves fewer calls than it could, never more than Spotify allows.

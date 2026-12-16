@@ -58,7 +58,8 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   the series.
 - **Measured in the infrastructure only**: the instrumentations, the adapters and the worker. No port: the
   OpenTelemetry API already is the abstraction, and OTLP the only contract with a backend. Our instruments share one
-  module, [`telemetry/metrics.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/telemetry/metrics.py).
+  package, [`telemetry/metrics/`](https://github.com/ychab/museflow/tree/main/museflow/infrastructure/telemetry/metrics),
+  a class per theme.
 - **A job counts once**, by whichever ended it: its attempt, or the sweep. A stalled job has no duration: it ends when
   the sweep finds it, long after its work stopped.
 - **The LLM cost carries no payer**: the spend of each user stays in the database (`llm-usage`), the metric shows the

@@ -171,8 +171,10 @@ Three words of the login stay apart, so that a search finds one thing:
 - `user_session` is the business object, one login on a device (`UserSession`, `uow.user_sessions`,
   `user_session_refresh.py`). A bare `session` is always the SQLAlchemy one.
 
-A function named `record_*` records a measure in an OpenTelemetry instrument, the verb of its API
-(`record_job_ended`): never a write to the database, which has the verbs of the repositories.
+A method named `record_*` records a measure in an OpenTelemetry instrument, the verb of its API
+(`JobMetrics.record_ended`): never a write to the database, which has the verbs of the repositories. Our instruments
+live in `telemetry/metrics/`, one module and one class per theme, all class methods: an instrument is global to the
+process, as a logger is, so the class is never built nor injected.
 
 ## Types & style
 - Strict type hints everywhere, tests included. `str | None`; IDs are `uuid.UUID`, except the technical
