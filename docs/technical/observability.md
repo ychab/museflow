@@ -42,10 +42,11 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 | `museflow.llm.errors` | Counter | type (`error.type`) | Ours: the LLM client, for each call lost | **Alert**: OpenRouter credits exhausted (`credits_exhausted`) |
 | `museflow.provider.rate_limited` | Counter | provider, source (`http_429`, `shared_limit`) | Ours: the Spotify client | The application's Spotify quota |
 | `museflow.provider.rate_limit_wait` | Histogram (s) | provider | Ours: the Spotify client, for each call | Time spent waiting for the shared limit |
-| `museflow.rate_limit.refused` | Counter | scope | Ours, planned (#493) | Failed logins and emails refused, per limit |
-| `museflow.llm.self_heal` | Counter | step, outcome | Ours, planned (#493) | How often a model needs a second try |
-| `museflow.email.sent` | Counter | purpose, outcome | Ours, planned (#493) | A failing SMTP relay blocks every registration |
-| `museflow.enrichment.tracks`, `.runs` | Counter | stop reason | Ours, planned (#493) | Whether the service budget runs out every day |
+| `museflow.rate_limit.refused` | Counter | scope | Ours: the rate limiter | Logins, emails and account changes refused, per limit |
+| `museflow.llm.self_heal` | Counter | step, outcome (`first_try`, `healed`, `exhausted`) | Ours: the self-healing of the LLM client | How often a model needs a second try |
+| `museflow.email.sent` | Counter | purpose (one per message), outcome (`sent`, `failed`) | Ours: the email notifier | A failing SMTP relay blocks every registration |
+| `museflow.enrichment.runs` | Counter | stop reason (`budget`, `deadline`, `completed`, `aborted`) | Ours: the worker | Whether the service budget runs out every day |
+| `museflow.enrichment.tracks` | Counter | | Ours: the worker | Tracks enriched over time |
 | Queue depth, dead-letter queue | Gauge | queue | RabbitMQ, read by the collector | **Alert**: a message dead-lettered |
 | Connections, size | Gauge | | PostgreSQL (CloudNativePG) | |
 | CPU, memory, restarts | Gauge | pod | Kubernetes | |
@@ -70,15 +71,24 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   Not counted: a reply that is not OpenRouter's format at all, which fails its job on `unexpected`, alerted already.
 - **A Spotify 429 counts each time**, retried or not: it tells that the quota is short. Our shared limit counts only
   the calls it refuses; the ones that wait for their turn are in the wait, zero for a call served at once.
+- **A refusal counts in each limit that refuses**: a login checks three at once, so their sum can exceed the requests
+  refused. Spotify's shared limit is not among them: `museflow.provider.rate_limited` has it.
+- **The self-healing counts the first tries too**: without them, the corrections would have no rate. A call lost for
+  another reason (a truncated reply, an outage) is in `museflow.llm.errors` only; an `exhausted` one is in both.
+- **An email `sent` was taken by the SMTP relay**, which may still fail to deliver it. The decoy of a password reset has
+  a purpose of its own: the resets asked for addresses with no account.
+- **An enrichment aborted** found no enricher to serve it (credits, outage): the tracks of its first batches count, as
+  they are saved. The tracks carry no stop reason, which tells how the run ended, not what they are.
 
 ## The series budget
 
 Each combination of attribute values is a series, and each bucket of a histogram one more: the free tier of Grafana
-Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **404 series**, 72
-of them for its three jobs and 60 for its LLM and Spotify calls. Projected to every route of the API and to
+Cloud counts them. A user's first journey (`make e2e-up-telemetry`, then `make e2e-journey`) makes **409 series**, 72
+of them for its three jobs and 64 for its LLM and Spotify calls. Projected to every route of the API and to
 production's processes, about 2,000 before our own metrics. The jobs add about 200, once production's collector merges
 the processes: every kind done and failed, plus one series per error code met. The LLM and the providers add about 90,
-with the four models of the default settings: 64 for their tokens alone.
+with the four models of the default settings: 64 for their tokens alone. The refusals, the self-healing, the emails and
+the enrichment add 48 at most.
 
 - The HTTP duration histograms keep fewer buckets than the conventions'
   ([`telemetry/setup.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/observability/telemetry/setup.py)).
