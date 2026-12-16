@@ -16,6 +16,8 @@ from museflow.application.use_cases.playlist_exploration_create_queue import que
 from museflow.application.use_cases.playlist_get import get_playlist
 from museflow.application.use_cases.playlist_history_create_queue import queue_playlist_history_create
 from museflow.application.use_cases.playlist_list import get_playlists
+from museflow.application.use_cases.playlist_verdict_delete import delete_playlist_verdict
+from museflow.application.use_cases.playlist_verdict_set import set_playlist_verdict
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.entrypoints.api.const import JOB_QUEUED_RESPONSE
@@ -34,6 +36,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistExpl
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import PlaylistHistoryCreateJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistSummaryResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import PlaylistVerdictRequest
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 router = APIRouter()
@@ -231,3 +234,47 @@ async def remove_playlist(
     # got an error and sends the request again: the provider ignores a playlist it no longer has.
     async with wiring.build_provider_library(playlist.provider, user=current_user, uow=uow) as provider_library:
         await use_case.delete_remote(playlist=playlist, provider_libraries={playlist.provider: provider_library})
+
+
+@router.put(
+    "/{playlist_id}/verdict",
+    name="playlist_verdict_set",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such playlist"},
+        status.HTTP_409_CONFLICT: {"model": ProblemDetails, "description": "It is a history playlist"},
+    },
+)
+async def judge_playlist(
+    playlist_id: uuid.UUID,
+    verdict_in: PlaylistVerdictRequest,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> None:
+    """Says whether a discovery or an exploration playlist is any good, as a whole: the latest verdict wins, its reason
+    included.
+
+    The verdict is kept once the playlist is deleted, without its name, its prompt nor its tracks.
+    """
+    await set_playlist_verdict(
+        user=current_user,
+        playlist_id=playlist_id,
+        verdict=verdict_in.verdict,
+        reason=verdict_in.reason,
+        uow=uow,
+    )
+
+
+@router.delete(
+    "/{playlist_id}/verdict",
+    name="playlist_verdict_delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no such playlist"}},
+)
+async def remove_playlist_verdict(
+    playlist_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> None:
+    """Takes the verdict on a playlist back, if there is one."""
+    await delete_playlist_verdict(user=current_user, playlist_id=playlist_id, uow=uow)

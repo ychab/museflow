@@ -24,12 +24,14 @@ from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.enums import TrackSource
 from museflow.domain.utils.llm import get_period_bounds
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
+from museflow.infrastructure.adapters.database.models.playlist import PlaylistVerdictModel
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
+from tests.integration.factories.models.playlist import PlaylistVerdictModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
@@ -68,6 +70,8 @@ class TestPlaylistList:
             "url": f"https://open.spotify.com/playlist/{playlists_db[1].provider_id}",
             "prompt": playlists_db[1].prompt,
             "focus": playlists_db[1].focus.value if playlists_db[1].focus else None,
+            "verdict": None,
+            "verdict_reason": None,
             "created_at": playlists_db[1].created_at.isoformat().replace("+00:00", "Z"),
         }
 
@@ -416,6 +420,8 @@ class TestPlaylistGet:
             "url": f"https://open.spotify.com/playlist/{playlist_db.provider_id}",
             "prompt": playlist_db.prompt,
             "focus": playlist_db.focus,
+            "verdict": None,
+            "verdict_reason": None,
             "created_at": playlist_db.created_at.isoformat().replace("+00:00", "Z"),
             "reasoning": playlist_db.reasoning,
             "profile_id": str(profile_db.id),
@@ -540,3 +546,122 @@ class TestPlaylistDelete:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert await async_session_db.scalar(select(PlaylistModel)) is not None
+
+
+class TestPlaylistVerdictSet:
+    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        response = await async_client.put(
+            app.url_path_for("playlist_verdict_set", playlist_id=str(uuid.uuid4())), json={"verdict": "up"}
+        )
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.parametrize("type", [PlaylistType.DISCOVERY, PlaylistType.EXPLORE])
+    async def test__nominal(
+        self, type: PlaylistType, user: User, access_token: str, async_client: AsyncClient
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=type)
+
+        response = await async_client.put(
+            app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id)),
+            json={"verdict": "down", "reason": "off_topic"},
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
+        assert (response.json()["verdict"], response.json()["verdict_reason"]) == ("down", "off_topic")
+        response = await async_client.get(app.url_path_for("playlist_list"))
+        item = response.json()["items"][0]
+        assert (item["verdict"], item["verdict_reason"]) == ("down", "off_topic")
+
+    async def test__changed__reason_dropped(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        url = app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id))
+        await async_client.put(url, json={"verdict": "down", "reason": "off_topic"})
+
+        response = await async_client.put(url, json={"verdict": "up"})
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        response = await async_client.get(app.url_path_for("playlist_get", playlist_id=str(playlist_db.id)))
+        assert (response.json()["verdict"], response.json()["verdict_reason"]) == ("up", None)
+
+    @pytest.mark.parametrize(
+        "body",
+        [{}, {"verdict": "meh"}, {"verdict": "down", "reason": "boring"}, {"verdict": "up", "reason": "off_topic"}],
+        ids=["missing", "verdict", "reason", "reason_of_up"],
+    )
+    async def test__body__invalid(
+        self, body: dict[str, str], user: User, access_token: str, async_client: AsyncClient
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.put(
+            app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id)), json=body
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    async def test__history(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.HISTORY)
+
+        response = await async_client.put(
+            app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id)), json={"verdict": "up"}
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "playlist_verdict_not_applicable"
+
+    async def test__other_user__not_found(
+        self, async_session_db: AsyncSession, access_token: str, async_client: AsyncClient
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async()
+
+        response = await async_client.put(
+            app.url_path_for("playlist_verdict_set", playlist_id=str(playlist_db.id)), json={"verdict": "up"}
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert await async_session_db.scalar(select(PlaylistVerdictModel)) is None
+
+
+class TestPlaylistVerdictDelete:
+    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        response = await async_client.delete(
+            app.url_path_for("playlist_verdict_delete", playlist_id=str(uuid.uuid4()))
+        )
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(
+        self, async_session_db: AsyncSession, user: User, access_token: str, async_client: AsyncClient
+    ) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+        await PlaylistVerdictModelFactory.create_async(user_id=user.id, playlist_id=playlist_db.id)
+
+        response = await async_client.delete(
+            app.url_path_for("playlist_verdict_delete", playlist_id=str(playlist_db.id))
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert await async_session_db.scalar(select(PlaylistVerdictModel)) is None
+
+    async def test__no_verdict(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
+
+        response = await async_client.delete(
+            app.url_path_for("playlist_verdict_delete", playlist_id=str(playlist_db.id))
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+    async def test__other_user__not_found(
+        self, async_session_db: AsyncSession, access_token: str, async_client: AsyncClient
+    ) -> None:
+        verdict_db = await PlaylistVerdictModelFactory.create_async()
+
+        response = await async_client.delete(
+            app.url_path_for("playlist_verdict_delete", playlist_id=str(verdict_db.playlist_id))
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert await async_session_db.scalar(select(PlaylistVerdictModel)) is not None

@@ -24,6 +24,7 @@ from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
 from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import PlaylistNotFoundError
+from museflow.domain.exceptions import PlaylistVerdictNotApplicableError
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
@@ -329,6 +330,11 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ),
     PlaylistNotFoundError: Problem(
         status=status.HTTP_404_NOT_FOUND, code=ProblemCode.PLAYLIST_NOT_FOUND, detail="Playlist not found"
+    ),
+    PlaylistVerdictNotApplicableError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.PLAYLIST_VERDICT_NOT_APPLICABLE,
+        detail="A history playlist takes no verdict: only a discovery or an exploration does",
     ),
     TrackNotFoundError: Problem(
         status=status.HTTP_404_NOT_FOUND, code=ProblemCode.TRACK_NOT_FOUND, detail="Track not found"

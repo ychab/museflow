@@ -1546,6 +1546,168 @@
         }
       }
     },
+    "/api/v1/playlists/{playlist_id}/verdict": {
+      "put": {
+        "tags": [
+          "playlists"
+        ],
+        "summary": "Playlist Verdict Set",
+        "description": "Says whether a discovery or an exploration playlist is any good, as a whole: the latest verdict wins, its reason\nincluded.\n\nThe verdict is kept once the playlist is deleted, without its name, its prompt nor its tracks.",
+        "operationId": "playlist_verdict_set",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Playlist Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistVerdictRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no such playlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is a history playlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "playlists"
+        ],
+        "summary": "Playlist Verdict Delete",
+        "description": "Takes the verdict on a playlist back, if there is one.",
+        "operationId": "playlist_verdict_delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Playlist Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no such playlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs": {
       "get": {
         "tags": [
@@ -5774,6 +5936,28 @@
               }
             ]
           },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the user thinks of it; none while not given"
+          },
+          "verdict_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the verdict is down, when the user said it"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -5835,6 +6019,8 @@
           "url",
           "prompt",
           "focus",
+          "verdict",
+          "verdict_reason",
           "created_at",
           "reasoning",
           "profile_id",
@@ -5890,6 +6076,28 @@
               }
             ]
           },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the user thinks of it; none while not given"
+          },
+          "verdict_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the verdict is down, when the user said it"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -5906,6 +6114,8 @@
           "url",
           "prompt",
           "focus",
+          "verdict",
+          "verdict_reason",
           "created_at"
         ],
         "title": "PlaylistSummaryResponse"
@@ -5979,6 +6189,29 @@
         ],
         "title": "PlaylistType"
       },
+      "PlaylistVerdictRequest": {
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the verdict is down, optional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "PlaylistVerdictRequest"
+      },
       "ProblemCode": {
         "type": "string",
         "enum": [
@@ -6022,6 +6255,7 @@
           "taste_build_in_progress",
           "taste_no_seed",
           "playlist_not_found",
+          "playlist_verdict_not_applicable",
           "track_not_found",
           "track_library_empty",
           "blacklist_entry_not_found",
@@ -7386,6 +7620,24 @@
           "user"
         ],
         "title": "UserWithToken"
+      },
+      "Verdict": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ],
+        "title": "Verdict"
+      },
+      "VerdictReason": {
+        "type": "string",
+        "enum": [
+          "already_known",
+          "off_topic",
+          "too_repetitive",
+          "not_my_taste"
+        ],
+        "title": "VerdictReason"
       }
     },
     "securitySchemes": {
