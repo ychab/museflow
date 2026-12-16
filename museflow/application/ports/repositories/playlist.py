@@ -2,9 +2,11 @@ import uuid
 from abc import ABC
 from abc import abstractmethod
 
+from museflow.application.outputs.playlist import PlaylistQualitySummary
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.playlist import PlaylistVerdict
 from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import PlaylistQualityGroupBy
 from museflow.domain.enums import PlaylistType
 
 
@@ -81,4 +83,18 @@ class PlaylistRepository(ABC):
     @abstractmethod
     async def delete_verdict(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> None:
         """Delete the verdict on the playlist; without one, do nothing."""
+        ...
+
+    @abstractmethod
+    async def get_quality(
+        self, user_id: uuid.UUID | None, group_by: list[PlaylistQualityGroupBy]
+    ) -> PlaylistQualitySummary:
+        """Sum the verdicts and the ratings of the generated playlists per group, sorted by the groups' values.
+
+        A deleted playlist still counts when it had a verdict.
+
+        Args:
+            user_id: The user whose playlists are summed, or None for every user's.
+            group_by: The groupings of the rows, one value per grouping in each group.
+        """
         ...

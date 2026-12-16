@@ -1,22 +1,35 @@
 import uuid
 from dataclasses import replace
+from typing import Any
 
+from sqlalchemy import CTE
 from sqlalchemy import ColumnElement
+from sqlalchemy import Row
+from sqlalchemy import Select
 from sqlalchemy import Subquery
+from sqlalchemy import and_
 from sqlalchemy import delete
 from sqlalchemy import func
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import true
+from sqlalchemy import union_all
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from museflow.application.outputs.playlist import PlaylistQualityGroup
+from museflow.application.outputs.playlist import PlaylistQualitySummary
+from museflow.application.outputs.playlist import PlaylistQualityTotals
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.playlist import PlaylistVerdict
 from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import PlaylistQualityGroupBy
 from museflow.domain.enums import PlaylistType
+from museflow.domain.enums import Verdict
+from museflow.infrastructure.adapters.database.models.llm import LLMUsageModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistVerdictModel
@@ -193,6 +206,61 @@ class PlaylistSQLRepository(PlaylistRepository):
         )
         await self.session.execute(stmt)
 
+    async def get_quality(
+        self, user_id: uuid.UUID | None, group_by: list[PlaylistQualityGroupBy]
+    ) -> PlaylistQualitySummary:
+        judged = self._judged_playlists(user_id)
+
+        # One row per playlist and model, whatever the steps and attempts: a deleted playlist lost its link to the
+        # usage, its verdict kept the run
+        models = (
+            select(judged.c.id, LLMUsageModel.model)
+            .join(
+                LLMUsageModel,
+                and_(
+                    LLMUsageModel.user_id == judged.c.user_id,
+                    or_(
+                        LLMUsageModel.playlist_id == judged.c.playlist_id,
+                        LLMUsageModel.run_id == judged.c.run_id,
+                    ),
+                ),
+            )
+            .distinct()
+            .subquery("models")
+        )
+        columns: dict[PlaylistQualityGroupBy, ColumnElement[Any]] = {
+            PlaylistQualityGroupBy.MODEL: models.c.model,
+            PlaylistQualityGroupBy.FOCUS: judged.c.focus,
+            PlaylistQualityGroupBy.TYPE: judged.c.type,
+        }
+        keys = [columns[grouping] for grouping in group_by]
+
+        sums = [
+            func.count().label("playlists"),
+            func.count(judged.c.verdict).label("verdicts"),
+            func.count().filter(judged.c.verdict == Verdict.UP).label("verdicts_up"),
+            func.coalesce(func.sum(judged.c.tracks_count), 0).label("tracks_count"),
+            func.coalesce(func.sum(judged.c.rated_count), 0).label("rated_count"),
+            func.coalesce(func.sum(judged.c.rated_sum), 0).label("rated_sum"),
+        ]
+        groups_stmt: Select[*tuple[Any, ...]] = select(*keys, *sums).select_from(judged)
+        # Only then: a playlist of two models would count twice in the other groupings
+        if PlaylistQualityGroupBy.MODEL in group_by:
+            groups_stmt = groups_stmt.outerjoin(models, models.c.id == judged.c.id)
+
+        groups = (await self.session.execute(groups_stmt.group_by(*keys).order_by(*keys))).all()
+        total = (await self.session.execute(select(*sums).select_from(judged))).one()
+        return PlaylistQualitySummary(
+            groups=[
+                PlaylistQualityGroup(
+                    values=[None if value is None else str(value) for value in row[: len(keys)]],
+                    totals=self._quality_totals(row),
+                )
+                for row in groups
+            ],
+            total=self._quality_totals(total),
+        )
+
     async def _freeze_verdicts(self, filters: list[ColumnElement[bool]]) -> None:
         """Saves the ratings of the playlists' tracks on their verdicts, before the playlists go with their tracks."""
         ratings = self._ratings(filters)
@@ -222,6 +290,59 @@ class PlaylistSQLRepository(PlaylistRepository):
             .where(*filters)
             .group_by(PlaylistTrackModel.playlist_id)
             .subquery("ratings")
+        )
+
+    def _judged_playlists(self, user_id: uuid.UUID | None) -> CTE:
+        """The generated playlists, with or without a verdict, then the verdicts whose playlist is deleted."""
+        playlist_filters: list[ColumnElement[bool]] = [PlaylistModel.type != PlaylistType.HISTORY]
+        verdict_filters: list[ColumnElement[bool]] = [PlaylistVerdictModel.playlist_id.is_(None)]
+
+        if user_id is not None:
+            playlist_filters.append(PlaylistModel.user_id == user_id)
+            verdict_filters.append(PlaylistVerdictModel.user_id == user_id)
+
+        ratings = self._ratings(playlist_filters)
+        kept = (
+            select(
+                PlaylistModel.id,
+                PlaylistModel.user_id,
+                PlaylistModel.id.label("playlist_id"),
+                PlaylistVerdictModel.run_id,
+                PlaylistModel.type,
+                PlaylistModel.focus,
+                PlaylistVerdictModel.verdict,
+                ratings.c.tracks_count,
+                ratings.c.rated_count,
+                ratings.c.rated_sum,
+            )
+            .outerjoin(PlaylistVerdictModel, PlaylistVerdictModel.playlist_id == PlaylistModel.id)
+            .outerjoin(ratings, ratings.c.playlist_id == PlaylistModel.id)
+            .where(*playlist_filters)
+        )
+        deleted = select(
+            PlaylistVerdictModel.id,
+            PlaylistVerdictModel.user_id,
+            PlaylistVerdictModel.playlist_id,
+            PlaylistVerdictModel.run_id,
+            PlaylistVerdictModel.type,
+            PlaylistVerdictModel.focus,
+            PlaylistVerdictModel.verdict,
+            PlaylistVerdictModel.tracks_count,
+            PlaylistVerdictModel.rated_count,
+            PlaylistVerdictModel.rated_sum,
+        ).where(*verdict_filters)
+
+        return union_all(kept, deleted).cte("judged")
+
+    @staticmethod
+    def _quality_totals(row: Row[*tuple[Any, ...]]) -> PlaylistQualityTotals:
+        return PlaylistQualityTotals(
+            playlists=row.playlists,
+            verdicts=row.verdicts,
+            verdicts_up=row.verdicts_up,
+            tracks_count=row.tracks_count,
+            rated_count=row.rated_count,
+            rated_sum=row.rated_sum,
         )
 
     @staticmethod

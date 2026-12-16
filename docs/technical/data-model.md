@@ -26,6 +26,8 @@ erDiagram
     TASTE_PROFILE |o--o{ PLAYLIST : guided
     TASTE_PROFILE |o--o{ LLM_USAGE : cost
     PLAYLIST |o--o{ LLM_USAGE : cost
+    USER ||--o{ PLAYLIST_VERDICT : gives
+    PLAYLIST |o--o| PLAYLIST_VERDICT : judged_by
     JOB |o--o| PLAYLIST : created
     JOB |o--o| TASTE_PROFILE_BUILD : runs
 
@@ -85,6 +87,19 @@ erDiagram
         text reasoning
         string focus
         uuid job_id FK
+    }
+    PLAYLIST_VERDICT {
+        uuid id PK
+        uuid user_id FK
+        uuid playlist_id FK
+        enum verdict
+        enum reason
+        enum type
+        enum focus
+        uuid run_id
+        int tracks_count
+        int rated_count
+        int rated_sum
     }
     PLAYLIST_TRACK {
         uuid id PK
@@ -322,6 +337,29 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 `job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
 retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created or imported.
 
+### The verdict outlives its playlist
+
+```mermaid
+flowchart TB
+    V["<b>Verdict</b><br/>up or down, a reason"] -->|"while the playlist exists"| P["Playlist<br/>its tracks, their ratings"]
+    P -->|"deleted: the ratings are summed on the verdict"| V
+    V -->|run_id| U["LLM usage<br/>the models of the run"]
+```
+
+The user says whether a discovery or an exploration is any good as a whole: up, down, or nothing, which is no row
+(#543). It answers one question: do the playlists work for others?
+
+- **A table of its own, not columns of the playlist.** A bad playlist is the most likely to be deleted: its verdict
+  gone with it, only the good ones would be left to count. `playlist_id` is `ON DELETE SET NULL`, and the verdict
+  holds what the figures need without the playlist: its type, its focus, the run that made it, and the sums of its
+  tracks' ratings, saved in the transaction of the deletion.
+- **The figures stay, not the content:** no name, no prompt, no track. Deleting the account deletes its verdicts.
+- **The run gives the models**, through `museflow_llm_usage`, whose link to the playlist is emptied by the deletion.
+  A playlist made by several models, when a fallback served, counts in each.
+- **Accepted bias:** a playlist deleted without a verdict no longer counts, nor do the ratings of its tracks.
+
+The operator reads them with [`playlist quality`](../user-guide/cli/commands/playlist.md#playlist-quality).
+
 ## Taste profile
 
 `museflow_taste_profile` holds one named profile per user (`UNIQUE (user_id, name)`). The profile itself is a `JSONB` document typed by the `TasteProfileData` TypedDict in the domain:
@@ -381,4 +419,4 @@ deletes their rows (`CASCADE`), which never turn into the service's.
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry the paid and hand-made data across a reset. Two things are not kept: the LLM budgets, to set again, and a discovery track in no playlist and never rated, which a later discovery can suggest again.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry the paid and hand-made data across a reset. Three things are not kept: the LLM budgets, to set again, the verdicts on the playlists, and a discovery track in no playlist and never rated, which a later discovery can suggest again.
