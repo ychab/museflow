@@ -558,7 +558,11 @@ class TestPlaylistVerdictSet:
 
     @pytest.mark.parametrize("type", [PlaylistType.DISCOVERY, PlaylistType.EXPLORE])
     async def test__nominal(
-        self, type: PlaylistType, user: User, access_token: str, async_client: AsyncClient
+        self,
+        type: PlaylistType,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=type)
 
@@ -591,7 +595,11 @@ class TestPlaylistVerdictSet:
         ids=["missing", "verdict", "reason", "reason_of_up"],
     )
     async def test__body__invalid(
-        self, body: dict[str, str], user: User, access_token: str, async_client: AsyncClient
+        self,
+        body: dict[str, str],
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
 
@@ -612,7 +620,10 @@ class TestPlaylistVerdictSet:
         assert response.json()["code"] == "playlist_verdict_not_applicable"
 
     async def test__other_user__not_found(
-        self, async_session_db: AsyncSession, access_token: str, async_client: AsyncClient
+        self,
+        async_session_db: AsyncSession,
+        access_token: str,
+        async_client: AsyncClient,
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(type=PlaylistType.DISCOVERY)
 
@@ -633,17 +644,24 @@ class TestPlaylistVerdictDelete:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     async def test__nominal(
-        self, async_session_db: AsyncSession, user: User, access_token: str, async_client: AsyncClient
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
         await PlaylistVerdictModelFactory.create_async(user_id=user.id, playlist_id=playlist_db.id)
+        other_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
+        await PlaylistVerdictModelFactory.create_async(user_id=user.id, playlist_id=other_db.id)
 
         response = await async_client.delete(
             app.url_path_for("playlist_verdict_delete", playlist_id=str(playlist_db.id))
         )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert await async_session_db.scalar(select(PlaylistVerdictModel)) is None
+        playlist_ids = (await async_session_db.scalars(select(PlaylistVerdictModel.playlist_id))).all()
+        assert playlist_ids == [other_db.id]
 
     async def test__no_verdict(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, type=PlaylistType.DISCOVERY)
@@ -655,7 +673,10 @@ class TestPlaylistVerdictDelete:
         assert response.status_code == status.HTTP_204_NO_CONTENT
 
     async def test__other_user__not_found(
-        self, async_session_db: AsyncSession, access_token: str, async_client: AsyncClient
+        self,
+        async_session_db: AsyncSession,
+        access_token: str,
+        async_client: AsyncClient,
     ) -> None:
         verdict_db = await PlaylistVerdictModelFactory.create_async()
 

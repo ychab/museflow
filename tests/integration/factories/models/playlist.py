@@ -73,6 +73,8 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
 class PlaylistVerdictModelFactory(BaseModelFactory[PlaylistVerdictModel]):
     __model__ = PlaylistVerdictModel
 
+    # A rule of the use case: a history playlist takes no verdict
+    type = PlaylistType.DISCOVERY
     # An entity rule: only a verdict down takes a reason
     reason = None
     # Set when the playlist is deleted
@@ -84,5 +86,5 @@ class PlaylistVerdictModelFactory(BaseModelFactory[PlaylistVerdictModel]):
     async def create_async(cls, **kwargs: Any) -> PlaylistVerdictModel:
         if "playlist_id" not in kwargs:
             playlist_db = await PlaylistModelFactory.create_async(type=PlaylistType.DISCOVERY)
-            kwargs |= {"user_id": playlist_db.user_id, "playlist_id": playlist_db.id, "type": playlist_db.type}
+            kwargs |= {"user_id": playlist_db.user_id, "playlist_id": playlist_db.id}
         return await super().create_async(**kwargs)

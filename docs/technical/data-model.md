@@ -347,7 +347,7 @@ flowchart TB
 ```
 
 The user says whether a discovery or an exploration is any good as a whole: up, down, or nothing, which is no row
-(#543). It answers one question: do the playlists work for others?
+(#543). It answers one question: do the generated playlists work for the users, not only for the author?
 
 - **A table of its own, not columns of the playlist.** A bad playlist is the most likely to be deleted: its verdict
   gone with it, only the good ones would be left to count. `playlist_id` is `ON DELETE SET NULL`, and the verdict

@@ -31,6 +31,7 @@ async def set_playlist_verdict(
         if playlist.type == PlaylistType.HISTORY:
             raise PlaylistVerdictNotApplicableError()
 
+        # Accepted risk: a playlist its user deletes at this very moment fails the save, as an unexpected error
         run_id = await uow.llm_usage.get_run_id(user_id=user.id, playlist_id=playlist_id)
         await uow.playlists.upsert_verdict(
             PlaylistVerdict(

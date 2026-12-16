@@ -142,6 +142,7 @@ class PlaylistSQLRepository(PlaylistRepository):
             for row in rows
             if row.user_track is not None
         ]
+
         return replace(
             playlist_db.to_entity(
                 profile_name=rows[0].profile_name,
@@ -207,7 +208,9 @@ class PlaylistSQLRepository(PlaylistRepository):
         await self.session.execute(stmt)
 
     async def get_quality(
-        self, user_id: uuid.UUID | None, group_by: list[PlaylistQualityGroupBy]
+        self,
+        user_id: uuid.UUID | None,
+        group_by: list[PlaylistQualityGroupBy],
     ) -> PlaylistQualitySummary:
         judged = self._judged_playlists(user_id)
 
@@ -228,6 +231,7 @@ class PlaylistSQLRepository(PlaylistRepository):
             .distinct()
             .subquery("models")
         )
+
         columns: dict[PlaylistQualityGroupBy, ColumnElement[Any]] = {
             PlaylistQualityGroupBy.MODEL: models.c.model,
             PlaylistQualityGroupBy.FOCUS: judged.c.focus,
@@ -250,6 +254,7 @@ class PlaylistSQLRepository(PlaylistRepository):
 
         groups = (await self.session.execute(groups_stmt.group_by(*keys).order_by(*keys))).all()
         total = (await self.session.execute(select(*sums).select_from(judged))).one()
+
         return PlaylistQualitySummary(
             groups=[
                 PlaylistQualityGroup(
@@ -263,6 +268,9 @@ class PlaylistSQLRepository(PlaylistRepository):
 
     async def _freeze_verdicts(self, filters: list[ColumnElement[bool]]) -> None:
         """Saves the ratings of the playlists' tracks on their verdicts, before the playlists go with their tracks."""
+        # Locked until they are deleted: a verdict given meanwhile would miss its ratings for good
+        await self.session.execute(select(PlaylistModel.id).where(*filters).with_for_update())
+
         ratings = self._ratings(filters)
         stmt = (
             update(PlaylistVerdictModel)
@@ -319,6 +327,7 @@ class PlaylistSQLRepository(PlaylistRepository):
             .outerjoin(ratings, ratings.c.playlist_id == PlaylistModel.id)
             .where(*playlist_filters)
         )
+
         deleted = select(
             PlaylistVerdictModel.id,
             PlaylistVerdictModel.user_id,
