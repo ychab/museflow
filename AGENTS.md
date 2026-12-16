@@ -63,7 +63,7 @@ museflow/
     ├── entrypoints/ # api (FastAPI), cli (Typer), worker (Celery, and the relay publishing the jobs), wiring.py (the
     │                # adapters, built for all of them)
     ├── observability/ # loggers/: the setup of the logs; telemetry/: OpenTelemetry's setup, our metrics, the trace
-    │                # context carried between processes
+    │                  # context carried between processes
     ├── resources/   # the clients of the process, one module per server: postgresql (engine, session factory), redis
     ├── settings/
     └── utils/       # pure helpers shared by adapters and entrypoints (formatting)
