@@ -8,13 +8,13 @@ from museflow.application.outputs.llm import LLMBudgetStatus
 from museflow.application.use_cases.llm_budget_list import get_llm_budgets
 from museflow.application.use_cases.user_get import get_user
 from museflow.domain.exceptions import UserNotFoundError
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.llm.budget import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import PayerEmailOption
 from museflow.infrastructure.entrypoints.cli.options import ServiceOption
 from museflow.infrastructure.entrypoints.cli.options import resolve_payer_email
+from museflow.infrastructure.settings.app import app_settings
 
 console = Console()
 

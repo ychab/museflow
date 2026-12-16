@@ -21,8 +21,8 @@ from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.exceptions import PlaylistNoTracksError
 from museflow.domain.value_objects.job import JobError
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.conftest import MetricsCollector
 from tests.unit.factories.entities.job import JobFactory

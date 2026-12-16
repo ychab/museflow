@@ -54,14 +54,14 @@ from museflow.infrastructure.adapters.security import Sha256EmailTokenManager
 from museflow.infrastructure.adapters.security import Sha256RefreshTokenManager
 from museflow.infrastructure.adapters.security import SystemStateTokenGenerator
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
-from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.settings.openrouter import openrouter_settings
-from museflow.infrastructure.config.settings.redis import redis_settings
-from museflow.infrastructure.config.settings.smtp import smtp_settings
-from museflow.infrastructure.config.settings.spotify import spotify_settings
 from museflow.infrastructure.resources.postgresql import create_engine_from_settings
 from museflow.infrastructure.resources.postgresql import create_session_factory
 from museflow.infrastructure.resources.redis import create_redis_client_from_settings
+from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.openrouter import openrouter_settings
+from museflow.infrastructure.settings.redis import redis_settings
+from museflow.infrastructure.settings.smtp import smtp_settings
+from museflow.infrastructure.settings.spotify import spotify_settings
 
 
 class Wiring:

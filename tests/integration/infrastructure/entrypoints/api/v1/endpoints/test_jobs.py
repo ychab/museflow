@@ -15,8 +15,8 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.job import JobModelFactory
 

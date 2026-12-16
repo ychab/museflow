@@ -21,7 +21,7 @@ from opentelemetry.semconv.metrics.http_metrics import HTTP_CLIENT_REQUEST_DURAT
 from opentelemetry.semconv.metrics.http_metrics import HTTP_SERVER_REQUEST_DURATION
 from opentelemetry.trace import Span
 
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.telemetry.setup import configure_telemetry
 from museflow.infrastructure.telemetry.setup import drop_client_url_query
 from museflow.infrastructure.telemetry.setup import drop_server_url_query

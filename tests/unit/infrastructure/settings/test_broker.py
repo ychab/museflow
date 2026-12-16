@@ -2,7 +2,7 @@ from pydantic import ValidationError
 
 import pytest
 
-from museflow.infrastructure.config.settings.broker import BrokerSettings
+from museflow.infrastructure.settings.broker import BrokerSettings
 
 
 class TestBrokerSettings:

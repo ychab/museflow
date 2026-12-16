@@ -4,8 +4,8 @@ from typing import Final
 import typer
 
 from museflow.domain.enums import Locale
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.parsers import parse_email
+from museflow.infrastructure.settings.app import app_settings
 
 _LOCALE_HELP: Final[str] = "Language of the user's emails and of the LLM prose"
 

@@ -2,7 +2,7 @@ from pydantic import ValidationError
 
 import pytest
 
-from museflow.infrastructure.config.settings.redis import RedisSettings
+from museflow.infrastructure.settings.redis import RedisSettings
 
 
 class TestRedisSettings:

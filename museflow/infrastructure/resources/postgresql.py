@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
-from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.settings.database import database_settings
+from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.database import database_settings
 
 
 def create_engine(url: str, idle_in_transaction_timeout: int, pool_size: int, max_overflow: int) -> AsyncEngine:

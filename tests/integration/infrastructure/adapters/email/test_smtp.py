@@ -10,8 +10,8 @@ import pytest
 from museflow.application.ports.email import EmailSenderPort
 from museflow.domain.exceptions import EmailSendError
 from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
-from museflow.infrastructure.config.settings.smtp import smtp_settings
 from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.settings.smtp import smtp_settings
 
 
 class TestSmtpEmailSender:

@@ -38,10 +38,10 @@ from museflow.infrastructure.adapters.database.models import AuthProviderTokenMo
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
-from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.settings.smtp import smtp_settings
 from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.smtp import smtp_settings
 
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory

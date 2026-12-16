@@ -12,8 +12,8 @@ from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderTokenSQLRepository
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.provider.reencrypt_tokens import provider_reencrypt_tokens_logic
+from museflow.infrastructure.settings.app import app_settings
 
 FORMER_KEY: Final[SecretStr] = SecretStr("a-former-key-of-at-least-32-characters")
 

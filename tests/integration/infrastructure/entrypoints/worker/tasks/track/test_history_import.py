@@ -17,9 +17,9 @@ from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.tasks.track.history_import import track_history_import_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.history_import import track_history_import_work
+from museflow.infrastructure.settings.app import app_settings
 
 from tests import ASSETS_DIR
 from tests.integration.factories.models.job import JobModelFactory

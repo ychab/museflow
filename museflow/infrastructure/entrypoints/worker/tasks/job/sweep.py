@@ -6,10 +6,10 @@ from museflow.application.use_cases.job_purge import purge_jobs
 from museflow.application.use_cases.job_stalled_fail import fail_stalled_jobs
 from museflow.application.use_cases.track_history_upload_purge import purge_history_uploads
 from museflow.application.use_cases.user_email_token_purge import purge_email_tokens
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.dependencies import run_task
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.telemetry.metrics.job import JobMetrics
 
 logger = logging.getLogger(__name__)

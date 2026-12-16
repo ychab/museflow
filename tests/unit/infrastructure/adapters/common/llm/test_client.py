@@ -32,7 +32,7 @@ from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaPr
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.http import RateLimitRetry
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import LLMSettings
 
 from tests.conftest import MetricsCollector
 

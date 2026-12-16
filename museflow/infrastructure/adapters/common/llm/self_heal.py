@@ -6,7 +6,7 @@ from typing import Concatenate
 
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
-from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.settings.openrouter import openrouter_settings
 
 logger = logging.getLogger(__name__)
 

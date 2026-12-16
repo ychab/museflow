@@ -17,11 +17,11 @@ from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthAuthorizationError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import UserNotFoundError
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.provider import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import init_logic_runner
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.settings.app import app_settings
 
 
 @dataclass(frozen=True, kw_only=True)

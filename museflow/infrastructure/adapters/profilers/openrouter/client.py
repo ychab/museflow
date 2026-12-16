@@ -35,7 +35,7 @@ from museflow.infrastructure.adapters.profilers.openrouter.schemas import TIMELI
 from museflow.infrastructure.adapters.profilers.openrouter.schemas import TasteProfileResponse
 from museflow.infrastructure.adapters.profilers.openrouter.schemas import TimelineMergeResponse
 from museflow.infrastructure.adapters.profilers.openrouter.schemas import split_weights
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import LLMSettings
 
 
 class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):

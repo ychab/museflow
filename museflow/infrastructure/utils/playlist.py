@@ -4,7 +4,7 @@ import uuid
 from museflow.application.inputs.discovery import CreateDiscoveryPlaylistConfigInput
 from museflow.application.inputs.explore import CreateExplorationPlaylistConfigInput
 from museflow.domain.enums import DiscoveryFocus
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 
 def build_discovery_playlist_config(

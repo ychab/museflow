@@ -1,6 +1,6 @@
 from redis.asyncio import Redis
 
-from museflow.infrastructure.config.settings.redis import redis_settings
+from museflow.infrastructure.settings.redis import redis_settings
 
 
 def create_redis_client_from_settings() -> Redis:

@@ -27,7 +27,7 @@ from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseEr
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
 from museflow.infrastructure.adapters.common.llm.prompts import language_rule
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
-from museflow.infrastructure.config.settings.openrouter import LLMSettings
+from museflow.infrastructure.settings.openrouter import LLMSettings
 
 logger = logging.getLogger(__name__)
 

@@ -2,7 +2,7 @@ from pydantic import ValidationError
 
 import pytest
 
-from museflow.infrastructure.config.settings.database import DatabaseSettings
+from museflow.infrastructure.settings.database import DatabaseSettings
 
 
 class TestDatabaseSettings:

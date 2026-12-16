@@ -9,9 +9,9 @@ import pytest
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.provider.connect import provider_connect_complete_logic
 from museflow.infrastructure.entrypoints.cli.commands.provider.connect import provider_connect_start_logic
+from museflow.infrastructure.settings.app import app_settings
 
 TARGET_PATH: Final[str] = "museflow.infrastructure.entrypoints.cli.commands.provider.connect"
 

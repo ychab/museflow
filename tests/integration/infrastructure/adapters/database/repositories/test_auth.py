@@ -28,7 +28,7 @@ from museflow.infrastructure.adapters.database.models import AuthProviderStateMo
 from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
 from museflow.infrastructure.adapters.database.repositories.auth import OAuthProviderTokenSQLRepository
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.inputs.auth import OAuthProviderUserTokenCreateInputFactory

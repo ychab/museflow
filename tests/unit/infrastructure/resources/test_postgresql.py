@@ -3,9 +3,9 @@ from unittest import mock
 
 import pytest
 
-from museflow.infrastructure.config.settings.app import app_settings
-from museflow.infrastructure.config.settings.database import database_settings
 from museflow.infrastructure.resources.postgresql import create_engine_from_settings
+from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.database import database_settings
 
 
 class TestCreateEngineFromSettings:

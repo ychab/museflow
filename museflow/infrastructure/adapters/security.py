@@ -33,7 +33,7 @@ from museflow.application.ports.security import StateTokenGeneratorPort
 from museflow.application.ports.security import TokenCipherPort
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.exceptions import TokenDecryptionError
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 
 class Argon2PasswordHasher(PasswordHasherPort):

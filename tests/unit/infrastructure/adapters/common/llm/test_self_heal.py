@@ -9,7 +9,7 @@ from museflow.infrastructure.adapters.common.llm.exceptions import LLMFailureKin
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.schemas import ChatMessage
 from museflow.infrastructure.adapters.common.llm.self_heal import self_heal
-from museflow.infrastructure.config.settings.openrouter import openrouter_settings
+from museflow.infrastructure.settings.openrouter import openrouter_settings
 
 INVALID_ERROR = LLMResponseError(
     "invalid",

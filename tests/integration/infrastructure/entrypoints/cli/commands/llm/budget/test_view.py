@@ -7,8 +7,8 @@ import pytest
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.types import LLMBudgetAmounts
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.cli.commands.llm.budget.view import llm_budget_view_logic
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.llm import LLMBudgetModelFactory
 from tests.integration.factories.models.llm import LLMUsageModelFactory

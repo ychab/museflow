@@ -5,8 +5,8 @@ import pytest
 
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.domain.entities.user import UserSession
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 
 class TestGetAccessTokenClaims:

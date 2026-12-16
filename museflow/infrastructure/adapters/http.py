@@ -15,7 +15,7 @@ from tenacity import stop_after_attempt
 from tenacity import wait_exponential
 from tenacity.wait import wait_base
 
-from museflow.infrastructure.config.settings.app import app_settings
+from museflow.infrastructure.settings.app import app_settings
 
 
 def _is_retryable_error(exception: BaseException) -> bool:

@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 import pytest
 from redis.asyncio import Redis
 
-from museflow.infrastructure.config.settings.app import app_settings
 from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.entrypoints.api.main import lifespan
 from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.settings.app import app_settings
 
 
 @pytest.fixture
