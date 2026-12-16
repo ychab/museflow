@@ -4,6 +4,7 @@ from datetime import datetime
 from datetime import timedelta
 
 import pytest
+from opentelemetry.sdk.metrics.export import NumberDataPoint
 from redis.asyncio import Redis
 
 from museflow.application.ports.rate_limiter import RateLimiterPort
@@ -11,6 +12,8 @@ from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
+
+from tests.conftest import MetricsCollector
 
 
 class TestRedisRateLimiter:
@@ -63,7 +66,11 @@ class TestRedisRateLimiter:
         assert timedelta(seconds=29) <= slots[2].wait <= timedelta(seconds=30)
         assert timedelta(seconds=59) <= slots[3].wait <= timedelta(seconds=60)
 
-    async def test__reserve__beyond_max_wait__takes_nothing(self, rate_limiter: RateLimiterPort) -> None:
+    async def test__reserve__beyond_max_wait__takes_nothing(
+        self,
+        rate_limiter: RateLimiterPort,
+        collect_metrics: MetricsCollector,
+    ) -> None:
         limit = RateLimit(hits=1, period=timedelta(minutes=1))
         await rate_limiter.reserve(RateLimitScope.PROVIDER_SPOTIFY, "client-id", limit, timedelta(minutes=1))
 
@@ -76,6 +83,8 @@ class TestRedisRateLimiter:
         # The refused slot was not taken: the next one gets the same, one interval after the first
         assert reserved.reserved
         assert timedelta(seconds=59) <= reserved.wait <= refused.wait <= timedelta(seconds=60)
+        # The provider's client counts it, in `museflow.provider.rate_limited`
+        assert "museflow.rate_limit.refused" not in collect_metrics()
 
     async def test__reserve__after_postpone(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=3, period=timedelta(minutes=1))
@@ -167,20 +176,25 @@ class TestRedisRateLimiter:
         # Expires once its queue is empty: one interval after a single hit
         assert 0 < await redis_client.pttl(keys[0]) <= 90_000
 
-    async def test__hit_all__nominal(self, rate_limiter: RateLimiterPort) -> None:
+    async def test__hit_all__nominal(self, rate_limiter: RateLimiterPort, collect_metrics: MetricsCollector) -> None:
         email_limit = RateLimit(hits=1, period=timedelta(minutes=1))
         ip_limit = RateLimit(hits=2, period=timedelta(minutes=1))
         subjects = {RateLimitScope.LOGIN_EMAIL: "jane@example.com", RateLimitScope.LOGIN_IP: "203.0.113.7"}
         limits = {RateLimitScope.LOGIN_EMAIL: email_limit, RateLimitScope.LOGIN_IP: ip_limit}
 
         assert await rate_limiter.hit_all(subjects, limits) is None
+        assert "museflow.rate_limit.refused" not in collect_metrics()
 
         # Each limit took its hit: the email's only one, one of the address's two
         assert await rate_limiter.hit(RateLimitScope.LOGIN_EMAIL, "jane@example.com", email_limit) is not None
         assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit) is None
         assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit) is not None
 
-    async def test__hit_all__one_full__takes_nothing(self, rate_limiter: RateLimiterPort) -> None:
+    async def test__hit_all__one_full__takes_nothing(
+        self,
+        rate_limiter: RateLimiterPort,
+        collect_metrics: MetricsCollector,
+    ) -> None:
         email_limit = RateLimit(hits=1, period=timedelta(minutes=1))
         ip_limit = RateLimit(hits=1, period=timedelta(minutes=1))
         subjects = {RateLimitScope.LOGIN_EMAIL: "jane@example.com", RateLimitScope.LOGIN_IP: "203.0.113.7"}
@@ -194,10 +208,18 @@ class TestRedisRateLimiter:
         # The email's date, one minute after its hit
         assert allowed_at is not None
         assert before + timedelta(minutes=1) - timedelta(seconds=1) <= allowed_at <= after + timedelta(minutes=1)
+        [refused] = collect_metrics()["museflow.rate_limit.refused"]
+        assert isinstance(refused, NumberDataPoint)
+        assert refused.value == 1
+        assert refused.attributes == {"museflow.rate_limit.scope": "login:email"}
         # The address had room: the refused attempt took none of it
         assert await rate_limiter.hit(RateLimitScope.LOGIN_IP, "203.0.113.7", ip_limit) is None
 
-    async def test__hit_all__several_full__latest_date(self, rate_limiter: RateLimiterPort) -> None:
+    async def test__hit_all__several_full__latest_date(
+        self,
+        rate_limiter: RateLimiterPort,
+        collect_metrics: MetricsCollector,
+    ) -> None:
         email_limit = RateLimit(hits=1, period=timedelta(minutes=1))
         ip_limit = RateLimit(hits=1, period=timedelta(minutes=10))
         subjects = {RateLimitScope.LOGIN_EMAIL: "jane@example.com", RateLimitScope.LOGIN_IP: "203.0.113.7"}
@@ -212,6 +234,14 @@ class TestRedisRateLimiter:
         # The address's date, ten minutes away, not the email's one
         assert allowed_at is not None
         assert before + timedelta(minutes=10) - timedelta(seconds=1) <= allowed_at <= after + timedelta(minutes=10)
+        # One refused attempt, counted by both limits
+        email_refused, ip_refused = collect_metrics()["museflow.rate_limit.refused"]
+        assert isinstance(email_refused, NumberDataPoint)
+        assert email_refused.value == 1
+        assert email_refused.attributes == {"museflow.rate_limit.scope": "login:email"}
+        assert isinstance(ip_refused, NumberDataPoint)
+        assert ip_refused.value == 1
+        assert ip_refused.attributes == {"museflow.rate_limit.scope": "login:ip"}
 
     async def test__postpone__nominal(self, rate_limiter: RateLimiterPort) -> None:
         limit = RateLimit(hits=3, period=timedelta(minutes=1))

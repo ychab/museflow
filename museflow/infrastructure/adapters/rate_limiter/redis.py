@@ -19,6 +19,7 @@ from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.types import RateLimits
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.domain.value_objects.rate_limit import RateLimitSlot
+from museflow.infrastructure.observability.telemetry.metrics.rate_limit import RateLimitMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -56,11 +57,16 @@ class RedisRateLimiter(RateLimiterPort):
                 self._to_microseconds(limits[scope].period),
             )
         ]
-        allowed_at = await self._run(self._script, subjects, args)
+        allowed_dates = await self._run(self._script, subjects, args)
 
-        if allowed_at < 0:
+        refused = {scope: date for scope, date in zip(subjects, allowed_dates, strict=True) if date >= 0}
+        if not refused:
             return None
-        return datetime.fromtimestamp(allowed_at / 1_000_000, tz=UTC)
+
+        for scope in refused:
+            RateLimitMetrics.record_refused(scope)
+
+        return datetime.fromtimestamp(max(refused.values()) / 1_000_000, tz=UTC)
 
     async def reserve(
         self,
