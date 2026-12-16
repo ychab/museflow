@@ -204,6 +204,10 @@ class PlaylistNotFoundError(Exception): ...
 class PlaylistNoTracksError(Exception): ...
 
 
+class PlaylistVerdictNotApplicableError(Exception):
+    """A history playlist takes no verdict: no advisor picked its tracks."""
+
+
 # --- LLM budget exceptions ---
 
 

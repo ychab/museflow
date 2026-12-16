@@ -8,6 +8,8 @@ from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
+from museflow.domain.enums import Verdict
+from museflow.domain.enums import VerdictReason
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -32,5 +34,29 @@ class Playlist:
 
     job_id: uuid.UUID | None = None  # the job that created it: a retry of the job finds it, creates no other
 
+    # Read with the playlist, never stored on it: the verdict outlives it
+    verdict: Verdict | None = None
+    verdict_reason: VerdictReason | None = None
+
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlaylistVerdict:
+    """The user's verdict on a generated playlist, with what tells how it was made once the playlist is deleted."""
+
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+    user_id: uuid.UUID
+    playlist_id: uuid.UUID
+
+    verdict: Verdict
+    reason: VerdictReason | None = None
+
+    type: PlaylistType
+    focus: DiscoveryFocus | None = None
+    run_id: uuid.UUID | None = None  # the LLM usage of the run, so its models; None when none was saved
+
+    def __post_init__(self) -> None:
+        if self.reason is not None and self.verdict != Verdict.DOWN:
+            raise ValueError("Only a verdict down takes a reason")

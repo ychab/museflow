@@ -3,6 +3,7 @@ from abc import ABC
 from abc import abstractmethod
 
 from museflow.domain.entities.playlist import Playlist
+from museflow.domain.entities.playlist import PlaylistVerdict
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 
@@ -64,4 +65,14 @@ class PlaylistRepository(ABC):
         provider: MusicProvider | None = None,
     ) -> int:
         """Delete playlists matching the given filters. Returns the number of playlists deleted."""
+        ...
+
+    @abstractmethod
+    async def upsert_verdict(self, verdict: PlaylistVerdict) -> None:
+        """Save the verdict on the playlist, replacing the former one if any."""
+        ...
+
+    @abstractmethod
+    async def delete_verdict(self, user_id: uuid.UUID, playlist_id: uuid.UUID) -> None:
+        """Delete the verdict on the playlist; without one, do nothing."""
         ...
