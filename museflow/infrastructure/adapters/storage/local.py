@@ -8,7 +8,7 @@ from pathlib import Path
 from museflow.application.outputs.storage import StoredPrefix
 from museflow.application.ports.storage import FileStoragePort
 from museflow.domain.exceptions import FileStorageKeyNotFoundError
-from museflow.infrastructure.adapters.storage.keys import to_relative_path
+from museflow.infrastructure.adapters.storage.utils import to_relative_path
 
 
 class LocalFileStorage(FileStoragePort):
