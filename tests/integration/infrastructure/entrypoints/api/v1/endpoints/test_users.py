@@ -209,6 +209,27 @@ class TestUserRegister:
             "museflow.email.outcome": "sent",
         }
 
+    @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com", "locale": Locale.EN}], indirect=True)
+    async def test__allowed_emails__off_the_list__email_taken(
+        self,
+        url: str,
+        user: User,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({"allowed@example.com"}))
+
+        response = await async_client.post(url, json={"email": user.email, "locale": "en"})
+
+        # The owner of an account still learns that someone typed their address
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == [
+            "Someone tried to register with your email on MuseFlow"
+        ]
+
     async def test__link_replaced(
         self,
         url: str,

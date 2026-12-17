@@ -37,12 +37,13 @@ flowchart TB
   an account on someone else's address with a password of theirs (a pre-account takeover).
 - **Each email in its recipient's language**: the link in the `locale` the registration sends, kept with it until the
   account is created; the notice in its owner's, which the registration must not choose.
-- **One email whatever the address**: a link if it is free, a notice to its owner if it is taken. The same work, the
-  same `202`, the same `503` when the send fails: a registration reveals no account. Accepted risk: the free branch
-  also writes the link, about a millisecond the time of an email send hides.
-- **Only listed addresses register in production** (`MUSEFLOW_REGISTRATION_ALLOWED_EMAILS`; unset, all do): each new
-  account brings its own LLM budget. An address off the list gets nothing, and a decoy goes to our own mailbox, as for
-  a [password reset](#password-change-and-reset-392): the answer does not reveal the list.
+- **One email whatever the address**: a link if it is free and may register, a notice to its owner if it is taken, a
+  decoy to our own mailbox otherwise, as for a [password reset](#password-change-and-reset-392). The same work, the
+  same `202`, the same `503` when the send fails: a registration reveals neither the accounts nor the list. Accepted
+  risk: the branch of the link also writes it, about a millisecond the time of an email send hides.
+- **Only listed addresses register** once `MUSEFLOW_REGISTRATION_ALLOWED_EMAILS` is set, as production must (unset, all
+  do): each account brings its own LLM budget. Accepted risks: a listed user may move their account to another address
+  and register the first one again, and a link sent before its address left the list works until it expires.
 - **A link is a random secret** of 256 bits, stored as its SHA-256 like a refresh token. It opens once (`DELETE …
   RETURNING`, so of two clicks only one creates the account), for `MUSEFLOW_REGISTRATION_LINK_EXPIRE_HOURS`; a new
   registration replaces it, and the sweep deletes it once expired, with the address of a registration never

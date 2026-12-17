@@ -60,8 +60,8 @@ async def register_user(
         await notifier.send_registration_notice(email, user.locale)
         return
 
-    # A real send, as for a password reset: no email would answer faster. Checked here only: without a link, an address
-    # has nothing to confirm
+    # A real send, as for a password reset: no email would answer faster. Accepted risk: checked here only, so a link
+    # sent before its address left the list still works until it expires
     if allowed_emails is not None and email not in allowed_emails:
         await notifier.send_registration_decoy()
         return

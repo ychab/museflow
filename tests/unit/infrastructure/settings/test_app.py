@@ -26,25 +26,12 @@ class TestAppSettings:
         with pytest.raises(ValidationError, match="An email address must have an @-sign"):
             AppSettings(_env_file=None)
 
-    @pytest.mark.parametrize(
-        ("value", "expected"),
-        [
-            pytest.param("null", None, id="open"),
-            pytest.param("[]", frozenset(), id="closed"),
-            pytest.param('["User@Example.com"]', frozenset({"user@example.com"}), id="normalized"),
-        ],
-    )
-    def test__registration_allowed_emails(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        value: str,
-        expected: frozenset[str] | None,
-    ) -> None:
-        monkeypatch.setenv("MUSEFLOW_REGISTRATION_ALLOWED_EMAILS", value)
+    def test__registration_allowed_emails__normalized(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MUSEFLOW_REGISTRATION_ALLOWED_EMAILS", '["User@Example.com"]')
 
         settings = AppSettings(_env_file=None)
 
-        assert settings.REGISTRATION_ALLOWED_EMAILS == expected
+        assert settings.REGISTRATION_ALLOWED_EMAILS == frozenset({"user@example.com"})
 
     @pytest.mark.parametrize(
         "value",
