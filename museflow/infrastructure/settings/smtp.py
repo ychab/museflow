@@ -36,8 +36,8 @@ class SmtpSettings(BaseSettings):
     # The sender the recipients see: "MuseFlow <noreply@example.com>"
     FROM: NameEmail
     # The mailbox of the app's own that gets the decoys, the emails that answer a request for an address with no
-    # account: a real mailbox, never one that bounces (example.com). The sender's address if unset, which works only
-    # if it is a real mailbox too, not a noreply@ address that bounces.
+    # account, or one that may not register: a real mailbox, never one that bounces (example.com). The sender's address
+    # if unset, which works only if it is a real mailbox too, not a noreply@ address that bounces.
     DECOY_RECIPIENT: EmailStr | None = None
 
     # The email is sent inside the request: a stuck relay must fail it, not hold it

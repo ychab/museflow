@@ -338,6 +338,8 @@ env = [
     'MUSEFLOW_CLI_OAUTH_REDIRECT_PORT=65535',
     # The web client the links of the emails open, whatever a local .env says
     'MUSEFLOW_WEB_BASE_URL=https://app.example.com',
+    # The registration open to all, whatever a local .env says
+    'MUSEFLOW_REGISTRATION_ALLOWED_EMAILS=null',
     # Database required settings (could be overriden)
     'D:DATABASE_HOST=127.0.0.1',
     'D:DATABASE_PORT=5432',

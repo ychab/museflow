@@ -26,6 +26,15 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
+    async def send_registration_decoy(self) -> None:
+        """Answers a registration asked for an address that may not register with the same work as a link, sent to a
+        mailbox of the app's own, as `send_password_reset_decoy`.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
+
+    @abstractmethod
     async def send_password_reset_link(self, recipient: str, token: str, locale: Locale) -> None:
         """Sends the link that lets the owner of an account choose a new password.
 

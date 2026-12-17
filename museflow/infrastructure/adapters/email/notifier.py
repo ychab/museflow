@@ -38,6 +38,17 @@ class EmailUserNotifier(UserNotifierPort):
     async def send_registration_notice(self, recipient: str, locale: Locale) -> None:
         await self._send(EmailPurpose.REGISTRATION_NOTICE, recipient, REGISTRATION_NOTICE[locale])
 
+    async def send_registration_decoy(self) -> None:
+        # Without the address typed, in English: as the decoy of a password reset
+        template = EmailTemplate(
+            subject="MuseFlow: a registration for an address that may not register",
+            body=(
+                "A registration was asked for an address off the list of the allowed ones. This email does the work of a\n"
+                "registration link, so that the answer does not reveal the list; nothing to do.\n"
+            ),
+        )
+        await self._send(EmailPurpose.REGISTRATION_DECOY, self._decoy_recipient, template)
+
     async def send_password_reset_link(self, recipient: str, token: str, locale: Locale) -> None:
         # In the fragment, as the registration link: it hands the account over until it is used or expires
         link = f"{self._web_base_url}/password/reset/confirm#token={token}"

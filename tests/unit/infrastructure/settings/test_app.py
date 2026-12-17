@@ -27,6 +27,26 @@ class TestAppSettings:
             AppSettings(_env_file=None)
 
     @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            pytest.param("null", None, id="open"),
+            pytest.param("[]", frozenset(), id="closed"),
+            pytest.param('["User@Example.com"]', frozenset({"user@example.com"}), id="normalized"),
+        ],
+    )
+    def test__registration_allowed_emails(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        value: str,
+        expected: frozenset[str] | None,
+    ) -> None:
+        monkeypatch.setenv("MUSEFLOW_REGISTRATION_ALLOWED_EMAILS", value)
+
+        settings = AppSettings(_env_file=None)
+
+        assert settings.REGISTRATION_ALLOWED_EMAILS == expected
+
+    @pytest.mark.parametrize(
         "value",
         ["https://app.example.com", "http://localhost:3000", "http://127.0.0.1:3000"],
         ids=["https", "http_localhost", "http_loopback"],

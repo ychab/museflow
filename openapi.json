@@ -11,7 +11,7 @@
           "users"
         ],
         "summary": "User Register",
-        "description": "Sends the address a link that creates its account. The same answer whether the address has an account or not:\nits owner gets a notice instead.",
+        "description": "Sends the address a link that creates its account. The same answer whether the address has an account or not\n(its owner gets a notice instead), and whether it may register or not (it gets nothing).",
         "operationId": "user_register",
         "requestBody": {
           "content": {

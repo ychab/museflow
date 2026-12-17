@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 async def register_user(
     email: str,
     locale: Locale,
+    allowed_emails: frozenset[str] | None,
     limits: RateLimits,
     uow: UnitOfWorkPort,
     rate_limiter: RateLimiterPort,
@@ -26,13 +27,15 @@ async def register_user(
 ) -> None:
     """Starts a registration: the account is created only once the link sent to the address is opened.
 
-    Whether the address has an account or not, it gets one email, a link if free, a notice if taken: the caller sees
-    the same work and the same answer, so a registration reveals no account. The owner of the mailbox chooses the
-    password when opening the link: nobody can create an account with a password of theirs on someone else's address.
+    One email is sent whatever the address, a link if free, a notice if taken, a decoy to the app's own mailbox if it
+    may not register: the caller sees the same work and the same answer, so a registration reveals neither the accounts
+    nor who may open one. The owner of the mailbox chooses the password when opening the link: nobody can create an
+    account with a password of theirs on someone else's address.
 
     Args:
         locale: The language of the account to create, kept with its link. A notice is written in the language of the
             owner of the address, not of whoever typed it.
+        allowed_emails: The only addresses that may register, normalized as `email`; None allows them all.
 
     Raises:
         TooManyAttemptsError: If the address was sent too many emails lately, whoever asked and through which route.
@@ -55,6 +58,12 @@ async def register_user(
     # Accepted risk: the free branch writes a token too, about a millisecond the delay of an email send hides
     if user is not None:
         await notifier.send_registration_notice(email, user.locale)
+        return
+
+    # A real send, as for a password reset: no email would answer faster. Checked here only: without a link, an address
+    # has nothing to confirm
+    if allowed_emails is not None and email not in allowed_emails:
+        await notifier.send_registration_decoy()
         return
 
     secret = email_token_manager.generate()

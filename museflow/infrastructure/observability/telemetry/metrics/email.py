@@ -10,6 +10,7 @@ class EmailPurpose(StrEnum):
     # One per message of `UserNotifierPort`
     REGISTRATION_LINK = "registration_link"
     REGISTRATION_NOTICE = "registration_notice"
+    REGISTRATION_DECOY = "registration_decoy"
     PASSWORD_RESET_LINK = "password_reset_link"
     PASSWORD_RESET_DECOY = "password_reset_decoy"
     PASSWORD_CHANGE_NOTICE = "password_change_notice"
