@@ -31,10 +31,10 @@ development, `MUSEFLOW_API_DOCS_ENABLED=true` in `.env` elsewhere.
 
 ## Create an account
 
-`POST /api/v1/users/register` takes an email and answers `202`, whether or not the address has an account, or may
-register (`MUSEFLOW_REGISTRATION_ALLOWED_EMAILS`, open to all if unset). The email holds a link to the web client
+`POST /api/v1/users/register` takes an email and always answers `202`. A new address gets a link to the web client
 (`MUSEFLOW_WEB_BASE_URL`) ending in `#token=…`: send that token with a password to
-`POST /api/v1/users/register/confirm`, which creates the account and logs it in. Why a link:
+`POST /api/v1/users/register/confirm`, which creates the account and logs it in. An address that has an account gets a
+notice, and one off `MUSEFLOW_REGISTRATION_ALLOWED_EMAILS` (unset: open to all) gets nothing. Why a link:
 [Registration](../technical/api-authentication.md#registration-the-link-proves-the-email-391).
 
 ## Log in
