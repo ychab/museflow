@@ -1,6 +1,6 @@
 import pytest
 
-from museflow.infrastructure.adapters.storage.keys import to_relative_path
+from museflow.infrastructure.adapters.storage.utils import to_relative_path
 
 
 class TestToRelativePath:

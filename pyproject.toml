@@ -374,9 +374,10 @@ env = [
     'SMTP_PASSWORD=',
     'SMTP_FROM=MuseFlow <noreply@example.com>',
     'MAILPIT_API_URL=http://localhost:8025',
-    # The storage on the disk unless a test asks for S3, then Garage, whatever a local .env names: a test never reaches
-    # a real bucket, except the live ones
+    # The storage of the uploaded files: on the disk, unless a test asks for S3
     'MUSEFLOW_FILE_STORAGE=local',
+    # Garage, whatever bucket a local .env names: unset, its keys would be read here, and a test could write to a real
+    # bucket. The live tests alone reach one
     'S3_ENDPOINT=http://127.0.0.1:3900',
     'S3_REGION=auto',
     'S3_BUCKET=museflow',
