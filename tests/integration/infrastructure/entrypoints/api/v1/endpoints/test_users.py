@@ -152,6 +152,63 @@ class TestUserRegister:
             "museflow.email.outcome": "sent",
         }
 
+    async def test__allowed_emails__on_the_list(
+        self,
+        url: str,
+        email: str,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({email}))
+
+        response = await async_client.post(url, json={"email": email.upper(), "locale": "en"})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        email_token_db = await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == email))
+        assert email_token_db is not None
+
+    async def test__allowed_emails__off_the_list(
+        self,
+        url: str,
+        email: str,
+        async_session_db: AsyncSession,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+        collect_metrics: MetricsCollector,
+    ) -> None:
+        # A decoy mailbox of the test's own: the test processes share one Mailpit
+        decoy_recipient = f"{uuid.uuid4()}@example.com"
+        monkeypatch.setattr(smtp_settings, "DECOY_RECIPIENT", decoy_recipient)
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({"allowed@example.com"}))
+
+        response = await async_client.post(url, json={"email": email, "locale": "en"})
+
+        # The same answer as for an allowed address: a registration does not reveal the list
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json() == {"message": "Check your mailbox to go on"}
+
+        # The same work too, an email sent, but to the decoy mailbox; no link, so no account to confirm
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{decoy_recipient}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == [
+            "MuseFlow: a registration for an address that may not register"
+        ]
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
+        assert email not in message_response.json()["Text"]
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{email}"'})
+        assert search_response.json()["messages_count"] == 0
+        assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.email == email)) is None
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "registration_decoy",
+            "museflow.email.outcome": "sent",
+        }
+
     async def test__link_replaced(
         self,
         url: str,

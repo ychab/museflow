@@ -75,8 +75,8 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
   refused. Spotify's shared limit is not among them: `museflow.provider.rate_limited` has it.
 - **The self-healing counts the first tries too**: without them, the corrections would have no rate. A call lost for
   another reason (a truncated reply, an outage) is in `museflow.llm.errors` only; an `exhausted` one is in both.
-- **An email `sent` was taken by the SMTP relay**, which may still fail to deliver it. The decoy of a password reset has
-  a purpose of its own: the resets asked for addresses with no account.
+- **An email `sent` was taken by the SMTP relay**, which may still fail to deliver it. Each decoy has a purpose
+  of its own: the resets asked for addresses with no account, the registrations for addresses off the list.
 - **An enrichment aborted** lost its enricher (credits, outage) or failed several batches in a row: the tracks enriched
   before count, as they are saved. The tracks carry no stop reason, which tells how the run ended, not what they are.
 

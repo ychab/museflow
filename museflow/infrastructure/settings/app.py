@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
 from museflow import BASE_DIR
+from museflow.application.inputs.user import Email
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.types import FileStorageBackend
@@ -61,6 +62,9 @@ class AppSettings(BaseSettings):
     # but on the machine itself: a link carries a secret that creates an account. Its page, which reads the secret
     # from the fragment, should send `Referrer-Policy: no-referrer`.
     WEB_BASE_URL: HttpUrl
+    # The only addresses that may register through the API, as JSON; the CLI creates any account. None: open to all,
+    # for development only, production sets it. For an address off it, a decoy goes to SMTP_DECOY_RECIPIENT, no link.
+    REGISTRATION_ALLOWED_EMAILS: frozenset[Email] | None = None
     # A registration link must outlive the wait for an email and a day away from the mailbox, not much more: it opens
     # the account
     REGISTRATION_LINK_EXPIRE_HOURS: int = Field(default=24, ge=1)

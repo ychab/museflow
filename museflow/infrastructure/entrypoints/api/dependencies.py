@@ -105,6 +105,10 @@ def get_default_llm_budgets() -> LLMBudgetAmounts:
     return app_settings.LLM_BUDGETS
 
 
+def get_registration_allowed_emails() -> frozenset[str] | None:
+    return app_settings.REGISTRATION_ALLOWED_EMAILS
+
+
 def get_stats_confidence(
     confidence: Annotated[
         int | None,
@@ -270,6 +274,7 @@ FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
 PageParamsDep = Annotated[PageParams, Depends(get_page_params)]
 DefaultLLMBudgetsDep = Annotated[LLMBudgetAmounts, Depends(get_default_llm_budgets)]
+RegistrationAllowedEmailsDep = Annotated[frozenset[str] | None, Depends(get_registration_allowed_emails)]
 StatsConfidenceDep = Annotated[int, Depends(get_stats_confidence)]
 RateLimiterDep = Annotated[RateLimiterPort, Depends(get_rate_limiter)]
 AuthRateLimitsDep = Annotated[RateLimits, Depends(get_auth_rate_limits)]

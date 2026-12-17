@@ -22,10 +22,13 @@ that change what logs in to an account: registration, password, email, deletion,
 flowchart TB
     R["POST /users/register<br/>{email, locale}"] --> L{"hit email:ip<br/>and email:recipient"}
     L --> A{"Has the email<br/>an account?"}
-    A -- no --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
+    A -- no --> W{"May it<br/>register?"}
+    W -- yes --> T["store the link's hash<br/>(replaces the previous one)"] --> M1["email: the link"]
     A -- yes --> M2["email: a notice<br/>to its owner"]
+    W -- no --> M3["email to our own mailbox:<br/>a decoy"]
     M1 --> OK["202, the same answer"]
     M2 --> OK
+    M3 --> OK
     OK -. "the owner opens the link" .-> C["POST /users/register/confirm<br/>{token, password}"]
     C --> D["delete the link (DELETE … RETURNING)"] --> U["create the account,<br/>open a session: 201"]
 ```
@@ -37,6 +40,9 @@ flowchart TB
 - **One email whatever the address**: a link if it is free, a notice to its owner if it is taken. The same work, the
   same `202`, the same `503` when the send fails: a registration reveals no account. Accepted risk: the free branch
   also writes the link, about a millisecond the time of an email send hides.
+- **Only listed addresses register in production** (`MUSEFLOW_REGISTRATION_ALLOWED_EMAILS`; unset, all do): each new
+  account brings its own LLM budget. An address off the list gets nothing, and a decoy goes to our own mailbox, as for
+  a [password reset](#password-change-and-reset-392): the answer does not reveal the list.
 - **A link is a random secret** of 256 bits, stored as its SHA-256 like a refresh token. It opens once (`DELETE …
   RETURNING`, so of two clicks only one creates the account), for `MUSEFLOW_REGISTRATION_LINK_EXPIRE_HOURS`; a new
   registration replaces it, and the sweep deletes it once expired, with the address of a registration never
@@ -54,7 +60,7 @@ flowchart TB
   would send an HTML version along with the text.
 - **A deployment needs an SMTP relay** (a mailbox's, or a sending service's): with an address of its own domain, its
   SPF, DKIM and DMARC records keep the emails out of spam. Development sends them to Mailpit (`make up`).
-- **The CLI creates accounts straight away** (`users create`): the admin vouches for the address.
+- **The CLI creates accounts straight away** (`users create`), off the list too: the admin vouches for the address.
 
 | Failure | Answer |
 |---|---|

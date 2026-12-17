@@ -16,10 +16,15 @@ class TestRegisterUserUseCase:
     def limits(self) -> RateLimits:
         return {RateLimitScope.EMAIL_RECIPIENT: RateLimit(hits=3, period=timedelta(hours=1))}
 
-    @pytest.mark.parametrize("email_taken", [False, True], ids=["free", "taken"])
+    @pytest.mark.parametrize(
+        ("email_taken", "allowed_emails"),
+        [(False, None), (True, None), (False, frozenset[str]())],
+        ids=["free", "taken", "not_allowed"],
+    )
     async def test__email_sent_outside_block(
         self,
         email_taken: bool,
+        allowed_emails: frozenset[str] | None,
         user: User,
         limits: RateLimits,
         mock_uow: mock.AsyncMock,
@@ -37,10 +42,12 @@ class TestRegisterUserUseCase:
 
         mock_user_notifier.send_registration_link.side_effect = record
         mock_user_notifier.send_registration_notice.side_effect = record
+        mock_user_notifier.send_registration_decoy.side_effect = record
 
         await register_user(
             email=user.email,
             locale=Locale.EN,
+            allowed_emails=allowed_emails,
             limits=limits,
             uow=mock_uow,
             rate_limiter=mock_rate_limiter,

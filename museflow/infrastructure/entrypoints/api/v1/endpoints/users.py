@@ -28,6 +28,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import EmailTokenManag
 from museflow.infrastructure.entrypoints.api.dependencies import PasswordHasherDep
 from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
 from museflow.infrastructure.entrypoints.api.dependencies import RefreshTokenManagerDep
+from museflow.infrastructure.entrypoints.api.dependencies import RegistrationAllowedEmailsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
 from museflow.infrastructure.entrypoints.api.dependencies import check_email_rate_limit
@@ -76,17 +77,19 @@ router = APIRouter()
 )
 async def register(
     register_in: UserRegisterRequest,
+    allowed_emails: RegistrationAllowedEmailsDep,
     limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
     rate_limiter: RateLimiterDep,
     notifier: UserNotifierDep,
     email_token_manager: EmailTokenManagerDep,
 ) -> SuccessResponse:
-    """Sends the address a link that creates its account. The same answer whether the address has an account or not:
-    its owner gets a notice instead."""
+    """Sends the address a link that creates its account. The same answer whether the address has an account or not
+    (its owner gets a notice instead), and whether it may register or not (it gets nothing)."""
     await register_user(
         email=register_in.email,
         locale=register_in.locale,
+        allowed_emails=allowed_emails,
         limits=limits,
         uow=uow,
         rate_limiter=rate_limiter,
