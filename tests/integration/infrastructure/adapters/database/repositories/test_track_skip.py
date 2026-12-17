@@ -1,7 +1,9 @@
 from datetime import UTC
 from datetime import datetime
+from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
@@ -9,6 +11,7 @@ import pytest
 from museflow.application.ports.repositories.track_skip import TrackSkipRepository
 from museflow.domain.entities.user import User
 from museflow.domain.value_objects.track import TrackRejectionRule
+from museflow.domain.value_objects.track import TrackSkip
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import TrackSkipModel
 
@@ -59,6 +62,29 @@ class TestTrackSkipSQLRepository:
             )
 
         return tracks_db
+
+    async def test__bulk_create__any_size__one_prepared_statement(
+        self,
+        user: User,
+        tracks_db: dict[str, TrackModel],
+        async_session_db: AsyncSession,
+        track_skip_repository: TrackSkipRepository,
+    ) -> None:
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        skips = [
+            TrackSkip(user_id=user.id, track_id=tracks_db["often"].id, skipped_at=start + timedelta(hours=hour))
+            for hour in range(6)
+        ]
+
+        created = [await track_skip_repository.bulk_create(skips[:size]) for size in (1, 3, 6)]
+
+        # The skips already saved are skipped, and one SQL text serves every size, as for the plays
+        assert created == [1, 2, 3]
+        prepared = await async_session_db.scalar(
+            text("SELECT count(*) FROM pg_prepared_statements WHERE statement LIKE :pattern"),
+            {"pattern": "%INSERT INTO museflow_track_skip%ON CONFLICT%"},
+        )
+        assert prepared == 1
 
     async def test__get_rejections__nominal(
         self,

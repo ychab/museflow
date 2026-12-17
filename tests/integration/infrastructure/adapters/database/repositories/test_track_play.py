@@ -1,10 +1,15 @@
 from datetime import UTC
 from datetime import datetime
+from datetime import timedelta
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
 
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.domain.entities.user import User
+from museflow.domain.value_objects.track import TrackPlay
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 
 from tests.integration.factories.models.track import TrackPlayModelFactory
@@ -41,6 +46,29 @@ class TestTrackPlaySQLRepository:
         other_user_db = await UserModelFactory.create_async()
         await UserTrackModelFactory.create_async(user_id=other_user_db.id, played_count=5)
         return tracks_db
+
+    async def test__bulk_create__any_size__one_prepared_statement(
+        self,
+        tracks_db: dict[str, UserTrackModel],
+        async_session_db: AsyncSession,
+        track_play_repository: TrackPlayRepository,
+    ) -> None:
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        plays = [
+            TrackPlay(user_track_id=tracks_db["silent"].id, played_at=start + timedelta(hours=hour))
+            for hour in range(6)
+        ]
+
+        created = [await track_play_repository.bulk_create(plays[:size]) for size in (1, 3, 6)]
+
+        # The plays already saved are skipped
+        assert created == [1, 2, 3]
+        # PostgreSQL keeps a statement per SQL text: one per size would grow its memory with each batch of an import
+        prepared = await async_session_db.scalar(
+            text("SELECT count(*) FROM pg_prepared_statements WHERE statement LIKE :pattern"),
+            {"pattern": "%INSERT INTO museflow_track_play%ON CONFLICT%"},
+        )
+        assert prepared == 1
 
     async def test__count_played_tracks(
         self,

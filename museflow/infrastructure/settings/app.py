@@ -111,6 +111,12 @@ class AppSettings(BaseSettings):
     HISTORY_EXTRACTED_FILE_MAX_SIZE_MB: int = Field(default=100, ge=1)
     # All the files kept, once decompressed: bounds the disk
     HISTORY_EXTRACTED_TOTAL_MAX_SIZE_MB: int = Field(default=1024, ge=1)
+    # The plays and skips of an import, which holds them all in memory: millions of small entries pass the caps on the
+    # sizes. At this cap, an export where each play is a new track takes a process to about 430 MB; a heavy listener
+    # needs over ten years to reach it.
+    # Accepted risk: with every name near its maximum length too, a forged export takes 1.5 GB, and may have a worker
+    # killed for lack of memory; the database is not affected.
+    HISTORY_IMPORT_MAX_ENTRIES: int = Field(default=500_000, ge=1)
 
     # Processes of a worker, each running one task at a time with a database pool of its own: the database sees up to
     # WORKER_CONCURRENCY × (DATABASE_POOL_SIZE + DATABASE_MAX_OVERFLOW) connections from one worker.

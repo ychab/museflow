@@ -12,6 +12,7 @@ from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)
@@ -32,11 +33,13 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
         self,
         content: bytes,
         min_ms_played: int,
+        max_entries: int,
     ) -> tuple[list[StreamingHistoryEntryInput], StreamingHistoryFileStats]:
         return await asyncio.to_thread(
             self._parse_file_sync,
             content=content,
             min_ms_played=min_ms_played,
+            max_entries=max_entries,
         )
 
     @classmethod
@@ -44,6 +47,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
         cls,
         content: bytes,
         min_ms_played: int,
+        max_entries: int,
     ) -> tuple[list[StreamingHistoryEntryInput], StreamingHistoryFileStats]:
         track_entries: list[StreamingHistoryEntryInput] = []
 
@@ -96,6 +100,10 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     )
                     continue
 
+                # Checked here, not once the file is read: a single one may hold enough to exhaust the memory
+                if len(track_entries) >= max_entries:
+                    raise StreamingHistoryTooLargeError(f"Over {max_entries} entries")
+
                 track_entries.append(
                     StreamingHistoryEntryInput(
                         provider_id=track_id,
@@ -106,6 +114,8 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                         album_name=album_name,
                     )
                 )
+        except StreamingHistoryTooLargeError:
+            raise
         except Exception as exc:
             raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {exc}") from exc
 

@@ -8,6 +8,7 @@ from typing import Final
 import pytest
 
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 
 from tests import ASSETS_DIR
@@ -27,6 +28,7 @@ class TestSpotifyStreamingHistoryAdapter:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_valid_single_track.json").read_bytes(),
             min_ms_played=30_000,
+            max_entries=1_000,
         )
 
         assert len(entries) == 1
@@ -43,6 +45,7 @@ class TestSpotifyStreamingHistoryAdapter:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_skips_no_timestamp.json").read_bytes(),
             min_ms_played=0,
+            max_entries=1_000,
         )
 
         assert len(entries) == 1
@@ -53,6 +56,7 @@ class TestSpotifyStreamingHistoryAdapter:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_skips_short_play.json").read_bytes(),
             min_ms_played=30_000,
+            max_entries=1_000,
         )
 
         # Cut short by the next button: a skip; stopped (paused, app closed): dropped
@@ -67,6 +71,7 @@ class TestSpotifyStreamingHistoryAdapter:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_skips_no_track_id.json").read_bytes(),
             min_ms_played=0,
+            max_entries=1_000,
         )
 
         assert len(entries) == 1
@@ -77,6 +82,7 @@ class TestSpotifyStreamingHistoryAdapter:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_skips_invalid_uri.json").read_bytes(),
             min_ms_played=0,
+            max_entries=1_000,
         )
 
         assert len(entries) == 1
@@ -101,7 +107,9 @@ class TestSpotifyStreamingHistoryAdapter:
         too_long = {**item, "spotify_track_uri": "spotify:track:def4560000000000000000", field: "a" * 513}
 
         with caplog.at_level(logging.WARNING):
-            entries, stats = await adapter.parse_file(content=json.dumps([item, too_long]).encode(), min_ms_played=0)
+            entries, stats = await adapter.parse_file(
+                content=json.dumps([item, too_long]).encode(), min_ms_played=0, max_entries=1_000
+            )
 
         assert [entry.provider_id for entry in entries] == ["abc1230000000000000000"]
         assert stats.items_read == 2
@@ -123,7 +131,9 @@ class TestSpotifyStreamingHistoryAdapter:
             "master_metadata_album_artist_name": "Artist Name",
         }
 
-        entries, stats = await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0)
+        entries, stats = await adapter.parse_file(
+            content=json.dumps([item]).encode(), min_ms_played=0, max_entries=1_000
+        )
 
         assert entries == []
         assert stats.items_skipped_no_track_id == 1
@@ -138,7 +148,7 @@ class TestSpotifyStreamingHistoryAdapter:
             "master_metadata_album_album_name": "a" * 513,
         }
 
-        entries, _ = await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0)
+        entries, _ = await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0, max_entries=1_000)
 
         assert [(entry.provider_id, entry.album_name) for entry in entries] == [("abc1230000000000000000", None)]
 
@@ -146,6 +156,7 @@ class TestSpotifyStreamingHistoryAdapter:
         entries, stats = await adapter.parse_file(
             content=(HISTORY_SCENARIOS / "Streaming_History_Audio_duplicate_track_ids.json").read_bytes(),
             min_ms_played=0,
+            max_entries=1_000,
         )
 
         assert len(entries) == 3
@@ -159,4 +170,13 @@ class TestSpotifyStreamingHistoryAdapter:
 
     async def test__parse_file__invalid_json(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         with pytest.raises(StreamingHistoryInvalidFormatError, match="Invalid streaming history file"):
-            await adapter.parse_file(content=b"{invalid json", min_ms_played=0)
+            await adapter.parse_file(content=b"{invalid json", min_ms_played=0, max_entries=1_000)
+
+    async def test__parse_file__max_entries(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
+        content = (HISTORY_SCENARIOS / "Streaming_History_Audio_duplicate_track_ids.json").read_bytes()
+
+        entries, _ = await adapter.parse_file(content=content, min_ms_played=0, max_entries=3)
+        assert len(entries) == 3
+
+        with pytest.raises(StreamingHistoryTooLargeError):
+            await adapter.parse_file(content=content, min_ms_played=0, max_entries=2)

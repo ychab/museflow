@@ -11,6 +11,7 @@ from museflow.domain.enums import MusicProvider
 @dataclass(frozen=True, kw_only=True)
 class ImportStreamingHistoryConfigInput:
     prefix: str  # where the export files are, in the user's file storage
+    max_entries: int  # plays and skips of all the files: an import holds them in memory
     min_ms_played: int = TRACK_PLAY_MIN_MS
     batch_size: int = 200
     purge: bool = False

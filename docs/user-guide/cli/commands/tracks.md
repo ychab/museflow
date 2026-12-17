@@ -31,7 +31,8 @@ museflow tracks history [--email <email>] (--archive <file> | --directory <path>
 The history files are extracted from the archive, or copied from the directory, into a temporary directory for the time
 of the import, deleted also when the import fails. Your export is left as it is. The archive is extracted within the
 caps of an upload (`MUSEFLOW_HISTORY_EXTRACTED_*`, `MUSEFLOW_HISTORY_UPLOAD_ARCHIVE_MAX_ENTRIES`): an export of a decade
-weighs about 12 MB, far below them.
+weighs about 12 MB, far below them. From either source, an import takes at most 500,000 plays and skips
+(`MUSEFLOW_HISTORY_IMPORT_MAX_ENTRIES`).
 
 **Example**
 

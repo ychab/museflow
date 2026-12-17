@@ -101,6 +101,7 @@ class TestImportStreamingHistorySpotifyUseCase:
             user=user,
             config=ImportStreamingHistoryConfigInput(
                 prefix=await upload(HISTORY_DIR),
+                max_entries=1_000,
                 min_ms_played=30_000,
                 batch_size=3,
             ),
@@ -149,6 +150,7 @@ class TestImportStreamingHistorySpotifyUseCase:
             user=user,
             config=ImportStreamingHistoryConfigInput(
                 prefix=await upload(HISTORY_DIR),
+                max_entries=1_000,
                 min_ms_played=30_000,
                 purge=True,
             ),
@@ -205,6 +207,7 @@ class TestImportStreamingHistorySpotifyUseCase:
             user=user,
             config=ImportStreamingHistoryConfigInput(
                 prefix=await upload(HISTORY_DIR),
+                max_entries=1_000,
                 min_ms_played=30_000,
             ),
         )
@@ -249,7 +252,9 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         report = await use_case.import_history(
             user=user,
-            config=ImportStreamingHistoryConfigInput(prefix=await upload(HISTORY_DIR), min_ms_played=30_000),
+            config=ImportStreamingHistoryConfigInput(
+                prefix=await upload(HISTORY_DIR), max_entries=1_000, min_ms_played=30_000
+            ),
         )
 
         # New to the user, though already in the catalog
@@ -271,7 +276,9 @@ class TestImportStreamingHistorySpotifyUseCase:
         track_repository: TrackRepository,
         async_session_db: AsyncSession,
     ) -> None:
-        config = ImportStreamingHistoryConfigInput(prefix=await upload(REIMPORT_HISTORY_DIR), min_ms_played=0)
+        config = ImportStreamingHistoryConfigInput(
+            prefix=await upload(REIMPORT_HISTORY_DIR), max_entries=1_000, min_ms_played=0
+        )
 
         first_report = await use_case.import_history(user=user, config=config)
         assert first_report.tracks_created == 1
@@ -301,7 +308,7 @@ class TestImportStreamingHistorySpotifyUseCase:
     ) -> None:
         # 2 by chunk: the first one holds only the 2 skipped tracks, first in the fingerprint order
         config = ImportStreamingHistoryConfigInput(
-            prefix=await upload(HISTORY_DIR), min_ms_played=30_000, batch_size=2
+            prefix=await upload(HISTORY_DIR), max_entries=1_000, min_ms_played=30_000, batch_size=2
         )
 
         first_report = await use_case.import_history(user=user, config=config)
@@ -353,7 +360,7 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         report = await use_case.import_history(
             user=user,
-            config=ImportStreamingHistoryConfigInput(prefix="history/played"),
+            config=ImportStreamingHistoryConfigInput(prefix="history/played", max_entries=1_000),
         )
 
         assert (report.plays_created, report.skips_created) == (1, 1)
@@ -399,7 +406,7 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         report = await use_case.import_history(
             user=user,
-            config=ImportStreamingHistoryConfigInput(prefix="history/dup", min_ms_played=0),
+            config=ImportStreamingHistoryConfigInput(prefix="history/dup", max_entries=1_000, min_ms_played=0),
         )
 
         assert report.unique_track_ids == 1

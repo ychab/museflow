@@ -113,7 +113,7 @@ class JobErrorCode(StrEnum):
     LLM_BUDGET_EXCEEDED = "llm_budget_exceeded"  # the LLM budget of a period is spent, until `retry_at`
     RATE_LIMITED = "rate_limited"  # a provider or LLM rate limit refused a call, past its retries
     PROVIDER_NOT_CONNECTED = "provider_not_connected"  # the user has no token for the provider
-    ARCHIVE_INVALID = "archive_invalid"  # the uploaded zip can't be read, or decompresses beyond the caps
+    ARCHIVE_INVALID = "archive_invalid"  # the uploaded zip can't be read, or goes beyond a cap
     HISTORY_FILES_NOT_FOUND = "history_files_not_found"  # the zip holds no streaming history file
     HISTORY_INVALID_FORMAT = "history_invalid_format"  # a history file is not in Spotify's format
     TASTE_BUILD_PAUSED = "taste_build_paused"  # the profiler failed: the periods done are kept

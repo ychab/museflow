@@ -28,6 +28,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.observability.loggers.setup import console_stderr
+from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.utils.formatting import format_duration
 
 
@@ -67,6 +68,7 @@ def tracks_history_command(
 
     config = ImportStreamingHistoryConfigInput(
         prefix=HISTORY_UPLOAD_PREFIX,
+        max_entries=app_settings.HISTORY_IMPORT_MAX_ENTRIES,
         min_ms_played=min_duration_played * 1_000,
         batch_size=batch_size,
         purge=purge,

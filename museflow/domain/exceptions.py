@@ -273,3 +273,7 @@ class StreamingHistoryFilesNotFoundError(StreamingHistoryError): ...
 
 
 class StreamingHistoryInvalidFormatError(StreamingHistoryError): ...
+
+
+class StreamingHistoryTooLargeError(StreamingHistoryError):
+    """The export holds more plays and skips than an import takes."""

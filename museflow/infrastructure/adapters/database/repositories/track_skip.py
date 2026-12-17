@@ -1,13 +1,15 @@
-import itertools
 import uuid
-from typing import Final
 
 from sqlalchemy import Date
+from sqlalchemy import DateTime
+from sqlalchemy import Uuid
+from sqlalchemy import bindparam
 from sqlalchemy import delete
 from sqlalchemy import distinct
 from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,30 +23,33 @@ from museflow.infrastructure.adapters.database.models.track import UserTrackMode
 
 
 class TrackSkipSQLRepository(TrackSkipRepository):
-    # asyncpg refuses a statement with more parameters than this; a skip takes 3 (user, track, time)
-    _MAX_PARAMETERS: Final[int] = 32_767
-    _CHUNK_SIZE: Final[int] = _MAX_PARAMETERS // 3
-
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def bulk_create(self, skips: list[TrackSkip]) -> int:
-        created = 0
-
         rows = [TrackSkipModel.from_entity(skip) for skip in skips]
 
-        for chunk in itertools.batched(rows, self._CHUNK_SIZE, strict=False):
-            stmt = (
-                pg_insert(TrackSkipModel)
-                .values(
-                    [{"user_id": row.user_id, "track_id": row.track_id, "skipped_at": row.skipped_at} for row in chunk]
-                )
-                .on_conflict_do_nothing(index_elements=["user_id", "track_id", "skipped_at"])
-                .returning(TrackSkipModel.id)
+        # Arrays, for one SQL text whatever the number of skips: see TrackPlaySQLRepository.bulk_create
+        new_skips = (
+            func.unnest(
+                bindparam("user_ids", [row.user_id for row in rows], type_=ARRAY(Uuid)),
+                bindparam("track_ids", [row.track_id for row in rows], type_=ARRAY(Uuid)),
+                bindparam("skipped_at", [row.skipped_at for row in rows], type_=ARRAY(DateTime(timezone=True))),
             )
-            created += len((await self.session.execute(stmt)).all())
+            .table_valued("user_id", "track_id", "skipped_at")
+            .render_derived()
+        )
+        stmt = (
+            pg_insert(TrackSkipModel)
+            .from_select(
+                ["user_id", "track_id", "skipped_at"],
+                select(new_skips.c.user_id, new_skips.c.track_id, new_skips.c.skipped_at),
+            )
+            .on_conflict_do_nothing(index_elements=["user_id", "track_id", "skipped_at"])
+            .returning(TrackSkipModel.id)
+        )
 
-        return created
+        return len((await self.session.execute(stmt)).all())
 
     async def get_rejections(
         self,

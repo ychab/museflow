@@ -20,6 +20,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ProgressStep
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.domain.utils.text import generate_fingerprint
 from museflow.domain.value_objects.track import TrackPlay
 from museflow.domain.value_objects.track import TrackSkip
@@ -84,6 +85,7 @@ class ImportStreamingHistoryUseCase:
         track_metadata: dict[str, StreamingHistoryEntryInput] = {}
         track_play_times: dict[str, list[datetime]] = {}
         track_skip_times: dict[str, list[datetime]] = {}
+        entries_count = 0
         items_read = items_skipped_no_timestamp = items_skipped_short_play = items_skipped_no_track_id = 0
 
         await self._progress.publish(StepStarted(step=ProgressStep.HISTORY_READ, total=len(keys)))
@@ -95,10 +97,16 @@ class ImportStreamingHistoryUseCase:
                 entries, stats = await self._streaming_history.parse_file(
                     content=content,
                     min_ms_played=config.min_ms_played,
+                    max_entries=config.max_entries - entries_count,
                 )
             except StreamingHistoryInvalidFormatError as e:
                 raise StreamingHistoryInvalidFormatError(f"{self._file_name(key)}: {e}") from e
+            except StreamingHistoryTooLargeError as e:
+                raise StreamingHistoryTooLargeError(
+                    f"The export holds over {config.max_entries} plays and skips"
+                ) from e
 
+            entries_count += len(entries)
             for entry in entries:
                 fp = generate_fingerprint(name=entry.name, artist_names=[entry.artist])
                 track_metadata.setdefault(fp, entry)
