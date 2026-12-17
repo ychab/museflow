@@ -4,6 +4,7 @@ from datetime import datetime
 from museflow.domain.enums import JobErrorCode
 from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.domain.value_objects.job import JobError
 from museflow.infrastructure.entrypoints.worker.errors import to_job_error
 
@@ -20,3 +21,8 @@ class TestToJobError:
         job_error = to_job_error(ProviderRateLimitExceededError("Too many calls"))
 
         assert job_error == JobError(code=JobErrorCode.RATE_LIMITED)
+
+    def test__history_too_large__archive_invalid(self) -> None:
+        job_error = to_job_error(StreamingHistoryTooLargeError("Too many plays"))
+
+        assert job_error == JobError(code=JobErrorCode.ARCHIVE_INVALID)

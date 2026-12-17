@@ -16,6 +16,7 @@ from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.tracks.history import tracks_history_logic
 from museflow.infrastructure.entrypoints.cli.main import app
+from museflow.infrastructure.settings.app import app_settings
 
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
@@ -271,6 +272,24 @@ class TestTracksHistoryCommand:
 
         output = clean_typer_text(result.stderr)
         assert "Error: Boom" in output
+
+    def test__max_entries__from_settings(
+        self,
+        mock_tracks_history_logic: mock.AsyncMock,
+        runner: CliRunner,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "HISTORY_IMPORT_MAX_ENTRIES", 5)
+        mock_tracks_history_logic.return_value = ImportStreamingHistoryReport()
+
+        result = runner.invoke(
+            app,
+            ["tracks", "history", "--email", "test@example.com", "--directory", str(tmp_path)],
+        )
+
+        assert result.exit_code == 0
+        assert mock_tracks_history_logic.call_args.kwargs["config"].max_entries == 5
 
     def test__nominal__output(
         self,
