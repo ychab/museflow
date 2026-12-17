@@ -172,6 +172,45 @@ class TestSpotifyStreamingHistoryAdapter:
         with pytest.raises(StreamingHistoryInvalidFormatError, match="Invalid streaming history file"):
             await adapter.parse_file(content=b"{invalid json", min_ms_played=0, max_entries=1_000)
 
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            ("ts", "not a date"),
+            ("ts", "2024-01-01T00:00:00"),
+            ("ts", "0001-01-01T00:00:00+05:00"),
+            ("ts", "9999-12-31T23:59:59-05:00"),
+            ("ms_played", "a minute"),
+            ("spotify_track_uri", ["spotify:track:abc1230000000000000000"]),
+            ("master_metadata_track_name", ["Song Name"]),
+            ("master_metadata_track_name", {"name": "Song Name"}),
+            ("master_metadata_album_artist_name", ["Artist Name"]),
+            ("master_metadata_album_artist_name", {"name": "Artist Name"}),
+            ("master_metadata_album_album_name", ["Album Name"]),
+            ("master_metadata_album_album_name", {"name": "Album Name"}),
+        ],
+    )
+    async def test__parse_file__invalid_field(
+        self,
+        field: str,
+        value: object,
+        adapter: SpotifyStreamingHistoryAdapter,
+    ) -> None:
+        item = {
+            "ts": "2024-01-01T00:00:00Z",
+            "ms_played": 60_000,
+            "spotify_track_uri": "spotify:track:abc1230000000000000000",
+            "master_metadata_track_name": "Song Name",
+            "master_metadata_album_artist_name": "Artist Name",
+            "master_metadata_album_album_name": "Album Name",
+            field: value,
+        }
+
+        with pytest.raises(StreamingHistoryInvalidFormatError) as exc_info:
+            await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0, max_entries=1_000)
+
+        # The error is logged: it never tells what the user listened to
+        assert "Name" not in str(exc_info.value)
+
     async def test__parse_file__max_entries(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         content = (HISTORY_SCENARIOS / "Streaming_History_Audio_duplicate_track_ids.json").read_bytes()
 

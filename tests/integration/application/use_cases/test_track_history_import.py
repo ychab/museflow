@@ -176,6 +176,38 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert (await async_session_db.execute(stmt)).scalars().all() == [other_db.id]
         assert await async_session_db.scalar(select(TrackSkipModel.id).where(TrackSkipModel.id == skip_db.id)) is None
 
+    async def test__purge__nul_in_names__stripped(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        use_case: ImportStreamingHistoryUseCase,
+        file_storage: LocalFileStorage,
+    ) -> None:
+        await UserTrackModelFactory.create_async(user_id=user.id)
+        item = {
+            "ts": "2024-01-01T00:00:00Z",
+            "ms_played": 180_000,
+            "spotify_track_uri": "spotify:track:abc1230000000000000000",
+            "master_metadata_track_name": "Song\x00 Name",
+            "master_metadata_album_artist_name": "Artist\x00 Name",
+            "master_metadata_album_album_name": "Album\x00 Name",
+        }
+        await file_storage.put(
+            user_id=user.id, key="history/nul/Streaming_History_Audio_0.json", content=json.dumps([item]).encode()
+        )
+
+        report = await use_case.import_history(
+            user=user,
+            config=ImportStreamingHistoryConfigInput(prefix="history/nul", max_entries=1_000, purge=True),
+        )
+
+        assert report.tracks_created == 1
+        stmt = select(TrackModel).join(UserTrackModel).where(UserTrackModel.user_id == user.id)
+        track_db = (await async_session_db.execute(stmt)).scalar_one()
+        assert track_db.name == "Song Name"
+        assert track_db.artists == ["Artist Name"]
+        assert track_db.album_name == "Album Name"
+
     async def test__known_tracks__plays_added(
         self,
         user: User,
