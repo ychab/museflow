@@ -201,6 +201,7 @@ class TestImportStreamingHistorySpotifyUseCase:
             config=ImportStreamingHistoryConfigInput(prefix="history/nul", max_entries=1_000, purge=True),
         )
 
+        assert report.tracks_purged == 1
         assert report.tracks_created == 1
         stmt = select(TrackModel).join(UserTrackModel).where(UserTrackModel.user_id == user.id)
         track_db = (await async_session_db.execute(stmt)).scalar_one()

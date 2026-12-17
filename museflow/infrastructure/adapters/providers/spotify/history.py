@@ -5,6 +5,8 @@ import re
 from datetime import UTC
 from typing import Final
 
+from pydantic import ValidationError
+
 import ijson
 
 from museflow.application.inputs.history import StreamingHistoryEntryInput
@@ -60,6 +62,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
         try:
             for item in ijson.items(io.BytesIO(content), "item"):
                 items_read += 1
+
                 entry_dto = SpotifyHistoryEntry.model_validate(item)
 
                 if entry_dto.ts is None:
@@ -117,9 +120,12 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                 )
         except StreamingHistoryTooLargeError:
             raise
-        # Any error: an untrusted file may fail in ijson, in the DTO, or on a date out of range
-        except Exception as exc:
+        except ValidationError as exc:
             raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {exc}") from exc
+        # Any other error: an untrusted file may fail in ijson, or on a date out of range. Its type only: the message
+        # of ijson quotes the file, and this one is logged
+        except Exception as exc:
+            raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {type(exc).__name__}") from exc
 
         return track_entries, StreamingHistoryFileStats(
             items_read=items_read,

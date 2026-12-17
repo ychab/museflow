@@ -92,7 +92,8 @@ class SpotifyHistoryEntry(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     ts: AwareDatetime | None = None
-    ms_played: int = 0
+    # Strict: the lax mode writes out every digit of a forged 1e999999999, which hangs the process
+    ms_played: Annotated[int, Field(strict=True)] = 0
     reason_end: str | None = None
     spotify_track_uri: str | None = None
     master_metadata_track_name: SpotifyHistoryName | None = None
@@ -101,5 +102,5 @@ class SpotifyHistoryEntry(BaseModel):
 
     @field_validator("ts", mode="before")
     @classmethod
-    def empty_ts_is_none(cls, value: Any) -> Any:
+    def empty_ts_is_none(cls, value: object) -> object:
         return None if value == "" else value

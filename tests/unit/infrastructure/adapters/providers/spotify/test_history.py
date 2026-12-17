@@ -169,8 +169,13 @@ class TestSpotifyStreamingHistoryAdapter:
         assert stats.items_read == 3
 
     async def test__parse_file__invalid_json(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
-        with pytest.raises(StreamingHistoryInvalidFormatError, match="Invalid streaming history file"):
-            await adapter.parse_file(content=b"{invalid json", min_ms_played=0, max_entries=1_000)
+        content = b'[{"master_metadata_track_name": "Song Name" "ms_played": 60000}]'
+
+        with pytest.raises(StreamingHistoryInvalidFormatError, match="Invalid streaming history file") as exc_info:
+            await adapter.parse_file(content=content, min_ms_played=0, max_entries=1_000)
+
+        # ijson quotes the file around the error, and this message is logged
+        assert "Song Name" not in str(exc_info.value)
 
     @pytest.mark.parametrize(
         ("field", "value"),
@@ -209,7 +214,13 @@ class TestSpotifyStreamingHistoryAdapter:
             await adapter.parse_file(content=json.dumps([item]).encode(), min_ms_played=0, max_entries=1_000)
 
         # The error is logged: it never tells what the user listened to
-        assert "Name" not in str(exc_info.value)
+        assert "input_value" not in str(exc_info.value)
+
+    async def test__parse_file__huge_number(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
+        content = b'[{"ts": "2024-01-01T00:00:00Z", "ms_played": 1e999999999}]'
+
+        with pytest.raises(StreamingHistoryInvalidFormatError, match="ms_played"):
+            await adapter.parse_file(content=content, min_ms_played=0, max_entries=1_000)
 
     async def test__parse_file__max_entries(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         content = (HISTORY_SCENARIOS / "Streaming_History_Audio_duplicate_track_ids.json").read_bytes()

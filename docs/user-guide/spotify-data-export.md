@@ -45,6 +45,7 @@ For each entry of each file, only these fields are used:
 | `spotify_track_uri` | Track identity (`spotify:track:<id>`) |
 | `ts` | Timestamp of the play (first and last played dates, play count) |
 | `ms_played` | Duration played, for the minimum-duration filter |
+| `reason_end` | Tells a skip (the next or previous button) from another short play; not stored |
 
 Everything else is ignored, including the IP address, the country and the device or platform fields.
 
@@ -53,14 +54,12 @@ Everything else is ignored, including the IP address, the country and the device
 Entries are skipped, and counted in the import report, when:
 
 - there is no timestamp (`ts`);
-- the play is shorter than the minimum duration;
+- the play is shorter than the minimum duration, unless you ended it with the next or previous button: it is then saved
+  as a skip;
 - there is no valid track URI or track name (podcast episodes and local files, for instance).
 
 A name or a primary artist over 512 characters leaves its entry out too, with a warning in the logs but no count:
 no real track has one. An album that long is left out, not the track.
-
-An entry of an unexpected format (a name that is not text, an invalid date) refuses the whole import before anything is
-saved or purged.
 
 ### Minimum duration
 
@@ -70,6 +69,11 @@ only tracks that were really listened to.
 
 Tracks are identified by a fingerprint of name and artist, so the same song appearing under several Spotify
 IDs is merged into one track with the combined play times.
+
+## What fails the import
+
+An entry of an unexpected format (a name that is not text, an invalid date) makes the whole import fail, before anything
+is saved or purged.
 
 ## Importing
 
