@@ -16,9 +16,11 @@ class StreamingHistoryPort(ABC):
         self,
         content: bytes,
         min_ms_played: int,
+        max_entries: int,
     ) -> tuple[list[StreamingHistoryEntryInput], StreamingHistoryFileStats]:
         """Parses the content of one streaming history file.
 
         Raises:
             StreamingHistoryInvalidFormatError: If the content is not a valid streaming history file.
+            StreamingHistoryTooLargeError: If it holds more than `max_entries` plays and skips.
         """

@@ -16,6 +16,7 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
@@ -169,6 +170,22 @@ class TestTrackHistoryImportWork:
         assert len(zip_archive) < 100 * 1024
 
         with pytest.raises(ArchiveTooLargeError):
+            await track_history_import_work(job)
+
+        assert await async_session_db.scalar(select(func.count()).select_from(UserTrackModel)) == 0
+        assert await file_storage.list_keys(user_id=job.user_id, prefix="history") == []
+
+    async def test__too_many_entries__raised(
+        self,
+        async_session_db: AsyncSession,
+        file_storage: LocalFileStorage,
+        job: Job,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "HISTORY_IMPORT_MAX_ENTRIES", 5)
+
+        # The sample files hold 6 plays and skips
+        with pytest.raises(StreamingHistoryTooLargeError):
             await track_history_import_work(job)
 
         assert await async_session_db.scalar(select(func.count()).select_from(UserTrackModel)) == 0

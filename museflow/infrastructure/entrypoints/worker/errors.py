@@ -11,6 +11,7 @@ from museflow.domain.exceptions import RateLimitExceededError
 from museflow.domain.exceptions import RetryLaterError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.domain.exceptions import TasteProfileBuildError
 from museflow.domain.exceptions import TasteProfileBuildInProgressError
 from museflow.domain.exceptions import TasteProfileBuildPausedError
@@ -29,6 +30,7 @@ _JOB_ERROR_CODES: Final[dict[type[Exception], JobErrorCode]] = {
     RateLimitExceededError: JobErrorCode.RATE_LIMITED,
     ProviderAuthTokenNotFoundError: JobErrorCode.PROVIDER_NOT_CONNECTED,
     ArchiveError: JobErrorCode.ARCHIVE_INVALID,
+    StreamingHistoryTooLargeError: JobErrorCode.ARCHIVE_INVALID,
     StreamingHistoryFilesNotFoundError: JobErrorCode.HISTORY_FILES_NOT_FOUND,
     StreamingHistoryInvalidFormatError: JobErrorCode.HISTORY_INVALID_FORMAT,
     TasteProfileBuildPausedError: JobErrorCode.TASTE_BUILD_PAUSED,

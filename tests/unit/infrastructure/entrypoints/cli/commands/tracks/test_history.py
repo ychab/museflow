@@ -349,7 +349,7 @@ class TestTracksHistoryLogic:
                 progress=mock_progress,
                 email="test@example.com",
                 source=history_dir,
-                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
+                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000),
                 provider=MusicProvider.SPOTIFY,
             )
 
@@ -371,7 +371,7 @@ class TestTracksHistoryLogic:
                 progress=mock_progress,
                 email=user.email,
                 source=tmp_path,
-                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
+                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000),
                 provider=MusicProvider.SPOTIFY,
             )
 

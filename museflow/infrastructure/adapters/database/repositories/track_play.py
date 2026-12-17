@@ -1,12 +1,14 @@
-import itertools
 import uuid
-from typing import Final
 
+from sqlalchemy import DateTime
+from sqlalchemy import Uuid
+from sqlalchemy import bindparam
 from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import true
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -23,11 +25,6 @@ from museflow.infrastructure.adapters.database.models.track import UserTrackMode
 
 
 class TrackPlaySQLRepository(TrackPlayRepository):
-    # asyncpg refuses a statement with more parameters than this; a play takes 2 (track, time, the id coming from the
-    # database), so a chunk holds as many plays as fit.
-    _MAX_PARAMETERS: Final[int] = 32_767
-    _CHUNK_SIZE: Final[int] = _MAX_PARAMETERS // 2
-
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
@@ -61,35 +58,42 @@ class TrackPlaySQLRepository(TrackPlayRepository):
         )
 
     async def bulk_create(self, plays: list[TrackPlay]) -> int:
-        created = 0
-
         rows = [TrackPlayModel.from_entity(play) for play in plays]
 
-        for chunk in itertools.batched(rows, self._CHUNK_SIZE, strict=False):
-            # One statement: each track's count grows by the plays it really got, those skipped as already saved left
-            # out, and an import running alongside adds to the count rather than writing over it.
-            inserted = (
-                pg_insert(TrackPlayModel)
-                .values([{"user_track_id": row.user_track_id, "played_at": row.played_at} for row in chunk])
-                .on_conflict_do_nothing(index_elements=["user_track_id", "played_at"])
-                .returning(TrackPlayModel.user_track_id)
-                .cte("inserted")
+        # Two arrays, not one parameter per value: the SQL text is the same whatever the number of plays. PostgreSQL
+        # keeps each text of a connection prepared, and those of an import would take hundreds of MiB.
+        new_plays = (
+            func.unnest(
+                bindparam("user_track_ids", [row.user_track_id for row in rows], type_=ARRAY(Uuid)),
+                bindparam("played_at", [row.played_at for row in rows], type_=ARRAY(DateTime(timezone=True))),
             )
-            added = (
-                select(inserted.c.user_track_id, func.count().label("plays"))
-                .group_by(inserted.c.user_track_id)
-                .cte("added")
-            )
-            stmt = (
-                update(UserTrackModel)
-                .where(UserTrackModel.id == added.c.user_track_id)
-                .values(played_count=UserTrackModel.played_count + added.c.plays)
-                .returning(added.c.plays)
-                .execution_options(synchronize_session=False)
-            )
-            created += sum((await self.session.execute(stmt)).scalars())
+            .table_valued("user_track_id", "played_at")
+            .render_derived()
+        )
 
-        return created
+        # One statement: each track's count grows by the plays it really got, those skipped as already saved left
+        # out, and an import running alongside adds to the count rather than writing over it.
+        inserted = (
+            pg_insert(TrackPlayModel)
+            .from_select(["user_track_id", "played_at"], select(new_plays.c.user_track_id, new_plays.c.played_at))
+            .on_conflict_do_nothing(index_elements=["user_track_id", "played_at"])
+            .returning(TrackPlayModel.user_track_id)
+            .cte("inserted")
+        )
+        added = (
+            select(inserted.c.user_track_id, func.count().label("plays"))
+            .group_by(inserted.c.user_track_id)
+            .cte("added")
+        )
+        stmt = (
+            update(UserTrackModel)
+            .where(UserTrackModel.id == added.c.user_track_id)
+            .values(played_count=UserTrackModel.played_count + added.c.plays)
+            .returning(added.c.plays)
+            .execution_options(synchronize_session=False)
+        )
+
+        return sum((await self.session.execute(stmt)).scalars())
 
     async def count_played_tracks(self, user_id: uuid.UUID, min_score: int | None = None) -> int:
         stmt = (

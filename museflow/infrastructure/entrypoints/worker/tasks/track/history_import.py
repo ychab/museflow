@@ -18,6 +18,7 @@ from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.settings.app import app_settings
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
 
     config = ImportStreamingHistoryConfigInput(
         prefix=job_in.prefix,
+        max_entries=app_settings.HISTORY_IMPORT_MAX_ENTRIES,
         min_ms_played=job_in.min_ms_played,
         purge=job_in.purge,
     )

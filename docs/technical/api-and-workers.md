@@ -122,8 +122,9 @@ flowchart TB
     ZIP --> WK{"Worker: extracts,<br/>counting the bytes"}
     WK -- "over a cap" --> R2["Job failed:<br/>archive_invalid"]:::fail
     WK -- "history files only" --> FILES[["its own disk:<br/>{rank}/{name}"]]
-    FILES --> IMP["The import use case"]
-    IMP --> DEL["Job ended:<br/>history/{job_id}/ deleted"]
+    FILES --> IMP{"The import use case:<br/>reads them, counting"}
+    IMP -- "over 500,000 plays<br/>and skips" --> R2
+    IMP -- "saved" --> DEL["Job ended:<br/>history/{job_id}/ deleted"]
 
     classDef fail stroke:#b42318,stroke-width:2px
 ```
@@ -136,6 +137,11 @@ flowchart TB
 - **The worker extracts it, one file at a time,** through the `extract_history_archive` use case, which
   `tracks history --archive` runs as well, within the same caps. The caps count the bytes really decompressed, never the sizes the
   archive declares, which a zip bomb fakes: 100 MB a file (the import reads each whole), 1 GB in all, 1,000 entries.
+- **The import takes 500,000 plays and skips** (`MUSEFLOW_HISTORY_IMPORT_MAX_ENTRIES`), counted while the files are read,
+  before anything is saved or purged. It holds them all in memory, and the caps on the sizes let millions of small
+  entries through; a heavy listener needs over ten years to reach it. **Accepted risk**: an export forged with
+  500,000 different tracks, all with very long names, still takes 1.5 GB and may have the worker killed; the database
+  is not affected.
 - **An entry's path is never used**, only its file name: `../../` leads nowhere. Each file goes in a folder of its
   rank in the archive, so two files of the same name, from two folders, are both kept: the import skips the plays
   saved twice.
@@ -151,6 +157,7 @@ flowchart TB
 | Over 1,000 entries | API | `413` |
 | An import already pending or running | The unique index | `409`; the archive is deleted |
 | A zip bomb | Worker | The job `failed`, `archive_invalid` |
+| Over 500,000 plays and skips | Worker | The job `failed`, `archive_invalid` |
 | A path climbing out (`../`, absolute) | Worker | Nothing: the file is kept under its name |
 | No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 

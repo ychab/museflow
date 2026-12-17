@@ -19,6 +19,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ProgressStep
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
+from museflow.domain.exceptions import StreamingHistoryTooLargeError
 from museflow.domain.value_objects.track import TrackPlay
 
 from tests.unit.factories.inputs.history import StreamingHistoryEntryFactory
@@ -78,7 +79,7 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         await use_case.import_history(
             user=user,
-            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
+            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000),
         )
 
         upserted: list[UserTrack] = mock_track_repository.bulk_upsert.call_args.kwargs["user_tracks"]
@@ -105,9 +106,36 @@ class TestImportStreamingHistorySpotifyUseCase:
         with pytest.raises(StreamingHistoryInvalidFormatError):
             await use_case.import_history(
                 user=user,
-                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, purge=True),
+                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000, purge=True),
             )
 
+        mock_track_repository.purge.assert_not_awaited()
+
+    async def test__purge__too_many_entries__nothing_deleted(
+        self,
+        user: User,
+        use_case: ImportStreamingHistoryUseCase,
+        mock_track_repository: mock.AsyncMock,
+        mock_streaming_history: mock.AsyncMock,
+        mock_file_storage: mock.AsyncMock,
+    ) -> None:
+        mock_file_storage.list_keys.return_value = [
+            f"{self.PREFIX}/Streaming_History_Audio_1.json",
+            f"{self.PREFIX}/Streaming_History_Audio_2.json",
+        ]
+        mock_streaming_history.parse_file.side_effect = [
+            (StreamingHistoryEntryFactory.batch(2), StreamingHistoryFileStats()),
+            StreamingHistoryTooLargeError("Over 1 entries"),
+        ]
+
+        with pytest.raises(StreamingHistoryTooLargeError, match="The export holds over 3 plays and skips"):
+            await use_case.import_history(
+                user=user,
+                config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=3, purge=True),
+            )
+
+        # The cap is the export's: the second file gets what the first one left
+        assert [call.kwargs["max_entries"] for call in mock_streaming_history.parse_file.await_args_list] == [3, 1]
         mock_track_repository.purge.assert_not_awaited()
 
     async def test__no_tracks_parsed__nothing_saved(
@@ -118,7 +146,7 @@ class TestImportStreamingHistorySpotifyUseCase:
     ) -> None:
         report = await use_case.import_history(
             user=user,
-            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
+            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000),
         )
 
         assert report.unique_track_ids == 0
@@ -135,7 +163,9 @@ class TestImportStreamingHistorySpotifyUseCase:
         with pytest.raises(
             StreamingHistoryInvalidFormatError, match=r"^Streaming_History_Audio_0\.json: Invalid file$"
         ):
-            await use_case.import_history(user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX))
+            await use_case.import_history(
+                user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000)
+            )
 
     async def test__files__not_found(
         self,
@@ -148,7 +178,9 @@ class TestImportStreamingHistorySpotifyUseCase:
         with pytest.raises(
             StreamingHistoryFilesNotFoundError, match="No Streaming_History_Audio_\\*.json files found"
         ):
-            await use_case.import_history(user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX))
+            await use_case.import_history(
+                user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000)
+            )
 
         mock_file_storage.list_keys.assert_awaited_once_with(user_id=user.id, prefix=self.PREFIX)
 
@@ -161,7 +193,9 @@ class TestImportStreamingHistorySpotifyUseCase:
         mock_file_storage.list_keys.return_value = [f"{self.PREFIX}/not_json.txt"]
 
         with pytest.raises(StreamingHistoryFilesNotFoundError):
-            await use_case.import_history(user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX))
+            await use_case.import_history(
+                user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000)
+            )
 
     async def test__files__ignores_other_files(
         self,
@@ -177,12 +211,16 @@ class TestImportStreamingHistorySpotifyUseCase:
         ]
         mock_file_storage.get.return_value = b"[1]"
 
-        await use_case.import_history(user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX))
+        await use_case.import_history(
+            user=user, config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000)
+        )
 
         mock_file_storage.get.assert_awaited_once_with(
             user_id=user.id, key=f"{self.PREFIX}/Streaming_History_Audio_0.json"
         )
-        mock_streaming_history.parse_file.assert_awaited_once_with(content=b"[1]", min_ms_played=90_000)
+        mock_streaming_history.parse_file.assert_awaited_once_with(
+            content=b"[1]", min_ms_played=90_000, max_entries=1_000
+        )
 
     async def test__merge_across_files__every_play_saved(
         self,
@@ -250,7 +288,7 @@ class TestImportStreamingHistorySpotifyUseCase:
 
         await use_case.import_history(
             user=user,
-            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX),
+            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000),
         )
 
         plays: list[TrackPlay] = mock_track_play_repository.bulk_create.call_args.args[0]
