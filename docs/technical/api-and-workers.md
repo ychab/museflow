@@ -123,7 +123,7 @@ flowchart TB
     WK -- "over a cap" --> R2["Job failed:<br/>archive_invalid"]:::fail
     WK -- "history files only" --> FILES[["its own disk:<br/>{rank}/{name}"]]
     FILES --> IMP{"The import use case:<br/>reads them, counting"}
-    IMP -- "over 500,000 plays<br/>and skips" --> R2
+    IMP -- "too many plays<br/>and skips" --> R2
     IMP -- "saved" --> DEL["Job ended:<br/>history/{job_id}/ deleted"]
 
     classDef fail stroke:#b42318,stroke-width:2px
@@ -157,7 +157,7 @@ flowchart TB
 | Over 1,000 entries | API | `413` |
 | An import already pending or running | The unique index | `409`; the archive is deleted |
 | A zip bomb | Worker | The job `failed`, `archive_invalid` |
-| Over 500,000 plays and skips | Worker | The job `failed`, `archive_invalid` |
+| Too many plays and skips | Worker | The job `failed`, `archive_invalid` |
 | A path climbing out (`../`, absolute) | Worker | Nothing: the file is kept under its name |
 | No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 

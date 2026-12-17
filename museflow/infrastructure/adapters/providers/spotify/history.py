@@ -116,6 +116,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                 )
         except StreamingHistoryTooLargeError:
             raise
+        # Any error: an untrusted file may fail in ijson, or on a field of an unexpected type
         except Exception as exc:
             raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {exc}") from exc
 

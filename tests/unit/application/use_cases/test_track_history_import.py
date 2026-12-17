@@ -138,6 +138,33 @@ class TestImportStreamingHistorySpotifyUseCase:
         assert [call.kwargs["max_entries"] for call in mock_streaming_history.parse_file.await_args_list] == [3, 1]
         mock_track_repository.purge.assert_not_awaited()
 
+    async def test__chunks__played_tracks_then_skipped(
+        self,
+        user: User,
+        use_case: ImportStreamingHistoryUseCase,
+        mock_track_repository: mock.AsyncMock,
+        mock_streaming_history: mock.AsyncMock,
+    ) -> None:
+        entries = [
+            StreamingHistoryEntryFactory.build(name=name, artist="Artist", skipped=skipped)
+            for name, skipped in [("A", False), ("B", True), ("C", False), ("D", True)]
+        ]
+        mock_streaming_history.parse_file.return_value = (entries, StreamingHistoryFileStats())
+        mock_track_repository.bulk_upsert_catalog.side_effect = lambda tracks, batch_size: {
+            track.fingerprint: track.id for track in tracks
+        }
+
+        await use_case.import_history(
+            user=user,
+            config=ImportStreamingHistoryConfigInput(prefix=self.PREFIX, max_entries=1_000, batch_size=2),
+        )
+
+        # Full chunks of one kind: each size written is one more statement PostgreSQL keeps
+        [played_call] = mock_track_repository.bulk_upsert.await_args_list
+        [skipped_call] = mock_track_repository.bulk_upsert_catalog.await_args_list
+        assert [user_track.track.name for user_track in played_call.kwargs["user_tracks"]] == ["A", "C"]
+        assert [track.name for track in skipped_call.kwargs["tracks"]] == ["B", "D"]
+
     async def test__no_tracks_parsed__nothing_saved(
         self,
         user: User,

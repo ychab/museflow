@@ -106,13 +106,13 @@ class ImportStreamingHistoryUseCase:
                     f"The export holds over {config.max_entries} plays and skips"
                 ) from e
 
-            entries_count += len(entries)
             for entry in entries:
                 fp = generate_fingerprint(name=entry.name, artist_names=[entry.artist])
                 track_metadata.setdefault(fp, entry)
                 times = track_skip_times if entry.skipped else track_play_times
                 times.setdefault(fp, []).append(entry.played_at)
 
+            entries_count += len(entries)
             items_read += stats.items_read
             items_skipped_no_timestamp += stats.items_skipped_no_timestamp
             items_skipped_short_play += stats.items_skipped_short_play
@@ -139,7 +139,9 @@ class ImportStreamingHistoryUseCase:
         # Known tracks too: their new plays and skips need the ID each one is saved under
         logger.debug(f"Upserting {len(track_metadata)} tracks, their plays and skips, from file metadata.")
         tracks_created = plays_created = skips_created = 0
-        fingerprints = sorted(track_metadata)
+        # The played tracks, then those only skipped: chunks mixing both would each write another number of rows, so
+        # another SQL text, which PostgreSQL keeps in memory
+        fingerprints = sorted(track_metadata, key=lambda fp: (fp not in track_play_times, fp))
 
         await self._progress.publish(StepStarted(step=ProgressStep.HISTORY_SAVE, total=len(fingerprints)))
 

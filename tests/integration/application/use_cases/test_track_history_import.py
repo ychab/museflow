@@ -306,7 +306,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         use_case: ImportStreamingHistoryUseCase,
         upload: HistoryUploader,
     ) -> None:
-        # 2 by chunk: the first one holds only the 2 skipped tracks, first in the fingerprint order
+        # 2 by chunk: the last one holds only the 2 skipped tracks
         config = ImportStreamingHistoryConfigInput(
             prefix=await upload(HISTORY_DIR), max_entries=1_000, min_ms_played=30_000, batch_size=2
         )
