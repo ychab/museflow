@@ -2,7 +2,7 @@ import asyncio
 import io
 import logging
 import re
-from datetime import datetime
+from datetime import UTC
 from typing import Final
 
 import ijson
@@ -13,6 +13,7 @@ from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
 from museflow.domain.exceptions import StreamingHistoryTooLargeError
+from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyHistoryEntry
 from museflow.infrastructure.utils.text import is_track_name_too_long
 
 logger = logging.getLogger(__name__)
@@ -59,20 +60,19 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
         try:
             for item in ijson.items(io.BytesIO(content), "item"):
                 items_read += 1
+                entry_dto = SpotifyHistoryEntry.model_validate(item)
 
-                ts_raw = item.get("ts")
-                if not ts_raw:
+                if entry_dto.ts is None:
                     items_skipped_no_timestamp += 1
                     continue
-                ts = datetime.fromisoformat(ts_raw)
 
-                skipped = item.get("ms_played", 0) < min_ms_played
-                if skipped and item.get("reason_end") not in cls._SKIP_REASONS:
+                skipped = entry_dto.ms_played < min_ms_played
+                if skipped and entry_dto.reason_end not in cls._SKIP_REASONS:
                     items_skipped_short_play += 1
                     continue
 
-                uri = item.get("spotify_track_uri")
-                name = item.get("master_metadata_track_name")
+                uri = entry_dto.spotify_track_uri
+                name = entry_dto.master_metadata_track_name
                 if uri is None or not name:
                     items_skipped_no_track_id += 1
                     continue
@@ -84,9 +84,9 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     continue
 
                 track_id = match["track_id"]
-                artist = item.get("master_metadata_album_artist_name") or ""
+                artist = entry_dto.master_metadata_album_artist_name or ""
 
-                album_name = item.get("master_metadata_album_album_name") or None
+                album_name = entry_dto.master_metadata_album_album_name or None
                 # Left out rather than the track, as an album keys no track: a risk accepted for a live recording,
                 # spotted by its album too
                 if is_track_name_too_long(album_name):
@@ -107,7 +107,8 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                 track_entries.append(
                     StreamingHistoryEntryInput(
                         provider_id=track_id,
-                        played_at=ts,
+                        # Converted here: a date out of range once in UTC fails the file, not the save
+                        played_at=entry_dto.ts.astimezone(UTC),
                         skipped=skipped,
                         name=name,
                         artist=artist,
@@ -116,7 +117,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                 )
         except StreamingHistoryTooLargeError:
             raise
-        # Any error: an untrusted file may fail in ijson, or on a field of an unexpected type
+        # Any error: an untrusted file may fail in ijson, in the DTO, or on a date out of range
         except Exception as exc:
             raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {exc}") from exc
 

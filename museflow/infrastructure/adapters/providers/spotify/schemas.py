@@ -5,12 +5,15 @@ from datetime import timedelta
 from typing import Annotated
 from typing import Any
 
+from pydantic import AfterValidator
+from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import HttpUrl
 from pydantic import NonNegativeInt
 from pydantic import computed_field
+from pydantic import field_validator
 from pydantic import model_validator
 
 from pydantic_core import PydanticCustomError
@@ -76,3 +79,27 @@ class SpotifyPage[T: SpotifyItem](BaseModel):
     total: Annotated[int, Field(ge=0)]
     limit: Annotated[int, Field(ge=0)]
     offset: Annotated[int, Field(ge=0)]
+
+
+# PostgreSQL stores no NUL character: stripped, as one damaged name is no reason to refuse years of history
+type SpotifyHistoryName = Annotated[str, AfterValidator(lambda value: value.replace("\x00", ""))]
+
+
+class SpotifyHistoryEntry(BaseModel):
+    """An entry of the extended streaming history export: a track, or a podcast episode, which has no track fields."""
+
+    # A validation error ends up in the logs: it must not show what the user listened to
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    ts: AwareDatetime | None = None
+    ms_played: int = 0
+    reason_end: str | None = None
+    spotify_track_uri: str | None = None
+    master_metadata_track_name: SpotifyHistoryName | None = None
+    master_metadata_album_artist_name: SpotifyHistoryName | None = None
+    master_metadata_album_album_name: SpotifyHistoryName | None = None
+
+    @field_validator("ts", mode="before")
+    @classmethod
+    def empty_ts_is_none(cls, value: Any) -> Any:
+        return None if value == "" else value

@@ -59,6 +59,9 @@ Entries are skipped, and counted in the import report, when:
 A name or a primary artist over 512 characters leaves its entry out too, with a warning in the logs but no count:
 no real track has one. An album that long is left out, not the track.
 
+An entry of an unexpected format (a name that is not text, an invalid date) refuses the whole import before anything is
+saved or purged.
+
 ### Minimum duration
 
 `--min-duration-played` is expressed in seconds and defaults to **90**. A play shorter than that, typically a
