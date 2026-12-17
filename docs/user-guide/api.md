@@ -26,8 +26,8 @@ traces and metrics in Grafana (<http://127.0.0.1:3001>). An operator starts the 
 docker compose up -d
 ```
 
-The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs> once `.env` sets
-`MUSEFLOW_API_DOCS_ENABLED=true`.
+The API answers on <http://127.0.0.1:8000>, its Swagger on <http://127.0.0.1:8000/docs>: `.envrc` turns it on in
+development, `MUSEFLOW_API_DOCS_ENABLED=true` in `.env` elsewhere.
 
 ## Create an account
 
