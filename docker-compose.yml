@@ -16,6 +16,7 @@ x-app-env: &app-env
   MUSEFLOW_JWT_SIGNING_KEY: ${MUSEFLOW_JWT_SIGNING_KEY:-}
   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: ${MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY:-}
   # From the shell or .env, as for `make run`: production defaults otherwise
+  MUSEFLOW_API_DOCS_ENABLED: ${MUSEFLOW_API_DOCS_ENABLED:-false}
   MUSEFLOW_LOG_LEVEL_API: ${MUSEFLOW_LOG_LEVEL_API:-WARNING}
   MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
   # INFO shows uvicorn's access logs (one line per request)
