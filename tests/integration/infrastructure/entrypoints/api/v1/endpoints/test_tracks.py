@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import AsyncIterator
 
 from fastapi import status
 from httpx import AsyncClient
@@ -220,10 +221,39 @@ class TestTrackStreamingHistoryImport:
     def url(self) -> str:
         return app.url_path_for("track_streaming_history_import")
 
-    async def test__not_authenticated(self, url: str, zip_archive: bytes, async_client: AsyncClient) -> None:
-        response = await async_client.post(url, files={"archive": ("export.zip", zip_archive, "application/zip")})
+    @pytest.mark.parametrize(
+        ("headers", "code"),
+        [
+            ({"Content-Type": "multipart/form-data; boundary=boundary"}, "not_authenticated"),
+            (
+                {"Content-Type": "multipart/form-data; boundary=boundary", "Authorization": "Bearer not-a-token"},
+                "access_token_invalid",
+            ),
+        ],
+        ids=["no_token", "invalid_token"],
+    )
+    async def test__not_authenticated(
+        self,
+        url: str,
+        headers: dict[str, str],
+        code: str,
+        async_client: AsyncClient,
+    ) -> None:
+        parts_read = 0
+
+        async def upload() -> AsyncIterator[bytes]:
+            nonlocal parts_read
+            header = b'--boundary\r\nContent-Disposition: form-data; name="archive"; filename="export.zip"\r\n\r\n'
+            for part in (header, *[b"x" * 65536] * 16, b"\r\n--boundary--\r\n"):
+                parts_read += 1
+                yield part
+
+        response = await async_client.post(url, content=upload(), headers=headers)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["code"] == code
+        # Refused before the body is read: an anonymous client can't make the API receive an upload
+        assert parts_read == 0
 
     async def test__nominal(
         self,

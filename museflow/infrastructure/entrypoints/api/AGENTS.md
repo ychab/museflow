@@ -17,3 +17,5 @@ Rules for the FastAPI entrypoint under `museflow/infrastructure/entrypoints/api/
   table, never an `HTTPException`, which only gets the generic code of its status: the client could not tell it
   apart. Another user's object is a 404, as an unknown one.
 - **Paging:** a collection is paged with `PageParamsDep` and `PageResponse[T]`.
+- **Uploads:** the router of a route that takes a file and needs a login is built with `route_class=TokenFirstRoute`
+  (`api/routing.py`): FastAPI reads a form whole before it checks the token.
