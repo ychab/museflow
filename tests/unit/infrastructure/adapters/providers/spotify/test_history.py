@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
@@ -185,6 +186,8 @@ class TestSpotifyStreamingHistoryAdapter:
             ("ts", "0001-01-01T00:00:00+05:00"),
             ("ts", "9999-12-31T23:59:59-05:00"),
             ("ms_played", "a minute"),
+            # Strict: a lax integer would expand a float of a huge exponent into as many digits
+            ("ms_played", 1e300),
             ("spotify_track_uri", ["spotify:track:abc1230000000000000000"]),
             ("master_metadata_track_name", ["Song Name"]),
             ("master_metadata_track_name", {"name": "Song Name"}),
@@ -216,11 +219,29 @@ class TestSpotifyStreamingHistoryAdapter:
         # The error is logged: it never tells what the user listened to
         assert "input_value" not in str(exc_info.value)
 
-    async def test__parse_file__huge_number(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
-        content = b'[{"ts": "2024-01-01T00:00:00Z", "ms_played": 1e999999999}]'
-
-        with pytest.raises(StreamingHistoryInvalidFormatError, match="ms_played"):
+    @pytest.mark.parametrize(
+        ("content", "cause"),
+        [
+            # Crashed the process
+            (b'[{"ms_played": ' + b"1" * 4_301 + b"}]", "integer overflow"),
+            (b'[{"ms_played": 1e999999999}]', "floating point\\) overflow"),
+            # Took about 1 GB; in a field the entry ignores, so the nesting alone fails the file
+            (b'[{"other": ' + b"[" * 20_000 + b"]" * 20_000 + b"}]", "Nested over"),
+            (b'{"ms_played": 60000}', "Not a JSON array"),
+        ],
+        ids=["integer_too_large", "float_too_large", "nested_too_deep", "not_an_array"],
+    )
+    async def test__parse_file__untrusted_content__refused(
+        self,
+        content: bytes,
+        cause: str,
+        adapter: SpotifyStreamingHistoryAdapter,
+    ) -> None:
+        # Refused by the parser, before an entry is validated: the worker stays alive
+        with pytest.raises(StreamingHistoryInvalidFormatError) as exc_info:
             await adapter.parse_file(content=content, min_ms_played=0, max_entries=1_000)
+
+        assert re.search(cause, str(exc_info.value.__cause__))
 
     async def test__parse_file__max_entries(self, adapter: SpotifyStreamingHistoryAdapter) -> None:
         content = (HISTORY_SCENARIOS / "Streaming_History_Audio_duplicate_track_ids.json").read_bytes()
