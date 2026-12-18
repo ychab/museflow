@@ -64,8 +64,6 @@ class AppSettings(BaseSettings):
     WEB_BASE_URL: HttpUrl
     # The only addresses that may register through the API, as JSON. None: open to all, for development; []: closed to
     # all. Production sets it, as each account brings its own LLM budget.
-    # Accepted risk: it does not bound the accounts of a listed user, who may move theirs to another address, then
-    # register the first one again; the list holds trusted people only.
     REGISTRATION_ALLOWED_EMAILS: frozenset[Email] | None = None
     # A registration link must outlive the wait for an email and a day away from the mailbox, not much more: it opens
     # the account

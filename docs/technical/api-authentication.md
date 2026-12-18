@@ -42,8 +42,9 @@ flowchart TB
   same `202`, the same `503` when the send fails: a registration reveals neither the accounts nor the list. Accepted
   risk: the branch of the link also writes it, about a millisecond the time of an email send hides.
 - **Only listed addresses register** once `MUSEFLOW_REGISTRATION_ALLOWED_EMAILS` is set, as production must (unset, all
-  do): each account brings its own LLM budget. Accepted risks: a listed user may move their account to another address
-  and register the first one again, and a link sent before its address left the list works until it expires.
+  do): each account brings its own LLM budget. An [email change](#email-change-through-a-link-393) checks the list
+  too, or a listed user could move their account off it and register the first address again. Accepted risk: a link,
+  of a registration or an email change, sent before its address left the list works until it expires.
 - **A link is a random secret** of 256 bits, stored as its SHA-256 like a refresh token. It opens once (`DELETE …
   RETURNING`, so of two clicks only one creates the account), for `MUSEFLOW_REGISTRATION_LINK_EXPIRE_HOURS`; a new
   registration replaces it, and the sweep deletes it once expired, with the address of a registration never
@@ -120,10 +121,13 @@ The change needs the current password, as the email's (see
 flowchart TB
     E["POST /users/me/email<br/>{new_email, current_password}"] --> L{"hit email:ip,<br/>current password right?<br/>hit email:recipient"}
     L --> A{"Has the new email<br/>an account?"}
-    A -- no --> T["store the link's hash, with the account<br/>(replaces its previous one)"] --> M1["email to the new address:<br/>the link"]
+    A -- no --> W{"May it<br/>register?"}
+    W -- yes --> T["store the link's hash, with the account<br/>(replaces its previous one)"] --> M1["email to the new address:<br/>the link"]
     A -- yes --> M2["email to the new address:<br/>a notice to its owner"]
+    W -- no --> M3["email to our own mailbox:<br/>a decoy"]
     M1 --> OK["202, the same answer"]
     M2 --> OK
+    M3 --> OK
     OK -. "the owner opens the link,<br/>on any device" .-> C["POST /users/me/email/confirm<br/>{token}, no login"]
     C --> U["the email changes,<br/>the sessions go on: 204"]
     U -. "after the commit, at best" .-> N["email to the former address:<br/>the email changed"]
@@ -131,9 +135,10 @@ flowchart TB
 
 - **The address is the account's only once its owner opened the link**: nobody can move an account to an address
   that isn't theirs, and no route answers differently for a taken one.
-- **The same rules as the other links**: one email whatever the address, a secret of 256 bits in the fragment
-  (`/email/confirm#token=…`), used once, valid `MUSEFLOW_EMAIL_CHANGE_LINK_EXPIRE_HOURS`. The current password is
-  checked first, under its own limit (see [below](#changing-the-password-or-the-email-deleting-the-account)).
+- **The same rules as the registration's**: one email whatever the address, a decoy for one off the list, a secret
+  of 256 bits in the fragment (`/email/confirm#token=…`), used once, valid `MUSEFLOW_EMAIL_CHANGE_LINK_EXPIRE_HOURS`.
+  The current password is checked first, under its own limit (see
+  [below](#changing-the-password-or-the-email-deleting-the-account)).
 - **One live link per account**: a new request replaces it, whatever its address. Two accounts asking the same
   address each get theirs; the first to open it takes the address, the other gets a `409` that only the owner of
   that mailbox sees.

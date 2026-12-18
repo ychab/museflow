@@ -16,6 +16,7 @@ class EmailPurpose(StrEnum):
     PASSWORD_CHANGE_NOTICE = "password_change_notice"
     EMAIL_CHANGE_LINK = "email_change_link"
     EMAIL_CHANGE_ATTEMPT_NOTICE = "email_change_attempt_notice"
+    EMAIL_CHANGE_DECOY = "email_change_decoy"
     EMAIL_CHANGE_NOTICE = "email_change_notice"
 
 
