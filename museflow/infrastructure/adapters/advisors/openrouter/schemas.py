@@ -3,6 +3,8 @@ from typing import Final
 from pydantic import BaseModel
 from pydantic import Field
 
+from museflow.domain.const import GENRE_MACRO_TAGS
+from museflow.domain.enums import GenreTag
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
 
 
@@ -43,6 +45,7 @@ DISCOVERY_ARTISTS_SCHEMA: Final[JsonSchemaProperty] = JsonSchemaProperty.object(
 class PickedTrack(BaseModel):
     id: str
     score: float
+    genre: GenreTag
 
 
 class DiscoveryPicksResponse(BaseModel):
@@ -56,6 +59,7 @@ DISCOVERY_PICKS_SCHEMA: Final[JsonSchemaProperty] = JsonSchemaProperty.object(
                 {
                     "id": JsonSchemaProperty.string(),
                     "score": JsonSchemaProperty.number(),
+                    "genre": JsonSchemaProperty.enum_string([genre.value for genre in GENRE_MACRO_TAGS]),
                 }
             )
         ),

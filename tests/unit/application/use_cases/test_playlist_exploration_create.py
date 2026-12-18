@@ -11,6 +11,7 @@ from museflow.application.outputs.progress import StepStarted
 from museflow.application.use_cases.playlist_exploration_create import CreateExplorationPlaylistUseCase
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ProgressStep
 from museflow.domain.enums import TrackSource
@@ -42,7 +43,11 @@ class TestCreateExplorationPlaylistUseCase:
         """No liked track, nothing known, and the advisor picks every candidate it is offered, in order."""
 
         async def _pick(candidates: dict[str, list[Track]], **_: object) -> list[TrackPicked]:
-            return [TrackPicked(track=track, score=0.9) for tracks in candidates.values() for track in tracks]
+            return [
+                TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)
+                for tracks in candidates.values()
+                for track in tracks
+            ]
 
         mock_blacklist_repository.get.return_value = UserBlacklist()
         mock_track_repository.get_list.return_value = []
@@ -140,11 +145,21 @@ class TestCreateExplorationPlaylistUseCase:
             StepStarted(step=ProgressStep.DISCOVERY_SEARCH, attempt=1, max_attempts=3),
             CandidatesFound(attempt=1, searches=[ArtistSearch(artist=artist_1, found=1, matched=1, tracks=[track_1])]),
             StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=1),
-            PicksMade(attempt=1, picks=[TrackPicked(track=track_1, score=0.9)], tracks=[track_1], target=10),
+            PicksMade(
+                attempt=1,
+                picks=[TrackPicked(track=track_1, score=0.9, genre=GenreTag.ROCK)],
+                tracks=[track_1],
+                target=10,
+            ),
             StepStarted(step=ProgressStep.DISCOVERY_SEARCH, attempt=2, max_attempts=3),
             CandidatesFound(attempt=2, searches=[ArtistSearch(artist=artist_2, found=1, matched=1, tracks=[track_2])]),
             StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=2),
-            PicksMade(attempt=2, picks=[TrackPicked(track=track_2, score=0.9)], tracks=[track_1, track_2], target=10),
+            PicksMade(
+                attempt=2,
+                picks=[TrackPicked(track=track_2, score=0.9, genre=GenreTag.ROCK)],
+                tracks=[track_1, track_2],
+                target=10,
+            ),
         ]
         assert mock_advisor.pick_exploration_tracks.await_count == 2
         assert len({track.artists[0] for track in result.tracks}) == 2
@@ -197,7 +212,7 @@ class TestCreateExplorationPlaylistUseCase:
         """Each round saves its cost once its picks are made; what the round cut short spent is saved too."""
         mock_track_repository.get_artist_stats.return_value = ArtistStatsFactory.batch(2)
         mock_advisor.pick_exploration_tracks.side_effect = [
-            [TrackPicked(track=TrackFactory.build(), score=0.9)],
+            [TrackPicked(track=TrackFactory.build(), score=0.9, genre=GenreTag.ROCK)],
             AdvisorRateLimitExceededError("Rate limit"),
         ]
         usage_1, usage_2 = LLMUsageFactory.batch(2)
@@ -272,7 +287,9 @@ class TestCreateExplorationPlaylistUseCase:
             return call
 
         mock_provider_library.search_artist_catalogue.side_effect = recording([track])
-        mock_advisor.pick_exploration_tracks.side_effect = recording([TrackPicked(track=track, score=0.9)])
+        mock_advisor.pick_exploration_tracks.side_effect = recording(
+            [TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)]
+        )
         mock_provider_library.create_playlist.side_effect = recording(PlaylistFactory.build(user_id=user.id))
 
         result = await use_case.create_playlist(

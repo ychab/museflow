@@ -39,6 +39,36 @@ class TestCreateHistoryPlaylistUseCase:
 
         assert result.playlist is not None
         assert [t.id for t in result.playlist.tracks] == [high.id, mid.id, low.id]
+        # None of its tracks is tagged
+        assert result.playlist.dominant_genre is None
+
+    async def test__dominant_genre(
+        self,
+        uow: UnitOfWorkPort,
+        user: User,
+        spotify_library: ProviderLibraryPort,
+    ) -> None:
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.POP.value, GenreTag.SYNTH_POP.value]
+        )
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.ROCK.value, GenreTag.INDIE_ROCK.value]
+        )
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, genres=[GenreTag.POP.value, GenreTag.DANCE_POP.value]
+        )
+        await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, genres=[])
+
+        result = await create_history_playlist(
+            user=user,
+            config=CreateHistoryPlaylistConfigInput(limit=20),
+            uow=uow,
+            provider_library=spotify_library,
+        )
+
+        assert result.playlist is not None
+        # The macro genre of each tagged track counts, the untagged one does not
+        assert result.playlist.dominant_genre == GenreTag.POP
 
     async def test__dry_run__no_playlist_persisted(
         self,

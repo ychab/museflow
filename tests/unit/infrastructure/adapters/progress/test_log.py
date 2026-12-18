@@ -13,6 +13,7 @@ from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepResumed
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.outputs.progress import StrategyChosen
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import ProgressStep
 from museflow.domain.value_objects.taste import ArtistSearch
 from museflow.domain.value_objects.taste import TrackPicked
@@ -65,7 +66,9 @@ class TestLogProgressAdapter:
             (
                 PicksMade(
                     attempt=1,
-                    picks=[TrackPicked(track=track, score=0.9) for track in TrackFactory.batch(4)],
+                    picks=[
+                        TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK) for track in TrackFactory.batch(4)
+                    ],
                     tracks=TrackFactory.batch(3),
                     target=10,
                 ),

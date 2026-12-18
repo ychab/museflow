@@ -2,6 +2,8 @@ import math
 
 import pytest
 
+from museflow.domain.enums import GenreTag
+from museflow.domain.utils.stats import compute_dominant_genre
 from museflow.domain.utils.stats import compute_overall
 from museflow.domain.utils.stats import compute_quality
 
@@ -31,3 +33,14 @@ class TestComputeOverall:
         overall = compute_overall(track_count=1, plays_count=1, quality=0.0, global_mean=0.0)
 
         assert overall == pytest.approx(math.log(2) ** 2)
+
+
+class TestComputeDominantGenre:
+    def test__most_frequent(self) -> None:
+        assert compute_dominant_genre([GenreTag.JAZZ, GenreTag.HIP_HOP, GenreTag.JAZZ]) == GenreTag.JAZZ
+
+    def test__tie__first_in_genre_order(self) -> None:
+        assert compute_dominant_genre([GenreTag.JAZZ, GenreTag.HIP_HOP]) == GenreTag.HIP_HOP
+
+    def test__empty(self) -> None:
+        assert compute_dominant_genre([]) is None

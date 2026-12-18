@@ -244,6 +244,7 @@ class TestCreateDiscoveryPlaylist:
                 type=PlaylistType.DISCOVERY,
                 tracks=TrackFactory.batch(2),
                 run_id=uuid.uuid4(),
+                dominant_genre=None,
             )
 
         mock_uow.__aenter__.assert_not_awaited()

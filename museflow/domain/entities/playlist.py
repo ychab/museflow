@@ -6,6 +6,7 @@ from datetime import datetime
 
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import Verdict
@@ -24,6 +25,8 @@ class Playlist:
     type: PlaylistType
     snapshot_id: str | None = None
     tracks: list[UserTrack] = field(default_factory=list)
+    # The macro genre most of its tracks share, set once at its creation; None when none of them had one
+    dominant_genre: GenreTag | None = None
 
     # Advisor playlists only (discovery, explore) — nullable, populated by the use case that creates them.
     profile_id: uuid.UUID | None = None

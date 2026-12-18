@@ -10,6 +10,7 @@ from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.playlist_exploration_create import CreateExplorationPlaylistUseCase
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
@@ -59,6 +60,8 @@ class TestCreateExplorationPlaylistUseCase:
         assert result.playlist.type == PlaylistType.EXPLORE
         assert result.playlist.profile_id is None
         assert result.playlist.name.startswith("[MF] - Explore - ")
+        # One pick of pop, one of rock: a tie, which rock wins as it comes first among the macro genres.
+        assert result.playlist.dominant_genre == GenreTag.ROCK
         # The picks "1" and "2" are the first two candidates; the made-up id "99" is dropped.
         assert [track.name for track in result.tracks] == ["Mi Pueblo", "Mi Pueblo Natal"]
         # The catalogue holds 8 tracks of the artist, versions of 2 songs.
