@@ -2,6 +2,7 @@ import asyncio
 import io
 import logging
 import re
+from collections.abc import Iterator
 from datetime import UTC
 from typing import Final
 
@@ -26,6 +27,8 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
     # The user moved on to another track: the other ends of a short listen (paused, app closed, logged out) say
     # nothing of the track. Spotify's own `skipped` flag is set on far fewer of them.
     _SKIP_REASONS: Final[frozenset[str]] = frozenset({"fwdbtn", "backbtn"})
+    # The file's array, then its entries: flat objects. Some room for a field that would become an object
+    _MAX_DEPTH: Final[int] = 8
 
     @property
     def file_pattern(self) -> str:
@@ -60,7 +63,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
         items_skipped_no_track_id = 0
 
         try:
-            for item in ijson.items(io.BytesIO(content), "item"):
+            for item in cls._read_items(content):
                 items_read += 1
 
                 item_dto = SpotifyHistoryEntry.model_validate(item)
@@ -122,8 +125,8 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
             raise
         except ValidationError as exc:
             raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {exc}") from exc
-        # Any other error: an untrusted file may fail in ijson, or on a date out of range. Its type only: the message
-        # of ijson quotes the file, and this one is logged
+        # Any other error: an untrusted file may fail in ijson or in `_read_items`, or on a date out of range. Its type
+        # only: the message of ijson quotes the file, and this one is logged
         except Exception as exc:
             raise StreamingHistoryInvalidFormatError(f"Invalid streaming history file: {type(exc).__name__}") from exc
 
@@ -133,3 +136,29 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
             items_skipped_short_play=items_skipped_short_play,
             items_skipped_no_track_id=items_skipped_no_track_id,
         )
+
+    @classmethod
+    def _read_items(cls, content: bytes) -> Iterator[object]:
+        """The items of the file's top-level array, once its nesting is checked.
+
+        `ijson.items` builds the path of every value, which took about 1 GB for a file of 40 KB nested 20,000 levels
+        deep: a first pass at its lowest level, which builds nothing, refuses a file nested deeper than `_MAX_DEPTH`.
+        Floats rather than decimals: with them, an integer too large fails in the parser, where a number of more than
+        4,300 digits crashed the process.
+
+        Raises:
+            ValueError: If the file is not an array, or is nested too deep.
+        """
+        depth = 0
+        for event, _ in ijson.basic_parse(io.BytesIO(content), use_float=True):
+            if depth == 0 and event != "start_array":
+                raise ValueError("Not a JSON array")
+
+            if event in ("start_map", "start_array"):
+                depth += 1
+                if depth > cls._MAX_DEPTH:
+                    raise ValueError(f"Nested over {cls._MAX_DEPTH} levels")
+            elif event in ("end_map", "end_array"):
+                depth -= 1
+
+        yield from ijson.items(io.BytesIO(content), "item", use_float=True)

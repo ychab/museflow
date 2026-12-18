@@ -147,6 +147,11 @@ flowchart TB
   entries through; a heavy listener needs over ten years to reach it. **Accepted risk**: an export forged with
   500,000 different tracks, all with very long names, still takes 1.5 GB and may have the worker killed; the database
   is not affected.
+- **The JSON's nesting is checked before it is read**: a first pass over the events of `ijson`, which builds
+  nothing, refuses a file nested deeper than a history entry needs. `ijson.items` builds the path of every value:
+  about 1 GB for a file of 40 KB nested 20,000 levels deep. Numbers come as floats, not decimals: an integer too large
+  then fails in the parser, where one of 4,301 digits crashed the worker. The two passes read 100,000 entries in about
+  1.5 s, against 0.8 s for `ijson.items` alone.
 - **An entry's path is never used**, only its file name: `../../` leads nowhere. Each file goes in a folder of its
   rank in the archive, so two files of the same name, from two folders, are both kept: the import skips the plays
   saved twice.
@@ -164,6 +169,7 @@ flowchart TB
 | An import already pending or running | The unique index | `409`; the archive is deleted |
 | A zip bomb | Worker | The job `failed`, `archive_invalid` |
 | Too many plays and skips | Worker | The job `failed`, `archive_invalid` |
+| A file nested too deep, an integer too large | Worker | The job `failed`, `history_invalid_format` |
 | A path climbing out (`../`, absolute) | Worker | Nothing: the file is kept under its name |
 | No streaming history file in it | API, from the archive's directory | `422`, nothing stored |
 
