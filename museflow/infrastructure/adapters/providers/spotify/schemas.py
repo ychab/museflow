@@ -20,6 +20,9 @@ from pydantic_core import PydanticCustomError
 
 from museflow.infrastructure.adapters.providers.spotify.types import LocalUnsupported
 
+# PostgreSQL stores no NUL character: stripped, as one damaged name is no reason to refuse years of history
+type SpotifyHistoryName = Annotated[str, AfterValidator(lambda value: value.replace("\x00", ""))]
+
 
 class SpotifyToken(BaseModel):
     # A validation error would otherwise show the tokens, and the callback logs it.
@@ -79,10 +82,6 @@ class SpotifyPage[T: SpotifyItem](BaseModel):
     total: Annotated[int, Field(ge=0)]
     limit: Annotated[int, Field(ge=0)]
     offset: Annotated[int, Field(ge=0)]
-
-
-# PostgreSQL stores no NUL character: stripped, as one damaged name is no reason to refuse years of history
-type SpotifyHistoryName = Annotated[str, AfterValidator(lambda value: value.replace("\x00", ""))]
 
 
 class SpotifyHistoryEntry(BaseModel):
