@@ -23,6 +23,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.exceptions import TrackCursorInvalidError
+from museflow.infrastructure.entrypoints.api.routing import TokenFirstRoute
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
@@ -35,7 +36,8 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackHisto
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
-router = APIRouter()
+# Every route here needs a login, and one takes an upload
+router = APIRouter(route_class=TokenFirstRoute)
 
 
 @router.get(

@@ -116,8 +116,8 @@ An upload can't travel in a task message: the API stores it through `FileStorage
 
 ```mermaid
 flowchart TB
-    UP["The upload"] --> API{"API: size, signature,<br/>directory, history files"}
-    API -- "refused" --> R1["415, 413, 422:<br/>nothing stored"]:::fail
+    UP["The upload"] --> API{"API: token, size, signature,<br/>directory, history files"}
+    API -- "refused" --> R1["401, 415, 413, 422:<br/>nothing stored"]:::fail
     API -- "looks right" --> ZIP[["history/{job_id}/archive.zip<br/>as is"]]
     ZIP --> WK{"Worker: extracts,<br/>counting the bytes"}
     WK -- "over a cap" --> R2["Job failed:<br/>archive_invalid"]:::fail
@@ -129,6 +129,11 @@ flowchart TB
     classDef fail stroke:#b42318,stroke-width:2px
 ```
 
+- **The access token is checked before the archive is received**: FastAPI reads a form whole before it solves the
+  dependencies, so the tracks' routes check the token's signature and expiry first (`api/routing.py`), and an
+  anonymous client can't make the API receive 100 MB; the proxy, which buffers the body, still does. The session is
+  checked after the body, against the database. **Accepted risk**, for good: an archive sent with a token whose session
+  ended by a logout is still received, until the token expires.
 - **The API checks what it can without extracting**, then stores the archive as is. The name and the media type,
   chosen by the client, prove nothing and are not checked; the zip signature and a readable central directory turn a
   wrong file away before it is stored, in the use case that queues the job. The cap,
@@ -152,6 +157,7 @@ flowchart TB
 
 | A bad upload | Caught by | The client sees |
 |---|---|---|
+| No access token, or an invalid or expired one | API, before reading the body | `401` |
 | Not a zip, unreadable | API | `415` |
 | A body over 100 MB | Proxy, before reading it | `413` |
 | Over 1,000 entries | API | `413` |

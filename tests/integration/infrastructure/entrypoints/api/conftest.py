@@ -19,7 +19,6 @@ from museflow.domain.entities.user import UserSession
 from museflow.infrastructure.entrypoints.api.dependencies import get_access_token_manager
 from museflow.infrastructure.entrypoints.api.dependencies import get_password_hasher
 from museflow.infrastructure.entrypoints.api.dependencies import get_provider_oauth
-from museflow.infrastructure.entrypoints.api.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.entrypoints.wiring import Wiring
 
@@ -95,7 +94,8 @@ async def async_client(
         s3_store = request.getfixturevalue("unavailable_s3_store")
 
     wiring = Wiring(session_factory, redis, password_hashing_executor, s3_store)
-    app.dependency_overrides[get_wiring] = lambda: wiring
+    # In the state the lifespan would fill, as the routes that check the token first read it there
+    app.state.wiring = wiring
 
     # Override Spotify client if fixture is used
     if "spotify_oauth" in request.fixturenames:
@@ -127,3 +127,4 @@ async def async_client(
 
     # Clean up
     app.dependency_overrides.clear()
+    del app.state.wiring
