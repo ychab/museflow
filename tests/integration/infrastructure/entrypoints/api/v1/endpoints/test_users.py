@@ -1250,6 +1250,94 @@ class TestUserCurrentEmailChange:
             "museflow.email.outcome": "sent",
         }
 
+    async def test__allowed_emails__on_the_list(
+        self,
+        url: str,
+        new_email: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({new_email}))
+
+        response = await async_client.post(url, json={"new_email": new_email.upper(), "current_password": "testtest"})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        email_token_db = await async_session_db.scalar(
+            select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)
+        )
+        assert email_token_db is not None
+
+    async def test__allowed_emails__off_the_list(
+        self,
+        url: str,
+        new_email: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+        collect_metrics: MetricsCollector,
+    ) -> None:
+        # A decoy mailbox of the test's own: the test processes share one Mailpit
+        decoy_recipient = f"{uuid.uuid4()}@example.com"
+        monkeypatch.setattr(smtp_settings, "DECOY_RECIPIENT", decoy_recipient)
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({"allowed@example.com"}))
+
+        response = await async_client.post(url, json={"new_email": new_email, "current_password": "testtest"})
+
+        # The same answer as for an allowed address: a listed user can't move their account off the list, then
+        # register its address again
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json() == {"message": "Check your mailbox to go on"}
+
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{decoy_recipient}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == [
+            "MuseFlow: an email change to an address that may not register"
+        ]
+        message_response = await mailpit_client.get(f"/api/v1/message/{messages[0]['ID']}")
+        assert new_email not in message_response.json()["Text"]
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{new_email}"'})
+        assert search_response.json()["messages_count"] == 0
+        assert await async_session_db.scalar(select(EmailTokenModel).where(EmailTokenModel.user_id == user.id)) is None
+
+        [email_sent] = collect_metrics()["museflow.email.sent"]
+        assert isinstance(email_sent, NumberDataPoint)
+        assert email_sent.value == 1
+        assert email_sent.attributes == {
+            "museflow.email.purpose": "email_change_decoy",
+            "museflow.email.outcome": "sent",
+        }
+
+    async def test__allowed_emails__off_the_list__email_taken(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        mailpit_client: httpx.AsyncClient,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        other_user_db = await UserModelFactory.create_async(email=f"{uuid.uuid4()}@example.com", locale=Locale.EN)
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({"allowed@example.com"}))
+
+        response = await async_client.post(
+            url,
+            json={"new_email": other_user_db.email, "current_password": "testtest"},
+        )
+
+        # The owner of an account still learns that someone typed their address
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{other_user_db.email}"'})
+        messages = search_response.json()["messages"]
+        assert [message["Subject"] for message in messages] == [
+            "Someone tried to use your email on a MuseFlow account"
+        ]
+
     # An address of the test's own, as the other tests find their emails in the shared Mailpit
     @pytest.mark.parametrize("user", [{"email": f"{uuid.uuid4()}@example.com"}], indirect=True)
     async def test__email__unchanged(

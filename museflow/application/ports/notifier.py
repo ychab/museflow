@@ -77,6 +77,15 @@ class UserNotifierPort(ABC):
         """
 
     @abstractmethod
+    async def send_email_change_decoy(self) -> None:
+        """Answers a change asked for an address that may not register with the same work as a link, sent to a
+        mailbox of the app's own, as `send_registration_decoy`.
+
+        Raises:
+            EmailSendError: If the message could not be sent.
+        """
+
+    @abstractmethod
     async def send_email_change_notice(self, recipient: str, locale: Locale) -> None:
         """Tells the former address of an account that its email changed.
 

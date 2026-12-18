@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 async def change_user_email(
     user: User,
     new_email: str,
+    allowed_emails: frozenset[str] | None,
     limits: RateLimits,
     uow: UnitOfWorkPort,
     rate_limiter: RateLimiterPort,
@@ -27,12 +28,15 @@ async def change_user_email(
 ) -> None:
     """Starts a change of email: the account takes the new address only once the link sent to it is opened.
 
-    Whether the new address has an account or not, it gets one email, a link if free, a notice if taken: the caller
-    sees the same work and the same answer, so a change reveals no account. Its own address is refused: it reveals
-    nothing the user doesn't know, and a notice would tell them someone else tried it.
+    One email is sent whatever the new address, a link if free, a notice if taken, a decoy to the app's own mailbox if
+    it may not register: the caller sees the same work and the same answer, so a change reveals neither the accounts
+    nor the list. Its own address is refused: it reveals nothing the user doesn't know, and a notice would tell them
+    someone else tried it.
 
     Args:
         user: The account whose email changes, whose current password was checked.
+        allowed_emails: The only addresses that may register, normalized as `new_email`; None allows them all. Checked
+            here too: a listed user moving their account off the list could register its address again.
 
     Raises:
         UserEmailUnchangedError: If the new address is already the account's.
@@ -61,6 +65,11 @@ async def change_user_email(
     # Accepted risk: the free branch writes a token too, about a millisecond the delay of an email send hides
     if owner is not None:
         await notifier.send_email_change_attempt_notice(new_email, owner.locale)
+        return
+
+    # As a registration's: a real send, and a link sent before its address left the list works until it expires
+    if allowed_emails is not None and new_email not in allowed_emails:
+        await notifier.send_email_change_decoy()
         return
 
     secret = email_token_manager.generate()

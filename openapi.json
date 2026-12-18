@@ -672,7 +672,7 @@
           "users"
         ],
         "summary": "User Me Email Change",
-        "description": "Sends the new address a link that makes it the account's email, given the current password. The same answer\nwhether the address has an account or not: its owner gets a notice instead.",
+        "description": "Sends the new address a link that makes it the account's email, given the current password. The same answer\nwhether the address has an account or not (its owner gets a notice instead), and whether it may register or not\n(it gets nothing).",
         "operationId": "user_me_email_change",
         "requestBody": {
           "content": {

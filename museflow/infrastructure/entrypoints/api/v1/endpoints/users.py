@@ -342,6 +342,7 @@ async def update_current_user(
 async def change_current_user_email(
     email_in: UserEmailChangeRequest,
     current_user: CurrentUserDep,
+    allowed_emails: RegistrationAllowedEmailsDep,
     limits: AuthRateLimitsDep,
     uow: UnitOfWorkDep,
     password_hasher: PasswordHasherDep,
@@ -350,7 +351,8 @@ async def change_current_user_email(
     email_token_manager: EmailTokenManagerDep,
 ) -> SuccessResponse:
     """Sends the new address a link that makes it the account's email, given the current password. The same answer
-    whether the address has an account or not: its owner gets a notice instead."""
+    whether the address has an account or not (its owner gets a notice instead), and whether it may register or not
+    (it gets nothing)."""
     await verify_user_password(
         user=current_user,
         password=email_in.current_password,
@@ -361,6 +363,7 @@ async def change_current_user_email(
     await change_user_email(
         user=current_user,
         new_email=email_in.new_email,
+        allowed_emails=allowed_emails,
         limits=limits,
         uow=uow,
         rate_limiter=rate_limiter,

@@ -19,10 +19,15 @@ class TestChangeUserEmailUseCase:
     def limits(self) -> RateLimits:
         return {RateLimitScope.EMAIL_RECIPIENT: RateLimit(hits=3, period=timedelta(hours=1))}
 
-    @pytest.mark.parametrize("email_taken", [False, True], ids=["free", "taken"])
+    @pytest.mark.parametrize(
+        ("email_taken", "allowed_emails"),
+        [(False, None), (True, None), (False, frozenset[str]())],
+        ids=["free", "taken", "not_allowed"],
+    )
     async def test__email_sent_outside_block(
         self,
         email_taken: bool,
+        allowed_emails: frozenset[str] | None,
         user: User,
         limits: RateLimits,
         mock_uow: mock.AsyncMock,
@@ -40,10 +45,12 @@ class TestChangeUserEmailUseCase:
 
         mock_user_notifier.send_email_change_link.side_effect = record
         mock_user_notifier.send_email_change_attempt_notice.side_effect = record
+        mock_user_notifier.send_email_change_decoy.side_effect = record
 
         await change_user_email(
             user=user,
             new_email="jane@example.com",
+            allowed_emails=allowed_emails,
             limits=limits,
             uow=mock_uow,
             rate_limiter=mock_rate_limiter,
@@ -71,6 +78,7 @@ class TestChangeUserEmailUseCase:
             await change_user_email(
                 user=user,
                 new_email="jane@example.com",
+                allowed_emails=None,
                 limits=limits,
                 uow=mock_uow,
                 rate_limiter=mock_rate_limiter,
@@ -100,6 +108,7 @@ class TestChangeUserEmailUseCase:
             await change_user_email(
                 user=user,
                 new_email=user.email,
+                allowed_emails=None,
                 limits=limits,
                 uow=mock_uow,
                 rate_limiter=mock_rate_limiter,

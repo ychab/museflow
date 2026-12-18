@@ -76,6 +76,17 @@ class EmailUserNotifier(UserNotifierPort):
     async def send_email_change_attempt_notice(self, recipient: str, locale: Locale) -> None:
         await self._send(EmailPurpose.EMAIL_CHANGE_ATTEMPT_NOTICE, recipient, EMAIL_CHANGE_ATTEMPT_NOTICE[locale])
 
+    async def send_email_change_decoy(self) -> None:
+        # Without the address typed, in English: as the decoy of a registration
+        template = EmailTemplate(
+            subject="MuseFlow: an email change to an address that may not register",
+            body=(
+                "An email change was asked to an address off the list of the allowed ones. This email does the work of a\n"
+                "link, so that the answer does not reveal the list; nothing to do.\n"
+            ),
+        )
+        await self._send(EmailPurpose.EMAIL_CHANGE_DECOY, self._decoy_recipient, template)
+
     async def send_email_change_notice(self, recipient: str, locale: Locale) -> None:
         # The new address stays out of the text: whoever reads this mailbox may no longer be the owner
         await self._send(EmailPurpose.EMAIL_CHANGE_NOTICE, recipient, EMAIL_CHANGE_NOTICE[locale])
