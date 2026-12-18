@@ -4,6 +4,7 @@ import pytest
 
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_ARTISTS_SCHEMA
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_PICKS_SCHEMA
+from museflow.infrastructure.adapters.advisors.openrouter.schemas import PickedTrack
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import SuggestedArtist
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
 
@@ -12,6 +13,12 @@ class TestSuggestedArtist:
     def test__parse__empty_name(self) -> None:
         with pytest.raises(ValidationError):
             SuggestedArtist.model_validate({"name": "", "sound": "Warm brass", "score": 0.5})
+
+
+class TestPickedTrack:
+    def test__parse__genre_not_macro(self) -> None:
+        with pytest.raises(ValidationError, match="Not a macro genre"):
+            PickedTrack.model_validate({"id": "1", "score": 0.9, "genre": "indie-rock"})
 
 
 class TestDiscoverySchemas:

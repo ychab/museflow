@@ -4,8 +4,11 @@ import pytest
 
 from museflow.application.utils.discovery import drop_tracks_known_by_credits
 from museflow.application.utils.discovery import filter_by_artist
+from museflow.application.utils.discovery import get_dominant_genre_kept
 from museflow.application.utils.discovery import is_live_or_medley
 from museflow.application.utils.discovery import rank_favourite_artists
+from museflow.domain.enums import GenreTag
+from museflow.domain.value_objects.taste import TrackPicked
 
 from tests.unit.factories.entities.track import TrackFactory
 from tests.unit.factories.outputs.stats import ArtistStatsFactory
@@ -122,3 +125,15 @@ class TestIsLiveOrMedley:
         track = TrackFactory.build(name=name, album_name=album_name)
 
         assert is_live_or_medley(track) is expected
+
+
+class TestGetDominantGenreKept:
+    def test__pick_not_kept__not_counted(self) -> None:
+        kept, dropped_1, dropped_2 = TrackFactory.batch(3)
+        tracks_picked = [
+            TrackPicked(track=kept, score=0.9, genre=GenreTag.JAZZ),
+            TrackPicked(track=dropped_1, score=0.8, genre=GenreTag.ROCK),
+            TrackPicked(track=dropped_2, score=0.7, genre=GenreTag.ROCK),
+        ]
+
+        assert get_dominant_genre_kept(tracks_picked, tracks=[kept]) == GenreTag.JAZZ

@@ -142,14 +142,15 @@ provider rejects as malformed skips that artist with a warning instead of ending
 
 **Step 2, picks** (`pick_discovery_tracks`, usage step `advisor_picks`). The model gets the strategy of step 1, each
 artist with its wanted sound, and the remaining tracks as `id | title | album | album release year`, then answers with
-ids, a fit score and a macro genre (`GenreTag` L1). The ids are short numbers given in the prompt: the adapter maps them back to the candidates and
-drops any other, so a title cannot be invented. The prompt asks to judge a track by its sound (the artist's style on
-that album, in that year), never by its words, and to leave out a track it cannot place: seeing only titles, the model
-had picked tracks whose title echoed the theme. A requested artist is marked in the list: no per-artist limit for them,
-and their original tracks only (no remix, live or re-recording of a track the user likely knows). The profile is not sent again: the strategy carries the intent, and the
-call stays cheap. The macro genre of the picks kept gives the playlist its `dominant_genre`, the colour a client shows
-it in, right at its creation: its tracks may wait for the enrichment, and the genre is never written to the catalogue,
-whose genres stay the enricher's, tiered.
+ids, a fit score and a macro genre (`GenreTag` L1). The ids are short numbers given in the prompt: the adapter maps them
+back to the candidates and drops any other, so a title cannot be invented. The prompt asks to judge a track by its sound
+(the artist's style on that album, in that year), never by its words, and to leave out a track it cannot place: seeing
+only titles, the model had picked tracks whose title echoed the theme. A requested artist is marked in the list: no
+per-artist limit for them, and their original tracks only (no remix, live or re-recording of a track the user likely
+knows). The profile is not sent again: the strategy carries the intent, and the call stays cheap. The macro genre of the
+picks kept, in `discover` as in `explore`, gives the playlist its `dominant_genre`, the colour a client shows it in,
+right at its creation: its tracks may wait for the enrichment, and the genre is never written to the catalogue, whose
+genres stay the enricher's, tiered.
 
 **Exploration, no step 1** (`playlist explore`, `pick_exploration_tracks`, usage step `advisor_exploration_picks`).
 The artists are the user's favourites, drawn without an LLM call: `rank_favourite_artists`
