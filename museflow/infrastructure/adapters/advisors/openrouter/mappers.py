@@ -37,7 +37,7 @@ def to_tracks_picked(content: DiscoveryPicksResponse, candidates: dict[str, Trac
             continue
 
         seen.add(pick_id)
-        tracks_picked.append(TrackPicked(track=track, score=_clamp_score(pick.score)))
+        tracks_picked.append(TrackPicked(track=track, score=_clamp_score(pick.score), genre=pick.genre))
 
     return tracks_picked
 

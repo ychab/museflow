@@ -1,3 +1,4 @@
+from museflow.domain.enums import GenreTag
 from museflow.infrastructure.adapters.advisors.openrouter.mappers import to_discovery_artist_strategy
 from museflow.infrastructure.adapters.advisors.openrouter.mappers import to_tracks_picked
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DiscoveryArtistsResponse
@@ -33,14 +34,17 @@ class TestToTracksPicked:
         first, second = TrackFactory.batch(2)
         content = DiscoveryPicksResponse(
             picks=[
-                PickedTrack(id=" 2 ", score=0.8),
-                PickedTrack(id="99", score=0.9),
-                PickedTrack(id="2", score=0.7),
-                PickedTrack(id="1", score=-0.2),
+                PickedTrack(id=" 2 ", score=0.8, genre=GenreTag.POP),
+                PickedTrack(id="99", score=0.9, genre=GenreTag.ROCK),
+                PickedTrack(id="2", score=0.7, genre=GenreTag.ROCK),
+                PickedTrack(id="1", score=-0.2, genre=GenreTag.JAZZ),
             ]
         )
 
         result = to_tracks_picked(content, candidates={"1": first, "2": second})
 
         # A made-up id and a second pick of the same id are dropped.
-        assert [(tp.track, tp.score) for tp in result] == [(second, 0.8), (first, 0.0)]
+        assert [(tp.track, tp.score, tp.genre) for tp in result] == [
+            (second, 0.8, GenreTag.POP),
+            (first, 0.0, GenreTag.JAZZ),
+        ]

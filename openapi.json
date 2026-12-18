@@ -5925,6 +5925,17 @@
             "title": "Url",
             "description": "The playlist's page at the provider"
           },
+          "dominant_genre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenreTag"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The broad genre most of its tracks share, set at its creation; none when none had one"
+          },
           "prompt": {
             "anyOf": [
               {
@@ -6027,6 +6038,7 @@
           "provider",
           "provider_id",
           "url",
+          "dominant_genre",
           "prompt",
           "focus",
           "verdict",
@@ -6064,6 +6076,17 @@
             "type": "string",
             "title": "Url",
             "description": "The playlist's page at the provider"
+          },
+          "dominant_genre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenreTag"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The broad genre most of its tracks share, set at its creation; none when none had one"
           },
           "prompt": {
             "anyOf": [
@@ -6122,6 +6145,7 @@
           "provider",
           "provider_id",
           "url",
+          "dominant_genre",
           "prompt",
           "focus",
           "verdict",

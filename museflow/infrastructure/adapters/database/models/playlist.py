@@ -13,6 +13,7 @@ from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.entities.playlist import Playlist as PlaylistEntity
 from museflow.domain.entities.playlist import PlaylistVerdict
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import Verdict
@@ -43,6 +44,8 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     # Content
     type: Mapped[PlaylistType] = mapped_column(Enum(PlaylistType), nullable=False)
     name: Mapped[str] = mapped_column(String(PLAYLIST_NAME_MAX_LENGTH), nullable=False)
+    # A GenreTag, unbounded as the tracks' genres: a new tag needs no schema change
+    dominant_genre: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
 
     # Advisor playlists only (discovery, explore) — nullable
     # (profile_id is set to NULL when the taste profile is deleted: indexed, as Postgres indexes no foreign key)
@@ -73,6 +76,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             snapshot_id=entity.snapshot_id,
             type=entity.type,
             name=entity.name,
+            dominant_genre=entity.dominant_genre.value if entity.dominant_genre else None,
             profile_id=entity.profile_id,
             reasoning=entity.reasoning,
             prompt=entity.prompt,
@@ -98,6 +102,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             snapshot_id=self.snapshot_id,
             type=self.type,
             name=self.name,
+            dominant_genre=GenreTag(self.dominant_genre) if self.dominant_genre else None,
             profile_id=self.profile_id,
             profile_name=profile_name,
             reasoning=self.reasoning,

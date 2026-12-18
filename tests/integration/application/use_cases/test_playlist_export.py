@@ -30,7 +30,7 @@ class TestExportPlaylistsUseCase:
             user_id=user.id, type=PlaylistType.DISCOVERY, profile_id=profile_db.id, user_track_ids=[user_track_db.id]
         )
         history_db = await PlaylistModelFactory.create_async(
-            user_id=user.id, type=PlaylistType.HISTORY, user_track_ids=[]
+            user_id=user.id, type=PlaylistType.HISTORY, dominant_genre=None, user_track_ids=[]
         )
         await PlaylistModelFactory.create_async()
 
@@ -38,10 +38,12 @@ class TestExportPlaylistsUseCase:
 
         assert entries.keys() == {discovery_db.provider_id, history_db.provider_id}
         assert entries[history_db.provider_id].profile_name is None
+        assert entries[history_db.provider_id].dominant_genre is None
         assert entries[history_db.provider_id].tracks == []
         discovery = entries[discovery_db.provider_id]
         assert discovery.profile_name == "my-profile"
         assert discovery.prompt == discovery_db.prompt
+        assert discovery.dominant_genre == discovery_db.dominant_genre
         assert discovery.created_at == discovery_db.created_at
         [track] = discovery.tracks
         assert (track.fingerprint, track.name, track.artists) == (

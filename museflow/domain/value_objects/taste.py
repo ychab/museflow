@@ -5,6 +5,7 @@ from typing import TypedDict
 
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
+from museflow.domain.enums import GenreTag
 
 
 class TechnicalFingerprint(TypedDict):
@@ -73,6 +74,7 @@ class TrackPicked:
 
     track: Track
     score: float
+    genre: GenreTag  # its macro genre, by the advisor: the playlist's colour, never written to the catalogue
 
 
 @dataclass(frozen=True, kw_only=True)

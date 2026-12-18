@@ -15,6 +15,7 @@ from museflow.application.use_cases.playlist_discovery_create import CreateDisco
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import Locale
 from museflow.domain.enums import ProgressStep
@@ -64,7 +65,11 @@ class TestCreateDiscoveryPlaylistUseCase:
         """The advisor picks every candidate it is offered, in order, with the same score."""
 
         async def _pick(candidates: dict[str, list[Track]], **_: object) -> list[TrackPicked]:
-            return [TrackPicked(track=track, score=0.9) for tracks in candidates.values() for track in tracks]
+            return [
+                TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)
+                for tracks in candidates.values()
+                for track in tracks
+            ]
 
         mock_advisor.pick_discovery_tracks.side_effect = _pick
 
@@ -255,7 +260,12 @@ class TestCreateDiscoveryPlaylistUseCase:
                 attempt=1, searches=[ArtistSearch(artist=artist_1.name, found=1, matched=1, tracks=[picked_1])]
             ),
             StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=1),
-            PicksMade(attempt=1, picks=[TrackPicked(track=picked_1, score=0.9)], tracks=[picked_1], target=2),
+            PicksMade(
+                attempt=1,
+                picks=[TrackPicked(track=picked_1, score=0.9, genre=GenreTag.ROCK)],
+                tracks=[picked_1],
+                target=2,
+            ),
             StepStarted(step=ProgressStep.DISCOVERY_ARTISTS, attempt=2, max_attempts=3),
             StrategyChosen(attempt=2, strategy=strategy_2),
             StepStarted(step=ProgressStep.DISCOVERY_SEARCH, attempt=2),
@@ -265,7 +275,10 @@ class TestCreateDiscoveryPlaylistUseCase:
             ),
             StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=2),
             PicksMade(
-                attempt=2, picks=[TrackPicked(track=picked_2, score=0.9)], tracks=[picked_1, picked_2], target=2
+                attempt=2,
+                picks=[TrackPicked(track=picked_2, score=0.9, genre=GenreTag.ROCK)],
+                tracks=[picked_1, picked_2],
+                target=2,
             ),
         ]
         first_call, second_call = mock_advisor.get_discovery_artists.call_args_list
@@ -292,10 +305,10 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_provider_library.search_artist_tracks.return_value = [low, high, featured, capped]
         mock_advisor.pick_discovery_tracks.side_effect = None
         mock_advisor.pick_discovery_tracks.return_value = [
-            TrackPicked(track=low, score=0.7),
-            TrackPicked(track=high, score=0.95),
-            TrackPicked(track=featured, score=0.8),
-            TrackPicked(track=capped, score=0.75),
+            TrackPicked(track=low, score=0.7, genre=GenreTag.ROCK),
+            TrackPicked(track=high, score=0.95, genre=GenreTag.ROCK),
+            TrackPicked(track=featured, score=0.8, genre=GenreTag.ROCK),
+            TrackPicked(track=capped, score=0.75, genre=GenreTag.ROCK),
         ]
 
         result = await use_case.create_playlist(
@@ -440,7 +453,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         tracks = [TrackFactory.build(artists=[artist.name]) for artist in artists]
         strategies = iter(DiscoveryArtistStrategyFactory.build(artists=[artist]) for artist in artists)
         searches = iter([[track] for track in tracks])
-        picks = iter([[TrackPicked(track=track, score=0.9)] for track in tracks])
+        picks = iter([[TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)] for track in tracks])
 
         # Each remote call records whether a unit of work block was open while it ran.
         blocks_open: list[bool] = []

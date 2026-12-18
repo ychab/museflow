@@ -90,6 +90,7 @@ class TestImportPlaylistsUseCase:
                 snapshot_id="snapshot-id",
                 profile_id=source_profile_db.id,
                 focus=DiscoveryFocus.EXPANSION,
+                dominant_genre=GenreTag.JAZZ,
                 created_at=datetime(2026, 1, 15, 10, 30, tzinfo=UTC),
                 tracks=[tracks[2], tracks[0], tracks[1]],
             )
@@ -127,10 +128,11 @@ class TestImportPlaylistsUseCase:
             PlaylistType.DISCOVERY,
             source_playlist.name,
         )
-        assert (playlist.prompt, playlist.reasoning, playlist.focus) == (
+        assert (playlist.prompt, playlist.reasoning, playlist.focus, playlist.dominant_genre) == (
             source_playlist.prompt,
             source_playlist.reasoning,
             DiscoveryFocus.EXPANSION,
+            GenreTag.JAZZ,
         )
         source_tracks = [tracks[2].track, tracks[0].track, tracks[1].track]
         fingerprints = [track.fingerprint for track in source_tracks]

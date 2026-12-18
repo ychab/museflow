@@ -19,6 +19,7 @@ from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepResumed
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.outputs.progress import StrategyChosen
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import ProgressStep
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.taste import ArtistSearch
@@ -65,7 +66,7 @@ class TestRichProgressAdapter:
             searches.append(ArtistSearch(artist="Band 5", rejected=True))
             await adapter.publish(CandidatesFound(attempt=1, searches=searches))
             await adapter.publish(StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=1))
-            picks = [TrackPicked(track=track, score=0.9) for track in TrackFactory.batch(8)]
+            picks = [TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK) for track in TrackFactory.batch(8)]
             tracks = [pick.track for pick in picks[:7]]
             await adapter.publish(PicksMade(attempt=1, picks=picks, tracks=tracks, target=10))
             await adapter.publish(StepStarted(step=ProgressStep.DISCOVERY_SEARCH, attempt=2))
@@ -125,7 +126,10 @@ class TestRichProgressAdapter:
         ]
         await adapter.publish(CandidatesFound(attempt=1, searches=searches))
         await adapter.publish(StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=1))
-        picks = [TrackPicked(track=track_kept, score=0.95), TrackPicked(track=track_cut, score=0.71)]
+        picks = [
+            TrackPicked(track=track_kept, score=0.95, genre=GenreTag.ROCK),
+            TrackPicked(track=track_cut, score=0.71, genre=GenreTag.ROCK),
+        ]
         await adapter.publish(PicksMade(attempt=1, picks=picks, tracks=[track_kept], target=10))
 
         lines = [line.rstrip() for line in output.getvalue().splitlines()]

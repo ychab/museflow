@@ -343,7 +343,10 @@ class TestOpenRouterAdvisorAdapter:
             method="POST",
             json={
                 "choices": [
-                    {"message": {"content": '{"picks": [{"id": "2", "score": 0.9}]}'}, "finish_reason": "stop"}
+                    {
+                        "message": {"content": '{"picks": [{"id": "2", "score": 0.9, "genre": "rock"}]}'},
+                        "finish_reason": "stop",
+                    }
                 ]
             },
         )
@@ -385,7 +388,9 @@ class TestOpenRouterAdvisorAdapter:
             json={
                 "choices": [
                     {
-                        "message": {"content": '{"picks": [{"id": "1", "score": 0.7}, {"id": "2", "score": 0.0}]}'},
+                        "message": {
+                            "content": '{"picks": [{"id": "1", "score": 0.7, "genre": "rock"}, {"id": "2", "score": 0.0, "genre": "rock"}]}'
+                        },
                         "finish_reason": "stop",
                     }
                 ]
@@ -425,7 +430,10 @@ class TestOpenRouterAdvisorAdapter:
             method="POST",
             json={
                 "choices": [
-                    {"message": {"content": '{"picks": [{"id": "1", "score": 0.9}]}'}, "finish_reason": "stop"}
+                    {
+                        "message": {"content": '{"picks": [{"id": "1", "score": 0.9, "genre": "rock"}]}'},
+                        "finish_reason": "stop",
+                    }
                 ]
             },
         )

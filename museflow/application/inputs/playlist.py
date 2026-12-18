@@ -118,6 +118,7 @@ class PlaylistEntryInput(BaseModel):
     snapshot_id: str | None = Field(default=None, max_length=PROVIDER_ID_MAX_LENGTH)
     type: PlaylistType
     name: str = Field(max_length=PLAYLIST_NAME_MAX_LENGTH)
+    dominant_genre: GenreTag | None = None
     profile_name: str | None = None
     # Unbounded, as in the database: the CLI takes a request of any length, which its export must read back
     reasoning: str | None = None

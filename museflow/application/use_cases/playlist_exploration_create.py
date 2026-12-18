@@ -28,6 +28,7 @@ from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import ProgressStep
 from museflow.domain.exceptions import DiscoveryTrackNoNewError
+from museflow.domain.utils.stats import compute_dominant_genre
 from museflow.domain.utils.text import normalize_text
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import TrackPicked
@@ -193,11 +194,14 @@ class CreateExplorationPlaylistUseCase:
             return CreateExplorationPlaylistResult(playlist=None, tracks=tracks)
 
         name = config.title or f"[MF] - {self._PLAYLIST_NAME} - {datetime.now(UTC).isoformat(timespec='seconds')}"
+        fingerprints_kept = {track.fingerprint for track in tracks}
+        genres_kept = [tp.genre for tp in tracks_picked if tp.track.fingerprint in fingerprints_kept]
         await self._progress.publish(StepStarted(step=ProgressStep.PLAYLIST_CREATE))
         playlist = await self._discovery.create_playlist(
             name=name,
             type=PlaylistType.EXPLORE,
             tracks=tracks,
+            dominant_genre=compute_dominant_genre(genres_kept),
             run_id=run_id,
             prompt=config.prompt,
             job_id=config.job_id,

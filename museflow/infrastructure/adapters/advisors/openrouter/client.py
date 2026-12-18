@@ -459,6 +459,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
             "  how it sounds, leave it out.\n"
             f"- Pick up to {tracks_limit} tracks, at most {max_tracks_per_artist} per artist, featured appearances\n"
             "  included (a track crediting two artists counts for both): spread the picks across the artists.\n"
+            "- Give each pick its broad genre, the one among the schema's values that best describes its sound.\n"
         )
 
     @staticmethod

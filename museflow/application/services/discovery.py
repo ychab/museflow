@@ -15,6 +15,7 @@ from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.entities.user import User
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
@@ -119,6 +120,7 @@ class DiscoveryService:
         type: PlaylistType,
         tracks: list[Track],
         run_id: uuid.UUID,
+        dominant_genre: GenreTag | None,
         profile: TasteProfile | None = None,
         reasoning: str | None = None,
         prompt: str | None = None,
@@ -142,6 +144,7 @@ class DiscoveryService:
 
             playlist = replace(
                 playlist,
+                dominant_genre=dominant_genre,
                 profile_id=profile.id if profile else None,
                 profile_name=profile.name if profile else None,
                 reasoning=reasoning,

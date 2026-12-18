@@ -12,6 +12,7 @@ from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.playlist_discovery_create import CreateDiscoveryPlaylistUseCase
 from museflow.domain.entities.user import User
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
@@ -68,6 +69,8 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert result.playlist.focus is None
         assert result.playlist.type == PlaylistType.DISCOVERY
         assert result.playlist.reasoning == result.strategy.reasoning
+        # One pick of pop, one of rock: a tie, which rock wins as it comes first among the macro genres.
+        assert result.playlist.dominant_genre == GenreTag.ROCK
         assert result.strategy.strategy_label == "Progressive Horizons"
         assert result.strategy.suggested_playlist_name == "Sonic Expansion - Progressive Horizons"
         # Named after the advisor's suggestion, then a timestamp.

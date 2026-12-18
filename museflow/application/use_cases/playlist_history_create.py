@@ -16,6 +16,7 @@ from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
 from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import PlaylistNoTracksError
+from museflow.domain.utils.stats import compute_dominant_genre
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -88,7 +89,12 @@ async def create_history_playlist(
         tracks=[user_track.track for user_track in tracks],
     )
 
+    # The broadest genre comes first in a track's genres
+    dominant_genre = compute_dominant_genre([ut.track.genres[0] for ut in tracks if ut.track.genres])
+
     async with uow:
-        playlist = await uow.playlists.create(replace(playlist, tracks=tracks, job_id=config.job_id))
+        playlist = await uow.playlists.create(
+            replace(playlist, tracks=tracks, dominant_genre=dominant_genre, job_id=config.job_id)
+        )
 
     return CreateHistoryPlaylistResult(playlist=playlist, tracks=tracks)

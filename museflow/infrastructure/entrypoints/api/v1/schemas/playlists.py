@@ -7,6 +7,7 @@ from pydantic import Field
 from pydantic import model_validator
 
 from museflow.domain.enums import DiscoveryFocus
+from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import Verdict
@@ -21,6 +22,9 @@ class PlaylistSummaryResponse(BaseModel):
     provider: MusicProvider
     provider_id: str
     url: str = Field(description="The playlist's page at the provider")
+    dominant_genre: GenreTag | None = Field(
+        description="The broad genre most of its tracks share, set at its creation; none when none had one"
+    )
     prompt: str | None
     focus: DiscoveryFocus | None
     verdict: Verdict | None = Field(description="What the user thinks of it; none while not given")

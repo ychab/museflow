@@ -337,6 +337,11 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 `job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
 retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created or imported.
 
+`dominant_genre` is computed once, at the creation, and stored: the list of playlists shows it without reading their
+tracks, and it stays the colour the user first saw. It is the most frequent macro genre, a tie broken by the order of
+`GenreTag`, from the advisor's picks for an advisor playlist, from the catalogue's tags for a history one; empty when
+no track had one. A `VARCHAR`, as the tracks' genres: a new tag needs no schema change.
+
 ### The verdict outlives its playlist
 
 ```mermaid

@@ -12,7 +12,7 @@
       "index": 0,
       "message": {
         "role": "assistant",
-        "content": "{\"picks\": [{\"id\": \"1\", \"score\": 0.9}, {\"id\": \"2\", \"score\": 0.8}, {\"id\": \"99\", \"score\": 0.7}]}",
+        "content": "{\"picks\": [{\"id\": \"1\", \"score\": 0.9, \"genre\": \"pop\"}, {\"id\": \"2\", \"score\": 0.8, \"genre\": \"rock\"}, {\"id\": \"99\", \"score\": 0.7, \"genre\": \"jazz\"}]}",
         "refusal": null,
         "reasoning": null
       }

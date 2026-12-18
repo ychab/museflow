@@ -101,7 +101,10 @@ class TestOpenRouterAdvisorAdapter:
             json_body={
                 "choices": [
                     {
-                        "message": {"role": "assistant", "content": '{"picks": [{"id": "1", "score": 0.9}]}'},
+                        "message": {
+                            "role": "assistant",
+                            "content": '{"picks": [{"id": "1", "score": 0.9, "genre": "rock"}]}',
+                        },
                         "finish_reason": "stop",
                     }
                 ]
