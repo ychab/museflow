@@ -63,19 +63,19 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
             for item in ijson.items(io.BytesIO(content), "item"):
                 items_read += 1
 
-                entry_dto = SpotifyHistoryEntry.model_validate(item)
+                item_dto = SpotifyHistoryEntry.model_validate(item)
 
-                if entry_dto.ts is None:
+                if item_dto.ts is None:
                     items_skipped_no_timestamp += 1
                     continue
 
-                skipped = entry_dto.ms_played < min_ms_played
-                if skipped and entry_dto.reason_end not in cls._SKIP_REASONS:
+                skipped = item_dto.ms_played < min_ms_played
+                if skipped and item_dto.reason_end not in cls._SKIP_REASONS:
                     items_skipped_short_play += 1
                     continue
 
-                uri = entry_dto.spotify_track_uri
-                name = entry_dto.master_metadata_track_name
+                uri = item_dto.spotify_track_uri
+                name = item_dto.master_metadata_track_name
                 if uri is None or not name:
                     items_skipped_no_track_id += 1
                     continue
@@ -87,9 +87,9 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     continue
 
                 track_id = match["track_id"]
-                artist = entry_dto.master_metadata_album_artist_name or ""
+                artist = item_dto.master_metadata_album_artist_name or ""
 
-                album_name = entry_dto.master_metadata_album_album_name or None
+                album_name = item_dto.master_metadata_album_album_name or None
                 # Left out rather than the track, as an album keys no track: a risk accepted for a live recording,
                 # spotted by its album too
                 if is_track_name_too_long(album_name):
@@ -111,7 +111,7 @@ class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
                     StreamingHistoryEntryInput(
                         provider_id=track_id,
                         # Converted here: a date out of range once in UTC fails the file, not the save
-                        played_at=entry_dto.ts.astimezone(UTC),
+                        played_at=item_dto.ts.astimezone(UTC),
                         skipped=skipped,
                         name=name,
                         artist=artist,
