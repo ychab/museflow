@@ -9,6 +9,34 @@ from museflow.infrastructure.settings.app import app_settings
 
 _LOCALE_HELP: Final[str] = "Language of the user's emails and of the LLM prose"
 
+# Of a command that takes --service too: only its body, which sees both options, knows whether the setting applies
+PayerEmailOption = Annotated[
+    str | None,
+    typer.Option(
+        "--email",
+        help="User email address [default: MUSEFLOW_CLI_DEFAULT_EMAIL, without --service]",
+        parser=parse_email,
+        show_default=False,
+    ),
+]
+
+ServiceOption = Annotated[
+    bool,
+    typer.Option("--service", help="What the service pays itself (the enrichment), in place of a user"),
+]
+
+VerboseOption = Annotated[
+    bool,
+    typer.Option(
+        "--verbose",
+        help="Show the details of the run: the LLM usage per step and model, and the steps of each attempt if any.",
+    ),
+]
+
+LocaleOption = Annotated[Locale, typer.Option(help=_LOCALE_HELP)]
+# Of an update: None keeps the user's
+LocaleUpdateOption = Annotated[Locale | None, typer.Option(help=_LOCALE_HELP)]
+
 
 def resolve_email(value: str | None) -> str:
     email = value or app_settings.CLI_DEFAULT_EMAIL
@@ -40,31 +68,3 @@ EmailOption = Annotated[
         show_default=False,
     ),
 ]
-
-# Of a command that takes --service too: only its body, which sees both options, knows whether the setting applies
-PayerEmailOption = Annotated[
-    str | None,
-    typer.Option(
-        "--email",
-        help="User email address [default: MUSEFLOW_CLI_DEFAULT_EMAIL, without --service]",
-        parser=parse_email,
-        show_default=False,
-    ),
-]
-
-ServiceOption = Annotated[
-    bool,
-    typer.Option("--service", help="What the service pays itself (the enrichment), in place of a user"),
-]
-
-VerboseOption = Annotated[
-    bool,
-    typer.Option(
-        "--verbose",
-        help="Show the details of the run: the LLM usage per step and model, and the steps of each attempt if any.",
-    ),
-]
-
-LocaleOption = Annotated[Locale, typer.Option(help=_LOCALE_HELP)]
-# Of an update: None keeps the user's
-LocaleUpdateOption = Annotated[Locale | None, typer.Option(help=_LOCALE_HELP)]

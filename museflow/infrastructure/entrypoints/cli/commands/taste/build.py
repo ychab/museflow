@@ -34,6 +34,8 @@ from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usag
 from museflow.infrastructure.observability.loggers.setup import console_stderr
 from museflow.infrastructure.settings.app import app_settings
 
+_STEPS_ORDER: Final[tuple[str, ...]] = ("segment", "merge", "reflect")
+
 
 @app.command("build", help="Build a master taste profile from your library.")
 def taste_build_command(
@@ -161,9 +163,6 @@ async def taste_build_logic(
         )
 
         return await use_case.build_profile(user=user, config=config)
-
-
-_STEPS_ORDER: Final[tuple[str, ...]] = ("segment", "merge", "reflect")
 
 
 def _print_profile(profile: TasteProfile) -> None:

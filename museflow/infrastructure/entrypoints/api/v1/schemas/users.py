@@ -18,6 +18,10 @@ from museflow.domain.enums import Locale
 from museflow.domain.enums import MusicProvider
 from museflow.domain.value_objects.auth import ProviderConnection
 
+# Typed again: an access token alone must not change what logs in to the account, nor delete it. As long as a password
+# at most, so that a huge one costs no more to hash.
+CurrentPassword = Annotated[str, Field(min_length=1, max_length=100)]
+
 
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -46,11 +50,6 @@ class CurrentUserResponse(UserResponse):
             **UserResponse.model_validate(user).model_dump(),
             providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
         )
-
-
-# Typed again: an access token alone must not change what logs in to the account, nor delete it. As long as a password
-# at most, so that a huge one costs no more to hash.
-CurrentPassword = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class TokenResponse(BaseModel):
