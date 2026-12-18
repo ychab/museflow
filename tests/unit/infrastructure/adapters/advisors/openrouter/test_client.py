@@ -389,7 +389,8 @@ class TestOpenRouterAdvisorAdapter:
                 "choices": [
                     {
                         "message": {
-                            "content": '{"picks": [{"id": "1", "score": 0.7, "genre": "rock"}, {"id": "2", "score": 0.0, "genre": "rock"}]}'
+                            "content": '{"picks": [{"id": "1", "score": 0.7, "genre": "rock"}, '
+                            '{"id": "2", "score": 0.0, "genre": "rock"}]}'
                         },
                         "finish_reason": "stop",
                     }

@@ -5,6 +5,8 @@ from typing import Final
 
 from museflow.application.outputs.stats import ArtistStats
 from museflow.domain.entities.track import Track
+from museflow.domain.enums import GenreTag
+from museflow.domain.utils.stats import compute_dominant_genre
 from museflow.domain.utils.stats import compute_quality
 from museflow.domain.utils.text import get_fingerprint_title
 from museflow.domain.utils.text import normalize_text
@@ -117,6 +119,12 @@ def select_tracks(
         uncapped_artists=uncapped_artists,
     )
     return tracks[:playlist_limit]
+
+
+def get_dominant_genre_kept(tracks_picked: list[TrackPicked], tracks: list[Track]) -> GenreTag | None:
+    """The dominant genre of the picks the playlist kept: a pick capped or trimmed away does not count."""
+    fingerprints_kept = {track.fingerprint for track in tracks}
+    return compute_dominant_genre([tp.genre for tp in tracks_picked if tp.track.fingerprint in fingerprints_kept])
 
 
 def keep_new_tracks(tracks: list[Track], blacklist: UserBlacklist, fingerprints_seen: set[str]) -> list[Track]:

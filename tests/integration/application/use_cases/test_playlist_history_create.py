@@ -26,9 +26,15 @@ class TestCreateHistoryPlaylistUseCase:
         user: User,
         spotify_library: ProviderLibraryPort,
     ) -> None:
-        low = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=1)
-        high = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=10)
-        mid = await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, played_count=5)
+        low = await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, played_count=1, genres=[]
+        )
+        high = await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, played_count=10, genres=[]
+        )
+        mid = await UserTrackModelFactory.create_async(
+            user_id=user.id, source=TrackSource.HISTORY, played_count=5, genres=[]
+        )
 
         result = await create_history_playlist(
             user=user,

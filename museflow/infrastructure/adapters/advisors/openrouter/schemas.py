@@ -2,6 +2,7 @@ from typing import Final
 
 from pydantic import BaseModel
 from pydantic import Field
+from pydantic import field_validator
 
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.enums import GenreTag
@@ -46,6 +47,14 @@ class PickedTrack(BaseModel):
     id: str
     score: float
     genre: GenreTag
+
+    @field_validator("genre")
+    @classmethod
+    def _check_macro(cls, genre: GenreTag) -> GenreTag:
+        # The strict schema allows the macro genres only, which a model ignoring it would not keep to
+        if genre not in GENRE_MACRO_TAGS:
+            raise ValueError(f"Not a macro genre: {genre}")
+        return genre
 
 
 class DiscoveryPicksResponse(BaseModel):

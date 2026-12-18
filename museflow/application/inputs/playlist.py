@@ -9,9 +9,11 @@ from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import field_validator
 from pydantic import model_validator
 
 from museflow.application.inputs.track import TrackEntryInput
+from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
 from museflow.domain.const import PLAYLIST_NAME_MAX_LENGTH
@@ -126,3 +128,10 @@ class PlaylistEntryInput(BaseModel):
     focus: DiscoveryFocus | None = None
     created_at: AwareDatetime
     tracks: list[TrackEntryInput]
+
+    @field_validator("dominant_genre")
+    @classmethod
+    def _check_macro(cls, genre: GenreTag | None) -> GenreTag | None:
+        if genre is not None and genre not in GENRE_MACRO_TAGS:
+            raise ValueError(f"Not a macro genre: {genre}")
+        return genre
