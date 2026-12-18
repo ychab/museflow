@@ -67,6 +67,7 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
             )
 
             use_case = ImportStreamingHistoryUseCase(
+                provider=job_in.provider,
                 uow=uow,
                 streaming_history=streaming_history,
                 file_storage=scratch_storage,
