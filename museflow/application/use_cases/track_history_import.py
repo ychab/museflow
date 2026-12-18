@@ -55,11 +55,13 @@ class ImportStreamingHistoryUseCase:
 
     def __init__(
         self,
+        provider: MusicProvider,
         uow: UnitOfWorkPort,
         streaming_history: StreamingHistoryPort,
         file_storage: FileStoragePort,
         progress: ProgressPort,
     ) -> None:
+        self._provider = provider
         self._uow = uow
         self._streaming_history = streaming_history
         self._file_storage = file_storage
@@ -131,7 +133,7 @@ class ImportStreamingHistoryUseCase:
         tracks_purged = 0
         if config.purge:
             async with self._uow as uow:
-                tracks_purged = await uow.tracks.purge(user_id=user.id, provider=MusicProvider.SPOTIFY)
+                tracks_purged = await uow.tracks.purge(user_id=user.id, provider=self._provider)
                 # Every skip, whatever the provider: a skip has no provider of its own, and only Spotify exports one
                 await uow.track_skips.purge(user_id=user.id)
             logger.debug("History tracks purged.")
@@ -148,9 +150,7 @@ class ImportStreamingHistoryUseCase:
         for offset in range(0, len(fingerprints), config.batch_size):
             chunk_tracks = {
                 fp: Track(
-                    provider_links=[
-                        ProviderLink(provider=MusicProvider.SPOTIFY, provider_id=track_metadata[fp].provider_id)
-                    ],
+                    provider_links=[ProviderLink(provider=self._provider, provider_id=track_metadata[fp].provider_id)],
                     name=track_metadata[fp].name,
                     artists=[track_metadata[fp].artist],
                     album_name=track_metadata[fp].album_name,

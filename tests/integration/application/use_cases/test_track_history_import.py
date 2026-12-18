@@ -78,6 +78,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         progress: RichProgressAdapter,
     ) -> ImportStreamingHistoryUseCase:
         return ImportStreamingHistoryUseCase(
+            provider=MusicProvider.SPOTIFY,
             uow=uow,
             streaming_history=spotify_streaming_history,
             file_storage=file_storage,

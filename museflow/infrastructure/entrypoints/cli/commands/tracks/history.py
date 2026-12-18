@@ -156,6 +156,7 @@ async def tracks_history_logic(
             )
 
         use_case = ImportStreamingHistoryUseCase(
+            provider=provider,
             uow=uow,
             streaming_history=streaming_history,
             file_storage=file_storage,

@@ -56,6 +56,7 @@ class TestImportStreamingHistorySpotifyUseCase:
         mock_progress: mock.AsyncMock,
     ) -> ImportStreamingHistoryUseCase:
         return ImportStreamingHistoryUseCase(
+            provider=MusicProvider.SPOTIFY,
             uow=mock_uow,
             streaming_history=mock_streaming_history,
             file_storage=mock_file_storage,
