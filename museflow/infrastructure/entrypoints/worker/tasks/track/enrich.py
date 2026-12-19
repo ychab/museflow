@@ -8,7 +8,7 @@ from typing import Final
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
-from museflow.application.use_cases.track_enrich_user_list import get_user_ids_to_enrich
+from museflow.application.use_cases.user_to_enrich_list import get_user_ids_to_enrich
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.entrypoints.worker.const import BATCH_CONSUMER_TIMEOUT
@@ -44,8 +44,17 @@ async def track_enrich_sweep_work() -> None:
     """
     user_ids = await get_user_ids_to_enrich(uow=get_wiring().build_unit_of_work())
 
+    # As the round itself: a run still waiting when the next round queues its own is dropped, or a late queue would
+    # give a user several runs in a row
+    interval = app_settings.ENRICH_SCHEDULE_INTERVAL
+    expires = interval.total_seconds() if interval else None
+
     for user_id in user_ids:
-        await asyncio.to_thread(track_enrich_task.delay, str(user_id))
+        await asyncio.to_thread(
+            track_enrich_task.apply_async,
+            args=(str(user_id),),
+            expires=expires,  # type: ignore[arg-type]  # the stub leaves out None, its default
+        )
 
     logger.info(f"Enrichment queued for {len(user_ids)} user(s)", extra={"users_count": len(user_ids)})
 

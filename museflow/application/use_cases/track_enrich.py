@@ -184,8 +184,9 @@ class EnrichTracksUseCase:
             consecutive_failures = 0
 
             # One block per batch: a paid batch survives a later failure, and a run that resumes skips its tracks.
-            # Accepted risk: this write failing (the database unreachable), or the process dying before it, loses the
-            # batch and its cost; its tracks are paid again after `retry_after`, one batch at most.
+            # Accepted risk: this write failing (the database unreachable, the user deleted during the call), or the
+            # process dying before it, loses the batch and its cost; its tracks are paid again after
+            # `retry_after`, one batch at most.
             async with self._uow as uow:
                 await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
                 await uow.tracks.release_for_enrichment([track.id for track in enriched_tracks], until=until)

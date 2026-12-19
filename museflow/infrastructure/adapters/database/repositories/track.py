@@ -295,7 +295,7 @@ class TrackSQLRepository(TrackRepository):
         stmt = (
             select(TrackModel.fingerprint)
             .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
-            .where(UserTrackModel.user_id == user_id, TrackModel.fingerprint.in_(fingerprints))
+            .where(UserTrackModel.user_id == user_id, *self._catalog_conditions(fingerprints, None))
         )
 
         result = await self.session.execute(stmt)

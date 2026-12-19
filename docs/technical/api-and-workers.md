@@ -403,8 +403,11 @@ queued again gets the `Retry-After`. The build keeps its checkpoint, so that job
 runs to its end.
 
 **Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one step of a
-build, or one playlist, as only one job of each kind runs at a time. Two requests at once read the same spend: the
+build, one playlist or one batch of the enrichment, as only one job of each kind runs at a time. Two requests at once read the same spend: the
 same bound holds.
+
+**Accepted risk: an account registered again has a full budget** (#571), as its spend went with the deleted one. The
+list of the emails allowed to register bounds who can, and a credit limit on the OpenRouter key the whole spend.
 
 Each LLM step also caps the tokens of one reply (`OPENROUTER_<STEP>__MAX_TOKENS`), so that a single runaway answer
 cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-choice-per-step).
