@@ -34,7 +34,9 @@ class TestPlaylistExploreLogic:
         mock_use_case: mock.Mock,
         progress: RichProgressAdapter,
     ) -> None:
-        expected_result = CreateExplorationPlaylistResult(playlist=PlaylistFactory.build(user_id=user.id), tracks=[])
+        expected_result = CreateExplorationPlaylistResult(
+            playlist=PlaylistFactory.build(user_id=user.id), title="Slow Night Grooves", tracks=[]
+        )
         mock_use_case.create_playlist.return_value = expected_result
 
         result = await playlist_explore_logic(

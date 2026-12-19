@@ -144,6 +144,7 @@ def playlist_discover_command(
         print_playlist_outcome(
             tracks=result.tracks,
             playlist=result.playlist,
+            title=result.title,
             target=limit,
             hint="a broader prompt or another --focus usually finds more.",
         )

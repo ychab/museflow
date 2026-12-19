@@ -37,10 +37,12 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True, kw_only=True)
 class CreateExplorationPlaylistResult:
     playlist: Playlist | None
+    title: str  # the playlist's, or the one a dry run would give it
     tracks: list[Track]
 
 
 class CreateExplorationPlaylistUseCase:
+    # An advisor may suggest nothing
     _DEFAULT_TITLE: Final[str] = "Explore"
     # The user's best-rated tracks of an artist shown to the advisor: what they love in them
     _LIKED_TRACKS_PER_ARTIST: Final[int] = 5
@@ -113,6 +115,8 @@ class CreateExplorationPlaylistUseCase:
         tracks_picked: list[TrackPicked] = []
         # What the playlist would hold now: the loop stops on it, so a round cut by the per-artist cap needs another.
         tracks: list[Track] = []
+        # Each round names all that is kept so far: the last name given covers the whole playlist.
+        suggested_playlist_name = ""
         attempts_run = 0  # the attempts that went through their picks step, for the log
 
         for attempt in range(1, config.max_attempts + 1):
@@ -142,13 +146,16 @@ class CreateExplorationPlaylistUseCase:
             tracks_picked_now: list[TrackPicked] = []
             if candidates:
                 await self._progress.publish(StepStarted(step=ProgressStep.DISCOVERY_PICKS, attempt=attempt))
-                tracks_picked_now = await self._advisor.pick_exploration_tracks(
+                picks = await self._advisor.pick_exploration_tracks(
                     candidates=candidates,
                     liked_tracks=self._group_liked_tracks(liked_tracks, artists=list(candidates)),
+                    tracks_kept=tracks,
                     tracks_limit=config.picks_limit,
                     max_tracks_per_artist=config.max_tracks_per_artist,
                     prompt=config.prompt,
                 )
+                tracks_picked_now = picks.tracks
+                suggested_playlist_name = picks.suggested_playlist_name or suggested_playlist_name
 
             # Saved once its advisor calls are done: a run killed during the next attempt keeps this one's cost.
             if usages := self._advisor.pop_usages():
@@ -187,13 +194,15 @@ class CreateExplorationPlaylistUseCase:
                 extra={"found": len(tracks), "target": config.playlist_limit, "attempts": attempts_run},
             )
 
+        title = config.title or suggested_playlist_name or self._DEFAULT_TITLE
+
         if config.dry_run:
             logger.debug("Dry-run mode: skipping playlist creation.")
-            return CreateExplorationPlaylistResult(playlist=None, tracks=tracks)
+            return CreateExplorationPlaylistResult(playlist=None, title=title, tracks=tracks)
 
         await self._progress.publish(StepStarted(step=ProgressStep.PLAYLIST_CREATE))
         playlist = await self._discovery.create_playlist(
-            title=config.title or self._DEFAULT_TITLE,
+            title=title,
             type=PlaylistType.EXPLORE,
             tracks=tracks,
             dominant_genre=get_dominant_genre_kept(tracks_picked, tracks),
@@ -202,7 +211,7 @@ class CreateExplorationPlaylistUseCase:
             job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
-        return CreateExplorationPlaylistResult(playlist=playlist, tracks=tracks)
+        return CreateExplorationPlaylistResult(playlist=playlist, title=title, tracks=tracks)
 
     @staticmethod
     def _draw_artists(

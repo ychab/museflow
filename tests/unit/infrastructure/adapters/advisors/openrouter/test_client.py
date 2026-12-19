@@ -432,7 +432,10 @@ class TestOpenRouterAdvisorAdapter:
             json={
                 "choices": [
                     {
-                        "message": {"content": '{"picks": [{"id": "1", "score": 0.9, "genre": "rock"}]}'},
+                        "message": {
+                            "content": '{"picks": [{"id": "1", "score": 0.9, "genre": "rock"}],'
+                            ' "suggested_playlist_name": "Neon\\u0000Nights"}'
+                        },
                         "finish_reason": "stop",
                     }
                 ]
@@ -442,17 +445,19 @@ class TestOpenRouterAdvisorAdapter:
         other = TrackFactory.build(name="Glass Rain", album_name="Late Lights", album_year=2021)
         liked = TrackFactory.batch(2, artists=["The Fictional Band"])
 
-        tracks_picked = await openrouter_advisor.pick_exploration_tracks(
+        picks = await openrouter_advisor.pick_exploration_tracks(
             candidates={"The Fictional Band": [unknown], "Another Band": [other]},
             liked_tracks={"The Fictional Band": liked},
+            tracks_kept=[],
             tracks_limit=5,
             max_tracks_per_artist=3,
             prompt=prompt,
         )
 
-        assert [tp.track for tp in tracks_picked] == [unknown]
+        assert [tp.track for tp in picks.tracks] == [unknown]
+        assert picks.suggested_playlist_name == "Neon Nights"
         body = json.loads(httpx_mock.get_requests()[0].content)
-        assert body["response_format"]["json_schema"]["name"] == "DiscoveryPicksResponse"
+        assert body["response_format"]["json_schema"]["name"] == "ExplorationPicksResponse"
         system_message, user_message = body["messages"]
         assert "The artists below are the user's favourites" in system_message["content"]
         assert "### YOUR STRATEGY" not in system_message["content"]
@@ -464,4 +469,32 @@ class TestOpenRouterAdvisorAdapter:
         assert "- Pick up to 5 tracks, at most 3 per artist" in system_message["content"]
         # Hits are unknown to the library but likely heard: the picks went to them without this rule.
         assert "hits and best-known singles already" in system_message["content"]
+        assert "always in English, without any artist's name" in system_message["content"]
+        assert "already in the playlist:" not in system_message["content"]
+        assert "### ALREADY IN THE PLAYLIST" not in system_message["content"]
         assert user_message["content"] == expected_user_message
+
+    async def test__pick_exploration_tracks__tracks_kept__listed(
+        self,
+        openrouter_advisor: OpenRouterAdvisorAdapter,
+        httpx_mock: HTTPXMock,
+    ) -> None:
+        httpx_mock.add_response(
+            url=URL,
+            method="POST",
+            json={"choices": [{"message": {"content": '{"picks": []}'}, "finish_reason": "stop"}]},
+        )
+        kept = TrackFactory.build(name="Glass Rain", artists=["Another Band"])
+
+        picks = await openrouter_advisor.pick_exploration_tracks(
+            candidates={"The Fictional Band": [TrackFactory.build()]},
+            liked_tracks={},
+            tracks_kept=[kept],
+            tracks_limit=5,
+            max_tracks_per_artist=3,
+        )
+
+        assert picks.tracks == []
+        system_message = json.loads(httpx_mock.get_requests()[0].content)["messages"][0]
+        assert f"### ALREADY IN THE PLAYLIST\n- {kept}\n" in system_message["content"]
+        assert "- Your picks join the tracks already in the playlist:" in system_message["content"]

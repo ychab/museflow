@@ -49,7 +49,10 @@ def playlist_explore_command(
         ),
     ] = None,
     title: Annotated[
-        str | None, typer.Option("--title", help="The playlist title. Default: `Explore`", parser=parse_playlist_title)
+        str | None,
+        typer.Option(
+            "--title", help="The playlist title. Default: the advisor's suggestion", parser=parse_playlist_title
+        ),
     ] = None,
     dry_run: Annotated[
         bool,
@@ -107,6 +110,7 @@ def playlist_explore_command(
         print_playlist_outcome(
             tracks=result.tracks,
             playlist=result.playlist,
+            title=result.title,
             target=limit,
             hint="rate more tracks, so that more favourite artists are known.",
         )

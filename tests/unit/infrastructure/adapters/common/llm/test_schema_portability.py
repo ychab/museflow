@@ -6,6 +6,7 @@ import pytest
 from museflow.domain.enums import EnrichField
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_ARTISTS_SCHEMA
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_PICKS_SCHEMA
+from museflow.infrastructure.adapters.advisors.openrouter.schemas import EXPLORATION_PICKS_SCHEMA
 from museflow.infrastructure.adapters.common.llm.json_schema import MAX_ENUM_VALUES
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
 from museflow.infrastructure.adapters.enrichers.openrouter.schemas import build_enrichment_schema
@@ -32,6 +33,7 @@ _SCHEMAS = [
     pytest.param(TASTE_PROFILE_SCHEMA, id="profiler"),
     pytest.param(DISCOVERY_ARTISTS_SCHEMA, id="advisor_artists"),
     pytest.param(DISCOVERY_PICKS_SCHEMA, id="advisor_picks"),
+    pytest.param(EXPLORATION_PICKS_SCHEMA, id="advisor_exploration_picks"),
 ]
 
 

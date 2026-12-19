@@ -12,13 +12,17 @@ from museflow.domain.exceptions import AdvisorRateLimitExceededError
 from museflow.domain.exceptions import DiscoveryTasteStrategyError
 from museflow.domain.utils import taste as taste_utils
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
+from museflow.domain.value_objects.taste import ExplorationPicks
 from museflow.domain.value_objects.taste import TrackPicked
+from museflow.infrastructure.adapters.advisors.openrouter.mappers import clean_suggested_playlist_name
 from museflow.infrastructure.adapters.advisors.openrouter.mappers import to_discovery_artist_strategy
 from museflow.infrastructure.adapters.advisors.openrouter.mappers import to_tracks_picked
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_ARTISTS_SCHEMA
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_PICKS_SCHEMA
+from museflow.infrastructure.adapters.advisors.openrouter.schemas import EXPLORATION_PICKS_SCHEMA
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DiscoveryArtistsResponse
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DiscoveryPicksResponse
+from museflow.infrastructure.adapters.advisors.openrouter.schemas import ExplorationPicksResponse
 from museflow.infrastructure.adapters.common.llm.adapter import OpenRouterAdapterMixin
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMRateLimitError
@@ -189,21 +193,24 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
             "  or slowed versions and re-recordings, as the user likely knows the original.\n"
             f"{self._picks_quality_rules(tracks_limit)}"
         )
-        return await self._pick(
+        content = await self._complete(
             system_prompt=system_prompt,
             user_message=self._user_message(prompt, focus, default="Choose the tracks for this playlist."),
-            candidates_by_id=candidates_by_id,
+            response_model=DiscoveryPicksResponse,
+            schema=DISCOVERY_PICKS_SCHEMA,
             step="advisor_picks",
         )
+        return self._keep_picks(content, candidates_by_id)
 
     async def pick_exploration_tracks(
         self,
         candidates: dict[str, list[Track]],
         liked_tracks: dict[str, list[Track]],
+        tracks_kept: list[Track],
         tracks_limit: int,
         max_tracks_per_artist: int,
         prompt: str | None = None,
-    ) -> list[TrackPicked]:
+    ) -> ExplorationPicks:
         headers: dict[str, str] = {}
 
         for artist in candidates:
@@ -213,12 +220,23 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
 
         candidates_block, candidates_by_id = self._candidates_block(candidates, headers)
 
+        tracks_kept_block = ""
+        tracks_kept_rule = ""
+        if tracks_kept:
+            formatted = "\n".join(f"- {track}" for track in tracks_kept)
+            tracks_kept_block = f"### ALREADY IN THE PLAYLIST\n{formatted}\n\n"
+            tracks_kept_rule = (
+                "- Your picks join the tracks already in the playlist: between two that fit equally, choose the one\n"
+                "  that goes best with them.\n"
+            )
+
         system_prompt = (
             "### ROLE\n"
             'You are the "MuseFlow Navigator," a world-class musicologist curating a playlist.\n'
             "The artists below are the user's favourites, drawn from their ratings and listens; their real catalogue\n"
             "tracks the user does not know yet are listed under each one, with the user's best-rated tracks of theirs\n"
             "when any. Now choose the tracks the user missed.\n\n"
+            f"{tracks_kept_block}"
             f"{candidates_block}"
             "### CONSTRAINTS\n"
             "- Return ONLY the JSON object (schema enforced).\n"
@@ -232,30 +250,26 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
             "  point: a track that does not fit the requested sound is left out.\n"
             "- Their original tracks only: leave out remixes, live, acoustic, sped-up or slowed versions and\n"
             "  re-recordings, as the user likely knows the original.\n"
+            f"{tracks_kept_rule}"
             f"{self._picks_rules(tracks_limit, max_tracks_per_artist)}"
             f"{self._picks_quality_rules(tracks_limit)}"
+            "- suggested_playlist_name names the whole playlist, your picks and any track already in it: the sound or\n"
+            "  mood they share, and the user request when given. Keep it creative, thematic and short: 2 to 5 words,\n"
+            "  always in English, without any artist's name.\n"
         )
-        return await self._pick(
-            system_prompt=system_prompt,
-            user_message=f"User request: {prompt}" if prompt else "Choose the tracks for this playlist.",
-            candidates_by_id=candidates_by_id,
-            step="advisor_exploration_picks",
-        )
-
-    async def _pick(
-        self,
-        system_prompt: str,
-        user_message: str,
-        candidates_by_id: dict[str, Track],
-        step: str,
-    ) -> list[TrackPicked]:
         content = await self._complete(
             system_prompt=system_prompt,
-            user_message=user_message,
-            response_model=DiscoveryPicksResponse,
-            schema=DISCOVERY_PICKS_SCHEMA,
-            step=step,
+            user_message=f"User request: {prompt}" if prompt else "Choose the tracks for this playlist.",
+            response_model=ExplorationPicksResponse,
+            schema=EXPLORATION_PICKS_SCHEMA,
+            step="advisor_exploration_picks",
         )
+        return ExplorationPicks(
+            tracks=self._keep_picks(content, candidates_by_id),
+            suggested_playlist_name=clean_suggested_playlist_name(content.suggested_playlist_name),
+        )
+
+    def _keep_picks(self, content: DiscoveryPicksResponse, candidates_by_id: dict[str, Track]) -> list[TrackPicked]:
         tracks_mapped = to_tracks_picked(content, candidates_by_id)
 
         if len(tracks_mapped) < len(content.picks):

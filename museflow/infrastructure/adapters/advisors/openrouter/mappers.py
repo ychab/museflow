@@ -23,8 +23,7 @@ def to_discovery_artist_strategy(content: DiscoveryArtistsResponse) -> Discovery
             for artist in content.recommended_artists
             if (name := strip_control_chars(artist.name))
         ],
-        # Cut rather than refused: the reply is paid, and a title is not worth asking for it again
-        suggested_playlist_name=strip_control_chars(content.suggested_playlist_name)[:PLAYLIST_TITLE_MAX_LENGTH],
+        suggested_playlist_name=clean_suggested_playlist_name(content.suggested_playlist_name),
     )
 
 
@@ -42,6 +41,11 @@ def to_tracks_picked(content: DiscoveryPicksResponse, candidates: dict[str, Trac
         tracks_picked.append(TrackPicked(track=track, score=_clamp_score(pick.score), genre=pick.genre))
 
     return tracks_picked
+
+
+def clean_suggested_playlist_name(name: str) -> str:
+    # Cut rather than refused: the reply is paid, and a title is not worth asking for it again
+    return strip_control_chars(name)[:PLAYLIST_TITLE_MAX_LENGTH]
 
 
 def _clamp_score(score: float) -> float:

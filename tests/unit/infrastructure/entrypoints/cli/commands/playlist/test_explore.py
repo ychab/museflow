@@ -29,7 +29,9 @@ class TestPlaylistExploreParserCommand:
     @pytest.fixture(autouse=True)
     def mock_playlist_explore_logic(self) -> Iterable[mock.AsyncMock]:
         with mock.patch(f"{TARGET_PATH}.playlist_explore_logic", autospec=True) as patched:
-            patched.return_value = CreateExplorationPlaylistResult(playlist=None, tracks=[])
+            patched.return_value = CreateExplorationPlaylistResult(
+                playlist=None, title="Slow Night Grooves", tracks=[]
+            )
             yield patched
 
     def test__nominal(self, mock_playlist_explore_logic: mock.AsyncMock, runner: CliRunner) -> None:
@@ -159,6 +161,7 @@ class TestPlaylistExploreCommand:
             await kwargs["progress"].publish(CandidatesFound(attempt=1, searches=searches))
             return CreateExplorationPlaylistResult(
                 playlist=playlist,
+                title=playlist.title,
                 tracks=[TrackFactory.build(name="Neon Harbor"), TrackFactory.build(album_name=None)],
             )
 
@@ -182,12 +185,14 @@ class TestPlaylistExploreCommand:
         runner: CliRunner,
         clean_typer_text: TextCleaner,
     ) -> None:
-        mock_playlist_explore_logic.return_value = CreateExplorationPlaylistResult(playlist=None, tracks=[])
+        mock_playlist_explore_logic.return_value = CreateExplorationPlaylistResult(
+            playlist=None, title="Slow Night Grooves", tracks=[]
+        )
 
         result = runner.invoke(app, ["playlist", "explore", "--email", "test@example.com", "--dry-run"])
         assert result.exit_code == 0
 
-        assert "Dry run: no playlist created" in clean_typer_text(result.stdout)
+        assert "Dry run: no playlist created · title: Slow Night Grooves" in clean_typer_text(result.stdout)
 
 
 @pytest.mark.usefixtures("mock_wiring", "mock_user_repository", "mock_build_provider_library")

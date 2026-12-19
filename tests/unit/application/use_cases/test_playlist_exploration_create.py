@@ -19,6 +19,7 @@ from museflow.domain.exceptions import AdvisorRateLimitExceededError
 from museflow.domain.exceptions import DiscoveryTrackNoNewError
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import ArtistSearch
+from museflow.domain.value_objects.taste import ExplorationPicks
 from museflow.domain.value_objects.taste import TrackPicked
 
 from tests.unit.factories.entities.blacklist import BlacklistedArtistFactory
@@ -42,12 +43,15 @@ class TestCreateExplorationPlaylistUseCase:
     ) -> CreateExplorationPlaylistUseCase:
         """No liked track, nothing known, and the advisor picks every candidate it is offered, in order."""
 
-        async def _pick(candidates: dict[str, list[Track]], **_: object) -> list[TrackPicked]:
-            return [
-                TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)
-                for tracks in candidates.values()
-                for track in tracks
-            ]
+        async def _pick(candidates: dict[str, list[Track]], **_: object) -> ExplorationPicks:
+            return ExplorationPicks(
+                tracks=[
+                    TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)
+                    for tracks in candidates.values()
+                    for track in tracks
+                ],
+                suggested_playlist_name="",
+            )
 
         mock_blacklist_repository.get.return_value = UserBlacklist()
         mock_track_repository.get_list.return_value = []
@@ -166,6 +170,46 @@ class TestCreateExplorationPlaylistUseCase:
         assert "Attempt 3/3: no favourite artist left, stopping" in caplog.text
         assert "playlist_limit not reached (2/10) after 2 attempt(s)" in caplog.text
 
+    @pytest.mark.parametrize(
+        ("title", "names", "expected_title"),
+        [
+            pytest.param(None, ["Amber Roads", "Slow Night Grooves"], "Slow Night Grooves", id="last_suggested"),
+            pytest.param(None, ["Amber Roads", ""], "Amber Roads", id="last_empty"),
+            pytest.param(None, ["", ""], "Explore", id="none_suggested"),
+            pytest.param("Friday night", ["Amber Roads", "Slow Night Grooves"], "Friday night", id="given"),
+        ],
+    )
+    async def test__title(
+        self,
+        user: User,
+        use_case: CreateExplorationPlaylistUseCase,
+        mock_track_repository: mock.AsyncMock,
+        mock_advisor: mock.AsyncMock,
+        title: str | None,
+        names: list[str],
+        expected_title: str,
+    ) -> None:
+        """Each round is told what is kept so far, so the last name suggested covers the whole playlist."""
+        mock_track_repository.get_artist_stats.return_value = ArtistStatsFactory.batch(2)
+        track_1, track_2 = TrackFactory.batch(2)
+        mock_advisor.pick_exploration_tracks.side_effect = [
+            ExplorationPicks(
+                tracks=[TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)], suggested_playlist_name=name
+            )
+            for track, name in zip([track_1, track_2], names, strict=True)
+        ]
+
+        result = await use_case.create_playlist(
+            user=user,
+            config=CreateExplorationPlaylistConfigInput(
+                title=title, artists_per_attempt=1, max_attempts=2, dry_run=True
+            ),
+        )
+
+        assert result.title == expected_title
+        calls = mock_advisor.pick_exploration_tracks.await_args_list
+        assert [call.kwargs["tracks_kept"] for call in calls] == [[], [track_1]]
+
     async def test__no_favourite_artist__no_new_tracks(
         self,
         user: User,
@@ -212,7 +256,10 @@ class TestCreateExplorationPlaylistUseCase:
         """Each round saves its cost once its picks are made; what the round cut short spent is saved too."""
         mock_track_repository.get_artist_stats.return_value = ArtistStatsFactory.batch(2)
         mock_advisor.pick_exploration_tracks.side_effect = [
-            [TrackPicked(track=TrackFactory.build(), score=0.9, genre=GenreTag.ROCK)],
+            ExplorationPicks(
+                tracks=[TrackPicked(track=TrackFactory.build(), score=0.9, genre=GenreTag.ROCK)],
+                suggested_playlist_name="",
+            ),
             AdvisorRateLimitExceededError("Rate limit"),
         ]
         usage_1, usage_2 = LLMUsageFactory.batch(2)
@@ -288,7 +335,9 @@ class TestCreateExplorationPlaylistUseCase:
 
         mock_provider_library.search_artist_catalogue.side_effect = recording([track])
         mock_advisor.pick_exploration_tracks.side_effect = recording(
-            [TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)]
+            ExplorationPicks(
+                tracks=[TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)], suggested_playlist_name=""
+            )
         )
         mock_provider_library.create_playlist.side_effect = recording(PlaylistFactory.build(user_id=user.id))
 
