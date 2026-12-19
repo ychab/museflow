@@ -80,8 +80,9 @@ museflow playlist discover --dry-run --model anthropic/claude-sonnet-4.5
 **Output.** While it runs, one line per finished step on stderr, grouped by round: artists suggested, catalogue
 searched (the tracks you don't know), tracks picked (and how many the playlist keeps after the per-artist cap), then
 the playlist created; each line gives its duration and, for an advisor step, its cost. Then the advisor's reasoning,
-the table of discovered tracks (artist, track, album), and unless `--dry-run` is set, the playlist title and follow-up
-commands to view and rate it; a warning follows when fewer tracks than `--limit` were found. Last, one line gives the
+the table of discovered tracks (artist, track, album), the playlist title (with `--dry-run`, the one it would get), and
+the follow-up commands to view and rate it; a warning follows when fewer tracks than `--limit` were found.
+Last, one line gives the
 LLM calls, their cost and the elapsed time, even when no new track was found; with `--verbose`, an `LLM usage` table
 details the calls, tokens, cost and time of each advisor step (`advisor_artists`, `advisor_picks`).
 
@@ -120,7 +121,7 @@ museflow playlist explore [PROMPT] [--email <email>] [OPTIONS]
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--provider` | `spotify` | The music provider to use. |
 | `--model` | `OPENROUTER_ADVISOR__MODEL` | OpenRouter model id for this run, checked as for `discover`. |
-| `--title` | `Explore` | Playlist title. |
+| `--title` | advisor's suggestion | Playlist title. |
 | `--dry-run` | off | Explore tracks without creating a playlist. Still searches the provider catalogue. |
 | `--verbose` | off | Show the details of each round (the searches of the favourites, the picks) and the LLM usage per step and model instead of a one-line total. |
 | `--limit` | `10` | Target number of tracks in the generated playlist (1 to 30). |
@@ -149,7 +150,7 @@ museflow playlist explore --limit 20 --title "Missed favourites"
 ```
 
 **Output.** As for `discover`, without the artists step nor the reasoning: one line per finished step and round, the
-table of explored tracks, the playlist title unless `--dry-run` is set, and the LLM cost line. With `--verbose`, the
+table of explored tracks, the playlist title, and the LLM cost line. With `--verbose`, the
 searches of the round's favourites and the picks are detailed as for `discover`, and the `LLM usage` table shows the
 step `advisor_exploration_picks`.
 The playlist is saved with the `explore` type, and its LLM usage under the `explore` operation.

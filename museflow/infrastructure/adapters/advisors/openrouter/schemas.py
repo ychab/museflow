@@ -57,20 +57,33 @@ class PickedTrack(BaseModel):
         return genre
 
 
+_PICKED_TRACK_SCHEMA: Final[JsonSchemaProperty] = JsonSchemaProperty.object(
+    {
+        "id": JsonSchemaProperty.string(),
+        "score": JsonSchemaProperty.number(),
+        "genre": JsonSchemaProperty.enum_string([genre.value for genre in GENRE_MACRO_TAGS]),
+    }
+)
+
+
 class DiscoveryPicksResponse(BaseModel):
     picks: list[PickedTrack]
 
 
 DISCOVERY_PICKS_SCHEMA: Final[JsonSchemaProperty] = JsonSchemaProperty.object(
+    {"picks": JsonSchemaProperty.array(_PICKED_TRACK_SCHEMA)}
+)
+
+
+class ExplorationPicksResponse(DiscoveryPicksResponse):
+    # Required by the strict schema; the picks of a model that leaves it out are paid, so kept without a name.
+    suggested_playlist_name: str = ""
+
+
+EXPLORATION_PICKS_SCHEMA: Final[JsonSchemaProperty] = JsonSchemaProperty.object(
     {
-        "picks": JsonSchemaProperty.array(
-            JsonSchemaProperty.object(
-                {
-                    "id": JsonSchemaProperty.string(),
-                    "score": JsonSchemaProperty.number(),
-                    "genre": JsonSchemaProperty.enum_string([genre.value for genre in GENRE_MACRO_TAGS]),
-                }
-            )
-        ),
+        # The picks first: the model names what it has just chosen
+        "picks": JsonSchemaProperty.array(_PICKED_TRACK_SCHEMA),
+        "suggested_playlist_name": JsonSchemaProperty.string(),
     }
 )

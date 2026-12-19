@@ -17,7 +17,7 @@ class CreateExplorationPlaylistConfigInput:
 
     Attributes:
         prompt: Optional request on the sound wanted, in the user's words; the artists still come from their data.
-        title: Optional playlist title; if omitted, `Explore`.
+        title: Optional playlist title; if omitted, the advisor's suggestion.
         artists_limit: The favourite artists the rounds draw from, best first; shuffled, so that two runs do not start
             with the same artists.
         ratings_confidence: Bayesian confidence constant ranking the favourites: an artist with fewer rated tracks
@@ -83,7 +83,9 @@ class CreateExplorationPlaylistJobInput(BaseModel):
         max_length=DISCOVERY_PROMPT_MAX_LENGTH,
         description='The sound wanted (e.g. "calm and acoustic"); the artists still come from the user\'s data',
     )
-    title: PlaylistTitle | None = Field(default=None, description="The playlist title. Default: `Explore`")
+    title: PlaylistTitle | None = Field(
+        default=None, description="The playlist title. Default: the advisor's suggestion"
+    )
     playlist_limit: int = Field(
         default=CreateExplorationPlaylistConfigInput.playlist_limit,
         ge=1,

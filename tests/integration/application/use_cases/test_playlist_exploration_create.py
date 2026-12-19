@@ -59,7 +59,7 @@ class TestCreateExplorationPlaylistUseCase:
         assert result.playlist is not None
         assert result.playlist.type == PlaylistType.EXPLORE
         assert result.playlist.profile_id is None
-        assert result.playlist.title == "Explore"
+        assert result.playlist.title == result.title == "Deep Cuts at Dusk"
         # One pick of pop, one of rock: a tie, which rock wins as it comes first among the macro genres.
         assert result.playlist.dominant_genre == GenreTag.ROCK
         # The picks "1" and "2" are the first two candidates; the made-up id "99" is dropped.

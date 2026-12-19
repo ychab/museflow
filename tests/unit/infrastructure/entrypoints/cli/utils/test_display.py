@@ -105,7 +105,7 @@ class TestPrintPlaylistOutcome:
         # Brackets in a title are text, not a style tag
         playlist = PlaylistFactory.build(title="[live] Friday night")
 
-        print_playlist_outcome(tracks=tracks, playlist=playlist, target=2, hint="Try again.")
+        print_playlist_outcome(tracks=tracks, playlist=playlist, title=playlist.title, target=2, hint="Try again.")
 
         output = capsys.readouterr().out
         assert "Neon Harbor" in output
@@ -114,9 +114,11 @@ class TestPrintPlaylistOutcome:
         assert "Try again." not in output
 
     def test__dry_run__under_target(self, capsys: pytest.CaptureFixture[str]) -> None:
-        print_playlist_outcome(tracks=[TrackFactory.build()], playlist=None, target=3, hint="Try again.")
+        print_playlist_outcome(
+            tracks=[TrackFactory.build()], playlist=None, title="[live] Friday night", target=3, hint="Try again."
+        )
 
         output = capsys.readouterr().out
-        assert "Dry run: no playlist created" in output
+        assert "Dry run: no playlist created · title: [live] Friday night" in output
         assert "View it" not in output
         assert "Only 1/3 tracks found: Try again." in output

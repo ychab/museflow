@@ -140,6 +140,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         )
 
         assert result.playlist is None
+        assert result.title == result.strategy.suggested_playlist_name
         assert len(result.tracks) == 1
 
         tracks_db = (

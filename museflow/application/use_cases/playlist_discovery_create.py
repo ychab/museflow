@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True, kw_only=True)
 class CreateDiscoveryPlaylistResult:
     playlist: Playlist | None
+    title: str  # the playlist's, or the one a dry run would give it
     strategy: DiscoveryArtistStrategy
     tracks: list[Track]
 
@@ -281,13 +282,15 @@ class CreateDiscoveryPlaylistUseCase:
                 extra={"found": len(tracks), "target": config.playlist_limit, "attempts": attempts_run},
             )
 
+        title = config.title or strategy.suggested_playlist_name or self._DEFAULT_TITLE
+
         if config.dry_run:
             logger.debug("Dry-run mode: skipping playlist creation.")
-            return CreateDiscoveryPlaylistResult(playlist=None, strategy=strategy, tracks=tracks)
+            return CreateDiscoveryPlaylistResult(playlist=None, title=title, strategy=strategy, tracks=tracks)
 
         await self._progress.publish(StepStarted(step=ProgressStep.PLAYLIST_CREATE))
         playlist = await self._discovery.create_playlist(
-            title=config.title or strategy.suggested_playlist_name or self._DEFAULT_TITLE,
+            title=title,
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
             dominant_genre=get_dominant_genre_kept(tracks_picked, tracks),
@@ -299,4 +302,4 @@ class CreateDiscoveryPlaylistUseCase:
             job_id=config.job_id,
         )
         await self._progress.publish(PlaylistCreated(playlist=playlist))
-        return CreateDiscoveryPlaylistResult(playlist=playlist, strategy=strategy, tracks=tracks)
+        return CreateDiscoveryPlaylistResult(playlist=playlist, title=title, strategy=strategy, tracks=tracks)

@@ -4527,7 +4527,7 @@
               }
             ],
             "title": "Title",
-            "description": "The playlist title. Default: `Explore`"
+            "description": "The playlist title. Default: the advisor's suggestion"
           },
           "playlist_limit": {
             "type": "integer",

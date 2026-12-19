@@ -41,6 +41,7 @@ class TestPlaylistDiscoverLogic:
     ) -> None:
         expected_result = CreateDiscoveryPlaylistResult(
             playlist=PlaylistFactory.build(user_id=user.id),
+            title="Slow Night Grooves",
             strategy=discovery_artist_strategy,
             tracks=[],
         )

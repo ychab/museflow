@@ -78,6 +78,14 @@ class TrackPicked:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExplorationPicks:
+    """What the advisor chose in one round of an exploration, and the name it suggests for the playlist so far."""
+
+    tracks: list[TrackPicked]
+    suggested_playlist_name: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class PeriodTrack:
     """A track as listened to during one period."""
 

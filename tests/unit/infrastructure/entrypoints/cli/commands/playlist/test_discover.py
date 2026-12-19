@@ -36,7 +36,9 @@ class TestPlaylistDiscoverParserCommand:
         strategy = DiscoveryArtistStrategyFactory.build()
 
         with mock.patch(target_path, autospec=True) as patched:
-            patched.return_value = CreateDiscoveryPlaylistResult(playlist=None, strategy=strategy, tracks=[])
+            patched.return_value = CreateDiscoveryPlaylistResult(
+                playlist=None, title="Slow Night Grooves", strategy=strategy, tracks=[]
+            )
             yield patched
 
     def test__nominal(self, mock_playlist_discover_logic: mock.AsyncMock, runner: CliRunner) -> None:
@@ -204,7 +206,9 @@ class TestPlaylistDiscoverCommand:
 
         async def discover(**kwargs: Any) -> CreateDiscoveryPlaylistResult:
             spend(kwargs["meter"])
-            return CreateDiscoveryPlaylistResult(playlist=None, strategy=strategy, tracks=[])
+            return CreateDiscoveryPlaylistResult(
+                playlist=None, title="Slow Night Grooves", strategy=strategy, tracks=[]
+            )
 
         mock_playlist_discover_logic.side_effect = discover
 
@@ -225,7 +229,9 @@ class TestPlaylistDiscoverCommand:
         async def discover(**kwargs: Any) -> CreateDiscoveryPlaylistResult:
             spend(kwargs["meter"])
             await kwargs["progress"].publish(StrategyChosen(attempt=1, strategy=strategy))
-            return CreateDiscoveryPlaylistResult(playlist=None, strategy=strategy, tracks=[])
+            return CreateDiscoveryPlaylistResult(
+                playlist=None, title="Slow Night Grooves", strategy=strategy, tracks=[]
+            )
 
         mock_playlist_discover_logic.side_effect = discover
 
@@ -322,6 +328,7 @@ class TestPlaylistDiscoverCommand:
         track_without_album = TrackFactory.build(album_name=None)
         mock_playlist_discover_logic.return_value = CreateDiscoveryPlaylistResult(
             playlist=playlist,
+            title=playlist.title,
             strategy=strategy,
             tracks=[track_with_album, track_without_album],
         )
@@ -345,14 +352,14 @@ class TestPlaylistDiscoverCommand:
     ) -> None:
         strategy = DiscoveryArtistStrategyFactory.build()
         mock_playlist_discover_logic.return_value = CreateDiscoveryPlaylistResult(
-            playlist=None, strategy=strategy, tracks=[]
+            playlist=None, title="Slow Night Grooves", strategy=strategy, tracks=[]
         )
 
         result = runner.invoke(app, ["playlist", "discover", "--email", "test@example.com", "--dry-run"])
         assert result.exit_code == 0
 
         output = clean_typer_text(result.stdout)
-        assert "Dry run: no playlist created" in output
+        assert "Dry run: no playlist created · title: Slow Night Grooves" in output
 
 
 @pytest.mark.usefixtures(

@@ -159,7 +159,9 @@ average then plays, then the never-rated ones by plays. Their catalogue is searc
 tracks stay capped per artist. With no strategy, the picks prompt says they are the user's favourites, lists under each
 one up to 5 of the user's best-rated tracks of theirs (from the liked tracks above, so an artist ranked by plays alone
 may have none), and asks for original tracks only, leaving out the artist's hits: the first measured runs picked
-them, unknown to the library but likely heard (#208). The candidate search, the known-tracks filter and the playlist
+them, unknown to the library but likely heard (#208). With no artists step to name the playlist, the picks come with a
+title: a later round is shown the tracks already kept, so that its picks go along with them and the last title covers
+the whole playlist, at no extra call. The candidate search, the known-tracks filter and the playlist
 creation are shared with `discover` in `application/services/discovery.py`.
 
 **Quality over quantity** is stated in both prompts: only return an artist or a pick with a confidence of at least

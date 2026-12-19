@@ -64,7 +64,13 @@ def build_ranking_table[S: RankableStats](
     return table
 
 
-def print_playlist_outcome(tracks: list[Track], playlist: Playlist | None, target: int, hint: str) -> None:
+def print_playlist_outcome(
+    tracks: list[Track],
+    playlist: Playlist | None,
+    title: str,
+    target: int,
+    hint: str,
+) -> None:
     """Prints the tracks of a generated playlist, then where to find it, or that the dry run created none.
 
     When fewer tracks than the `target` were found, a warning ends with the `hint` on how to find more.
@@ -83,13 +89,17 @@ def print_playlist_outcome(tracks: list[Track], playlist: Playlist | None, targe
 
     # Text, not markup: a playlist title like "[live] …" would be read as a style tag.
     if playlist is None:
-        console.print(Text.assemble(("! ", "bold yellow"), ("Dry run: no playlist created", "yellow")))
+        console.print(
+            Text.assemble(
+                ("! ", "bold yellow"), ("Dry run: no playlist created", "yellow"), " · title: ", (title, "bold")
+            )
+        )
     else:
         console.print(
             Text.assemble(
                 ("✓ ", "green"),
                 ("Playlist ", "bold"),
-                (playlist.title, "bold green"),
+                (title, "bold green"),
                 f" · {len(tracks)}/{target} tracks",
             )
         )

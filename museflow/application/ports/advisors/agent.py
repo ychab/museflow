@@ -7,6 +7,7 @@ from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import Locale
 from museflow.domain.value_objects.llm import LLMUsage
 from museflow.domain.value_objects.taste import DiscoveryArtistStrategy
+from museflow.domain.value_objects.taste import ExplorationPicks
 from museflow.domain.value_objects.taste import TrackPicked
 
 
@@ -85,23 +86,28 @@ class AdvisorPort(ABC):
         self,
         candidates: dict[str, list[Track]],
         liked_tracks: dict[str, list[Track]],
+        tracks_kept: list[Track],
         tracks_limit: int,
         max_tracks_per_artist: int,
         prompt: str | None = None,
-    ) -> list[TrackPicked]:
+    ) -> ExplorationPicks:
         """Asks to choose, among the candidates only, the tracks the user missed from artists they already love.
 
-        No strategy guides the choice: the artists come from the user's data, not from an artists step.
+        No strategy guides the choice: the artists come from the user's data, not from an artists step. No artists
+        step names the playlist either, so the picks come with a name for it.
 
         Args:
             candidates: Catalogue tracks unknown to the user, per artist name.
             liked_tracks: The user's best-rated tracks of a candidate artist, per artist name: what they love in them.
+            tracks_kept: What the playlist holds from the earlier rounds: the new picks go along with it, and the name
+                covers both.
             tracks_limit: The most tracks to pick: fewer, or none, when nothing fits.
             max_tracks_per_artist: The most picks per credited artist, a featured appearance included.
             prompt: An optional request on the sound wanted.
 
         Returns:
-            The picked candidates; a pick that is not one of them is dropped.
+            The picked candidates, a pick that is not one of them being dropped, and the name suggested for the
+            playlist, empty when the advisor gave none.
         """
         ...
 
