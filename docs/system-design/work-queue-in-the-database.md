@@ -73,13 +73,13 @@ flowchart TB
     L --> W["Write the tags and release<br/>where the hold is still its own"]
 ```
 
-The enrichment pays the LLM for the catalog's tracks without tags, and two runs may meet: beat starts one while the
-last one goes on, a user brings tracks in (#567), or an admin runs `enrich tracks` (#475,
+The enrichment pays the LLM for the catalog's tracks without tags, and two runs may meet: two users have the same
+track, one brings tracks in during a scheduled run (#567), or the owner runs `enrich tracks` (#475,
 [LLM pipeline](../technical/llm-pipeline.md#scheduled-enrichment)). The work queue is the catalog itself:
 `museflow_track`, its missing tags, and one column, `enrich_retry_at`, the lease ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 
-- **`rank_for_enrichment`** chooses the tracks, most worth paying for first, in a short transaction with no lock: a
-  ranking over every listener is too long to hold locks.
+- **`rank_for_enrichment`** chooses the user's tracks, the most played first, in a short transaction with no lock: the
+  run lasts minutes, far too long to hold them all.
 - **`claim_for_enrichment`**, before each batch, locks its tracks with `SKIP LOCKED`, keeps those still free and
   still missing a tag, and sets their `enrich_retry_at`, in one `UPDATE`. A track another run holds or enriched since
   the ranking leaves the batch: that run paid for it.
@@ -117,8 +117,6 @@ use it for its tracks:
 ## At a larger scale
 
 - **Parallel batches** in one run, or several workers, take from the same table with the same claim (#441).
-- **The ranking** reads every play of every listener at each run; with many users it would read play counts kept up
-  to date at import (#483).
 - **A real queue wins** when the producers and the consumers are different services, when the work must reach
   several consumers, or when the rate of claims makes the table a hot spot. PostgreSQL-based queues (pgmq, the job
   tables of Oban or Solid Queue) push `SKIP LOCKED` far before that.

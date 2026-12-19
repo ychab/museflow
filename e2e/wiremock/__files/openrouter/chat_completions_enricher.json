@@ -1,0 +1,27 @@
+{
+  "id": "gen-e2e-enricher",
+  "provider": "WireMock",
+  "model": "anthropic/claude-sonnet-5.5",
+  "object": "chat.completion",
+  "created": 1767225600,
+  "choices": [
+    {
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "STOP",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"enriched_tracks\": []}",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 2000,
+    "completion_tokens": 10,
+    "total_tokens": 2010,
+    "cost": 0
+  }
+}

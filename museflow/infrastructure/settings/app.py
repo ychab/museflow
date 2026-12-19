@@ -140,23 +140,17 @@ class AppSettings(BaseSettings):
     # costs a database read
     JOB_POLL_INTERVAL_SECONDS: int = Field(default=5, ge=1)
 
-    # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs; a period left
-    # out has no cap. A user's own budgets (`llm budget set`) take precedence. JSON: {"day": 0.5, "week": 2}
+    # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs and the worker
+    # stops enriching their tracks; a period left out has no cap. A user's own budgets (`llm budget set`) take
+    # precedence. JSON: {"day": 0.5, "week": 2}
+    # Accepted risk: a user who deletes their account takes their spend away, and registers again on a full budget.
+    # REGISTRATION_ALLOWED_EMAILS bounds who can, and a credit limit on the OpenRouter key bounds the whole spend.
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
-    # What the service may spend per period on what it pays itself, the enrichment of the catalog, in USD, apart from
-    # any user's budget: a run of the worker stops at it, one from the CLI never does. 0: the worker pays
-    # nothing. JSON, as above.
-    LLM_SERVICE_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
-        default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
-    )
-    # How often the worker enriches the tracks still without tags, paid by the service. None: never, so that starting
-    # the stack or restoring a backup never starts paid calls on its own.
+    # How often the worker enriches the tracks still without tags, each user's on their own budget, on top of those a
+    # user just brought in. None: never, so that starting the stack or restoring a backup never starts paid calls.
     ENRICH_SCHEDULE_INTERVAL: timedelta | None = Field(default=None, ge=timedelta(minutes=5), le=timedelta(days=7))
-    # A scheduled run only pays for each listener's most played tracks, ranked over their whole library: on a
-    # measured history of 10,000 tracks, the 3,000 first hold 91% of the plays.
-    ENRICH_MAX_TRACKS_PER_LISTENER: int = Field(default=3000, ge=1, le=1_000_000)
 
     # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or
     # ISO 8601: {"hits": 10, "period": 900}. The login counts failures only, the routes sending an email every attempt.

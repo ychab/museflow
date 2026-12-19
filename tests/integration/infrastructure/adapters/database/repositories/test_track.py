@@ -169,86 +169,71 @@ class TestTrackSQLRepository:
         result = await track_repository.get_catalog(missing_fields=frozenset({EnrichField.LOCALE}))
         assert [track.id for track in result] == [never_enriched_db.id]
 
-    async def test__rank_for_enrichment__score_order(self, track_repository: TrackRepository) -> None:
-        first_db, second_db = [await UserModelFactory.create_async() for _ in range(2)]
-        tracks_db = [await TrackModelFactory.create_async() for _ in range(5)]
-        # (listener, track, plays): track 2 is first's 3rd and second's 1st, so it scores 1/3 + 1
-        for user_db, index, played_count in [
-            (first_db, 0, 3),
-            (first_db, 1, 2),
-            (first_db, 2, 1),
-            (second_db, 2, 5),
-            (second_db, 3, 1),
-        ]:
-            await UserTrackModelFactory.create_async(
-                user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
-            )
+    async def test__rank_for_enrichment__most_played_first(
+        self,
+        track_repository: TrackRepository,
+        user: User,
+    ) -> None:
+        unplayed_db, favourite_db, played_db = [
+            await UserTrackModelFactory.create_async(user_id=user.id, played_count=played_count)
+            for played_count in (0, 3, 1)
+        ]
+        # Another listener's plays never count, nor do their tracks
+        await UserTrackModelFactory.create_async(track_id=unplayed_db.track_id, played_count=5)
+        await UserTrackModelFactory.create_async(played_count=5)
 
-        result = await track_repository.rank_for_enrichment()
+        result = await track_repository.rank_for_enrichment(user.id)
 
-        # Tracks 1 and 3 both score 1/2: the oldest first; track 4 has no listener
-        assert result == [tracks_db[index].id for index in (2, 0, 1, 3, 4)]
+        assert result == [favourite_db.track_id, played_db.track_id, unplayed_db.track_id]
 
-    async def test__rank_for_enrichment__max_tracks_per_listener(self, track_repository: TrackRepository) -> None:
-        first_db, second_db = [await UserModelFactory.create_async() for _ in range(2)]
-        tracks_db = [await TrackModelFactory.create_async() for _ in range(4)]
-        for user_db, index, played_count in [
-            (first_db, 0, 3),
-            (first_db, 1, 2),
-            (second_db, 1, 5),
-            (second_db, 2, 1),
-        ]:
-            await UserTrackModelFactory.create_async(
-                user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
-            )
+    async def test__rank_for_enrichment__claimed__left_out(
+        self,
+        track_repository: TrackRepository,
+        user: User,
+    ) -> None:
+        now = datetime.now(UTC)
+        free_db, expired_db, held_db = [
+            await TrackModelFactory.create_async(enrich_retry_at=retry_at)
+            for retry_at in (None, now - timedelta(minutes=1), now + timedelta(hours=1))
+        ]
+        for track_db, played_count in ((free_db, 2), (expired_db, 1), (held_db, 3)):
+            await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id, played_count=played_count)
 
-        result = await track_repository.rank_for_enrichment(max_tracks_per_listener=1)
-
-        # Each listener's favourite; neither the 2nd ones nor the track without a listener
-        assert result == [tracks_db[0].id, tracks_db[1].id]
-
-    async def test__rank_for_enrichment__listener(self, track_repository: TrackRepository) -> None:
-        listener_db, other_db = [await UserModelFactory.create_async() for _ in range(2)]
-        tracks_db = [await TrackModelFactory.create_async() for _ in range(5)]
-        for user_db, index, played_count in [
-            (listener_db, 0, 1),
-            (listener_db, 1, 3),
-            (listener_db, 2, 2),
-            (other_db, 0, 9),
-            (other_db, 3, 5),
-        ]:
-            await UserTrackModelFactory.create_async(
-                user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
-            )
-
-        result = await track_repository.rank_for_enrichment(listener_id=listener_db.id)
-
-        # By the plays of the listener alone, the other's favourite last; neither the other's track nor the one without
-        # a listener
-        assert result == [tracks_db[index].id for index in (1, 2, 0)]
-
-    async def test__rank_for_enrichment__claimed__left_out(self, track_repository: TrackRepository) -> None:
-        free_db = await TrackModelFactory.create_async()
-        expired_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) - timedelta(minutes=1))
-        await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) + timedelta(hours=1))
-
-        result = await track_repository.rank_for_enrichment()
+        result = await track_repository.rank_for_enrichment(user.id)
 
         assert result == [free_db.id, expired_db.id]
 
-    async def test__rank_for_enrichment__filters(self, track_repository: TrackRepository) -> None:
-        missing_db, missing_later_db, tagged_db = [
-            await TrackModelFactory.create_async(locales=locales) for locales in (None, None, ["fr"])
+    async def test__rank_for_enrichment__filters(self, track_repository: TrackRepository, user: User) -> None:
+        missing_db, missing_later_db, tagged_db, not_asked_db = [
+            await TrackModelFactory.create_async(locales=locales) for locales in (None, None, ["fr"], None)
         ]
-        await TrackModelFactory.create_async(locales=None)
+        for track_db, played_count in ((missing_db, 2), (missing_later_db, 1), (tagged_db, 3), (not_asked_db, 4)):
+            await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id, played_count=played_count)
 
         result = await track_repository.rank_for_enrichment(
+            user.id,
             missing_fields=frozenset({EnrichField.LOCALE}),
             fingerprints=[missing_db.fingerprint, missing_later_db.fingerprint, tagged_db.fingerprint],
             limit=1,
         )
 
         assert result == [missing_db.id]
+
+    async def test__get_user_ids_to_enrich__nominal(self, track_repository: TrackRepository, user: User) -> None:
+        await UserTrackModelFactory.create_batch_async(2, user_id=user.id, locales=None)
+        # Nothing to enrich for them: no track, every tag there, a track a run holds, an inactive account
+        await UserModelFactory.create_async()
+        await UserTrackModelFactory.create_async(locales=["fr"])
+        held_db = await TrackModelFactory.create_async(
+            locales=None, enrich_retry_at=datetime.now(UTC) + timedelta(hours=1)
+        )
+        await UserTrackModelFactory.create_async(track_id=held_db.id)
+        inactive_db = await UserModelFactory.create_async(is_active=False)
+        await UserTrackModelFactory.create_async(user_id=inactive_db.id, locales=None)
+
+        result = await track_repository.get_user_ids_to_enrich(frozenset({EnrichField.LOCALE}))
+
+        assert result == [user.id]
 
     async def test__claim_for_enrichment__nominal(
         self,

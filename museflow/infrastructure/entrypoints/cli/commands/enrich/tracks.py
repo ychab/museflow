@@ -3,20 +3,25 @@ from pathlib import Path
 from typing import Annotated
 from typing import Any
 
+from pydantic import EmailStr
+
 import typer
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.use_cases.track_enrich import EnrichTracksReport
 from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
+from museflow.application.use_cases.user_get import get_user
 from museflow.domain.enums import EnrichField
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
+from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.entrypoints.cli.commands.enrich import app
 from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import EnrichmentEntryInputsAdapter
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import VerboseOption
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
@@ -26,9 +31,10 @@ from museflow.infrastructure.observability.loggers.setup import console_stderr
 
 @app.command(
     "tracks",
-    help="Enrich the tracks of the catalog with AI-inferred genre, mood, and locales (sung languages) metadata.",
+    help="Enrich the tracks of a user with AI-inferred genre, mood, and locales (sung languages) metadata.",
 )
 def enrich_tracks_command(
+    email: EmailOption,
     only_genre: Annotated[bool, typer.Option("--only-genre", help="Enrich genre tags only.")] = False,
     only_mood: Annotated[bool, typer.Option("--only-mood", help="Enrich mood labels only.")] = False,
     only_locale: Annotated[bool, typer.Option("--only-locale", help="Enrich locales (sung languages) only.")] = False,
@@ -62,6 +68,7 @@ def enrich_tracks_command(
         with RichProgressAdapter(console=console_stderr, meter=meter, animated=has_rich_log_handler()) as progress:
             result = run_logic(
                 enrich_tracks_logic(
+                    email=email,
                     only_genre=only_genre,
                     only_mood=only_mood,
                     only_locale=only_locale,
@@ -74,6 +81,8 @@ def enrich_tracks_command(
                     progress=progress,
                 )
             )
+    except UserNotFoundError as e:
+        raise typer.BadParameter(f"User not found with email: {email}") from e
     except TrackEnrichmentAbortedError as e:
         typer.secho(f"Error: {e}", fg=typer.colors.RED, err=True)
         if force:
@@ -91,7 +100,7 @@ def enrich_tracks_command(
     else:
         if result.not_found_count:
             typer.secho(
-                f"{result.not_found_count} fingerprint(s) of the input match no track.",
+                f"{result.not_found_count} fingerprint(s) of the input match none of their tracks.",
                 fg=typer.colors.YELLOW,
                 err=True,
             )
@@ -116,6 +125,7 @@ def enrich_tracks_command(
 
 
 async def enrich_tracks_logic(
+    email: EmailStr,
     progress: ProgressPort,
     only_genre: bool = False,
     only_mood: bool = False,
@@ -155,5 +165,9 @@ async def enrich_tracks_logic(
         wiring = get_wiring()
         enricher = await stack.enter_async_context(wiring.build_enricher(model=model, meter=meter))
 
-        use_case = EnrichTracksUseCase(uow=wiring.build_unit_of_work(), track_enricher=enricher, progress=progress)
-        return await use_case.enrich(config)
+        uow = wiring.build_unit_of_work()
+
+        user = await get_user(email=email, uow=uow)
+
+        use_case = EnrichTracksUseCase(uow=uow, track_enricher=enricher, progress=progress)
+        return await use_case.enrich(user.id, config)

@@ -156,8 +156,9 @@ class TestTrackHistoryImportWork:
         message = batch_queue.get(no_ack=True)
         assert message is not None
         assert message.headers["task"] == "track.enrich"
-        _, kwargs, _ = message.decode()
-        assert kwargs == {"fingerprints": None, "listener_id": str(job.user_id)}
+        args, kwargs, _ = message.decode()
+        assert args == [str(job.user_id)]
+        assert kwargs == {"fingerprints": None, "limit": 10_000}
 
     @pytest.mark.parametrize(
         "zip_archive",

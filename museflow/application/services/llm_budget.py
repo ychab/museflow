@@ -13,23 +13,19 @@ logger = logging.getLogger(__name__)
 
 
 class LLMBudgetService:
-    """Reads the LLM budgets of a user, or of the service, in the caller's open block."""
+    """Reads the LLM budgets of a user in the caller's open block."""
 
     def __init__(self, uow: UnitOfWorkPort) -> None:
         self._uow = uow
 
     async def get_statuses(
         self,
-        user_id: uuid.UUID | None,
+        user_id: uuid.UUID,
         default_budgets: LLMBudgetAmounts,
         now: datetime,
     ) -> list[LLMBudgetStatus]:
-        """Where the user stands for each period with a budget: their own, else the default; none, no cap.
-
-        The service (None) has no budget of its own: the defaults given are its budgets.
-        """
-        budgets = await self._uow.llm_budgets.get_list(user_id) if user_id else []
-
+        """Where the user stands for each period with a budget: their own, else the default; none, no cap."""
+        budgets = await self._uow.llm_budgets.get_list(user_id)
         own_budgets = {budget.period: budget.amount for budget in budgets}
 
         statuses = []
@@ -54,8 +50,8 @@ class LLMBudgetService:
 
         return statuses
 
-    async def check(self, user_id: uuid.UUID | None, default_budgets: LLMBudgetAmounts, now: datetime) -> None:
-        """Refuses a paid job to a user, or to the service (None), who spent their budget of a period.
+    async def check(self, user_id: uuid.UUID, default_budgets: LLMBudgetAmounts, now: datetime) -> None:
+        """Refuses a paid job to a user who spent their budget of a period.
 
         Called when a paid job is queued, then by the long jobs before each batch: the batch that crosses the budget is
         paid, and a playlist accepted just under it runs to its end, so the spend may end a little over it.
@@ -69,9 +65,9 @@ class LLMBudgetService:
 
         for status in exceeded:
             logger.warning(
-                f"LLM budget exceeded: {f'user {user_id}' if user_id else 'the service'}, {status.period} spend {status.spent} of {status.amount} USD",
+                f"LLM budget exceeded: user {user_id}, {status.period} spend {status.spent} of {status.amount} USD",
                 extra={
-                    "user_id": str(user_id) if user_id else None,
+                    "user_id": str(user_id),
                     "period": status.period.value,
                     "spent": str(status.spent),
                     "amount": str(status.amount),

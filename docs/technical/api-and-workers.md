@@ -391,10 +391,10 @@ flowchart TB
 - **The user sees the share used beforehand** (#436): `GET /llm-budgets` gives, per capped period, the share of the
   budget spent and when it resets. A share, not an estimate such as playlists left: a job's cost varies with the
   library, and a paid plan may come to change the budgets.
-- **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
+- **The free jobs are not checked**: the history import and the history playlist call no LLM themselves. Nor is the CLI: the
   owner runs it.
-- **The enrichment counts in no user's budget** (#474): the service pays it, under a budget of its own that a run of
-  the worker checks before each batch: [Scheduled enrichment](llm-pipeline.md#scheduled-enrichment).
+- **The enrichment counts in the user's budget too**: it stops before a batch once the budget is spent, and
+  fails no job: [Scheduled enrichment](llm-pipeline.md#scheduled-enrichment).
 
 **A taste build checks it again before each paid step** (#333): each period and the reflection, the first included, as
 a job queued under the budget may start once another one spent it. Over it, the job stops with what it paid saved and
@@ -403,8 +403,11 @@ queued again gets the `Retry-After`. The build keeps its checkpoint, so that job
 runs to its end.
 
 **Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one step of a
-build, or one playlist, as only one job of each kind runs at a time. Two requests at once read the same spend: the
+build, one playlist or one batch of the enrichment, as only one job of each kind runs at a time. Two requests at once read the same spend: the
 same bound holds.
+
+**Accepted risk: an account registered again has a full budget** (#571), as its spend went with the deleted one. The
+list of the emails allowed to register bounds who can, and a credit limit on the OpenRouter key the whole spend.
 
 Each LLM step also caps the tokens of one reply (`OPENROUTER_<STEP>__MAX_TOKENS`), so that a single runaway answer
 cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-choice-per-step).

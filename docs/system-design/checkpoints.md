@@ -88,7 +88,7 @@ second run adds none.
 
 The enrichment runs batch by batch, each batch saved in a transaction of its own, with its cost
 ([source](https://github.com/ychab/museflow/blob/main/museflow/application/use_cases/track_enrich.py)). A try that
-dies leaves those batches saved. Only the CLI runs it (`enrich tracks`): the next try is the same command again.
+dies leaves those batches saved. The next try is the next run, scheduled or from the CLI (`enrich tracks`).
 
 A track enriched has its fields, a track left has none: a try that resumes asks for the tracks still missing a
 field, and pays only for them. Nothing records how far a try went.

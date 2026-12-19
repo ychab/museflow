@@ -15,6 +15,7 @@ from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
@@ -83,8 +84,10 @@ class TestPlaylistCreateTasks:
             profile_id,
             job_db.id,
         )
-        # The user's: the service pays the enrichment that follows
-        usage_stmt = select(LLMUsageModel.step, LLMUsageModel.playlist_id).where(LLMUsageModel.user_id == user.id)
+        # Its own calls: the user pays the enrichment that follows too
+        usage_stmt = select(LLMUsageModel.step, LLMUsageModel.playlist_id).where(
+            LLMUsageModel.operation == LLMOperation.DISCOVER
+        )
         rows = (await async_session_trans.execute(usage_stmt)).all()
         assert sorted(rows) == [("advisor_artists", playlist_db.id), ("advisor_picks", playlist_db.id)]
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
@@ -200,8 +203,9 @@ class TestPlaylistCreateWork:
         message = batch_queue.get(no_ack=True)
         assert message is not None
         assert message.headers["task"] == "track.enrich"
-        _, kwargs, _ = message.decode()
-        assert kwargs == {"fingerprints": [track_db.fingerprint], "listener_id": None}
+        args, kwargs, _ = message.decode()
+        assert args == [str(user.id)]
+        assert kwargs == {"fingerprints": [track_db.fingerprint], "limit": None}
 
     async def test__history__redelivered__saved__returned_without_another(
         self,

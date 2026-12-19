@@ -16,9 +16,7 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.llm import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
-from museflow.infrastructure.entrypoints.cli.options import PayerEmailOption
-from museflow.infrastructure.entrypoints.cli.options import ServiceOption
-from museflow.infrastructure.entrypoints.cli.options import resolve_payer_email
+from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
 
 LLMUsageEntryInputsAdapter: Final[TypeAdapter[list[LLMUsageEntryInput]]] = TypeAdapter(list[LLMUsageEntryInput])
@@ -27,17 +25,14 @@ LLMUsageEntryInputsAdapter: Final[TypeAdapter[list[LLMUsageEntryInput]]] = TypeA
 @app.command(
     "import",
     help=(
-        "Import the LLM usage history of a user, or of the service, from a YAML file; rows already there are skipped. "
+        "Import the LLM usage history of a user from a YAML file; rows already there are skipped. "
         "Import the profiles and the playlists first."
     ),
 )
 def llm_import_command(
-    *,
-    email: PayerEmailOption = None,
-    service: ServiceOption = False,
+    email: EmailOption,
     input_path: Annotated[Path, typer.Option("--input", help="Path to the input YAML file")],
 ) -> None:
-    email = resolve_payer_email(email, service)
     data = read_yaml(input_path)
 
     try:
@@ -54,14 +49,11 @@ def llm_import_command(
     )
 
 
-async def llm_import_logic(email: EmailStr | None, data: Any) -> ImportLLMUsageResult:
+async def llm_import_logic(email: EmailStr, data: Any) -> ImportLLMUsageResult:
     entries = LLMUsageEntryInputsAdapter.validate_python(data)
 
     uow = get_wiring().build_unit_of_work()
 
-    user_id = None
-    if email is not None:
-        user = await get_user(email=email, uow=uow)
-        user_id = user.id
+    user = await get_user(email=email, uow=uow)
 
-    return await import_llm_usage(user_id=user_id, entries=entries, uow=uow)
+    return await import_llm_usage(user_id=user.id, entries=entries, uow=uow)

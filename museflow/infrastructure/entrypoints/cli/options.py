@@ -9,22 +9,6 @@ from museflow.infrastructure.settings.app import app_settings
 
 _LOCALE_HELP: Final[str] = "Language of the user's emails and of the LLM prose"
 
-# Of a command that takes --service too: only its body, which sees both options, knows whether the setting applies
-PayerEmailOption = Annotated[
-    str | None,
-    typer.Option(
-        "--email",
-        help="User email address [default: MUSEFLOW_CLI_DEFAULT_EMAIL, without --service]",
-        parser=parse_email,
-        show_default=False,
-    ),
-]
-
-ServiceOption = Annotated[
-    bool,
-    typer.Option("--service", help="What the service pays itself (the enrichment), in place of a user"),
-]
-
 VerboseOption = Annotated[
     bool,
     typer.Option(
@@ -44,16 +28,6 @@ def resolve_email(value: str | None) -> str:
         raise typer.BadParameter("required, pass it or set MUSEFLOW_CLI_DEFAULT_EMAIL", param_hint="'--email'")
 
     return email
-
-
-def resolve_payer_email(email: str | None, service: bool) -> str | None:
-    """The user whose spend a command is about, None for the service: the default email then names no one."""
-    if not service:
-        return resolve_email(email)
-    if email is not None:
-        raise typer.BadParameter("--service is no user's: drop --email")
-
-    return None
 
 
 # The setting is validated on load: only the option needs the parser. No default of its own: the callback falls back on

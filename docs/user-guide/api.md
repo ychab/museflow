@@ -89,6 +89,7 @@ then ask the first page again, as a rated track leaves the list.
 `PUT /api/v1/playlists/{playlist_id}/verdict` says whether a discovery or an exploration is any good as a whole, `up`
 or `down`, with an optional reason when it is down; `DELETE` takes it back.
 
-No route tags the tracks with their genres, moods and languages: the operator does, with
+No route tags the tracks with their genres, moods and languages: the worker does, on the user's LLM budget, when the
+[scheduled enrichment](cli/commands/enrich.md#scheduled-enrichment) is on, or the operator, with
 [`enrich tracks`](cli/commands/enrich.md#enrich-tracks). Until then, the tag filters of a history playlist match
 nothing, and the tag stats are empty.

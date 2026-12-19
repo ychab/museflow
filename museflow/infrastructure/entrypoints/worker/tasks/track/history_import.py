@@ -1,4 +1,5 @@
 import logging
+from typing import Final
 
 from celery import Task
 
@@ -22,6 +23,9 @@ from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import queue_
 from museflow.infrastructure.settings.app import app_settings
 
 logger = logging.getLogger(__name__)
+
+# What an import enriches at most, the most played first: about 1 USD and half an hour
+_ENRICH_MAX_TRACKS: Final[int] = 10_000
 
 
 @celery_app.task(name=JOB_TASK_NAMES[JobKind.TRACK_HISTORY_IMPORT], bind=True)
@@ -82,7 +86,7 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
         await _delete_upload(job, prefix=job_in.prefix, file_storage=file_storage)
         raise
 
-    await queue_track_enrichment(listener_id=job.user_id)
+    await queue_track_enrichment(user_id=job.user_id, limit=_ENRICH_MAX_TRACKS)
     await _delete_upload(job, prefix=job_in.prefix, file_storage=file_storage)
     return report
 

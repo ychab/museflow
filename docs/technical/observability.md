@@ -45,7 +45,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 | `museflow.rate_limit.refused` | Counter | scope | Ours: the rate limiter | Logins, emails and account changes refused, per limit |
 | `museflow.llm.self_heal` | Counter | step, outcome (`first_try`, `healed`, `exhausted`) | Ours: the self-healing of the LLM client | How often a model needs a second try |
 | `museflow.email.sent` | Counter | purpose (one per message), outcome (`sent`, `failed`) | Ours: the email notifier | A failing SMTP relay blocks every registration |
-| `museflow.enrichment.runs` | Counter | stop reason (`budget`, `deadline`, `completed`, `aborted`) | Ours: the worker | Whether the service budget runs out every day |
+| `museflow.enrichment.runs` | Counter | stop reason (`budget`, `deadline`, `completed`, `aborted`) | Ours: the worker | How often a user's budget cuts their enrichment short |
 | `museflow.enrichment.tracks` | Counter | | Ours: the worker | Tracks enriched over time |
 | Queue depth, dead-letter queue | Gauge | queue | RabbitMQ, read by the collector | **Alert**: a message dead-lettered |
 | Connections, size | Gauge | | PostgreSQL (CloudNativePG) | |
@@ -64,7 +64,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 - **A job counts once**, by whichever ended it: its attempt, or the sweep. A stalled job has no duration: it ends when
   the sweep finds it, long after its work stopped.
 - **The LLM cost carries no payer**: the spend of each user stays in the database (`llm-usage`), the metric shows the
-  trend. The enrichment, the one step the service pays, has its own `step`.
+  trend.
 - **The LLM model is the one list we don't close**: OpenRouter names the model that replied. Accepted: our settings
   bound it, as no user picks a model.
 - **An LLM error is a call lost**, past its retries and its self-healing: a reply the model corrected is none.

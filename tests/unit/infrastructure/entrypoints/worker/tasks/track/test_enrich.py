@@ -1,5 +1,4 @@
 import logging
-import uuid
 from collections.abc import Iterator
 from unittest import mock
 
@@ -7,6 +6,7 @@ import pytest
 from kombu.exceptions import OperationalError
 from opentelemetry.sdk.metrics.export import NumberDataPoint
 
+from museflow.domain.entities.user import User
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import queue_track_enrichment
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
@@ -22,28 +22,18 @@ class TestQueueTrackEnrichment:
         with mock.patch(f"{TARGET_PATH}.track_enrich_task.apply_async") as patched:
             yield patched
 
-    @pytest.mark.parametrize(
-        ("fingerprints", "listener_id", "target"),
-        [
-            (["abc", "def"], None, "2 track(s)"),
-            (None, uuid.UUID(int=1), "listener 00000000-0000-0000-0000-000000000001"),
-        ],
-        ids=["fingerprints", "listener"],
-    )
     async def test__broker_unreachable__logged_not_raised(
         self,
         mock_apply_async: mock.Mock,
-        fingerprints: list[str] | None,
-        listener_id: uuid.UUID | None,
-        target: str,
+        user: User,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         mock_apply_async.side_effect = OperationalError("Connection refused")
 
         with caplog.at_level(logging.WARNING):
-            await queue_track_enrichment(fingerprints=fingerprints, listener_id=listener_id)
+            await queue_track_enrichment(user_id=user.id)
 
-        assert caplog.messages == [f"Enrichment of new tracks not queued for {target}: Connection refused"]
+        assert caplog.messages == [f"Enrichment of user {user.id} not queued: Connection refused"]
 
 
 class TestTrackEnrichWork:
@@ -63,17 +53,18 @@ class TestTrackEnrichWork:
         mock_use_case: mock.MagicMock,
         caplog: pytest.LogCaptureFixture,
         collect_metrics: MetricsCollector,
+        user: User,
     ) -> None:
         mock_use_case.enrich = mock.AsyncMock(
             side_effect=TrackEnrichmentAbortedError(2, 3, 5, reason="Insufficient credits")
         )
 
         with caplog.at_level(logging.WARNING):
-            await track_enrich_work()
+            await track_enrich_work(user.id)
 
         assert (
-            "Scheduled enrichment aborted: Enrichment stopped at batch 2/3 after 5 track(s): Insufficient credits"
-            in caplog.messages
+            f"Enrichment of user {user.id} aborted: "
+            "Enrichment stopped at batch 2/3 after 5 track(s): Insufficient credits" in caplog.messages
         )
 
         points = collect_metrics()

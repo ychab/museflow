@@ -295,7 +295,7 @@ class TrackSQLRepository(TrackRepository):
         stmt = (
             select(TrackModel.fingerprint)
             .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
-            .where(UserTrackModel.user_id == user_id, TrackModel.fingerprint.in_(fingerprints))
+            .where(UserTrackModel.user_id == user_id, *self._catalog_conditions(fingerprints, None))
         )
 
         result = await self.session.execute(stmt)
@@ -431,43 +431,38 @@ class TrackSQLRepository(TrackRepository):
 
     async def rank_for_enrichment(
         self,
+        user_id: uuid.UUID,
         missing_fields: frozenset[EnrichField] | None = None,
         fingerprints: list[str] | None = None,
-        listener_id: uuid.UUID | None = None,
-        max_tracks_per_listener: int | None = None,
         limit: int | None = None,
     ) -> list[uuid.UUID]:
-        # Run once per listener: their most played tracks, read in the order of the index on the play count, stop
-        # at the limit, so that a listener costs their limit, not their library
-        most_played = (UserTrackModel.played_count.desc(), UserTrackModel.track_id)
-        listener_ranks = (
-            select(UserTrackModel.track_id, func.row_number().over(order_by=most_played).label("rank"))
-            .where(UserTrackModel.user_id == UserModel.id)
-            .order_by(*most_played)
-            .limit(max_tracks_per_listener)
-            .lateral("listener_ranks")
-        )
-
-        scores_stmt = (
-            select(listener_ranks.c.track_id, func.sum(1.0 / listener_ranks.c.rank).label("score"))
-            .select_from(UserModel)
-            .join(listener_ranks, true())
-            .group_by(listener_ranks.c.track_id)
-        )
-        if listener_id is not None:
-            scores_stmt = scores_stmt.where(UserModel.id == listener_id)
-
-        scores_sq = scores_stmt.subquery()
-
+        # In the order of the index on the play count
         stmt = (
-            select(TrackModel.id)
-            .outerjoin(scores_sq, scores_sq.c.track_id == TrackModel.id)
-            .where(self._unclaimed_condition(), *self._catalog_conditions(fingerprints, missing_fields))
-            .order_by(func.coalesce(scores_sq.c.score, 0).desc(), TrackModel.created_at, TrackModel.id)
+            select(UserTrackModel.track_id)
+            .join(TrackModel, TrackModel.id == UserTrackModel.track_id)
+            .where(
+                UserTrackModel.user_id == user_id,
+                self._unclaimed_condition(),
+                *self._catalog_conditions(fingerprints, missing_fields),
+            )
+            .order_by(UserTrackModel.played_count.desc(), UserTrackModel.track_id)
             .limit(limit)
         )
-        if listener_id is not None or max_tracks_per_listener is not None:
-            stmt = stmt.where(scores_sq.c.score.is_not(None))
+
+        return list((await self.session.execute(stmt)).scalars())
+
+    async def get_user_ids_to_enrich(self, missing_fields: frozenset[EnrichField]) -> list[uuid.UUID]:
+        to_enrich = (
+            select(UserTrackModel.id)
+            .join(TrackModel, TrackModel.id == UserTrackModel.track_id)
+            .where(
+                UserTrackModel.user_id == UserModel.id,
+                self._unclaimed_condition(),
+                *self._catalog_conditions(None, missing_fields),
+            )
+            .exists()
+        )
+        stmt = select(UserModel.id).where(UserModel.is_active, to_enrich).order_by(UserModel.id)
 
         return list((await self.session.execute(stmt)).scalars())
 

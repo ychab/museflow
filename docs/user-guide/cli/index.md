@@ -20,8 +20,8 @@ repository. Run `museflow --help` or `museflow <group> <command> --help` at any 
 
 Commands act on the user set by `MUSEFLOW_CLI_DEFAULT_EMAIL`, in the environment or in `.env`; the examples below
 assume it is set. `--email` overrides it, and a command fails if neither is given. Some never use
-the setting: the `users` commands, the `enrich` ones, which work on the catalog all the users share, the `llm` ones
-given `--service`, and `llm usage`, which sums all the users and the service without `--email`.
+the setting: the `users` commands, `enrich export` and `enrich import`, which work on the catalog all the users
+share, and `llm usage`, which sums all the users without `--email`.
 
 ## The flow
 

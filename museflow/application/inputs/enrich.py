@@ -1,4 +1,3 @@
-import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from datetime import timedelta
@@ -19,19 +18,15 @@ from museflow.domain.utils.text import validate_locales
 @dataclass(frozen=True, kw_only=True)
 class EnrichTracksConfigInput:
     fields: frozenset[EnrichField] = frozenset(EnrichField)
-    # Only these tracks, e.g. a fixed sample to compare models on; the whole catalog when None
+    # Only these tracks, e.g. a fixed sample to compare models on; the user's whole library when None
     fingerprints: list[str] | None = None
-    # Only the tracks of this listener's library, their most played first; every listener's when None
-    listener_id: uuid.UUID | None = None
     force: bool = False
     batch_size: int = 200
     limit: int | None = None
     # Each failed batch may still be billed (e.g. truncated replies): stop after this many failures in a row
     max_consecutive_failures: int = 3
-    # Only the tracks among each listener's most played; None: every track, those without a listener last
-    max_tracks_per_listener: int | None = None
-    # The service's, checked before each batch; None: uncapped, its spend still counts
-    budgets: LLMBudgetAmounts | None = None
+    # Checked before each batch, under the user's own budgets; None: uncapped, the spend still counts
+    default_budgets: LLMBudgetAmounts | None = None
     # No batch starts past it
     deadline: datetime | None = None
     # How long a batch holds its tracks: far longer than a batch, and as long a wait for a track left without an answer
