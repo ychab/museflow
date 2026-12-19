@@ -31,6 +31,7 @@ Without any `--only-*` flag, all three fields are enriched. The flags can be com
 missing a requested field are processed, so the command is safe to re-run after a new import. The most played tracks
 come first, as in a [scheduled enrichment](#scheduled-enrichment). The command ignores the user's LLM budget, but its cost
 counts in it: over it, the API refuses their paid jobs. To roll out a new taxonomy, run it with `--force` for each user.
+Accepted risk (#571): a track they share is then paid by each of them.
 
 Each batch holds its tracks before the call, so that a scheduled run going on at the same time never pays them again.
 A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it

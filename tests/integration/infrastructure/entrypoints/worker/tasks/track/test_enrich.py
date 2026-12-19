@@ -45,9 +45,9 @@ class TestTrackEnrichTask:
         return genres
 
 
+@pytest.mark.wiremock("openrouter")
 @pytest.mark.usefixtures("worker_wiring", "openrouter_settings_wiremock")
 class TestTrackEnrichWork:
-    @pytest.mark.wiremock("openrouter")
     async def test__nominal(
         self,
         async_session_db: AsyncSession,
@@ -58,7 +58,7 @@ class TestTrackEnrichWork:
     ) -> None:
         monkeypatch.setattr(enrich, "_RUN_MAX_TRACKS", 1)
         favourite_db, other_db = [
-            await UserTrackModelFactory.create_async(user_id=user.id, played_count=played_count)
+            await UserTrackModelFactory.create_async(user_id=user.id, genres=[], played_count=played_count)
             for played_count in (2, 1)
         ]
 
@@ -79,7 +79,6 @@ class TestTrackEnrichWork:
         assert tracks.value == 1
         assert tracks.attributes == {}
 
-    @pytest.mark.wiremock("openrouter")
     async def test__budget__spent__stops_that_user_only(
         self,
         async_session_db: AsyncSession,
@@ -90,8 +89,8 @@ class TestTrackEnrichWork:
     ) -> None:
         monkeypatch.setattr(app_settings, "LLM_BUDGETS", {LLMBudgetPeriod.WEEK: Decimal(2)})
         await LLMUsageModelFactory.create_async(user_id=user.id, cost=Decimal(2))
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
-        other_user_track_db = await UserTrackModelFactory.create_async()
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, genres=[])
+        other_user_track_db = await UserTrackModelFactory.create_async(genres=[])
 
         with caplog.at_level(logging.INFO):
             await track_enrich_work(user.id)
@@ -105,9 +104,9 @@ class TestTrackEnrichWork:
         )
 
         points = collect_metrics()
-        runs = {
-            point.attributes["museflow.enrichment.stop_reason"]: point.value
-            for point in points["museflow.enrichment.runs"]
-            if isinstance(point, NumberDataPoint) and point.attributes
-        }
-        assert runs == {"budget": 1, "completed": 1}
+        stopped, completed = points["museflow.enrichment.runs"]
+        assert stopped.attributes == {"museflow.enrichment.stop_reason": "budget"}
+        assert completed.attributes == {"museflow.enrichment.stop_reason": "completed"}
+        [tracks] = points["museflow.enrichment.tracks"]
+        assert isinstance(tracks, NumberDataPoint)
+        assert tracks.value == 1

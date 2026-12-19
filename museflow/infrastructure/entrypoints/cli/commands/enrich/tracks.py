@@ -166,6 +166,7 @@ async def enrich_tracks_logic(
         enricher = await stack.enter_async_context(wiring.build_enricher(model=model, meter=meter))
 
         uow = wiring.build_unit_of_work()
+
         user = await get_user(email=email, uow=uow)
 
         use_case = EnrichTracksUseCase(uow=uow, track_enricher=enricher, progress=progress)

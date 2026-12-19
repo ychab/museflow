@@ -49,6 +49,7 @@ def llm_budget_view_command(email: EmailOption) -> None:
 
 async def llm_budget_view_logic(email: EmailStr) -> list[LLMBudgetStatus]:
     uow = get_wiring().build_unit_of_work()
+
     user = await get_user(email=email, uow=uow)
 
     return await get_llm_budgets(user_id=user.id, default_budgets=app_settings.LLM_BUDGETS, uow=uow)

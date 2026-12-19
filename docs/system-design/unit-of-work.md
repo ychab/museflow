@@ -185,13 +185,16 @@ of the project and hands them out on a fresh session. The transaction is the pri
 ### Concrete cases
 
 **Reads before a remote call, writes per paid batch** (`EnrichTracksUseCase`). The read block closes before the first
-LLM call. Each batch gets its own block, so a paid batch survives a later failure, its cost saved with it:
+LLM call. Each batch is claimed, then saved, in blocks of its own, so a paid batch survives a later failure, its cost saved with it:
 
 ```python
 async with self._uow as uow:
-    tracks = await uow.tracks.get_catalog(missing_fields=missing_fields, limit=config.limit)
+    track_ids = await uow.tracks.rank_for_enrichment(user_id, missing_fields=missing_fields, limit=config.limit)
 
-for i, batch in enumerate(batches, start=1):
+for i, chunk in enumerate(chunks, start=1):
+    async with self._uow as uow:
+        batch = await uow.tracks.claim_for_enrichment(chunk, until=until, missing_fields=missing_fields)
+
     enrichments = await self._track_enricher.enrich_tracks(batch, fields=config.fields)  # no block open
     ...
 
@@ -200,7 +203,7 @@ for i, batch in enumerate(batches, start=1):
     # One block per batch: a paid batch survives a later failure, and commits with its cost.
     async with self._uow as uow:
         await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
-        await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
+        await self._llm_usage.add_all(user_id, run_id, LLMOperation.ENRICH, usages, uow=uow)
 ```
 
 **Writes that form one fact share one block** (`CreateDiscoveryPlaylistUseCase`). The remote playlist is created first, outside
@@ -327,11 +330,11 @@ async def enrich_tracks(batch: list[Track], fields: frozenset[EnrichField]) -> l
 
 mock_enricher.enrich_tracks.side_effect = enrich_tracks
 
-await EnrichTracksUseCase(mock_uow, mock_enricher).enrich(EnrichTracksConfigInput(batch_size=2))
+await use_case.enrich(user.id, EnrichTracksConfigInput(batch_size=2))
 
 assert blocks_open == [False, False]
-# The read block, then one write block per batch, so each paid batch is saved on its own
-assert mock_uow.__aenter__.await_count == 3
+# The read block, then per batch a block that claims its tracks and one that saves them, paid, on its own
+assert mock_uow.__aenter__.await_count == 5
 ```
 
 **Integration tests** use a real `SQLUnitOfWork` whose sessions join the test's outer transaction with

@@ -224,7 +224,9 @@ class TestTrackSQLRepository:
         # Nothing to enrich for them: no track, every tag there, a track a run holds, an inactive account
         await UserModelFactory.create_async()
         await UserTrackModelFactory.create_async(locales=["fr"])
-        held_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) + timedelta(hours=1))
+        held_db = await TrackModelFactory.create_async(
+            locales=None, enrich_retry_at=datetime.now(UTC) + timedelta(hours=1)
+        )
         await UserTrackModelFactory.create_async(track_id=held_db.id)
         inactive_db = await UserModelFactory.create_async(is_active=False)
         await UserTrackModelFactory.create_async(user_id=inactive_db.id, locales=None)

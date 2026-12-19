@@ -207,10 +207,9 @@ Users never start an enrichment: the worker finds their tracks without tags by i
 catches what an outage, a spent budget or an unusable reply left behind (#453).
 
 - **Who pays: the user whose run it is**, within their LLM budget, checked before each batch: a spent budget stops
-  nobody else's run. The tags go to the shared catalog, so a track is paid once, by the first of its listeners to
-  enrich it. An earlier design charged it all to the service, under one budget for everyone: one user importing forged
-  histories could spend it for the others, and it had to be watched apart. Accepted: the first listener pays for the
-  next ones, 1 USD at most for 10,000 tracks.
+  nobody else's run. The tags go to the shared catalog, so a track is paid once. One budget for everyone
+  would let one user importing forged histories spend it for the others (#571).
+- **Accepted risk: the first listener of a track pays for the next ones** (#571), 1 USD at most for 10,000 tracks.
 - **The most played first**, 500 tracks at most per user and round, about 0.05 USD: the rounds go through the whole
   library in the end, without using up the budget the playlists need. The play count is kept on the user's track by the
   history import, and an index in the ranking's order (`user_id, played_count DESC, track_id`) spares the sort (#483).

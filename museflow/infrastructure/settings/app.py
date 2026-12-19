@@ -140,8 +140,11 @@ class AppSettings(BaseSettings):
     # costs a database read
     JOB_POLL_INTERVAL_SECONDS: int = Field(default=5, ge=1)
 
-    # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs; a period left
-    # out has no cap. A user's own budgets (`llm budget set`) take precedence. JSON: {"day": 0.5, "week": 2}
+    # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs and the worker
+    # stops enriching their tracks; a period left out has no cap. A user's own budgets (`llm budget set`) take
+    # precedence. JSON: {"day": 0.5, "week": 2}
+    # Accepted risk: a user who deletes their account takes their spend away, and registers again on a full budget.
+    # REGISTRATION_ALLOWED_EMAILS bounds who can, and a credit limit on the OpenRouter key bounds the whole spend.
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
