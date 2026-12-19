@@ -5,6 +5,7 @@ from datetime import date
 from typing import Annotated
 from typing import Self
 
+from pydantic import AfterValidator
 from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -28,6 +29,12 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
+from museflow.domain.utils.text import strip_control_chars
+
+# Cleaned first, so that a title of spaces is refused as an empty one
+PlaylistTitle = Annotated[
+    str, AfterValidator(strip_control_chars), Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH)
+]
 
 # A `type` statement: a schema generated from the inputs names a locale after it, not after its pattern
 type LocaleCodeInput = Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]
@@ -67,12 +74,7 @@ class CreateHistoryPlaylistJobInput(BaseModel):
     provider: MusicProvider = Field(
         default=MusicProvider.SPOTIFY, description="The music provider holding the playlist"
     )
-    title: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=PLAYLIST_TITLE_MAX_LENGTH,
-        description="The playlist title. Default: `History`",
-    )
+    title: PlaylistTitle | None = Field(default=None, description="The playlist title. Default: `History`")
     score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     artist_name: str | None = Field(
@@ -122,7 +124,7 @@ class PlaylistEntryInput(BaseModel):
     provider_id: str = Field(max_length=PROVIDER_ID_MAX_LENGTH)
     snapshot_id: str | None = Field(default=None, max_length=PROVIDER_ID_MAX_LENGTH)
     type: PlaylistType
-    title: str = Field(max_length=PLAYLIST_TITLE_MAX_LENGTH)
+    title: PlaylistTitle
     dominant_genre: GenreTag | None = None
     profile_name: str | None = None
     # Unbounded, as in the database: the CLI takes a request of any length, which its export must read back
