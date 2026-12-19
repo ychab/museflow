@@ -64,7 +64,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 - **A job counts once**, by whichever ended it: its attempt, or the sweep. A stalled job has no duration: it ends when
   the sweep finds it, long after its work stopped.
 - **The LLM cost carries no payer**: the spend of each user stays in the database (`llm-usage`), the metric shows the
-  trend. The scheduled enrichment, the one step the service pays, has its own `step`.
+  trend. The enrichment, the one step the service pays, has its own `step`.
 - **The LLM model is the one list we don't close**: OpenRouter names the model that replied. Accepted: our settings
   bound it, as no user picks a model.
 - **An LLM error is a call lost**, past its retries and its self-healing: a reply the model corrected is none.

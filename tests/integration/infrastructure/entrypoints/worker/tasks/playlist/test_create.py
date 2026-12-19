@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 from collections.abc import Awaitable
 from collections.abc import Callable
 
@@ -20,7 +21,9 @@ from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
 from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
+from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import PlaylistCreateJobResult
 from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import playlist_discovery_create_task
 from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import playlist_discovery_create_work
@@ -32,6 +35,7 @@ from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import pla
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
+from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
@@ -85,7 +89,7 @@ class TestPlaylistCreateTasks:
         assert sorted(rows) == [("advisor_artists", playlist_db.id), ("advisor_picks", playlist_db.id)]
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
         # Its tracks enriched right after: the stub tags the first one
-        assert await self._wait_for_genres(async_session_trans) == ["folk", "indie-folk"]
+        assert await self._wait_for_genres(async_session_trans, playlist_db.id) == ["folk", "indie-folk"]
 
     @pytest.mark.parametrize(
         "job",
@@ -112,7 +116,7 @@ class TestPlaylistCreateTasks:
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.EXPLORE, job_db.id)
-        assert await self._wait_for_genres(async_session_trans) == ["folk", "indie-folk"]
+        assert await self._wait_for_genres(async_session_trans, playlist_db.id) == ["folk", "indie-folk"]
 
     @pytest.mark.parametrize(
         "job",
@@ -143,9 +147,15 @@ class TestPlaylistCreateTasks:
         }
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.HISTORY, job_db.id)
 
-    async def _wait_for_genres(self, session: AsyncSession) -> list[str]:
-        """Polls the tracks, untagged until the playlist brought them in, until the worker enriched one."""
-        stmt = select(TrackModel.genres).where(TrackModel.genres != []).limit(1)
+    async def _wait_for_genres(self, session: AsyncSession, playlist_id: uuid.UUID) -> list[str]:
+        """Polls the tracks of the playlist until the worker enriched one."""
+        stmt = (
+            select(TrackModel.genres)
+            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
+            .join(PlaylistTrackModel, PlaylistTrackModel.user_track_id == UserTrackModel.id)
+            .where(PlaylistTrackModel.playlist_id == playlist_id, TrackModel.genres != [])
+            .limit(1)
+        )
 
         async with asyncio.timeout(30):
             while (genres := (await session.execute(stmt)).scalar_one_or_none()) is None:
@@ -158,14 +168,12 @@ class TestPlaylistCreateTasks:
 @pytest.mark.usefixtures("worker_wiring")
 class TestPlaylistCreateWork:
     @pytest.mark.parametrize(
-        ("kind", "work", "enrichment_queued"),
+        ("kind", "work"),
         [
-            (JobKind.PLAYLIST_DISCOVERY_CREATE, playlist_discovery_create_work, True),
-            (JobKind.PLAYLIST_EXPLORATION_CREATE, playlist_exploration_create_work, True),
-            # Its tracks come from the history, enriched at its import
-            (JobKind.PLAYLIST_HISTORY_CREATE, playlist_history_create_work, False),
+            (JobKind.PLAYLIST_DISCOVERY_CREATE, playlist_discovery_create_work),
+            (JobKind.PLAYLIST_EXPLORATION_CREATE, playlist_exploration_create_work),
         ],
-        ids=["discovery", "exploration", "history"],
+        ids=["discovery", "exploration"],
     )
     async def test__redelivered__saved__returned_without_another(
         self,
@@ -174,11 +182,11 @@ class TestPlaylistCreateWork:
         user: User,
         kind: JobKind,
         work: Callable[[Job], Awaitable[PlaylistCreateJobResult]],
-        enrichment_queued: bool,
     ) -> None:
         # Its first try died once the playlist was saved, before the job was done: no token needed, nothing is called
         job_db = await JobModelFactory.create_async(user_id=user.id, kind=kind, status=JobStatus.RUNNING, input={})
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        track_db = await TrackModelFactory.create_async()
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id, job_id=job_db.id, user_track_ids=[user_track_db.id]
         )
@@ -189,4 +197,28 @@ class TestPlaylistCreateWork:
         assert len((await async_session_db.execute(select(PlaylistModel.id))).all()) == 1
         # The first try may have died before it queued the enrichment
         message = batch_queue.get(no_ack=True)
-        assert (message is not None) is enrichment_queued
+        assert message is not None
+        assert message.headers["task"] == "track.enrich"
+        _, kwargs, _ = message.decode()
+        assert kwargs == {"fingerprints": [track_db.fingerprint], "listener_id": None}
+
+    async def test__history__redelivered__saved__returned_without_another(
+        self,
+        async_session_db: AsyncSession,
+        batch_queue: Queue,
+        user: User,
+    ) -> None:
+        job_db = await JobModelFactory.create_async(
+            user_id=user.id, kind=JobKind.PLAYLIST_HISTORY_CREATE, status=JobStatus.RUNNING, input={}
+        )
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(
+            user_id=user.id, job_id=job_db.id, user_track_ids=[user_track_db.id]
+        )
+
+        result = await playlist_history_create_work(job_db.to_entity())
+
+        assert result == PlaylistCreateJobResult(playlist_id=playlist_db.id, name=playlist_db.name, tracks_count=1)
+        assert len((await async_session_db.execute(select(PlaylistModel.id))).all()) == 1
+        # Its tracks come from the history, enriched at its import
+        assert batch_queue.get(no_ack=True) is None

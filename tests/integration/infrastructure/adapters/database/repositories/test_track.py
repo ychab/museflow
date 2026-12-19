@@ -221,12 +221,10 @@ class TestTrackSQLRepository:
                 user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
             )
 
-        result = await track_repository.rank_for_enrichment(listener_id=listener_db.id, limit=2)
-
-        # By the plays of the listener alone: the other's favourite, track 0, stays their last
-        assert result == [tracks_db[1].id, tracks_db[2].id]
-        # Neither the other's track nor the one without a listener
         result = await track_repository.rank_for_enrichment(listener_id=listener_db.id)
+
+        # By the plays of the listener alone, the other's favourite last; neither the other's track nor the one without
+        # a listener
         assert result == [tracks_db[index].id for index in (1, 2, 0)]
 
     async def test__rank_for_enrichment__claimed__left_out(self, track_repository: TrackRepository) -> None:

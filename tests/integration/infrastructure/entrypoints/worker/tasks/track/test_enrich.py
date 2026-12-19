@@ -101,20 +101,27 @@ class TestTrackEnrichWork:
         monkeypatch: pytest.MonkeyPatch,
         user: User,
     ) -> None:
-        monkeypatch.setattr(enrich, "_LISTENER_MAX_TRACKS", 1)
-        favourite_db, second_db = [
-            await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[], played_count=played_count)
-            for played_count in (2, 1)
+        monkeypatch.setattr(enrich, "_LISTENER_MAX_TRACKS", 2)
+        # The oldest: first of the ranking if it were not left to its own listener
+        other_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=9)
+        # Tagged, it counts in the cap: the same history imported again pays for no other track
+        tagged_db, untagged_db, beyond_cap_db = [
+            await UserTrackModelFactory.create_async(
+                user_id=user.id, genres=genres, moods=["chill"], locales=[], played_count=played_count
+            )
+            for genres, played_count in ((["rock"], 3), ([], 2), ([], 1))
         ]
-        other_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=3)
 
         await track_enrich_work(listener_id=user.id)
 
-        genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
-        assert genres == {
-            favourite_db.track_id: ["folk", "indie-folk"],
-            second_db.track_id: [],
-            other_db.track_id: [],
+        stmt = select(TrackModel.id, TrackModel.genres, TrackModel.enrich_retry_at)
+        tracks = {track_id: (genres, held) for track_id, genres, held in (await async_session_db.execute(stmt)).all()}
+        # Nothing held: a track sent to the model without an answer would be
+        assert tracks == {
+            other_db.track_id: ([], None),
+            tagged_db.track_id: (["rock"], None),
+            untagged_db.track_id: (["folk", "indie-folk"], None),
+            beyond_cap_db.track_id: ([], None),
         }
 
     async def test__service_budget__spent__stopped(

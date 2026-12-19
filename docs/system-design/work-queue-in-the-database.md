@@ -111,7 +111,8 @@ use it for its tracks:
   state, and keeping both in step would need the [transactional outbox](transactional-outbox.md).
 - **The order changes at each run.** The ranking follows the plays: messages queued yesterday would come in
   yesterday's order.
-- **Nothing to deliver.** A run finds its work by itself, so beat only starts it: one message per run, not per track.
+- **Nothing to deliver.** A run finds its work in the catalog: one message starts it, from beat or from a job, never one
+  per track.
 
 ## At a larger scale
 

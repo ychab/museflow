@@ -1,4 +1,5 @@
 import logging
+import uuid
 from collections.abc import Iterator
 from unittest import mock
 
@@ -21,17 +22,28 @@ class TestQueueTrackEnrichment:
         with mock.patch(f"{TARGET_PATH}.track_enrich_task.apply_async") as patched:
             yield patched
 
+    @pytest.mark.parametrize(
+        ("fingerprints", "listener_id", "target"),
+        [
+            (["abc", "def"], None, "2 track(s)"),
+            (None, uuid.UUID(int=1), "listener 00000000-0000-0000-0000-000000000001"),
+        ],
+        ids=["fingerprints", "listener"],
+    )
     async def test__broker_unreachable__logged_not_raised(
         self,
         mock_apply_async: mock.Mock,
+        fingerprints: list[str] | None,
+        listener_id: uuid.UUID | None,
+        target: str,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         mock_apply_async.side_effect = OperationalError("Connection refused")
 
         with caplog.at_level(logging.WARNING):
-            await queue_track_enrichment(fingerprints=["abc"])
+            await queue_track_enrichment(fingerprints=fingerprints, listener_id=listener_id)
 
-        assert caplog.messages == ["Enrichment of the new tracks not queued: Connection refused"]
+        assert caplog.messages == [f"Enrichment of new tracks not queued for {target}: Connection refused"]
 
 
 class TestTrackEnrichWork:

@@ -456,6 +456,7 @@ class TrackSQLRepository(TrackRepository):
         )
         if listener_id is not None:
             scores_stmt = scores_stmt.where(UserModel.id == listener_id)
+
         scores_sq = scores_stmt.subquery()
 
         stmt = (

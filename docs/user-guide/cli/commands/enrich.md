@@ -30,7 +30,7 @@ Without any `--only-*` flag, all three fields are enriched. The flags can be com
 missing a requested field are processed, so the command is safe to re-run after a new import. The most played tracks
 come first, as in a [scheduled enrichment](#scheduled-enrichment), whose budget and cap the command ignores.
 
-Each batch holds its tracks before the call, so that a scheduled run going on at the same time never pays them again.
+Each batch holds its tracks before the call, so that a run of the worker going on at the same time never pays them again.
 A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it
 until then, even with `--force`.
 
@@ -77,7 +77,8 @@ those of the failed batches wait a day. With `--force`, a new run starts over fr
 
 The worker can enrich the catalog by itself, paid by the service within its budgets
 (`MUSEFLOW_LLM_SERVICE_BUDGETS`; a budget of 0 turns it all off). It does so at once for the tracks an API user just
-brought in: those of a new discovery or exploration playlist, and the 500 most played of an imported history.
+brought in: those of a new discovery or exploration playlist, and those among the 500 most played of an imported
+history.
 
 For the rest of the catalog, it runs on a schedule, off by default: set the interval to turn it on, in the `.env` of the
 stack.
@@ -87,8 +88,8 @@ MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=PT1H         # ISO 8601, or seconds
 MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER=3000   # each listener's most played tracks only
 ```
 
-A run stops when the budget of a period is spent, or after an hour: the next one goes on. Its outcome goes to the
-logs of the batch worker. How it picks the tracks: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
+A run stops when the budget of a period is spent, or after an hour: the next scheduled one goes on. Its outcome goes to
+the logs of the batch worker. How it picks the tracks: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
 
 ## `enrich export`
 
