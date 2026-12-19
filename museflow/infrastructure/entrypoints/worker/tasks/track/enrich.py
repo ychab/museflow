@@ -8,7 +8,7 @@ from typing import Final
 
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.use_cases.track_enrich import EnrichTracksUseCase
-from museflow.application.use_cases.user_to_enrich_list import get_user_ids_to_enrich
+from museflow.application.use_cases.user_enrich_list import get_user_ids_to_enrich
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.entrypoints.worker.const import BATCH_CONSUMER_TIMEOUT
