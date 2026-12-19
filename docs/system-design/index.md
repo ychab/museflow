@@ -69,7 +69,7 @@ flowchart TB
 | [Idempotent writes](idempotent-writes.md) | The history import, the LLM usage, the OAuth tokens | [#245](https://github.com/ychab/museflow/pull/245) |
 | [Compare-and-swap](compare-and-swap.md) | The Spotify token refresh, the API refresh token, the start of a job | [#244](https://github.com/ychab/museflow/pull/244) |
 | [Leases and fencing tokens](leases-and-fencing-tokens.md) | One taste profile build at a time | [#246](https://github.com/ychab/museflow/pull/246) |
-| [A work queue in the database](work-queue-in-the-database.md) | The scheduled enrichment: two runs never pay the same track | [#484](https://github.com/ychab/museflow/pull/484) |
+| [A work queue in the database](work-queue-in-the-database.md) | The enrichment: two runs never pay the same track | [#484](https://github.com/ychab/museflow/pull/484) |
 | [Retries](retries.md) | The HTTP adapters, `@self_heal`, the enrichment's circuit breaker, the Celery tasks | [#56](https://github.com/ychab/museflow/pull/56), [#296](https://github.com/ychab/museflow/pull/296), [#442](https://github.com/ychab/museflow/pull/442) |
 | [Checkpoints and resumable work](checkpoints.md) | The history import, the enrichment, the taste build, the playlists | [#314](https://github.com/ychab/museflow/pull/314), [#322](https://github.com/ychab/museflow/pull/322), [#324](https://github.com/ychab/museflow/pull/324), [#326](https://github.com/ychab/museflow/pull/326) |
 | [Splitting the API from long work](api-and-long-work.md) | The jobs table and its polling, two queues, the sweep | [#298](https://github.com/ychab/museflow/pull/298), [#303](https://github.com/ychab/museflow/pull/303), [#296](https://github.com/ychab/museflow/pull/296), [#379](https://github.com/ychab/museflow/pull/379) |

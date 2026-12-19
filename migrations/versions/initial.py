@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 7d79cf21f7f1
+Revision ID: 157dee2d1f01
 Revises:
-Create Date: 2026-12-18 17:12:55.569557
+Create Date: 2026-12-19 10:59:41.539872
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '7d79cf21f7f1'
+revision: str = '157dee2d1f01'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -254,7 +254,7 @@ def upgrade() -> None:
     )
     op.create_table('museflow_llm_usage',
     sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('user_id', sa.UUID(), nullable=True),
+    sa.Column('user_id', sa.UUID(), nullable=False),
     sa.Column('run_id', sa.Uuid(), nullable=False),
     sa.Column('operation', sa.Enum('TASTE_BUILD', 'DISCOVER', 'ENRICH', 'EXPLORE', name='llmoperation'), nullable=False),
     sa.Column('profile_id', sa.UUID(), nullable=True),
@@ -274,7 +274,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['profile_id'], ['museflow_taste_profile.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['user_id'], ['museflow_user.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'run_id', 'step', 'model', name='uq_museflow_llm_usage_user_run_step_model', postgresql_nulls_not_distinct=True)
+    sa.UniqueConstraint('user_id', 'run_id', 'step', 'model', name='uq_museflow_llm_usage_user_run_step_model')
     )
     op.create_index(op.f('ix_museflow_llm_usage_playlist_id'), 'museflow_llm_usage', ['playlist_id'], unique=False)
     op.create_index(op.f('ix_museflow_llm_usage_profile_id'), 'museflow_llm_usage', ['profile_id'], unique=False)

@@ -86,8 +86,8 @@ celery_app.conf.update(
         },
         **(
             {
-                "track-enrich": {
-                    "task": "track.enrich",
+                "track-enrich-sweep": {
+                    "task": "track.enrich_sweep",
                     "schedule": app_settings.ENRICH_SCHEDULE_INTERVAL,
                     "options": {"expires": app_settings.ENRICH_SCHEDULE_INTERVAL.total_seconds()},
                 },

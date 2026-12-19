@@ -5,6 +5,7 @@ from unittest import mock
 import pytest
 from opentelemetry.sdk.metrics.export import NumberDataPoint
 
+from museflow.domain.entities.user import User
 from museflow.domain.exceptions import TrackEnrichmentAbortedError
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 
@@ -30,17 +31,18 @@ class TestTrackEnrichWork:
         mock_use_case: mock.MagicMock,
         caplog: pytest.LogCaptureFixture,
         collect_metrics: MetricsCollector,
+        user: User,
     ) -> None:
         mock_use_case.enrich = mock.AsyncMock(
             side_effect=TrackEnrichmentAbortedError(2, 3, 5, reason="Insufficient credits")
         )
 
         with caplog.at_level(logging.WARNING):
-            await track_enrich_work()
+            await track_enrich_work(user.id)
 
         assert (
-            "Scheduled enrichment aborted: Enrichment stopped at batch 2/3 after 5 track(s): Insufficient credits"
-            in caplog.messages
+            f"Enrichment of user {user.id} aborted: "
+            "Enrichment stopped at batch 2/3 after 5 track(s): Insufficient credits" in caplog.messages
         )
 
         points = collect_metrics()

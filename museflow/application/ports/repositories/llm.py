@@ -17,8 +17,8 @@ class LLMUsageRepository(ABC):
     """The history of what the LLM calls cost."""
 
     @abstractmethod
-    async def get_list(self, user_id: uuid.UUID | None) -> list[LLMUsageRecord]:
-        """Every usage row of the user, or of the service when None, oldest first."""
+    async def get_list(self, user_id: uuid.UUID) -> list[LLMUsageRecord]:
+        """Every usage row of the user, oldest first."""
         ...
 
     @abstractmethod
@@ -49,9 +49,8 @@ class LLMUsageRepository(ABC):
         ...
 
     @abstractmethod
-    async def sum_cost(self, user_id: uuid.UUID | None, since: datetime) -> Decimal:
-        """What the runs of the user, or of the service when None, cost from `since` on, by the date of their rows; 0
-        without any."""
+    async def sum_cost(self, user_id: uuid.UUID, since: datetime) -> Decimal:
+        """What the runs of the user cost from `since` on, by the date of their rows; 0 without any."""
         ...
 
     @abstractmethod
@@ -69,7 +68,7 @@ class LLMUsageRepository(ABC):
         groupings by decreasing cost of the level (e.g. the priciest model first, then its efforts, priciest first).
 
         Args:
-            user_id: The user whose usage is summed, or None for all of it: every user and the service.
+            user_id: The user whose usage is summed, or None for every user's.
             group_by: The groupings of the rows, one value per grouping in each group.
             operation: Only the runs of this operation, when given.
             since: Only the runs from this day on (UTC), when given.

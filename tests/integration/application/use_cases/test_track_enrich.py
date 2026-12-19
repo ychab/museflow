@@ -40,12 +40,10 @@ class TestEnrichTracksUseCase:
         user: User,
         progress_output: io.StringIO,
     ) -> None:
-        # One track, two listeners: enriched once, and paid by neither of them
         track_db = await TrackModelFactory.create_async()
         await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
-        await UserTrackModelFactory.create_async(track_id=track_db.id)
 
-        result = await use_case.enrich(EnrichTracksConfigInput(batch_size=10))
+        result = await use_case.enrich(user.id, EnrichTracksConfigInput(batch_size=10))
 
         assert result.enriched_count == 1
         assert result.error_count == 0
@@ -58,20 +56,39 @@ class TestEnrichTracksUseCase:
         assert user_track.track.moods == ["chill"]
 
         row = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
-        assert (row.user_id, row.operation, row.step, row.calls) == (None, LLMOperation.ENRICH, "enricher", 1)
+        assert (row.user_id, row.operation, row.step, row.calls) == (user.id, LLMOperation.ENRICH, "enricher", 1)
         # Done: free for a later run
         stmt = select(TrackModel.enrich_retry_at).where(TrackModel.id == track_db.id)
         assert (await async_session_db.execute(stmt)).scalar_one() is None
 
+    async def test__shared_track__paid_once(
+        self,
+        use_case: EnrichTracksUseCase,
+        user: User,
+        async_session_db: AsyncSession,
+    ) -> None:
+        track_db = await TrackModelFactory.create_async()
+        await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
+        other_user_track_db = await UserTrackModelFactory.create_async(track_id=track_db.id)
+
+        await use_case.enrich(user.id, EnrichTracksConfigInput(fields=frozenset({EnrichField.GENRE})))
+        result = await use_case.enrich(
+            other_user_track_db.user_id, EnrichTracksConfigInput(fields=frozenset({EnrichField.GENRE}))
+        )
+
+        assert result.enriched_count == 0
+        assert (await async_session_db.execute(select(LLMUsageModel.user_id))).scalars().all() == [user.id]
+
     async def test__several_batches__one_usage_row(
         self,
         use_case: EnrichTracksUseCase,
+        user: User,
         async_session_db: AsyncSession,
     ) -> None:
         for _ in range(2):
-            await TrackModelFactory.create_async()
+            await UserTrackModelFactory.create_async(user_id=user.id)
 
-        await use_case.enrich(EnrichTracksConfigInput(batch_size=1))
+        await use_case.enrich(user.id, EnrichTracksConfigInput(batch_size=1))
 
         row = (await async_session_db.execute(select(LLMUsageModel))).scalar_one()
         assert row.calls == 2
@@ -79,38 +96,50 @@ class TestEnrichTracksUseCase:
     async def test__fingerprints__only_those_tracks(
         self,
         use_case: EnrichTracksUseCase,
+        user: User,
         uow: UnitOfWorkPort,
     ) -> None:
-        sample_db = await TrackModelFactory.create_async(genres=[], moods=[])
-        other_db = await TrackModelFactory.create_async(genres=[], moods=[])
+        sample_db, other_db, foreign_db = [await TrackModelFactory.create_async() for _ in range(3)]
+        await UserTrackModelFactory.create_async(user_id=user.id, track_id=sample_db.id)
+        await UserTrackModelFactory.create_async(user_id=user.id, track_id=other_db.id)
+        # Another user's, which this one can't pay for
+        await UserTrackModelFactory.create_async(track_id=foreign_db.id)
 
-        result = await use_case.enrich(EnrichTracksConfigInput(fingerprints=[sample_db.fingerprint, "unknown"]))
+        result = await use_case.enrich(
+            user.id,
+            EnrichTracksConfigInput(fingerprints=[sample_db.fingerprint, foreign_db.fingerprint, "unknown"]),
+        )
 
-        assert (result.enriched_count, result.not_found_count) == (1, 1)
+        assert (result.enriched_count, result.not_found_count) == (1, 2)
         async with uow:
-            tracks = {track.id: track for track in await uow.tracks.get_catalog()}
-        assert tracks[sample_db.id].genres
-        assert tracks[other_db.id].genres == []
+            tracks = await uow.tracks.get_catalog()
+        assert [track.id for track in tracks if track.genres] == [sample_db.id]
 
     async def test__unenriched_only__skips_already_enriched(
         self,
         use_case: EnrichTracksUseCase,
+        user: User,
     ) -> None:
-        await TrackModelFactory.create_async(genres=["hip-hop"], moods=["energetic"], locales=["en"])
-        await TrackModelFactory.create_async(genres=[], moods=[])
+        await UserTrackModelFactory.create_async(
+            user_id=user.id, genres=["hip-hop"], moods=["energetic"], locales=["en"]
+        )
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[])
 
-        result = await use_case.enrich(EnrichTracksConfigInput())
+        result = await use_case.enrich(user.id, EnrichTracksConfigInput())
 
         assert result.enriched_count == 1
 
     async def test__locales_only__preserves_existing_genres_and_updates_locales(
         self,
         use_case: EnrichTracksUseCase,
+        user: User,
         uow: UnitOfWorkPort,
     ) -> None:
-        await TrackModelFactory.create_async(genres=["hip-hop"], moods=["energetic"])
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=["hip-hop"], moods=["energetic"])
 
-        result = await use_case.enrich(EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.LOCALE})))
+        result = await use_case.enrich(
+            user.id, EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.LOCALE}))
+        )
 
         assert result.enriched_count == 1
         async with uow:
@@ -121,11 +150,14 @@ class TestEnrichTracksUseCase:
     async def test__genre_only__updates_genres_and_leaves_locales_null(
         self,
         use_case: EnrichTracksUseCase,
+        user: User,
         uow: UnitOfWorkPort,
     ) -> None:
-        await TrackModelFactory.create_async()
+        await UserTrackModelFactory.create_async(user_id=user.id)
 
-        result = await use_case.enrich(EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.GENRE})))
+        result = await use_case.enrich(
+            user.id, EnrichTracksConfigInput(batch_size=10, fields=frozenset({EnrichField.GENRE}))
+        )
 
         assert result.enriched_count == 1
         async with uow:

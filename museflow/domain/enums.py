@@ -44,7 +44,7 @@ class EnrichField(StrEnum):
 
 
 class EnrichStopReason(StrEnum):
-    BUDGET = "budget"  # the service spent its budget of a period
+    BUDGET = "budget"  # the user spent their budget of a period
     DEADLINE = "deadline"  # the run reached the end it was given
 
 

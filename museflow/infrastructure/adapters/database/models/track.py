@@ -102,8 +102,8 @@ class UserTrackModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __table_args__ = (
         # It starts with user_id: it also serves the reads by user and a user delete's cascade, no index of its own
         UniqueConstraint("user_id", "track_id", name="uq_museflow_user_track_user_track"),
-        # In the order of a listener's ranking for the enrichment, ties included: each one reads its top tracks
-        # without sorting the library
+        # In the order of a user's ranking for the enrichment, ties included: it reads their top tracks without
+        # sorting the library
         Index(
             "ix_museflow_user_track_user_id_played_count",
             "user_id",

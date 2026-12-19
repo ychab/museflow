@@ -172,22 +172,22 @@ class TrackRepository(ABC):
     @abstractmethod
     async def rank_for_enrichment(
         self,
+        user_id: uuid.UUID,
         missing_fields: frozenset[EnrichField] | None = None,
         fingerprints: list[str] | None = None,
-        max_tracks_per_listener: int | None = None,
         limit: int | None = None,
     ) -> list[uuid.UUID]:
-        """Returns the IDs of the catalog's tracks no run holds, the most worth enriching first.
-
-        Each listener ranks their tracks by plays, over their whole library, and a track scores the sum of `1 / rank`
-        over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high.
+        """Returns the catalog IDs of the user's tracks no run holds, the most played first.
 
         Args:
             missing_fields: When set, only the tracks missing at least one of them.
             fingerprints: When set, only those tracks; an empty list matches none.
-            max_tracks_per_listener: When set, only the tracks among a listener's most played: a track without a
-                listener is left out. When None, those come last.
         """
+        ...
+
+    @abstractmethod
+    async def get_user_ids_to_enrich(self, missing_fields: frozenset[EnrichField]) -> list[uuid.UUID]:
+        """Returns the active users with at least one track missing one of the fields, and that no run holds."""
         ...
 
     @abstractmethod

@@ -106,19 +106,18 @@ class TestDeleteUserUseCase:
         )
         assert (await async_session_db.execute(stmt_playlist_track)).scalars().all() == [other_user_db.id]
 
-    async def test__usage_deleted__service_usage_kept(
+    async def test__usage_deleted(
         self,
         async_session_db: AsyncSession,
         user: User,
         uow: UnitOfWorkPort,
     ) -> None:
         await LLMUsageModelFactory.create_async(user_id=user.id)
-        service_usage_db = await LLMUsageModelFactory.create_async(user_id=None)
+        other_usage_db = await LLMUsageModelFactory.create_async()
 
         await delete_user(user_id=user.id, uow=uow)
 
-        # The user's spend goes with them, it does not become the service's.
-        assert (await async_session_db.execute(select(LLMUsageModel.id))).scalars().all() == [service_usage_db.id]
+        assert (await async_session_db.execute(select(LLMUsageModel.id))).scalars().all() == [other_usage_db.id]
 
     async def test__last_listener__track_and_tags_kept(
         self,
