@@ -2,6 +2,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from museflow.application.use_cases.playlist_list import get_playlists
@@ -52,7 +53,7 @@ def playlist_list_command(
     for playlist in playlists:
         table.add_row(
             str(playlist.id),
-            playlist.title,
+            escape(playlist.title),
             playlist.type.value,
             playlist.prompt or "—",
             playlist.focus.value if playlist.focus else "—",

@@ -1,6 +1,7 @@
 import logging
 import uuid
 from dataclasses import dataclass
+from typing import Final
 
 from museflow.application.inputs.discovery import CreateDiscoveryPlaylistConfigInput
 from museflow.application.outputs.progress import CandidatesFound
@@ -46,6 +47,9 @@ class CreateDiscoveryPlaylistResult:
 
 
 class CreateDiscoveryPlaylistUseCase:
+    # An advisor may suggest nothing
+    _DEFAULT_TITLE: Final[str] = "Discovery"
+
     def __init__(
         self,
         uow: UnitOfWorkPort,
@@ -283,7 +287,7 @@ class CreateDiscoveryPlaylistUseCase:
 
         await self._progress.publish(StepStarted(step=ProgressStep.PLAYLIST_CREATE))
         playlist = await self._discovery.create_playlist(
-            title=config.title or strategy.suggested_playlist_name,
+            title=config.title or strategy.suggested_playlist_name or self._DEFAULT_TITLE,
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
             dominant_genre=get_dominant_genre_kept(tracks_picked, tracks),

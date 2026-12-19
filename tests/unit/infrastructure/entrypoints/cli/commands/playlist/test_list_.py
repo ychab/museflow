@@ -56,12 +56,14 @@ class TestPlaylistListCommand:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("COLUMNS", "80")
-        playlist = PlaylistFactory.build()
+        # Brackets in a title are text, not a style tag
+        playlist = PlaylistFactory.build(title="[/b]")
         mock_playlist_list_logic.return_value = [playlist]
 
         result = runner.invoke(app, ["playlist", "list", "--email", "test@example.com"])
         assert result.exit_code == 0
         assert str(playlist.id) in result.output
+        assert "[/b]" in result.output
 
     def test__user_not_found(
         self,

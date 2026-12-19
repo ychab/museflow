@@ -248,7 +248,7 @@ museflow playlist list [--email <email>] [--type <type>]
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--type` | none | Filter by playlist type: `discovery`, `explore` or `history`. |
 
-**Output.** A table with ID, name, type (`discovery`, `explore` or `history`), prompt, focus and creation date, or a
+**Output.** A table with ID, title, type (`discovery`, `explore` or `history`), prompt, focus and creation date, or a
 notice when there is no playlist.
 
 ## `playlist view`

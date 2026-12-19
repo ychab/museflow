@@ -111,8 +111,8 @@ titles they invented some and kept to the genre's canon (the measure behind this
 **Step 1, artists** (`get_discovery_artists`, usage step `advisor_artists`). It returns a `DiscoveryArtistStrategy`:
 a reasoning paragraph, a strategy label, the artists each with the `sound` wanted from them for this playlist (era,
 mood, texture), a confidence score and a `requested` flag, and a short playlist title. Its prose comes in the user's
-`locale`, except that title, kept in English: a title translated often sounds off, and the user can rename the
-playlist. The prompt adds that the language it writes in never favours artists who sing in it (#504). The prompt is
+`locale`, except that title, kept in English: a title translated often sounds off, and the user can give
+their own. The prompt adds that the language it writes in never favours artists who sing in it (#504). The prompt is
 assembled in
 [`advisors/openrouter/client.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/advisors/openrouter/client.py),
 as a system message (the role and rules) and a user message (the session's focus and prompt), from:

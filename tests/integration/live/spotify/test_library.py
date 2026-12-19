@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import pytest
 
-from museflow import __project_name__
 from museflow.application.mappers.auth import to_auth_token_create_input
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
@@ -117,7 +116,7 @@ class TestSpotifyLibraryLive:
         tracks: list[Track],
     ) -> None:
         playlist = await spotify_library_live.create_playlist(
-            title=f"[{__project_name__}] - LIVE INTEGRATION TEST",
+            title="LIVE INTEGRATION TEST",
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
         )

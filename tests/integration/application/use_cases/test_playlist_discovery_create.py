@@ -73,7 +73,6 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert result.playlist.dominant_genre == GenreTag.ROCK
         assert result.strategy.strategy_label == "Progressive Horizons"
         assert result.strategy.suggested_playlist_name == "Sonic Expansion - Progressive Horizons"
-        # Named after the advisor's suggestion, then a timestamp.
         assert result.playlist.title == result.strategy.suggested_playlist_name
         # The picks "1" and "2" are the first two candidates; the made-up id "99" is dropped.
         assert [(track.name, track.album_year) for track in result.tracks] == [

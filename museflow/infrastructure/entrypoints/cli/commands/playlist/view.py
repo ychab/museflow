@@ -3,6 +3,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -39,7 +40,7 @@ def playlist_view_command(
     console.print(
         Panel(
             playlist.reasoning or "—",
-            title=f"{playlist.title} ({playlist.type.value})",
+            title=f"{escape(playlist.title)} ({playlist.type.value})",
             border_style="blue",
         )
     )

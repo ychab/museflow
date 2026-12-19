@@ -44,6 +44,7 @@ class TestCreateHistoryPlaylistUseCase:
         )
 
         assert result.playlist is not None
+        assert result.playlist.title == "History"
         assert [t.id for t in result.playlist.tracks] == [high.id, mid.id, low.id]
         # None of its tracks is tagged
         assert result.playlist.dominant_genre is None

@@ -75,11 +75,13 @@ class TestPlaylistViewCommand:
     ) -> None:
         monkeypatch.setenv("COLUMNS", "80")
         user_track = UserTrackFactory.build()
-        mock_playlist_view_logic.return_value = PlaylistFactory.build(tracks=[user_track])
+        mock_playlist_view_logic.return_value = PlaylistFactory.build(title="[/b]", tracks=[user_track])
 
         result = runner.invoke(app, ["playlist", "view", str(uuid.uuid4()), "--email", "test@example.com"])
         assert result.exit_code == 0
         assert str(user_track.id) in result.output
+        # Brackets in a title are text, not a style tag
+        assert "[/b]" in result.output
 
     def test__user_not_found(
         self,
