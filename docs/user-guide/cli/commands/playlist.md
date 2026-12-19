@@ -80,11 +80,11 @@ museflow playlist discover --dry-run --model anthropic/claude-sonnet-4.5
 **Output.** While it runs, one line per finished step on stderr, grouped by round: artists suggested, catalogue
 searched (the tracks you don't know), tracks picked (and how many the playlist keeps after the per-artist cap), then
 the playlist created; each line gives its duration and, for an advisor step, its cost. Then the advisor's reasoning,
-the table of discovered tracks (artist, track, album), the playlist title (with `--dry-run`, the one it would get), and
-the follow-up commands to view and rate it; a warning follows when fewer tracks than `--limit` were found.
-Last, one line gives the
-LLM calls, their cost and the elapsed time, even when no new track was found; with `--verbose`, an `LLM usage` table
-details the calls, tokens, cost and time of each advisor step (`advisor_artists`, `advisor_picks`).
+the table of discovered tracks (artist, track, album), the playlist title and the follow-up commands to view and rate
+it (with `--dry-run`, only the title it would get); a warning follows when fewer tracks than `--limit` were found.
+Last, one line gives the LLM calls, their cost and the elapsed time, even when no new track was found; with
+`--verbose`, an `LLM usage` table details the calls, tokens, cost and time of each advisor step (`advisor_artists`,
+`advisor_picks`).
 
 With `--verbose`, each step line is followed by its details: the artists suggested (score, `requested` for an artist
 the prompt names, the sound wanted), what the catalogue search of each artist gave (tracks found, those crediting the
@@ -150,9 +150,9 @@ museflow playlist explore --limit 20 --title "Missed favourites"
 ```
 
 **Output.** As for `discover`, without the artists step nor the reasoning: one line per finished step and round, the
-table of explored tracks, the playlist title, and the LLM cost line. With `--verbose`, the
-searches of the round's favourites and the picks are detailed as for `discover`, and the `LLM usage` table shows the
-step `advisor_exploration_picks`.
+table of explored tracks, the playlist title, and the LLM cost line. With `--verbose`, the searches of the round's
+favourites and the picks are detailed as for `discover`, and the `LLM usage` table shows the step
+`advisor_exploration_picks`.
 The playlist is saved with the `explore` type, and its LLM usage under the `explore` operation.
 
 ## `playlist history`

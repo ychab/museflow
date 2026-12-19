@@ -495,6 +495,8 @@ class TestOpenRouterAdvisorAdapter:
         )
 
         assert picks.tracks == []
+        # The picks are paid: a name left out must not refuse them
+        assert picks.suggested_playlist_name == ""
         system_message = json.loads(httpx_mock.get_requests()[0].content)["messages"][0]
         assert f"### ALREADY IN THE PLAYLIST\n- {kept}\n" in system_message["content"]
         assert "- Your picks join the tracks already in the playlist:" in system_message["content"]

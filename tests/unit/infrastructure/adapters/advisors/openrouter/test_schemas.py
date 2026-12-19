@@ -5,7 +5,6 @@ import pytest
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_ARTISTS_SCHEMA
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import DISCOVERY_PICKS_SCHEMA
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import EXPLORATION_PICKS_SCHEMA
-from museflow.infrastructure.adapters.advisors.openrouter.schemas import ExplorationPicksResponse
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import PickedTrack
 from museflow.infrastructure.adapters.advisors.openrouter.schemas import SuggestedArtist
 from museflow.infrastructure.adapters.common.llm.json_schema import JsonSchemaProperty
@@ -23,13 +22,7 @@ class TestPickedTrack:
             PickedTrack.model_validate({"id": "1", "score": 0.9, "genre": "indie-rock"})
 
 
-class TestExplorationPicksResponse:
-    def test__parse__name_left_out(self) -> None:
-        """The picks are paid: a missing name must not refuse them."""
-        assert ExplorationPicksResponse.model_validate({"picks": []}).suggested_playlist_name == ""
-
-
-class TestDiscoverySchemas:
+class TestAdvisorSchemas:
     @pytest.mark.parametrize(
         "schema",
         [
