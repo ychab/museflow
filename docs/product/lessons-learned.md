@@ -41,6 +41,18 @@ Reading my generated profiles closely, I found real defects:
 The prose reads well, which makes these errors easy to miss. Lesson: **an LLM output that sounds convincing still
 needs structural checks.** Fixing the era segmentation and the merge logic is the first item on my list.
 
+### A service account to pay for what everyone shares
+
+Tracks and their tags are shared by all the listeners, so I had the service pay for the tagging, under one budget of
+its own. It looked fair: why would the first listener of a track pay for the next ones? But a shared budget has to be
+defended. One user importing forged histories could spend it for everyone, and each guard called for another: a cap per
+listener, a ranking across all the libraries, then a rate limit.
+
+I went back: each user pays for their own tracks, within the budget they already had, and the tags stay shared. The
+unfairness I wanted to avoid costs about 1 USD at most for 10,000 tracks, once. Lesson: **sharing the data does not mean
+sharing the bill**, and a small unfairness can be cheaper than the machinery that removes it. The change:
+[#571](https://github.com/ychab/museflow/issues/571).
+
 ### Tools that did not stick
 
 Not every experiment in my workflow was a success either: a local-model coding assistant (removed within the hour),
