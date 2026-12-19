@@ -82,7 +82,7 @@ erDiagram
         string provider
         string provider_id
         string type
-        string name
+        string title
         uuid profile_id FK
         text reasoning
         string focus
@@ -358,7 +358,7 @@ The user says whether a discovery or an exploration is any good as a whole: up, 
   gone with it, only the good ones would be left to count. `playlist_id` is `ON DELETE SET NULL`, and the verdict
   holds what the figures need without the playlist: its type, its focus, the run that made it, and the sums of its
   tracks' ratings, saved in the transaction of the deletion.
-- **The figures stay, not the content:** no name, no prompt, no track. Deleting the account deletes its verdicts.
+- **The figures stay, not the content:** no title, no prompt, no track. Deleting the account deletes its verdicts.
 - **The run gives the models**, through `museflow_llm_usage`, whose link to the playlist is emptied by the deletion.
   A playlist made by several models, when a fallback served, counts in each.
 - **Accepted bias:** a playlist deleted without a verdict no longer counts, nor do the ratings of its tracks.

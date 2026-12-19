@@ -30,7 +30,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | Skips | `museflow_track_skip` | One row per listen the user cut short: the user, the track and its timestamp |
 | Taste profiles | `museflow_taste_profile` | LLM-generated JSON, including a narrative summary of the listener |
 | Playlists and membership | `museflow_playlist`, `museflow_playlist_track` | Includes the reasoning and the prompt used |
-| Verdicts on the playlists | `museflow_playlist_verdict` | Up or down, with a reason. Kept once the playlist is deleted, with its type, its focus, the run that made it and the counts of its ratings, but no name, prompt or track; deleted with the account |
+| Verdicts on the playlists | `museflow_playlist_verdict` | Up or down, with a reason. Kept once the playlist is deleted, with its type, its focus, the run that made it and the counts of its ratings, but no title, prompt or track; deleted with the account |
 | Blacklist | `museflow_blacklist_*` | Artists and tracks the user excluded |
 | LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period. |
 | Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted once past its retention, 30 days by default |

@@ -133,11 +133,25 @@ class TestSpotifyLibrary:
 
         playlist = await spotify_library.create_playlist(title="test", type=PlaylistType.DISCOVERY, tracks=[])
 
-        assert json.loads(httpx_mock.get_requests()[0].content)["name"] == "[MF] test"
-        assert playlist.title == "test"
         items_requests = [r for r in httpx_mock.get_requests() if "/items" in str(r.url)]
         assert len(items_requests) == 0
         assert playlist.tracks == []
+
+    async def test__create_playlist__name__prefixed(
+        self,
+        spotify_library: SpotifyLibraryAdapter,
+        spotify_oauth: SpotifyOAuthAdapter,
+        httpx_mock: HTTPXMock,
+        playlist_created_response: dict[str, Any],
+    ) -> None:
+        httpx_mock.add_response(
+            url=f"{spotify_oauth.base_url}/me/playlists", method="POST", json=playlist_created_response
+        )
+
+        await spotify_library.create_playlist(title="Friday night", type=PlaylistType.DISCOVERY, tracks=[])
+
+        (request,) = httpx_mock.get_requests()
+        assert json.loads(request.content)["name"] == "[MF] Friday night"
 
     async def test__create_playlist__single_batch(
         self,

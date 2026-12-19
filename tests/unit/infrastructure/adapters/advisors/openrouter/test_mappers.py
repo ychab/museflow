@@ -1,3 +1,4 @@
+from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 from museflow.domain.enums import GenreTag
 from museflow.infrastructure.adapters.advisors.openrouter.mappers import to_discovery_artist_strategy
 from museflow.infrastructure.adapters.advisors.openrouter.mappers import to_tracks_picked
@@ -18,7 +19,7 @@ class TestToDiscoveryArtistStrategy:
                 SuggestedArtist(name="\x00\x19", sound="sound", score=0.9),
                 SuggestedArtist(name="The\x1bBand", sound="Warm brass", score=1.4, requested=True),
             ],
-            suggested_playlist_name="name",
+            suggested_playlist_name="Night\x00" + "x" * PLAYLIST_TITLE_MAX_LENGTH,
         )
 
         result = to_discovery_artist_strategy(content)
@@ -27,6 +28,8 @@ class TestToDiscoveryArtistStrategy:
         assert [(a.name, a.sound, a.score, a.requested) for a in result.artists] == [
             ("The Band", "Warm brass", 1.0, True)
         ]
+        assert result.suggested_playlist_name.startswith("Night x")
+        assert len(result.suggested_playlist_name) == PLAYLIST_TITLE_MAX_LENGTH
 
 
 class TestToTracksPicked:

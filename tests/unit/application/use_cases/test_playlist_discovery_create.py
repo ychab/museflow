@@ -228,6 +228,25 @@ class TestCreateDiscoveryPlaylistUseCase:
             user_id=user.id, run_id=record.run_id, playlist_id=result.playlist.id
         )
 
+    async def test__title__none_suggested(
+        self,
+        user: User,
+        use_case: CreateDiscoveryPlaylistUseCase,
+        mock_provider_library: mock.AsyncMock,
+        mock_advisor: mock.AsyncMock,
+    ) -> None:
+        artist = ArtistSuggestedFactory.build()
+        mock_advisor.get_discovery_artists.return_value = DiscoveryArtistStrategyFactory.build(
+            artists=[artist], suggested_playlist_name=""
+        )
+        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist.name])]
+
+        await use_case.create_playlist(
+            user=user, config=CreateDiscoveryPlaylistConfigInput(playlist_limit=1, max_attempts=1)
+        )
+
+        assert mock_provider_library.create_playlist.call_args.kwargs["title"] == "Discovery"
+
     async def test__attempts__artists_and_tracks_not_offered_twice(
         self,
         user: User,

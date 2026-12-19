@@ -7,6 +7,7 @@ from pydantic import Field
 
 from museflow.domain.const import DISCOVERY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import DISCOVERY_PROMPT_MAX_LENGTH
+from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
@@ -103,7 +104,7 @@ class CreateDiscoveryPlaylistJobInput(BaseModel):
     title: str | None = Field(
         default=None,
         min_length=1,
-        max_length=255,
+        max_length=PLAYLIST_TITLE_MAX_LENGTH,
         description="The playlist title. Default: the advisor's suggestion",
     )
     playlist_limit: int = Field(

@@ -68,7 +68,10 @@ class CreateHistoryPlaylistJobInput(BaseModel):
         default=MusicProvider.SPOTIFY, description="The music provider holding the playlist"
     )
     title: str | None = Field(
-        default=None, min_length=1, max_length=255, description="The playlist title. Default: `History`"
+        default=None,
+        min_length=1,
+        max_length=PLAYLIST_TITLE_MAX_LENGTH,
+        description="The playlist title. Default: `History`",
     )
     score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)

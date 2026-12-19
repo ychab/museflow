@@ -1552,7 +1552,7 @@
           "playlists"
         ],
         "summary": "Playlist Verdict Set",
-        "description": "Says whether a discovery or an exploration playlist is any good, as a whole: the latest verdict wins, its reason\nincluded.\n\nThe verdict is kept once the playlist is deleted, without its name, its prompt nor its tracks.",
+        "description": "Says whether a discovery or an exploration playlist is any good, as a whole: the latest verdict wins, its reason\nincluded.\n\nThe verdict is kept once the playlist is deleted, without its title, its prompt nor its tracks.",
         "operationId": "playlist_verdict_set",
         "security": [
           {
@@ -4471,7 +4471,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 255,
+                "maxLength": 512,
                 "minLength": 1
               },
               {
@@ -4519,7 +4519,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 255,
+                "maxLength": 512,
                 "minLength": 1
               },
               {
@@ -4553,7 +4553,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 255,
+                "maxLength": 512,
                 "minLength": 1
               },
               {

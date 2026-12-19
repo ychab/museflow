@@ -1,3 +1,4 @@
+from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 from museflow.domain.entities.track import Track
 from museflow.domain.utils.text import strip_control_chars
 from museflow.domain.value_objects.taste import ArtistSuggested
@@ -22,7 +23,8 @@ def to_discovery_artist_strategy(content: DiscoveryArtistsResponse) -> Discovery
             for artist in content.recommended_artists
             if (name := strip_control_chars(artist.name))
         ],
-        suggested_playlist_name=content.suggested_playlist_name,
+        # Cut rather than refused: the reply is paid, and a title is not worth asking for it again
+        suggested_playlist_name=strip_control_chars(content.suggested_playlist_name)[:PLAYLIST_TITLE_MAX_LENGTH],
     )
 
 

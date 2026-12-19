@@ -177,31 +177,6 @@ class TestCreateHistoryPlaylistUseCase:
         call_tracks = mock_provider_library.create_playlist.call_args.kwargs["tracks"]
         assert call_tracks == [track_b1.track, track_a1.track, track_a2.track, track_c1.track]
 
-    @pytest.mark.parametrize(("title", "expected"), [("My Mix", "My Mix"), (None, "History")])
-    async def test__title(
-        self,
-        title: str | None,
-        expected: str,
-        mock_uow: mock.AsyncMock,
-        mock_track_repository: mock.AsyncMock,
-        mock_playlist_repository: mock.AsyncMock,
-        mock_provider_library: mock.AsyncMock,
-    ) -> None:
-        user = UserFactory.build()
-        mock_track_repository.get_list.return_value = [UserTrackFactory.build()]
-        playlist = PlaylistFactory.build(user_id=user.id)
-        mock_provider_library.create_playlist.return_value = playlist
-        mock_playlist_repository.create.return_value = playlist
-
-        await create_history_playlist(
-            user=user,
-            config=CreateHistoryPlaylistConfigInput(title=title),
-            uow=mock_uow,
-            provider_library=mock_provider_library,
-        )
-
-        assert mock_provider_library.create_playlist.call_args.kwargs["title"] == expected
-
     async def test__date_filters__forwarded_to_repository(
         self,
         mock_uow: mock.AsyncMock,

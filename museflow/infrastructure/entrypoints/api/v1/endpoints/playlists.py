@@ -254,7 +254,7 @@ async def judge_playlist(
     """Says whether a discovery or an exploration playlist is any good, as a whole: the latest verdict wins, its reason
     included.
 
-    The verdict is kept once the playlist is deleted, without its name, its prompt nor its tracks.
+    The verdict is kept once the playlist is deleted, without its title, its prompt nor its tracks.
     """
     await set_playlist_verdict(
         user=current_user,

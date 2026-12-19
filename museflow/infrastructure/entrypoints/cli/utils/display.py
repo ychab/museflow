@@ -81,7 +81,7 @@ def print_playlist_outcome(tracks: list[Track], playlist: Playlist | None, targe
     console.print(table)
     console.print()
 
-    # Text, not markup: a playlist title like "[Live] …" would be read as a style tag.
+    # Text, not markup: a playlist title like "[live] …" would be read as a style tag.
     if playlist is None:
         console.print(Text.assemble(("! ", "bold yellow"), ("Dry run: no playlist created", "yellow")))
     else:
