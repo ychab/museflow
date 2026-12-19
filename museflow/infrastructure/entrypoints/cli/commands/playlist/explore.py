@@ -22,6 +22,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import VerboseOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_title
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.display import print_playlist_outcome
@@ -47,7 +48,9 @@ def playlist_explore_command(
             help="OpenRouter model id overriding the configured advisor model (e.g. google/gemini-3.5-flash).",
         ),
     ] = None,
-    title: Annotated[str | None, typer.Option("--title", help="The playlist title. Default: `Explore`")] = None,
+    title: Annotated[
+        str | None, typer.Option("--title", help="The playlist title. Default: `Explore`", parser=parse_playlist_title)
+    ] = None,
     dry_run: Annotated[
         bool,
         typer.Option(

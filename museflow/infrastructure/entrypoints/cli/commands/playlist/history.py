@@ -29,6 +29,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.parsers import parse_date
 from museflow.infrastructure.entrypoints.cli.parsers import parse_locale
+from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_title
 from museflow.infrastructure.entrypoints.cli.parsers import validate_score_range
 
 console = Console()
@@ -39,7 +40,9 @@ def playlist_history_command(
     *,
     email: EmailOption,
     provider: Annotated[MusicProvider, typer.Option(help="The music provider to use")] = MusicProvider.SPOTIFY,
-    title: Annotated[str | None, typer.Option("--title", help="The playlist title. Default: `History`")] = None,
+    title: Annotated[
+        str | None, typer.Option("--title", help="The playlist title. Default: `History`", parser=parse_playlist_title)
+    ] = None,
     score_min: Annotated[
         int | None,
         typer.Option(

@@ -106,6 +106,11 @@ class TestPlaylistHistoryParserCommand:
         config = mock_playlist_history_logic.call_args.kwargs["config"]
         assert config.title == "My Mix"
 
+    def test__title__too_long(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--title", "x" * 513])
+        assert result.exit_code != 0
+        assert "Invalid value for '--title'" in clean_typer_text(result.output)
+
     def test__genre__invalid__fails(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--genre", "foobar"])
         assert result.exit_code != 0

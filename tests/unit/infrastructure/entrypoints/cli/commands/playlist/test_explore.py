@@ -61,6 +61,11 @@ class TestPlaylistExploreParserCommand:
         assert config.catalogue_tracks_pages == 10
         assert config.artist_tracks_concurrency == 1
 
+    def test__title__too_long(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["playlist", "explore", "--email", "test@example.com", "--title", "x" * 513])
+        assert result.exit_code != 0
+        assert "Invalid value for '--title'" in clean_typer_text(result.output)
+
     def test__prompt__omitted(self, mock_playlist_explore_logic: mock.AsyncMock, runner: CliRunner) -> None:
         result = runner.invoke(app, ["playlist", "explore", "--email", "test@example.com"])
         assert result.exit_code == 0

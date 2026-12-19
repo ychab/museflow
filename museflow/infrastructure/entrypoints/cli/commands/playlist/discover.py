@@ -27,6 +27,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import VerboseOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_title
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.display import print_playlist_outcome
@@ -63,7 +64,9 @@ def playlist_discover_command(
     ] = None,
     title: Annotated[
         str | None,
-        typer.Option("--title", help="The playlist title. Default: the advisor's suggestion"),
+        typer.Option(
+            "--title", help="The playlist title. Default: the advisor's suggestion", parser=parse_playlist_title
+        ),
     ] = None,
     dry_run: Annotated[
         bool,
