@@ -403,8 +403,8 @@ queued again gets the `Retry-After`. The build keeps its checkpoint, so that job
 runs to its end.
 
 **Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one step of a
-build, one playlist or one batch of the enrichment, as only one job of each kind runs at a time. Two requests at once read the same spend: the
-same bound holds.
+build or one playlist, as only one job of each kind runs at a time, and by one batch of the enrichment per process of
+the batch worker. Two requests at once read the same spend: the same bound holds.
 
 **Accepted risk: an account registered again has a full budget** (#571), as its spend went with the deleted one. The
 list of the emails allowed to register bounds who can, and a credit limit on the OpenRouter key the whole spend.

@@ -176,7 +176,4 @@ async def playlist_history_create_work(job: Job) -> PlaylistCreateJobResult:
 
 async def _queue_enrichment(playlist: Playlist) -> None:
     """Queued on a resumed job too, whose first try may have died between the playlist's save and this."""
-    await queue_track_enrichment(
-        user_id=playlist.user_id,
-        fingerprints=[user_track.track.fingerprint for user_track in playlist.tracks],
-    )
+    await queue_track_enrichment(user_id=playlist.user_id, playlist_id=playlist.id)

@@ -34,7 +34,6 @@ from museflow.infrastructure.entrypoints.worker.tasks.playlist.create import pla
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 from tests.integration.infrastructure.entrypoints.worker.conftest import EnrichmentWaiter
@@ -189,8 +188,7 @@ class TestPlaylistCreateWork:
     ) -> None:
         # Its first try died once the playlist was saved, before the job was done: no token needed, nothing is called
         job_db = await JobModelFactory.create_async(user_id=user.id, kind=kind, status=JobStatus.RUNNING, input={})
-        track_db = await TrackModelFactory.create_async()
-        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id)
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id, job_id=job_db.id, user_track_ids=[user_track_db.id]
         )
@@ -205,7 +203,7 @@ class TestPlaylistCreateWork:
         assert message.headers["task"] == "track.enrich"
         args, kwargs, _ = message.decode()
         assert args == [str(user.id)]
-        assert kwargs == {"fingerprints": [track_db.fingerprint], "limit": None}
+        assert kwargs == {"playlist_id": str(playlist_db.id), "limit": None}
 
     async def test__history__redelivered__saved__returned_without_another(
         self,

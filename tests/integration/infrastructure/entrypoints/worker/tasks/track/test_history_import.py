@@ -158,7 +158,7 @@ class TestTrackHistoryImportWork:
         assert message.headers["task"] == "track.enrich"
         args, kwargs, _ = message.decode()
         assert args == [str(job.user_id)]
-        assert kwargs == {"fingerprints": None, "limit": 10_000}
+        assert kwargs == {"playlist_id": None, "limit": 10_000}
 
     @pytest.mark.parametrize(
         "zip_archive",
