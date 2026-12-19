@@ -39,9 +39,7 @@ def playlist_history_command(
     *,
     email: EmailOption,
     provider: Annotated[MusicProvider, typer.Option(help="The music provider to use")] = MusicProvider.SPOTIFY,
-    name_suffix: Annotated[
-        str | None, typer.Option("--name-suffix", help="Custom name suffix for the playlist (replaces the timestamp)")
-    ] = None,
+    title: Annotated[str | None, typer.Option("--title", help="The playlist title. Default: `History`")] = None,
     score_min: Annotated[
         int | None,
         typer.Option(
@@ -142,7 +140,7 @@ def playlist_history_command(
                 email=email,
                 provider=provider,
                 config=CreateHistoryPlaylistConfigInput(
-                    name_suffix=name_suffix,
+                    title=title,
                     score_min=score_min,
                     score_max=score_max,
                     artist_name=artist,
@@ -183,8 +181,8 @@ def playlist_history_command(
     if group_by_artists:
         typer.secho("Tracks are grouped by primary artist.", fg=typer.colors.BRIGHT_BLACK)
 
-    title = f"Tracks {'matched' if dry_run else 'added to playlist'}{' (dry mode)' if dry_run else ''}"
-    track_table = Table(title=title)
+    table_title = f"Tracks {'matched' if dry_run else 'added to playlist'}{' (dry mode)' if dry_run else ''}"
+    track_table = Table(title=table_title)
     track_table.add_column("#", justify="right", style="dim")
     track_table.add_column("Artist(s)")
     track_table.add_column("Track")
@@ -203,7 +201,7 @@ def playlist_history_command(
             fg=typer.colors.YELLOW,
         )
     else:
-        typer.secho(f"\n\nSuccessfully saved into playlist '{result.playlist.name}'! ✅", fg=typer.colors.GREEN)
+        typer.secho(f"\n\nSuccessfully saved into playlist '{result.playlist.title}'! ✅", fg=typer.colors.GREEN)
         typer.secho(f"Saved playlist ID: {result.playlist.id}", fg=typer.colors.CYAN)
         typer.secho(f"  View it: museflow playlist view {result.playlist.id}", fg=typer.colors.CYAN)
 

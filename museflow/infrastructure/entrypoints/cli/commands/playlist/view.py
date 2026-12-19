@@ -39,7 +39,7 @@ def playlist_view_command(
     console.print(
         Panel(
             playlist.reasoning or "—",
-            title=f"{playlist.name} ({playlist.type.value})",
+            title=f"{playlist.title} ({playlist.type.value})",
             border_style="blue",
         )
     )

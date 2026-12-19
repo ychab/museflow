@@ -93,18 +93,18 @@ class TestPlaylistHistoryParserCommand:
             result.output
         )
 
-    def test__name_suffix__passed_to_config(
+    def test__title__passed_to_config(
         self,
         mock_playlist_history_logic: mock.AsyncMock,
         runner: CliRunner,
     ) -> None:
         result = runner.invoke(
             app,
-            ["playlist", "history", "--email", "test@example.com", "--name-suffix", "My Mix"],
+            ["playlist", "history", "--email", "test@example.com", "--title", "My Mix"],
         )
         assert result.exit_code == 0
         config = mock_playlist_history_logic.call_args.kwargs["config"]
-        assert config.name_suffix == "My Mix"
+        assert config.title == "My Mix"
 
     def test__genre__invalid__fails(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--genre", "foobar"])
@@ -329,7 +329,7 @@ class TestPlaylistHistoryCommand:
         clean_typer_text: TextCleaner,
     ) -> None:
         user_track = UserTrackFactory.build(played_count=7)
-        playlist = PlaylistFactory.build(name="History Playlist", tracks=[user_track])
+        playlist = PlaylistFactory.build(title="History Playlist", tracks=[user_track])
         mock_playlist_history_logic.return_value = CreateHistoryPlaylistResult(playlist=playlist, tracks=[user_track])
 
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com"])

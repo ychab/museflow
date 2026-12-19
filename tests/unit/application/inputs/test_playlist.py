@@ -13,7 +13,7 @@ class TestPlaylistEntryInput:
                     "provider": "spotify",
                     "provider_id": "playlist-id",
                     "type": "history",
-                    "name": "Fictional Playlist",
+                    "title": "Fictional Playlist",
                     "dominant_genre": "indie-rock",
                     "created_at": "2026-01-15T10:30:00Z",
                     "tracks": [],

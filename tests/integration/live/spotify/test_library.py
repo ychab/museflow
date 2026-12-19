@@ -117,7 +117,7 @@ class TestSpotifyLibraryLive:
         tracks: list[Track],
     ) -> None:
         playlist = await spotify_library_live.create_playlist(
-            name=f"[{__project_name__}] - LIVE INTEGRATION TEST",
+            title=f"[{__project_name__}] - LIVE INTEGRATION TEST",
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
         )

@@ -20,7 +20,7 @@ class TestGetPlaylistUseCase:
         )
 
         assert result.id == playlist_db.id
-        assert result.name == playlist_db.name
+        assert result.title == playlist_db.title
 
     async def test__without_tracks(
         self,

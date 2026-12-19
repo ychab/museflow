@@ -63,9 +63,7 @@ def playlist_discover_command(
     ] = None,
     title: Annotated[
         str | None,
-        typer.Option(
-            "--title", help="Playlist name, used as is (defaults to the advisor's suggestion with a timestamp)"
-        ),
+        typer.Option("--title", help="The playlist title. Default: the advisor's suggestion"),
     ] = None,
     dry_run: Annotated[
         bool,

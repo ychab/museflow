@@ -47,9 +47,7 @@ def playlist_explore_command(
             help="OpenRouter model id overriding the configured advisor model (e.g. google/gemini-3.5-flash).",
         ),
     ] = None,
-    title: Annotated[
-        str | None, typer.Option("--title", help="Playlist name, used as is (defaults to 'Explore' with a timestamp)")
-    ] = None,
+    title: Annotated[str | None, typer.Option("--title", help="The playlist title. Default: `Explore`")] = None,
     dry_run: Annotated[
         bool,
         typer.Option(

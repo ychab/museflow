@@ -53,7 +53,7 @@ async def import_playlists(
                     provider_id=entry.provider_id,
                     snapshot_id=entry.snapshot_id,
                     type=entry.type,
-                    name=entry.name,
+                    title=entry.title,
                     dominant_genre=entry.dominant_genre,
                     profile_id=profile_id,
                     profile_name=entry.profile_name if profile_id else None,

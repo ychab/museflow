@@ -116,7 +116,7 @@ class DiscoveryService:
     async def create_playlist(
         self,
         *,
-        name: str,
+        title: str,
         type: PlaylistType,
         tracks: list[Track],
         run_id: uuid.UUID,
@@ -132,7 +132,7 @@ class DiscoveryService:
         The LLM usage the run (`run_id`) saved attempt by attempt is linked to the playlist in the same transaction.
         """
         # Remote first: if the provider call fails, nothing has been written locally.
-        playlist = await self._provider_library.create_playlist(name=name, type=type, tracks=tracks)
+        playlist = await self._provider_library.create_playlist(title=title, type=type, tracks=tracks)
 
         discovery_tracks = [
             UserTrack(user_id=playlist.user_id, track=track, source=TrackSource.DISCOVERY) for track in tracks

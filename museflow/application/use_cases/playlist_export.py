@@ -24,7 +24,7 @@ async def export_playlists(
             provider_id=playlist.provider_id,
             snapshot_id=playlist.snapshot_id,
             type=playlist.type,
-            name=playlist.name,
+            title=playlist.title,
             dominant_genre=playlist.dominant_genre,
             profile_name=playlist.profile_name,
             reasoning=playlist.reasoning,

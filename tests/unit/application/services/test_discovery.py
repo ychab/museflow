@@ -240,7 +240,7 @@ class TestCreateDiscoveryPlaylist:
 
         with pytest.raises(ProviderRateLimitExceededError):
             await service.create_playlist(
-                name="Friday night",
+                title="Friday night",
                 type=PlaylistType.DISCOVERY,
                 tracks=TrackFactory.batch(2),
                 run_id=uuid.uuid4(),

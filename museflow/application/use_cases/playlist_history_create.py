@@ -1,8 +1,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from dataclasses import replace
-from datetime import UTC
-from datetime import datetime
+from typing import Final
 
 from museflow.application.inputs.playlist import CreateHistoryPlaylistConfigInput
 from museflow.application.ports.providers.library import ProviderLibraryPort
@@ -17,6 +16,8 @@ from museflow.domain.enums import TrackOrderBy
 from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import PlaylistNoTracksError
 from museflow.domain.utils.stats import compute_dominant_genre
+
+_DEFAULT_TITLE: Final[str] = "History"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -78,13 +79,8 @@ async def create_history_playlist(
     if config.dry_run:
         return CreateHistoryPlaylistResult(playlist=None, tracks=tracks)
 
-    name_prefix = "[MF] - History"
-    name_suffix = (
-        config.name_suffix if config.name_suffix is not None else datetime.now(UTC).isoformat(timespec="seconds")
-    )
-
     playlist = await provider_library.create_playlist(  # type: ignore[union-attr]
-        name=f"{name_prefix} - {name_suffix}",
+        title=config.title or _DEFAULT_TITLE,
         type=PlaylistType.HISTORY,
         tracks=[user_track.track for user_track in tracks],
     )

@@ -82,7 +82,7 @@ def main() -> None:
         tracks = {track["name"] for track in playlist["tracks"]}
         if tracks != PLAYLIST_TRACKS:
             raise SystemExit(f"Unexpected playlist tracks: {sorted(tracks)}")
-        print(f"  '{playlist['name']}': {len(tracks)} tracks")
+        print(f"  '{playlist['title']}': {len(tracks)} tracks")
 
     _step("Journey done")
 

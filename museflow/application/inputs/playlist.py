@@ -16,7 +16,7 @@ from museflow.application.inputs.track import TrackEntryInput
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
-from museflow.domain.const import PLAYLIST_NAME_MAX_LENGTH
+from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.const import TRACK_SCORE_MAX
@@ -35,7 +35,7 @@ type LocaleCodeInput = Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]
 
 @dataclass(frozen=True, kw_only=True)
 class CreateHistoryPlaylistConfigInput:
-    name_suffix: str | None = None
+    title: str | None = None
     score_min: int | None = None
     score_max: int | None = None
     artist_name: str | None = None
@@ -67,8 +67,8 @@ class CreateHistoryPlaylistJobInput(BaseModel):
     provider: MusicProvider = Field(
         default=MusicProvider.SPOTIFY, description="The music provider holding the playlist"
     )
-    name_suffix: str | None = Field(
-        default=None, min_length=1, max_length=255, description="Ends the playlist name. Default: a timestamp"
+    title: str | None = Field(
+        default=None, min_length=1, max_length=255, description="The playlist title. Default: `History`"
     )
     score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
@@ -119,7 +119,7 @@ class PlaylistEntryInput(BaseModel):
     provider_id: str = Field(max_length=PROVIDER_ID_MAX_LENGTH)
     snapshot_id: str | None = Field(default=None, max_length=PROVIDER_ID_MAX_LENGTH)
     type: PlaylistType
-    name: str = Field(max_length=PLAYLIST_NAME_MAX_LENGTH)
+    title: str = Field(max_length=PLAYLIST_TITLE_MAX_LENGTH)
     dominant_genre: GenreTag | None = None
     profile_name: str | None = None
     # Unbounded, as in the database: the CLI takes a request of any length, which its export must read back

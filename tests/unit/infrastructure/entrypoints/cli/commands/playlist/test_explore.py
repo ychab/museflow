@@ -146,7 +146,7 @@ class TestPlaylistExploreCommand:
         runner: CliRunner,
         clean_typer_text: TextCleaner,
     ) -> None:
-        playlist = PlaylistFactory.build(name="Friday night")
+        playlist = PlaylistFactory.build(title="Friday night")
 
         async def explore(**kwargs: Any) -> CreateExplorationPlaylistResult:
             spend(kwargs["meter"])

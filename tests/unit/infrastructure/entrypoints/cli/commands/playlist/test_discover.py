@@ -311,7 +311,7 @@ class TestPlaylistDiscoverCommand:
         clean_typer_text: TextCleaner,
     ) -> None:
         strategy = DiscoveryArtistStrategyFactory.build()
-        playlist = PlaylistFactory.build(name="Friday night")
+        playlist = PlaylistFactory.build(title="Friday night")
 
         track_with_album = TrackFactory.build()
         track_without_album = TrackFactory.build(album_name=None)

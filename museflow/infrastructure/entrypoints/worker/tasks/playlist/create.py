@@ -35,12 +35,12 @@ class PlaylistCreateJobResult:
     """What the job keeps of the playlist created: the client reads the playlist itself by its ID."""
 
     playlist_id: uuid.UUID
-    name: str
+    title: str
     tracks_count: int
 
     @classmethod
     def from_playlist(cls, playlist: Playlist) -> Self:
-        return cls(playlist_id=playlist.id, name=playlist.name, tracks_count=len(playlist.tracks))
+        return cls(playlist_id=playlist.id, title=playlist.title, tracks_count=len(playlist.tracks))
 
 
 @celery_app.task(name=JOB_TASK_NAMES[JobKind.PLAYLIST_DISCOVERY_CREATE], bind=True)

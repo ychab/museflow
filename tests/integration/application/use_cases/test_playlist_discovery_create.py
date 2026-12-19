@@ -74,7 +74,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert result.strategy.strategy_label == "Progressive Horizons"
         assert result.strategy.suggested_playlist_name == "Sonic Expansion - Progressive Horizons"
         # Named after the advisor's suggestion, then a timestamp.
-        assert result.playlist.name.startswith(f"[MF] - {result.strategy.suggested_playlist_name} - ")
+        assert result.playlist.title == result.strategy.suggested_playlist_name
         # The picks "1" and "2" are the first two candidates; the made-up id "99" is dropped.
         assert [(track.name, track.album_year) for track in result.tracks] == [
             ("Mi Pueblo", 1988),
@@ -121,11 +121,11 @@ class TestCreateDiscoveryPlaylistUseCase:
         )
 
         assert result.playlist is not None
-        assert result.playlist.name == "Friday night"
+        assert result.playlist.title == "Friday night"
         playlist_db = (
             await async_session_db.execute(select(PlaylistModel).where(PlaylistModel.id == result.playlist.id))
         ).scalar_one()
-        assert playlist_db.name == "Friday night"
+        assert playlist_db.title == "Friday night"
 
     async def test__dry_run(
         self,

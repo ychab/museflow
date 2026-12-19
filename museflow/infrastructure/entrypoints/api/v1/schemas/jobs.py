@@ -108,7 +108,7 @@ class PlaylistExplorationCreateJobInputResponse(BaseModel):
 
 class PlaylistHistoryCreateJobInputResponse(BaseModel):
     provider: MusicProvider
-    name_suffix: str | None
+    title: str | None
     score_min: int | None
     score_max: int | None
     artist_name: str | None
@@ -129,7 +129,7 @@ class PlaylistCreateJobResultResponse(BaseModel):
     """The playlist created: read it by its ID."""
 
     playlist_id: uuid.UUID
-    name: str
+    title: str
     tracks_count: int = Field(description="The tracks of the playlist, fewer than asked when too few were found")
 
 

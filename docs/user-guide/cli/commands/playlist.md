@@ -1,7 +1,7 @@
 # `playlist` commands
 
 Generate playlists, from the AI taste profile (`discover`) or from the listening history itself (`history`),
-and manage them.
+and manage them. On Spotify, a playlist carries its title after `[MF]`, which tells it apart in your library.
 
 | Command | LLM call | Purpose |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ museflow playlist discover [PROMPT] [--email <email>] [OPTIONS]
 | `--name` | latest profile | Taste profile name (defaults to latest). |
 | `--focus` | `expansion` without a prompt, none with one | The discovery focus strategy: `expansion`, `roots_revival` or `cultural_bridge`. With a prompt, no focus is applied unless given: it would pull the advisor away from the requested theme. |
 | `--model` | `OPENROUTER_ADVISOR__MODEL` | OpenRouter model id for this run (e.g. `google/gemini-3.5-flash`). It must support structured outputs: the command checks the model against the OpenRouter catalog before any call, and stops with a suggestion on a typo. |
-| `--title` | advisor's suggestion | Playlist name, used as is. Without it, the playlist is named `[MF] - <name suggested by the advisor> - <timestamp>`. |
+| `--title` | advisor's suggestion | Playlist title. |
 | `--dry-run` | off | Discover tracks without creating a playlist. Still searches the provider catalogue, so a connected provider is required. |
 | `--verbose` | off | Show the details of each round (artists suggested, their searches, the picks) and the LLM usage per step and model instead of a one-line total. |
 | `--limit` | `10` | Target number of tracks in the generated playlist (1 to 30). |
@@ -80,7 +80,7 @@ museflow playlist discover --dry-run --model anthropic/claude-sonnet-4.5
 **Output.** While it runs, one line per finished step on stderr, grouped by round: artists suggested, catalogue
 searched (the tracks you don't know), tracks picked (and how many the playlist keeps after the per-artist cap), then
 the playlist created; each line gives its duration and, for an advisor step, its cost. Then the advisor's reasoning,
-the table of discovered tracks (artist, track, album), and unless `--dry-run` is set, the playlist name and follow-up
+the table of discovered tracks (artist, track, album), and unless `--dry-run` is set, the playlist title and follow-up
 commands to view and rate it; a warning follows when fewer tracks than `--limit` were found. Last, one line gives the
 LLM calls, their cost and the elapsed time, even when no new track was found; with `--verbose`, an `LLM usage` table
 details the calls, tokens, cost and time of each advisor step (`advisor_artists`, `advisor_picks`).
@@ -120,7 +120,7 @@ museflow playlist explore [PROMPT] [--email <email>] [OPTIONS]
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--provider` | `spotify` | The music provider to use. |
 | `--model` | `OPENROUTER_ADVISOR__MODEL` | OpenRouter model id for this run, checked as for `discover`. |
-| `--title` | `[MF] - Explore - <timestamp>` | Playlist name, used as is. |
+| `--title` | `Explore` | Playlist title. |
 | `--dry-run` | off | Explore tracks without creating a playlist. Still searches the provider catalogue. |
 | `--verbose` | off | Show the details of each round (the searches of the favourites, the picks) and the LLM usage per step and model instead of a one-line total. |
 | `--limit` | `10` | Target number of tracks in the generated playlist (1 to 30). |
@@ -149,7 +149,7 @@ museflow playlist explore --limit 20 --title "Missed favourites"
 ```
 
 **Output.** As for `discover`, without the artists step nor the reasoning: one line per finished step and round, the
-table of explored tracks, the playlist name unless `--dry-run` is set, and the LLM cost line. With `--verbose`, the
+table of explored tracks, the playlist title unless `--dry-run` is set, and the LLM cost line. With `--verbose`, the
 searches of the round's favourites and the picks are detailed as for `discover`, and the `LLM usage` table shows the
 step `advisor_exploration_picks`.
 The playlist is saved with the `explore` type, and its LLM usage under the `explore` operation.
@@ -167,7 +167,7 @@ museflow playlist history [--email <email>] [OPTIONS]
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--provider` | `spotify` | The music provider to use. |
-| `--name-suffix` | timestamp | Custom name suffix for the playlist (replaces the timestamp). |
+| `--title` | `History` | Playlist title. |
 | `--score-min` | none | Minimum track score (0-10). |
 | `--score-max` | none | Maximum track score (0-10). |
 | `--artist` | none | Filter by primary artist name. |
@@ -205,7 +205,7 @@ museflow playlist history --genre electronic --genre pop --dry-run
 ```
 
 **Output.** A table of matched tracks (artist, track, play count, score). With `--dry-run`, the command stops
-with a notice that the playlist was not created. Otherwise it prints the saved playlist name and ID. If nothing
+with a notice that the playlist was not created. Otherwise it prints the saved playlist title and ID. If nothing
 matches, it suggests trying `--duplicate`. `--dry-run` needs no provider connection, so it works even if you
 have not run `museflow provider connect`.
 

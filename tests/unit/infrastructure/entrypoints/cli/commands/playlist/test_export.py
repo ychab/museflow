@@ -111,7 +111,7 @@ class TestPlaylistExportCommand:
                 provider=MusicProvider.SPOTIFY,
                 provider_id="playlist-id",
                 type=PlaylistType.DISCOVERY,
-                name="Fictional Playlist",
+                title="Fictional Playlist",
                 created_at=datetime(2026, 11, 8, 15, 16, tzinfo=UTC),
                 tracks=[
                     TrackEntryInput(

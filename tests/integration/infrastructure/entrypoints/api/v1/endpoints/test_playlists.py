@@ -63,7 +63,7 @@ class TestPlaylistList:
         assert (response_data["limit"], response_data["offset"]) == (2, 1)
         assert response_data["items"][0] == {
             "id": str(playlists_db[1].id),
-            "name": playlists_db[1].name,
+            "title": playlists_db[1].title,
             "type": playlists_db[1].type.value,
             "provider": playlists_db[1].provider.value,
             "provider_id": playlists_db[1].provider_id,
@@ -305,7 +305,7 @@ class TestPlaylistHistoryCreate:
         assert response_data["kind"] == "playlist_history_create"
         assert response_data["input"] == {
             "provider": "spotify",
-            "name_suffix": None,
+            "title": None,
             "score_min": None,
             "score_max": None,
             "artist_name": None,
@@ -414,7 +414,7 @@ class TestPlaylistGet:
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {
             "id": str(playlist_db.id),
-            "name": playlist_db.name,
+            "title": playlist_db.title,
             "type": playlist_db.type,
             "provider": playlist_db.provider,
             "provider_id": playlist_db.provider_id,
