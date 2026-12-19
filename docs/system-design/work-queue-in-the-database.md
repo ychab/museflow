@@ -73,8 +73,8 @@ flowchart TB
     L --> W["Write the tags and release<br/>where the hold is still its own"]
 ```
 
-The scheduled enrichment pays the LLM for the catalog's tracks without tags, and two runs may meet: beat starts one
-while the last one goes on, or an admin runs `enrich tracks` (#475,
+The enrichment pays the LLM for the catalog's tracks without tags, and two runs may meet: beat starts one while the
+last one goes on, a user brings tracks in (#567), or an admin runs `enrich tracks` (#475,
 [LLM pipeline](../technical/llm-pipeline.md#scheduled-enrichment)). The work queue is the catalog itself:
 `museflow_track`, its missing tags, and one column, `enrich_retry_at`, the lease ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 

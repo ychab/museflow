@@ -78,7 +78,11 @@ class TestEnrichTracksUseCase:
         assert caplog.records == []
         mock_track_repository.bulk_update.assert_awaited_once()
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
-            missing_fields=frozenset(EnrichField), fingerprints=None, max_tracks_per_listener=None, limit=None
+            missing_fields=frozenset(EnrichField),
+            fingerprints=None,
+            listener_id=None,
+            max_tracks_per_listener=None,
+            limit=None,
         )
 
     async def test__force__disables_unenriched_only_filter(
@@ -93,7 +97,11 @@ class TestEnrichTracksUseCase:
         await use_case.enrich(EnrichTracksConfigInput(force=True))
 
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
-            missing_fields=None, fingerprints=None, max_tracks_per_listener=None, limit=None
+            missing_fields=None,
+            fingerprints=None,
+            listener_id=None,
+            max_tracks_per_listener=None,
+            limit=None,
         )
 
     async def test__limit__forwarded_to_repository(
@@ -108,7 +116,11 @@ class TestEnrichTracksUseCase:
         await use_case.enrich(EnrichTracksConfigInput(limit=50))
 
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
-            missing_fields=frozenset(EnrichField), fingerprints=None, max_tracks_per_listener=None, limit=50
+            missing_fields=frozenset(EnrichField),
+            fingerprints=None,
+            listener_id=None,
+            max_tracks_per_listener=None,
+            limit=50,
         )
 
     async def test__enricher_call__runs_outside_any_block(
@@ -449,7 +461,11 @@ class TestEnrichTracksUseCase:
         await use_case.enrich(EnrichTracksConfigInput(fields=frozenset({EnrichField.LOCALE})))
 
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
-            missing_fields=frozenset({EnrichField.LOCALE}), fingerprints=None, max_tracks_per_listener=None, limit=None
+            missing_fields=frozenset({EnrichField.LOCALE}),
+            fingerprints=None,
+            listener_id=None,
+            max_tracks_per_listener=None,
+            limit=None,
         )
 
     async def test__genre_only__locales_field_not_written(

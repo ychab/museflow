@@ -15,6 +15,8 @@ x-e2e-env: &e2e-env
   # HTTPS, which the setting requires, on WireMock's self-signed certificate
   OPENROUTER_BASE_URL: https://wiremock:8443/openrouter/api/v1/
   OPENROUTER_VERIFY_SSL: "false"
+  # No enrichment by the worker, which no stub answers: `make e2e-enrich` tags the tracks
+  MUSEFLOW_LLM_SERVICE_BUDGETS: '{"week": 0}'
   MUSEFLOW_JWT_SIGNING_KEY: e2e-jwt-signing-key-public-not-a-secret
   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: e2e-encryption-key-public-not-a-secret
   MUSEFLOW_WEB_BASE_URL: ${E2E_WEB_ORIGIN:-http://127.0.0.1:3000}

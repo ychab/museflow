@@ -433,6 +433,7 @@ class TrackSQLRepository(TrackRepository):
         self,
         missing_fields: frozenset[EnrichField] | None = None,
         fingerprints: list[str] | None = None,
+        listener_id: uuid.UUID | None = None,
         max_tracks_per_listener: int | None = None,
         limit: int | None = None,
     ) -> list[uuid.UUID]:
@@ -447,13 +448,15 @@ class TrackSQLRepository(TrackRepository):
             .lateral("listener_ranks")
         )
 
-        scores_sq = (
+        scores_stmt = (
             select(listener_ranks.c.track_id, func.sum(1.0 / listener_ranks.c.rank).label("score"))
             .select_from(UserModel)
             .join(listener_ranks, true())
             .group_by(listener_ranks.c.track_id)
-            .subquery()
         )
+        if listener_id is not None:
+            scores_stmt = scores_stmt.where(UserModel.id == listener_id)
+        scores_sq = scores_stmt.subquery()
 
         stmt = (
             select(TrackModel.id)
@@ -462,7 +465,7 @@ class TrackSQLRepository(TrackRepository):
             .order_by(func.coalesce(scores_sq.c.score, 0).desc(), TrackModel.created_at, TrackModel.id)
             .limit(limit)
         )
-        if max_tracks_per_listener is not None:
+        if listener_id is not None or max_tracks_per_listener is not None:
             stmt = stmt.where(scores_sq.c.score.is_not(None))
 
         return list((await self.session.execute(stmt)).scalars())

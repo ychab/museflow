@@ -15,12 +15,12 @@ class EnrichmentMetrics:
     _runs: Final[Counter] = _meter.create_counter(
         "museflow.enrichment.runs",
         unit="{run}",
-        description="Scheduled enrichments ended, by what stopped them",
+        description="Enrichments ended by the worker, by what stopped them",
     )
     _tracks: Final[Counter] = _meter.create_counter(
         "museflow.enrichment.tracks",
         unit="{track}",
-        description="Tracks enriched by the scheduled enrichment",
+        description="Tracks enriched by the worker",
     )
 
     @classmethod

@@ -207,6 +207,28 @@ class TestTrackSQLRepository:
         # Each listener's favourite; neither the 2nd ones nor the track without a listener
         assert result == [tracks_db[0].id, tracks_db[1].id]
 
+    async def test__rank_for_enrichment__listener(self, track_repository: TrackRepository) -> None:
+        listener_db, other_db = [await UserModelFactory.create_async() for _ in range(2)]
+        tracks_db = [await TrackModelFactory.create_async() for _ in range(5)]
+        for user_db, index, played_count in [
+            (listener_db, 0, 1),
+            (listener_db, 1, 3),
+            (listener_db, 2, 2),
+            (other_db, 0, 9),
+            (other_db, 3, 5),
+        ]:
+            await UserTrackModelFactory.create_async(
+                user_id=user_db.id, track_id=tracks_db[index].id, played_count=played_count
+            )
+
+        result = await track_repository.rank_for_enrichment(listener_id=listener_db.id, limit=2)
+
+        # By the plays of the listener alone: the other's favourite, track 0, stays their last
+        assert result == [tracks_db[1].id, tracks_db[2].id]
+        # Neither the other's track nor the one without a listener
+        result = await track_repository.rank_for_enrichment(listener_id=listener_db.id)
+        assert result == [tracks_db[index].id for index in (1, 2, 0)]
+
     async def test__rank_for_enrichment__claimed__left_out(self, track_repository: TrackRepository) -> None:
         free_db = await TrackModelFactory.create_async()
         expired_db = await TrackModelFactory.create_async(enrich_retry_at=datetime.now(UTC) - timedelta(minutes=1))

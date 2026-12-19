@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from kombu import Queue
 
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
 from museflow.domain.entities.job import Job
@@ -48,6 +49,8 @@ async def job(user: User, zip_archive: bytes, file_storage: LocalFileStorage) ->
     return job_db.to_entity()
 
 
+# The enrichment an import queues runs on the same worker
+@pytest.mark.wiremock("openrouter")
 class TestTrackHistoryImportTask:
     @pytest.fixture
     def worker_file_storage(self, monkeypatch: pytest.MonkeyPatch) -> S3FileStorage:
@@ -136,6 +139,15 @@ class TestTrackHistoryImportWork:
         # Imported under their name alone: nothing written out of the scratch storage, which is deleted
         assert report.tracks_created == 4
         assert list(tmp_path.rglob("Streaming_History_Audio_*")) == []
+
+    async def test__enrichment_queued(self, job: Job, batch_queue: Queue) -> None:
+        await track_history_import_work(job)
+
+        message = batch_queue.get(no_ack=True)
+        assert message is not None
+        assert message.headers["task"] == "track.enrich"
+        _, kwargs, _ = message.decode()
+        assert kwargs == {"fingerprints": None, "listener_id": str(job.user_id)}
 
     @pytest.mark.parametrize(
         "zip_archive",

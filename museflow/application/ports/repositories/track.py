@@ -174,6 +174,7 @@ class TrackRepository(ABC):
         self,
         missing_fields: frozenset[EnrichField] | None = None,
         fingerprints: list[str] | None = None,
+        listener_id: uuid.UUID | None = None,
         max_tracks_per_listener: int | None = None,
         limit: int | None = None,
     ) -> list[uuid.UUID]:
@@ -185,6 +186,7 @@ class TrackRepository(ABC):
         Args:
             missing_fields: When set, only the tracks missing at least one of them.
             fingerprints: When set, only those tracks; an empty list matches none.
+            listener_id: When set, only the tracks of this listener's library, ranked by their plays alone.
             max_tracks_per_listener: When set, only the tracks among a listener's most played: a track without a
                 listener is left out. When None, those come last.
         """

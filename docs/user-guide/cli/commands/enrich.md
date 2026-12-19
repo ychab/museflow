@@ -76,7 +76,11 @@ those of the failed batches wait a day. With `--force`, a new run starts over fr
 ## Scheduled enrichment
 
 The worker can enrich the catalog by itself, paid by the service within its budgets
-(`MUSEFLOW_LLM_SERVICE_BUDGETS`). It is off by default: set the interval to turn it on, in the `.env` of the stack.
+(`MUSEFLOW_LLM_SERVICE_BUDGETS`; a budget of 0 turns it all off). It does so at once for the tracks an API user just
+brought in: those of a new discovery or exploration playlist, and the 500 most played of an imported history.
+
+For the rest of the catalog, it runs on a schedule, off by default: set the interval to turn it on, in the `.env` of the
+stack.
 
 ```bash
 MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=PT1H         # ISO 8601, or seconds

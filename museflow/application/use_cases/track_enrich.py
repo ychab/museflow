@@ -84,6 +84,7 @@ class EnrichTracksUseCase:
             track_ids = await uow.tracks.rank_for_enrichment(
                 missing_fields=missing_fields,
                 fingerprints=config.fingerprints,
+                listener_id=config.listener_id,
                 max_tracks_per_listener=config.max_tracks_per_listener,
                 limit=config.limit,
             )

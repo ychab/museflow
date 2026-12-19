@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 from opentelemetry.sdk.metrics.export import NumberDataPoint
 
+from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.adapters.database.models import TrackModel
+from museflow.infrastructure.entrypoints.worker.tasks.track import enrich
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 from museflow.infrastructure.settings.app import app_settings
@@ -74,6 +76,46 @@ class TestTrackEnrichWork:
         assert isinstance(tracks, NumberDataPoint)
         assert tracks.value == 1
         assert tracks.attributes == {}
+
+    @pytest.mark.wiremock("openrouter")
+    async def test__fingerprints__only_those(
+        self,
+        async_session_db: AsyncSession,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # Just discovered: no listener played it
+        discovered_db = await TrackModelFactory.create_async(genres=[], moods=[])
+        played_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
+
+        with caplog.at_level(logging.INFO):
+            await track_enrich_work(fingerprints=[discovered_db.fingerprint])
+
+        genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
+        assert genres == {discovered_db.id: ["folk", "indie-folk"], played_db.track_id: []}
+        assert "Enrichment of new tracks: 1 track(s) enriched, 0 batch(es) failed" in caplog.messages
+
+    @pytest.mark.wiremock("openrouter")
+    async def test__listener__most_played_up_to_the_cap(
+        self,
+        async_session_db: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+        user: User,
+    ) -> None:
+        monkeypatch.setattr(enrich, "_LISTENER_MAX_TRACKS", 1)
+        favourite_db, second_db = [
+            await UserTrackModelFactory.create_async(user_id=user.id, genres=[], moods=[], played_count=played_count)
+            for played_count in (2, 1)
+        ]
+        other_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=3)
+
+        await track_enrich_work(listener_id=user.id)
+
+        genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
+        assert genres == {
+            favourite_db.track_id: ["folk", "indie-folk"],
+            second_db.track_id: [],
+            other_db.track_id: [],
+        }
 
     async def test__service_budget__spent__stopped(
         self,

@@ -18,6 +18,7 @@ from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import queue_track_enrichment
 from museflow.infrastructure.settings.app import app_settings
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
         await _delete_upload(job, prefix=job_in.prefix, file_storage=file_storage)
         raise
 
+    await queue_track_enrichment(listener_id=job.user_id)
     await _delete_upload(job, prefix=job_in.prefix, file_storage=file_storage)
     return report
 

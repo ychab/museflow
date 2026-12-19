@@ -194,7 +194,11 @@ Given title and primary artist (nothing else), the enricher returns 2 to 3 genre
 ```mermaid
 flowchart TB
     B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> R["Rank the tracks without tags:<br/>each listener's most played"]
+    P["Discovery or exploration<br/>playlist created"] --> N["Its tracks<br/>without tags"]
+    I["History imported"] --> M["The user's 500 most played<br/>without tags"]
     R --> C{"Before each batch:<br/>budget left, time left?"}
+    N --> C
+    M --> C
     C -- no --> S["Stop: the next round goes on"]
     C -- yes --> H["Hold the batch:<br/>enrich_retry_at"]
     H --> L["LLM call"]
@@ -202,19 +206,29 @@ flowchart TB
     W --> C
 ```
 
-Users never start an enrichment: the worker finds the tracks without tags by itself, on a schedule rather than at each
-import, so that it also catches what an outage, a spent budget or an unusable reply left behind (#453).
+Users never start an enrichment: the worker finds the tracks without tags by itself. On a schedule, it also catches
+what an outage, a spent budget or an unusable reply left behind (#453). The tracks a user just brought in don't wait for
+it (#567): their job queues a run of its own once done.
+
+- **A playlist's discovered tracks have no play**: the schedule, which takes the most played first, may never reach them.
+- **After an import, the 500 most played without tags**, a few batches, so that a history playlist made right after has
+  genres on its biggest tracks; the schedule covers the rest.
+- **Nothing checks what is already queued**: a second run on the same tracks finds them held or enriched, and pays
+  nothing.
+- **Accepted risk**: a discovered track whose run is lost (the broker down, the budget spent) waits for `enrich tracks`.
+
+For every run of the worker:
 
 - **Who pays: the service**, under budgets of its own (`MUSEFLOW_LLM_SERVICE_BUDGETS`), checked before each batch. The
   tags serve every listener: charged to a user, the first listener of a track would pay for all the next ones.
-- **Most worth paying for first.** Each listener ranks their tracks by plays, and a track scores the sum of `1 / rank`
+- **Most worth paying for first**, on a schedule. Each listener ranks their tracks by plays, and a track scores the sum of `1 / rank`
   over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high. The rank
   reads a play count the history import keeps on the user's track, in the statement that inserts the plays, and an
   index in the ranking's order (`user_id, played_count DESC, track_id`) hands each listener's top tracks without a
   sort (#483). A listener thus costs their cap, whatever their library or their plays: on a synthetic catalog of 200
   listeners, 1 million user tracks and 6 million plays, a ranking takes 0.4 s instead of 3.1 s, and reads 7,000 pages
   instead of 3 million.
-- **A cap per listener**, `MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER`: only their 3,000 most played tracks. On a real
+- **A cap per listener**, on a schedule, `MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER`: only their 3,000 most played tracks. On a real
   history of 10,000 tracks, they hold 91% of the plays, for about 0.30 USD. The rank counts the whole library, enriched
   tracks included, or each run would move on to the next 3,000. The import has no cap: every play is signal for the
   taste profile, and costs no LLM call.
@@ -223,7 +237,8 @@ import, so that it also catches what an outage, a spent budget or an unusable re
   A track left without an answer stays held for a day, so that it is not paid again at each run; an outage of the LLM
   frees the batch at once.
 - **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
-- **Off by default**: a `make up` or a `backup-import` never starts paid calls.
+- **The schedule is off by default**: a `make up` or a `backup-import` never starts paid calls. A budget of 0 turns off
+  every run of the worker.
 
 **Accepted risk: each run ranks every listener again**, about a millisecond each: under a second up to a few hundred
 listeners, near two minutes at 100,000.

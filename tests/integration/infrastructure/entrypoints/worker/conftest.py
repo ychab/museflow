@@ -49,9 +49,9 @@ def worker(
 
 
 @pytest.fixture
-def worker_wiring(wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> Wiring:
+def worker_wiring(wiring: Wiring, broker_url: str, monkeypatch: pytest.MonkeyPatch) -> Wiring:
     """The wiring `get_wiring()` hands to a task's work called in the test, with no worker: on the test database, each
-    unit of work block in a savepoint of the test transaction.
+    unit of work block in a savepoint of the test transaction. A task it queues lands on the test virtual host.
     """
     monkeypatch.setattr(dependencies, "process", SimpleNamespace(wiring=wiring))
     return wiring

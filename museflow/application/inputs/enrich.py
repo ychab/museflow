@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from datetime import timedelta
@@ -20,6 +21,8 @@ class EnrichTracksConfigInput:
     fields: frozenset[EnrichField] = frozenset(EnrichField)
     # Only these tracks, e.g. a fixed sample to compare models on; the whole catalog when None
     fingerprints: list[str] | None = None
+    # Only the tracks of this listener's library, their most played first; every listener's when None
+    listener_id: uuid.UUID | None = None
     force: bool = False
     batch_size: int = 200
     limit: int | None = None

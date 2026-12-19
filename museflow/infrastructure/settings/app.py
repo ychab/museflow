@@ -146,12 +146,14 @@ class AppSettings(BaseSettings):
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
     # What the service may spend per period on what it pays itself, the enrichment of the catalog, in USD, apart from
-    # any user's budget: a scheduled run stops at it, a run from the CLI never does. JSON, as above.
+    # any user's budget: a run of the worker stops at it, one from the CLI never does. 0: the worker pays
+    # nothing. JSON, as above.
     LLM_SERVICE_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
-    # How often the worker enriches the tracks still without tags, paid by the service. None: never, so that starting
-    # the stack or restoring a backup never starts paid calls on its own.
+    # How often the worker enriches the tracks still without tags, paid by the service, besides those a user just
+    # brought in, enriched at once. None: never, so that starting the stack or restoring a backup never starts paid
+    # calls on its own.
     ENRICH_SCHEDULE_INTERVAL: timedelta | None = Field(default=None, ge=timedelta(minutes=5), le=timedelta(days=7))
     # A scheduled run only pays for each listener's most played tracks, ranked over their whole library: on a
     # measured history of 10,000 tracks, the 3,000 first hold 91% of the plays.
