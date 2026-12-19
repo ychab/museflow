@@ -148,8 +148,8 @@ class AppSettings(BaseSettings):
     LLM_BUDGETS: dict[LLMBudgetPeriod, Annotated[Decimal, Field(ge=0)]] = Field(
         default_factory=lambda: {LLMBudgetPeriod.WEEK: Decimal(2)}
     )
-    # How often the worker enriches the tracks still without tags, each user's on their own budget. None: never, so
-    # that starting the stack or restoring a backup never starts paid calls on its own.
+    # How often the worker enriches the tracks still without tags, each user's on their own budget, on top of those a
+    # user just brought in. None: never, so that starting the stack or restoring a backup never starts paid calls.
     ENRICH_SCHEDULE_INTERVAL: timedelta | None = Field(default=None, ge=timedelta(minutes=5), le=timedelta(days=7))
 
     # The rate limits of the authentication, shared by the API processes in Redis. JSON, the period in seconds or

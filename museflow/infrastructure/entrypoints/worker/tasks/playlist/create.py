@@ -23,6 +23,7 @@ from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
 from museflow.infrastructure.entrypoints.worker.main import celery_app
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import queue_track_enrichment
 from museflow.infrastructure.utils.playlist import build_discovery_playlist_config
 from museflow.infrastructure.utils.playlist import build_exploration_playlist_config
 
@@ -72,6 +73,7 @@ async def playlist_discovery_create_work(job: Job) -> PlaylistCreateJobResult:
     user = await get_user_by_id(job.user_id, uow=uow)
     playlist = await get_playlist_by_job(user, job.id, uow=uow)
     if playlist is not None:
+        await _queue_enrichment(playlist)
         return PlaylistCreateJobResult.from_playlist(playlist)
 
     config = build_discovery_playlist_config(
@@ -100,6 +102,7 @@ async def playlist_discovery_create_work(job: Job) -> PlaylistCreateJobResult:
             extra={"job_id": str(job.id), "cost": float(meter.total_cost)},
         )
 
+    await _queue_enrichment(result.playlist)  # type: ignore[arg-type]
     return PlaylistCreateJobResult.from_playlist(result.playlist)  # type: ignore[arg-type]
 
 
@@ -115,6 +118,7 @@ async def playlist_exploration_create_work(job: Job) -> PlaylistCreateJobResult:
     user = await get_user_by_id(job.user_id, uow=uow)
     playlist = await get_playlist_by_job(user, job.id, uow=uow)
     if playlist is not None:
+        await _queue_enrichment(playlist)
         return PlaylistCreateJobResult.from_playlist(playlist)
 
     config = build_exploration_playlist_config(
@@ -141,6 +145,7 @@ async def playlist_exploration_create_work(job: Job) -> PlaylistCreateJobResult:
             extra={"job_id": str(job.id), "cost": float(meter.total_cost)},
         )
 
+    await _queue_enrichment(result.playlist)  # type: ignore[arg-type]
     return PlaylistCreateJobResult.from_playlist(result.playlist)  # type: ignore[arg-type]
 
 
@@ -167,3 +172,8 @@ async def playlist_history_create_work(job: Job) -> PlaylistCreateJobResult:
         result = await create_history_playlist(user=user, config=config, uow=uow, provider_library=provider_library)
 
     return PlaylistCreateJobResult.from_playlist(result.playlist)  # type: ignore[arg-type]
+
+
+async def _queue_enrichment(playlist: Playlist) -> None:
+    """Queued on a resumed job too, whose first try may have died between the playlist's save and this."""
+    await queue_track_enrichment(user_id=playlist.user_id, playlist_id=playlist.id)

@@ -391,9 +391,9 @@ flowchart TB
 - **The user sees the share used beforehand** (#436): `GET /llm-budgets` gives, per capped period, the share of the
   budget spent and when it resets. A share, not an estimate such as playlists left: a job's cost varies with the
   library, and a paid plan may come to change the budgets.
-- **The free jobs are not checked**: the history import and the history playlist call no LLM. Nor is the CLI: the
+- **The free jobs are not checked**: the history import and the history playlist call no LLM themselves. Nor is the CLI: the
   owner runs it.
-- **The scheduled enrichment counts in the user's budget too**: it stops before a batch once the budget is spent, and
+- **The enrichment counts in the user's budget too**: it stops before a batch once the budget is spent, and
   fails no job: [Scheduled enrichment](llm-pipeline.md#scheduled-enrichment).
 
 **A taste build checks it again before each paid step** (#333): each period and the reflection, the first included, as
@@ -403,8 +403,8 @@ queued again gets the `Retry-After`. The build keeps its checkpoint, so that job
 runs to its end.
 
 **Accepted risk: the step that crosses the budget is paid.** The spend may end above the budget by one step of a
-build, one playlist or one batch of the enrichment, as only one job of each kind runs at a time. Two requests at once read the same spend: the
-same bound holds.
+build or one playlist, as only one job of each kind runs at a time, and by one batch of the enrichment per process of
+the batch worker. Two requests at once read the same spend: the same bound holds.
 
 **Accepted risk: an account registered again has a full budget** (#571), as its spend went with the deleted one. The
 list of the emails allowed to register bounds who can, and a credit limit on the OpenRouter key the whole spend.

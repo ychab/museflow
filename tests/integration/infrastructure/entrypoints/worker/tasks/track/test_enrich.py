@@ -7,18 +7,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from celery import Celery
+from kombu import Queue
 from opentelemetry.sdk.metrics.export import NumberDataPoint
 
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.entrypoints.worker.tasks.track import enrich
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import queue_track_enrichment
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_sweep_task
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_sweep_work
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 from museflow.infrastructure.settings.app import app_settings
 
 from tests.conftest import MetricsCollector
 from tests.integration.factories.models.llm import LLMUsageModelFactory
+from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 
@@ -45,25 +51,55 @@ class TestTrackEnrichTask:
         return genres
 
 
+@pytest.mark.usefixtures("worker_wiring")
+class TestTrackEnrichSweepWork:
+    async def test__nominal(self, batch_queue: Queue) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(genres=[])
+
+        await track_enrich_sweep_work()
+
+        message = batch_queue.get(no_ack=True)
+        assert message is not None
+        assert message.headers["task"] == "track.enrich"
+        args, kwargs, _ = message.decode()
+        assert args == [str(user_track_db.user_id)]
+        assert kwargs == {"limit": 500}
+        assert batch_queue.get(no_ack=True) is None
+
+
+class TestQueueTrackEnrichment:
+    @pytest.fixture
+    def broker_unreachable(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The same task on an app whose broker is a port where nothing listens; no retry of the publish."""
+        app = Celery(broker="amqp://museflow:museflow@127.0.0.1:1//")
+        app.conf.update(task_publish_retry=False, broker_connection_timeout=1)
+        monkeypatch.setattr(enrich, "track_enrich_task", app.task(name=track_enrich_task.name)(track_enrich_task.run))
+
+    @pytest.mark.usefixtures("broker_unreachable")
+    async def test__broker_unreachable__logged_not_raised(self, user: User, caplog: pytest.LogCaptureFixture) -> None:
+        with caplog.at_level(logging.WARNING):
+            await queue_track_enrichment(user_id=user.id)
+
+        assert f"Enrichment of user {user.id} not queued" in caplog.text
+
+
 @pytest.mark.wiremock("openrouter")
 @pytest.mark.usefixtures("worker_wiring", "openrouter_settings_wiremock")
 class TestTrackEnrichWork:
     async def test__nominal(
         self,
         async_session_db: AsyncSession,
-        monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
         collect_metrics: MetricsCollector,
         user: User,
     ) -> None:
-        monkeypatch.setattr(enrich, "_RUN_MAX_TRACKS", 1)
         favourite_db, other_db = [
             await UserTrackModelFactory.create_async(user_id=user.id, genres=[], played_count=played_count)
             for played_count in (2, 1)
         ]
 
         with caplog.at_level(logging.INFO):
-            await track_enrich_work(user.id)
+            await track_enrich_work(user.id, limit=1)
 
         genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
         assert genres == {favourite_db.track_id: ["folk", "indie-folk"], other_db.track_id: []}
@@ -78,6 +114,34 @@ class TestTrackEnrichWork:
         assert isinstance(tracks, NumberDataPoint)
         assert tracks.value == 1
         assert tracks.attributes == {}
+
+    async def test__playlist__its_tracks_only(self, async_session_db: AsyncSession, user: User) -> None:
+        # Just discovered: never played, it would come last
+        played_db, discovered_db = [
+            await UserTrackModelFactory.create_async(user_id=user.id, genres=[], played_count=played_count)
+            for played_count in (1, 0)
+        ]
+        playlist_db = await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[discovered_db.id])
+
+        await track_enrich_work(user.id, playlist_id=playlist_db.id)
+
+        genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
+        assert genres == {played_db.track_id: [], discovered_db.track_id: ["folk", "indie-folk"]}
+
+    async def test__playlist__deleted__nothing_enriched(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        await UserTrackModelFactory.create_async(user_id=user.id, genres=[])
+        playlist_id = uuid.uuid4()
+
+        with caplog.at_level(logging.INFO):
+            await track_enrich_work(user.id, playlist_id=playlist_id)
+
+        assert (await async_session_db.execute(select(TrackModel.genres))).scalar_one() == []
+        assert caplog.messages == [f"Enrichment of user {user.id} dropped: playlist {playlist_id} deleted since"]
 
     async def test__budget__spent__stops_that_user_only(
         self,

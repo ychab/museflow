@@ -33,7 +33,7 @@ come first, as in a [scheduled enrichment](#scheduled-enrichment). The command i
 counts in it: over it, the API refuses their paid jobs. To roll out a new taxonomy, run it with `--force` for each user.
 Accepted risk (#571): a track they share is then paid by each of them.
 
-Each batch holds its tracks before the call, so that a scheduled run going on at the same time never pays them again.
+Each batch holds its tracks before the call, so that a run of the worker going on at the same time never pays them again.
 A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it
 until then, even with `--force`.
 
@@ -78,15 +78,17 @@ those of the failed batches wait a day. With `--force`, a new run starts over fr
 
 ## Scheduled enrichment
 
-The worker can enrich the tracks by itself, each user's within their [LLM budget](llm.md#llm-budget): their 500 most
-played tracks without tags at each round. It is off by default: set the interval to turn it on, in the `.env` of the
-stack.
+The worker enriches by itself, within the user's [LLM budget](llm.md#llm-budget), the tracks they bring in through the
+API: the 10,000 most played of an imported history, and those of a new discovery or exploration playlist.
+
+For the rest, it runs on a schedule: each user's 500 most played tracks without tags at each round. It is off by
+default: set the interval to turn it on, in the `.env` of the stack.
 
 ```bash
 MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=P1D   # ISO 8601, or seconds
 ```
 
-A run stops when the user's budget is spent, or after an hour: the next round goes on. Its outcome goes to the logs of
+A run stops when the user's budget is spent, or after an hour: the next scheduled one goes on. Its outcome goes to the logs of
 the batch worker. How it works: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
 
 ## `enrich export`

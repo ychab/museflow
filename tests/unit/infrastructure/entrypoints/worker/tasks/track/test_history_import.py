@@ -41,7 +41,14 @@ class TestTrackHistoryImportWork:
         ) as patched:
             yield patched
 
-    @pytest.mark.usefixtures("mock_get_wiring", "mock_get_user_by_id", "mock_extract_history_archive")
+    @pytest.fixture
+    def mock_queue_track_enrichment(self) -> Iterator[mock.AsyncMock]:
+        with mock.patch(f"{TARGET_PATH}.queue_track_enrichment", new_callable=mock.AsyncMock) as patched:
+            yield patched
+
+    @pytest.mark.usefixtures(
+        "mock_get_wiring", "mock_get_user_by_id", "mock_extract_history_archive", "mock_queue_track_enrichment"
+    )
     async def test__delete__storage_unavailable__imported(
         self,
         mock_import_history: mock.AsyncMock,

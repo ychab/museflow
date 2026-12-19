@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import pytest
+from kombu import Queue
 
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
 from museflow.domain.entities.job import Job
@@ -17,6 +18,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import StreamingHistoryTooLargeError
+from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
 from museflow.infrastructure.adapters.storage.s3 import S3FileStorage
@@ -28,6 +30,7 @@ from museflow.infrastructure.settings.app import app_settings
 from tests import ASSETS_DIR
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
+from tests.integration.infrastructure.entrypoints.worker.conftest import EnrichmentWaiter
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 
 SAMPLES_DIR: Final[Path] = ASSETS_DIR / "history" / "spotify" / "samples"
@@ -48,6 +51,8 @@ async def job(user: User, zip_archive: bytes, file_storage: LocalFileStorage) ->
     return job_db.to_entity()
 
 
+# The enrichment an import queues runs on the same worker
+@pytest.mark.wiremock("openrouter")
 class TestTrackHistoryImportTask:
     @pytest.fixture
     def worker_file_storage(self, monkeypatch: pytest.MonkeyPatch) -> S3FileStorage:
@@ -62,6 +67,7 @@ class TestTrackHistoryImportTask:
         file_storage: LocalFileStorage,
         job: Job,
         wait_for_job: JobWaiter,
+        wait_for_enrichment: EnrichmentWaiter,
     ) -> None:
         track_history_import_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
 
@@ -85,6 +91,11 @@ class TestTrackHistoryImportTask:
         assert await async_session_trans.scalar(select(func.count()).select_from(UserTrackModel)) == 4
         assert await file_storage.list_keys(user_id=job_db.user_id, prefix="history") == []
 
+        # Its tracks enriched right after: the stub tags the first one
+        await wait_for_enrichment()
+        stmt = select(TrackModel.genres).where(TrackModel.genres != [])
+        assert (await async_session_trans.execute(stmt)).scalar_one() == ["folk", "indie-folk"]
+
     # Before the worker, which starts with the environment it sets
     @pytest.mark.usefixtures("worker_file_storage", "worker")
     async def test__s3(
@@ -93,6 +104,7 @@ class TestTrackHistoryImportTask:
         zip_archive: bytes,
         job: Job,
         wait_for_job: JobWaiter,
+        wait_for_enrichment: EnrichmentWaiter,
     ) -> None:
         archive_key = ImportStreamingHistoryJobInput.model_validate(job.input).archive_key
         await worker_file_storage.put(user_id=job.user_id, key=archive_key, content=zip_archive)
@@ -100,6 +112,7 @@ class TestTrackHistoryImportTask:
         track_history_import_task.apply_async(args=(str(job.id), str(job.user_id)), task_id=str(job.id))
 
         job_db = await wait_for_job(job.id, JobStatus.DONE)
+        await wait_for_enrichment()
         assert job_db.result is not None
         assert job_db.result["tracks_created"] == 4
         assert await worker_file_storage.list_keys(user_id=job.user_id, prefix="") == []
@@ -136,6 +149,16 @@ class TestTrackHistoryImportWork:
         # Imported under their name alone: nothing written out of the scratch storage, which is deleted
         assert report.tracks_created == 4
         assert list(tmp_path.rglob("Streaming_History_Audio_*")) == []
+
+    async def test__enrichment_queued(self, job: Job, batch_queue: Queue) -> None:
+        await track_history_import_work(job)
+
+        message = batch_queue.get(no_ack=True)
+        assert message is not None
+        assert message.headers["task"] == "track.enrich"
+        args, kwargs, _ = message.decode()
+        assert args == [str(job.user_id)]
+        assert kwargs == {"playlist_id": None, "limit": 10_000}
 
     @pytest.mark.parametrize(
         "zip_archive",

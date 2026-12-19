@@ -193,32 +193,55 @@ Given title and primary artist (nothing else), the enricher returns 2 to 3 genre
 
 ```mermaid
 flowchart TB
-    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> U["Queue a run for each user<br/>with tracks without tags"]
-    U --> R["The user's 500 most played<br/>tracks without tags"]
-    R --> C{"Before each batch:<br/>user's budget left, time left?"}
-    C -- no --> S["Stop: the next round goes on"]
+    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> R["Each user's 500 most played<br/>tracks without tags"]
+    I["History imported"] --> M["The user's 10,000 most played<br/>tracks without tags"]
+    P["Discovery or exploration<br/>playlist created"] --> N["Its tracks<br/>without tags"]
+    R --> C
+    M --> C
+    N --> C{"Before each batch:<br/>user's budget left, time left?"}
+    C -- no --> S["Stop: the rest waits<br/>for the schedule"]
     C -- yes --> H["Hold the batch:<br/>enrich_retry_at"]
     H --> L["LLM call"]
     L --> W["Write the tags in the catalog,<br/>free the tracks"]
     W --> C
 ```
 
-Users never start an enrichment: the worker finds their tracks without tags by itself, on a schedule, so that it also
-catches what an outage, a spent budget or an unusable reply left behind (#453).
+Users never start an enrichment: the worker enriches the tracks they bring in at once (#567), and on a schedule, finds
+those an outage, a spent budget or an unusable reply left behind (#453).
+
+**A run for the tracks just brought in**, through the API:
+
+- **After an import, the 10,000 most played tracks without tags**: about 1 USD and half an hour, so half of the default
+  weekly budget at most.
+- **The import ends without waiting for the tags.** Accepted risk (#567): a history playlist made right after may miss
+  tracks whose genre is not known yet.
+- **A playlist's discovered tracks have no play**: the schedule, the most played first, would reach them last.
+- **Nothing checks what is already queued**: a second run on the same tracks finds them held or enriched, and pays
+  nothing.
+- **Accepted risk: a run lost or cut short is not queued again** (#567): with the broker down, the budget spent or an LLM
+  outage, its tracks wait for the schedule, or for `enrich tracks` when it is off.
+- **Accepted risk: a large import holds a process of the batch worker** (#567), two by default
+  (`MUSEFLOW_WORKER_CONCURRENCY`): two at once make the next import or taste build wait.
+
+**A scheduled run:**
+
+- **500 tracks at most per user and round**, about 0.05 USD: the rounds go through the whole library in the end, without
+  using up the budget the playlists need.
+- **Off by default**: a `make up` or a `backup-import` never starts paid calls.
+
+**Every run:**
 
 - **Who pays: the user whose run it is**, within their LLM budget, checked before each batch: a spent budget stops
   nobody else's run. The tags go to the shared catalog, so a track is paid once. One budget for everyone
   would let one user importing forged histories spend it for the others (#571).
 - **Accepted risk: the first listener of a track pays for the next ones** (#571), 1 USD at most for 10,000 tracks.
-- **The most played first**, 500 tracks at most per user and round, about 0.05 USD: the rounds go through the whole
-  library in the end, without using up the budget the playlists need. The play count is kept on the user's track by the
-  history import, and an index in the ranking's order (`user_id, played_count DESC, track_id`) spares the sort (#483).
+- **The most played first.** The history import keeps the play count on the user's track, and an index in the ranking's
+  order (`user_id, played_count DESC, track_id`) spares the sort (#483).
 - **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call: two listeners' runs, or a run and
   `enrich tracks`, never pay the same track ([A work queue in the database](../system-design/work-queue-in-the-database.md)).
   A track left without an answer stays held for a day, so that it is not paid again at each run; an outage of the LLM
   frees the batch at once.
 - **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
-- **Off by default**: a `make up` or a `backup-import` never starts paid calls.
 
 ## Resilience
 

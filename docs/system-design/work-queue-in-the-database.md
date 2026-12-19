@@ -73,8 +73,8 @@ flowchart TB
     L --> W["Write the tags and release<br/>where the hold is still its own"]
 ```
 
-The scheduled enrichment pays the LLM for the catalog's tracks without tags, and two runs may meet: two users have
-the same track, or the owner runs `enrich tracks` (#475,
+The enrichment pays the LLM for the catalog's tracks without tags, and two runs may meet: two users have the same
+track, one brings tracks in during a scheduled run (#567), or the owner runs `enrich tracks` (#475,
 [LLM pipeline](../technical/llm-pipeline.md#scheduled-enrichment)). The work queue is the catalog itself:
 `museflow_track`, its missing tags, and one column, `enrich_retry_at`, the lease ([source](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/adapters/database/repositories/track.py)):
 
@@ -111,7 +111,8 @@ use it for its tracks:
   state, and keeping both in step would need the [transactional outbox](transactional-outbox.md).
 - **The order changes at each run.** The ranking follows the plays: messages queued yesterday would come in
   yesterday's order.
-- **Nothing to deliver.** A run finds its work by itself, so beat only starts it: one message per user, not per track.
+- **Nothing to deliver.** A run finds its work in the catalog: one message starts it, from beat or from a job, never one
+  per track.
 
 ## At a larger scale
 
