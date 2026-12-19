@@ -3,12 +3,12 @@
 Add genre, mood and language metadata to tracks with an LLM, and back it up. Enrichment powers the `--genre`,
 `--mood` and `--locale` filters of [`playlist history`](playlist.md#playlist-history).
 
-These commands take no `--email`: the tags belong to the [shared catalog](../../../technical/data-model.md), not to a
-user. The service pays for them, in no user's budget ([`llm budget view --service`](llm.md#llm-budget-view)).
+The tags belong to the [shared catalog](../../../technical/data-model.md): the user who enriches a track pays for it, and
+all its listeners get them.
 
 ## `enrich tracks`
 
-Enriches the tracks of the catalog with AI-inferred genre, mood and locales (sung languages) metadata.
+Enriches the tracks of a user with AI-inferred genre, mood and locales (sung languages) metadata.
 
 ```bash
 museflow enrich tracks [OPTIONS]
@@ -16,6 +16,7 @@ museflow enrich tracks [OPTIONS]
 
 | Option | Default | Description |
 | --- | --- | --- |
+| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address: whose tracks are enriched, and who pays. |
 | `--only-genre` | off | Enrich genre tags only. |
 | `--only-mood` | off | Enrich mood labels only. |
 | `--only-locale` | off | Enrich locales (sung languages) only. |
@@ -28,7 +29,8 @@ museflow enrich tracks [OPTIONS]
 
 Without any `--only-*` flag, all three fields are enriched. The flags can be combined. By default only tracks
 missing a requested field are processed, so the command is safe to re-run after a new import. The most played tracks
-come first, as in a [scheduled enrichment](#scheduled-enrichment), whose budget and cap the command ignores.
+come first, as in a [scheduled enrichment](#scheduled-enrichment). The command ignores the user's LLM budget, but its cost
+counts in it: over it, the API refuses their paid jobs. To roll out a new taxonomy, run it with `--force` for each user.
 
 Each batch holds its tracks before the call, so that a scheduled run going on at the same time never pays them again.
 A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it
@@ -57,7 +59,7 @@ museflow enrich tracks --input sample.yaml --force --model openai/gpt-5-mini
 **Output.** While it runs, a progress bar on stderr counts the tracks gone through, with the time left; a failed or
 partial batch prints its warning above it, and a `✓ Tracks enriched` line ends it. Then `Enriched N track(s).`, plus a
 warning when some batches failed (a re-run processes their tracks after a day), or `No tracks to enrich.`. With `--input`, a
-warning counts the fingerprints that match no track of the catalog. When every batch failed, it prints
+warning counts the fingerprints that match none of the user's tracks. When every batch failed, it prints
 `No track enriched: N batch(es) failed` and exits with code 1. Last, one line gives the LLM calls, their cost and the
 elapsed time, whatever the outcome; with `--verbose`, an `LLM usage` table details the calls, tokens, cost and time.
 
@@ -75,16 +77,16 @@ those of the failed batches wait a day. With `--force`, a new run starts over fr
 
 ## Scheduled enrichment
 
-The worker can enrich the catalog by itself, paid by the service within its budgets
-(`MUSEFLOW_LLM_SERVICE_BUDGETS`). It is off by default: set the interval to turn it on, in the `.env` of the stack.
+The worker can enrich the tracks by itself, each user's within their [LLM budget](llm.md#llm-budget): their 500 most
+played tracks without tags at each round. It is off by default: set the interval to turn it on, in the `.env` of the
+stack.
 
 ```bash
-MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=PT1H         # ISO 8601, or seconds
-MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER=3000   # each listener's most played tracks only
+MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=P1D   # ISO 8601, or seconds
 ```
 
-A run stops when the budget of a period is spent, or after an hour: the next one goes on. Its outcome goes to the
-logs of the batch worker. How it picks the tracks: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
+A run stops when the user's budget is spent, or after an hour: the next round goes on. Its outcome goes to the logs of
+the batch worker. How it works: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
 
 ## `enrich export`
 

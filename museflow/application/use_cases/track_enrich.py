@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 class EnrichTracksReport:
     enriched_count: int
     error_count: int
-    not_found_count: int = 0  # fingerprints asked for that match no track of the catalog
+    not_found_count: int = 0  # fingerprints asked for that match no track of the user
     stop_reason: EnrichStopReason | None = None  # None: the run went through every batch
 
 
@@ -50,11 +50,11 @@ class EnrichTracksUseCase:
         self._llm_usage = LLMUsageService(uow=uow)
         self._llm_budget = LLMBudgetService(uow=uow)
 
-    async def enrich(self, config: EnrichTracksConfigInput) -> EnrichTracksReport:
-        """Enriches the catalog batch by batch; each batch is saved at once with its cost, so a stop keeps both.
+    async def enrich(self, user_id: uuid.UUID, config: EnrichTracksConfigInput) -> EnrichTracksReport:
+        """Enriches the user's tracks batch by batch; each batch is saved at once with its cost, so a stop keeps both.
 
-        The service pays: the tags serve every listener, so no user's budget counts them. A run holds each batch's
-        tracks before paying for them, so that two runs at once never pay the same track.
+        The user pays, and the tags go to the catalog: another listener of the track never pays for it again. A run
+        holds each batch's tracks before paying for them, so that two runs at once never pay the same track.
 
         Raises:
             TrackEnrichmentAbortedError: If the enricher cannot serve any batch (auth, credits, outage, rate
@@ -65,31 +65,36 @@ class EnrichTracksUseCase:
 
         # What the enricher spent since its last batch is saved whatever the outcome: an aborted run was billed too.
         try:
-            report = await self._enrich(config, run_id)
+            report = await self._enrich(user_id, config, run_id)
         finally:
             if usages := self._track_enricher.pop_usages():
                 await self._llm_usage.save(
-                    user_id=None,
+                    user_id=user_id,
                     run_id=run_id,
                     operation=LLMOperation.ENRICH,
                     usages=usages,
                 )
         return report
 
-    async def _enrich(self, config: EnrichTracksConfigInput, run_id: uuid.UUID) -> EnrichTracksReport:
+    async def _enrich(
+        self,
+        user_id: uuid.UUID,
+        config: EnrichTracksConfigInput,
+        run_id: uuid.UUID,
+    ) -> EnrichTracksReport:
         missing_fields = None if config.force else config.fields
         not_found_count = 0
 
         async with self._uow as uow:
             track_ids = await uow.tracks.rank_for_enrichment(
+                user_id,
                 missing_fields=missing_fields,
                 fingerprints=config.fingerprints,
-                max_tracks_per_listener=config.max_tracks_per_listener,
                 limit=config.limit,
             )
             if config.fingerprints is not None:
-                known = await uow.tracks.get_catalog(fingerprints=config.fingerprints)
-                not_found_count = len(set(config.fingerprints)) - len(known)
+                known = await uow.tracks.get_known_identifiers(user_id, config.fingerprints)
+                not_found_count = len(set(config.fingerprints)) - len(known.fingerprints)
 
         if not track_ids:
             return EnrichTracksReport(enriched_count=0, error_count=0, not_found_count=not_found_count)
@@ -103,7 +108,7 @@ class EnrichTracksUseCase:
         await self._progress.publish(StepStarted(step=ProgressStep.ENRICH_TRACKS, total=len(track_ids)))
 
         for i, chunk in enumerate(chunks, start=1):
-            if stop_reason := await self._get_stop_reason(config):
+            if stop_reason := await self._get_stop_reason(user_id, config):
                 logger.info(
                     f"Enrichment stopped before batch {i}/{total_batches}: {stop_reason}",
                     extra={"batch": i, "total": total_batches, "stop_reason": stop_reason.value},
@@ -163,7 +168,7 @@ class EnrichTracksUseCase:
             if not enriched_tracks:
                 if usages:
                     async with self._uow as uow:
-                        await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
+                        await self._llm_usage.add_all(user_id, run_id, LLMOperation.ENRICH, usages, uow=uow)
 
                 error_count += 1
                 consecutive_failures += 1
@@ -184,7 +189,7 @@ class EnrichTracksUseCase:
             async with self._uow as uow:
                 await uow.tracks.bulk_update(enriched_tracks, fields=config.fields)
                 await uow.tracks.release_for_enrichment([track.id for track in enriched_tracks], until=until)
-                await self._llm_usage.add_all(None, run_id, LLMOperation.ENRICH, usages, uow=uow)
+                await self._llm_usage.add_all(user_id, run_id, LLMOperation.ENRICH, usages, uow=uow)
 
             enriched_count += len(enriched_tracks)
 
@@ -204,17 +209,21 @@ class EnrichTracksUseCase:
             stop_reason=stop_reason,
         )
 
-    async def _get_stop_reason(self, config: EnrichTracksConfigInput) -> EnrichStopReason | None:
+    async def _get_stop_reason(
+        self,
+        user_id: uuid.UUID,
+        config: EnrichTracksConfigInput,
+    ) -> EnrichStopReason | None:
         now = datetime.now(UTC)
 
         if config.deadline is not None and now >= config.deadline:
             return EnrichStopReason.DEADLINE
-        if config.budgets is None:
+        if config.default_budgets is None:
             return None
 
         try:
             async with self._uow:
-                await self._llm_budget.check(None, config.budgets, now=now)
+                await self._llm_budget.check(user_id, config.default_budgets, now=now)
         except LLMBudgetExceededError:
             return EnrichStopReason.BUDGET
 

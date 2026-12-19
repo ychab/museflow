@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from museflow.application.inputs.llm import LLMUsageEntryInput
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.llm import LLMUsageRecord
-from museflow.domain.enums import LLMOperation
 from museflow.domain.value_objects.llm import LLMUsage
 
 
@@ -15,22 +14,14 @@ class ImportLLMUsageResult:
 
 
 async def import_llm_usage(
-    user_id: uuid.UUID | None,
+    user_id: uuid.UUID,
     entries: list[LLMUsageEntryInput],
     uow: UnitOfWorkPort,
 ) -> ImportLLMUsageResult:
-    """Imports what the user paid, or the service when None: its rows have no profile nor playlist.
-
-    Raises:
-        ValueError: If the service is given a run it never pays: most likely the file of a user, in the same format.
-    """
-    if user_id is None and any(entry.operation != LLMOperation.ENRICH for entry in entries):
-        raise ValueError("The service only pays the enrichment: this file holds the usage of a user")
-
     # One block: the import is saved as a whole, or not at all.
     async with uow:
-        profiles = await uow.taste_profiles.get_list(user_id=user_id) if user_id else []
-        playlists = await uow.playlists.get_list(user_id=user_id) if user_id else []
+        profiles = await uow.taste_profiles.get_list(user_id=user_id)
+        playlists = await uow.playlists.get_list(user_id=user_id)
 
         profile_ids = {profile.name: profile.id for profile in profiles}
         playlist_ids = {(playlist.provider, playlist.provider_id): playlist.id for playlist in playlists}

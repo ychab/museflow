@@ -254,8 +254,8 @@ read-only fields: computed when loaded, never written. An earlier design stored 
 to the last play, which dated a track replayed years later by its last listen only (#139). A track with no play,
 such as a discovery never listened to, has a count of 0 and no dates.
 
-One count is kept all the same, for the enrichment alone: `museflow_user_track.played_count`, which ranks every
-listener's library without reading the plays ([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment), #483).
+One count is kept all the same, for the enrichment alone: `museflow_user_track.played_count`, which ranks a
+user's library without reading the plays ([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment), #483).
 It is no second source: the statement that inserts the plays adds the rows it really inserted, so it holds whatever the
 import replays ([Idempotent writes](../system-design/idempotent-writes.md#in-museflow)). The reads keep the
 `plays_summary()` count, which comes free with the dates.
@@ -399,10 +399,8 @@ entity to carry it: an enrichment, a dry-run discovery, a failed one, a build pa
 `profile_id` and `playlist_id` are nullable and use `ON DELETE SET NULL`, so deleting a profile or a playlist keeps
 its cost history. An index on `(user_id, created_at)` serves the per-user overview.
 
-A null `user_id` is the service, which pays the enrichment (#474): the tags serve every listener, so charging them to a
-user would bill the first one for all the next. The unique key is `NULLS NOT DISTINCT`: by default PostgreSQL holds two
-nulls as different, and each batch of the service would add a row instead of adding to its run's. Deleting a user
-deletes their rows (`CASCADE`), which never turn into the service's.
+Every row has its user, the enrichment's included, whose tags serve everyone
+([Scheduled enrichment](llm-pipeline.md#scheduled-enrichment)). Deleting a user deletes their rows (`CASCADE`).
 
 ## Blacklist and authentication
 
@@ -419,8 +417,7 @@ deletes their rows (`CASCADE`), which never turn into the service's.
   The sweep deletes the jobs ended past their retention (`WORKER_JOB_RETENTION`, 30 days by default); `ON DELETE SET NULL` keeps what they made.
 - **Budgets.** `museflow_llm_budget` holds what a user may spend per period, unique on `(user_id, period)`; a period
   without a row takes the default of the settings:
-  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget). The service
-  has no row: its budgets are a setting (`MUSEFLOW_LLM_SERVICE_BUDGETS`).
+  [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
 ## Migrations
 

@@ -22,14 +22,14 @@ class LLMUsageTotals:
 @dataclass(frozen=True, kw_only=True)
 class LLMUsageGroup:
     # One value per grouping, in the requested order. None when the runs have no value for a grouping: no profile
-    # (enrich) or a deleted one, no user for what the service paid.
+    # (enrich) or a deleted one.
     values: list[str | None]
     totals: LLMUsageTotals
 
 
 @dataclass(frozen=True, kw_only=True)
 class LLMUsageSummary:
-    """The LLM usage of a user, or of everyone and the service, per group, with the grand total (no subtotals).
+    """The LLM usage of a user, or of everyone, per group, with the grand total (no subtotals).
 
     A run may span several groups (one per step or model), so the total counts its runs on its own.
     """
@@ -40,7 +40,7 @@ class LLMUsageSummary:
 
 @dataclass(frozen=True, kw_only=True)
 class LLMBudgetStatus:
-    """Where a user, or the service, stands against the LLM budget of the current period."""
+    """Where a user stands against the LLM budget of the current period."""
 
     period: LLMBudgetPeriod
     amount: Decimal

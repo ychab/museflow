@@ -181,7 +181,7 @@ class TestLLMUsageCommand:
         mock_llm_usage_logic.return_value = LLMUsageSummary(
             groups=[
                 LLMUsageGroup(values=["test@example.com", "evening"], totals=LLMUsageTotals(runs=1, calls=2)),
-                LLMUsageGroup(values=[None, None], totals=LLMUsageTotals(runs=1, calls=3)),
+                LLMUsageGroup(values=["other@example.com", None], totals=LLMUsageTotals(runs=1, calls=3)),
             ],
             total=LLMUsageTotals(runs=2, calls=5),
         )
@@ -191,7 +191,7 @@ class TestLLMUsageCommand:
         assert result.exit_code == 0
         output = clean_typer_text(result.output)
         assert "test@example.com evening 1 2" in output
-        assert "(service) (none) 1 3" in output
+        assert "other@example.com (none) 1 3" in output
 
     def test__groups__by_run(
         self, runner: CliRunner, mock_llm_usage_logic: mock.AsyncMock, clean_typer_text: TextCleaner

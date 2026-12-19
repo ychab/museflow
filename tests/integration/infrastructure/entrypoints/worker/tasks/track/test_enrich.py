@@ -9,15 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 from opentelemetry.sdk.metrics.export import NumberDataPoint
 
+from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.infrastructure.adapters.database.models import TrackModel
-from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_task
+from museflow.infrastructure.entrypoints.worker.tasks.track import enrich
+from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_sweep_task
 from museflow.infrastructure.entrypoints.worker.tasks.track.enrich import track_enrich_work
 from museflow.infrastructure.settings.app import app_settings
 
 from tests.conftest import MetricsCollector
 from tests.integration.factories.models.llm import LLMUsageModelFactory
-from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
 
@@ -27,7 +28,8 @@ class TestTrackEnrichTask:
     async def test__nominal(self, worker: CeleryWorker, async_session_trans: AsyncSession) -> None:
         user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
 
-        track_enrich_task.apply_async()
+        # As Celery beat does: the sweep queues the run of the user
+        track_enrich_sweep_task.delay()
 
         assert await self._wait_for_genres(async_session_trans, user_track_db.track_id) == ["folk", "indie-folk"]
 
@@ -52,18 +54,20 @@ class TestTrackEnrichWork:
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
         collect_metrics: MetricsCollector,
+        user: User,
     ) -> None:
-        monkeypatch.setattr(app_settings, "ENRICH_MAX_TRACKS_PER_LISTENER", 1)
-        user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
-        # No listener: never among a listener's most played
-        orphan_db = await TrackModelFactory.create_async(genres=[], moods=[])
+        monkeypatch.setattr(enrich, "_RUN_MAX_TRACKS", 1)
+        favourite_db, other_db = [
+            await UserTrackModelFactory.create_async(user_id=user.id, played_count=played_count)
+            for played_count in (2, 1)
+        ]
 
         with caplog.at_level(logging.INFO):
-            await track_enrich_work()
+            await track_enrich_work(user.id)
 
         genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
-        assert genres == {user_track_db.track_id: ["folk", "indie-folk"], orphan_db.id: []}
-        assert "Scheduled enrichment: 1 track(s) enriched, 0 batch(es) failed" in caplog.messages
+        assert genres == {favourite_db.track_id: ["folk", "indie-folk"], other_db.track_id: []}
+        assert f"Enrichment of user {user.id}: 1 track(s) enriched, 0 batch(es) failed" in caplog.messages
 
         points = collect_metrics()
         [run] = points["museflow.enrichment.runs"]
@@ -75,31 +79,35 @@ class TestTrackEnrichWork:
         assert tracks.value == 1
         assert tracks.attributes == {}
 
-    async def test__service_budget__spent__stopped(
+    @pytest.mark.wiremock("openrouter")
+    async def test__budget__spent__stops_that_user_only(
         self,
         async_session_db: AsyncSession,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
         collect_metrics: MetricsCollector,
+        user: User,
     ) -> None:
-        monkeypatch.setattr(app_settings, "LLM_SERVICE_BUDGETS", {LLMBudgetPeriod.WEEK: Decimal(2)})
-        await LLMUsageModelFactory.create_async(user_id=None, cost=Decimal(2))
-        user_track_db = await UserTrackModelFactory.create_async(genres=[], moods=[], played_count=1)
+        monkeypatch.setattr(app_settings, "LLM_BUDGETS", {LLMBudgetPeriod.WEEK: Decimal(2)})
+        await LLMUsageModelFactory.create_async(user_id=user.id, cost=Decimal(2))
+        user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
+        other_user_track_db = await UserTrackModelFactory.create_async()
 
         with caplog.at_level(logging.INFO):
-            await track_enrich_work()
+            await track_enrich_work(user.id)
+            await track_enrich_work(other_user_track_db.user_id)
 
-        stmt = select(TrackModel.genres).where(TrackModel.id == user_track_db.track_id)
-        assert (await async_session_db.execute(stmt)).scalar_one() == []
+        genres = dict((await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all())
+        assert genres == {user_track_db.track_id: [], other_user_track_db.track_id: ["folk", "indie-folk"]}
         assert (
-            "Scheduled enrichment: 0 track(s) enriched, 0 batch(es) failed, stopped by its budget" in caplog.messages
+            f"Enrichment of user {user.id}: 0 track(s) enriched, 0 batch(es) failed, stopped by its budget"
+            in caplog.messages
         )
 
         points = collect_metrics()
-        [run] = points["museflow.enrichment.runs"]
-        assert isinstance(run, NumberDataPoint)
-        assert run.value == 1
-        assert run.attributes == {"museflow.enrichment.stop_reason": "budget"}
-        [tracks] = points["museflow.enrichment.tracks"]
-        assert isinstance(tracks, NumberDataPoint)
-        assert tracks.value == 0
+        runs = {
+            point.attributes["museflow.enrichment.stop_reason"]: point.value
+            for point in points["museflow.enrichment.runs"]
+            if isinstance(point, NumberDataPoint) and point.attributes
+        }
+        assert runs == {"budget": 1, "completed": 1}

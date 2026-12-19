@@ -193,40 +193,33 @@ Given title and primary artist (nothing else), the enricher returns 2 to 3 genre
 
 ```mermaid
 flowchart TB
-    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> R["Rank the tracks without tags:<br/>each listener's most played"]
-    R --> C{"Before each batch:<br/>budget left, time left?"}
+    B["Celery beat, every<br/>ENRICH_SCHEDULE_INTERVAL"] --> U["Queue a run for each user<br/>with tracks without tags"]
+    U --> R["The user's 500 most played<br/>tracks without tags"]
+    R --> C{"Before each batch:<br/>user's budget left, time left?"}
     C -- no --> S["Stop: the next round goes on"]
     C -- yes --> H["Hold the batch:<br/>enrich_retry_at"]
     H --> L["LLM call"]
-    L --> W["Write the tags, free the tracks"]
+    L --> W["Write the tags in the catalog,<br/>free the tracks"]
     W --> C
 ```
 
-Users never start an enrichment: the worker finds the tracks without tags by itself, on a schedule rather than at each
-import, so that it also catches what an outage, a spent budget or an unusable reply left behind (#453).
+Users never start an enrichment: the worker finds their tracks without tags by itself, on a schedule, so that it also
+catches what an outage, a spent budget or an unusable reply left behind (#453).
 
-- **Who pays: the service**, under budgets of its own (`MUSEFLOW_LLM_SERVICE_BUDGETS`), checked before each batch. The
-  tags serve every listener: charged to a user, the first listener of a track would pay for all the next ones.
-- **Most worth paying for first.** Each listener ranks their tracks by plays, and a track scores the sum of `1 / rank`
-  over its listeners: a shared track goes up, and the favourite of a listener with rare tastes stays high. The rank
-  reads a play count the history import keeps on the user's track, in the statement that inserts the plays, and an
-  index in the ranking's order (`user_id, played_count DESC, track_id`) hands each listener's top tracks without a
-  sort (#483). A listener thus costs their cap, whatever their library or their plays: on a synthetic catalog of 200
-  listeners, 1 million user tracks and 6 million plays, a ranking takes 0.4 s instead of 3.1 s, and reads 7,000 pages
-  instead of 3 million.
-- **A cap per listener**, `MUSEFLOW_ENRICH_MAX_TRACKS_PER_LISTENER`: only their 3,000 most played tracks. On a real
-  history of 10,000 tracks, they hold 91% of the plays, for about 0.30 USD. The rank counts the whole library, enriched
-  tracks included, or each run would move on to the next 3,000. The import has no cap: every play is signal for the
-  taste profile, and costs no LLM call.
-- **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call: two runs, or a run and
+- **Who pays: the user whose run it is**, within their LLM budget, checked before each batch: a spent budget stops
+  nobody else's run. The tags go to the shared catalog, so a track is paid once, by the first of its listeners to
+  enrich it. An earlier design charged it all to the service, under one budget for everyone: one user importing forged
+  histories could spend it for the others, and it had to be watched apart. Accepted: the first listener pays for the
+  next ones, 1 USD at most for 10,000 tracks.
+- **The most played first**, 500 tracks at most per user and round, about 0.05 USD: the rounds go through the whole
+  library in the end, without using up the budget the playlists need. The play count is kept on the user's track by the
+  history import, and an index in the ranking's order (`user_id, played_count DESC, track_id`) spares the sort (#483).
+- **A batch holds its tracks** (`museflow_track.enrich_retry_at`) before the call: two listeners' runs, or a run and
   `enrich tracks`, never pay the same track ([A work queue in the database](../system-design/work-queue-in-the-database.md)).
   A track left without an answer stays held for a day, so that it is not paid again at each run; an outage of the LLM
   frees the batch at once.
 - **A run ends well before the consumer timeout** of the batch queue: no batch starts after one hour.
 - **Off by default**: a `make up` or a `backup-import` never starts paid calls.
-
-**Accepted risk: each run ranks every listener again**, about a millisecond each: under a second up to a few hundred
-listeners, near two minutes at 100,000.
 
 ## Resilience
 
@@ -296,8 +289,7 @@ enricher ports hand the latter over with `pop_usages()`, which empties it: what 
 no call counts twice. Each batch adds what it popped to the rows of its run (`bulk_accumulate`, an upsert that sums),
 through the application service `LLMUsageService` (`application/services/llm_usage.py`):
 
-- `EnrichTracksUseCase` saves a batch's cost with its tracks, in one block; a failed batch, paid all the same, alone. The
-  service pays, not a user;
+- `EnrichTracksUseCase` saves a batch's cost with its tracks, in one block; a failed batch, paid all the same, alone;
 - `BuildTasteProfileUseCase` saves a period's cost (segment and merge) with its checkpoint, the reflection's with the
   profile, and links the rows to the profile;
 - `CreateDiscoveryPlaylistUseCase` and `CreateExplorationPlaylistUseCase` save an attempt's cost once its advisor
@@ -312,6 +304,6 @@ batch at most.
 Through the API, a paid job is refused once the user's spend reaches their budget:
 [A paid job is capped by the user's budget](api-and-workers.md#a-paid-job-is-capped-by-the-users-budget).
 
-`museflow llm usage` reads them back for one user, or for all of them and the service
+`museflow llm usage` reads them back for one user, or for all of them
 ([`llm`](../user-guide/cli/commands/llm.md)). The total has a query of its own, where a run spread over several groups
 counts once.
