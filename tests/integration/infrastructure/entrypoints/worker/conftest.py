@@ -1,3 +1,4 @@
+import re
 import uuid
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import anyio
 import pytest
+from kombu import Queue
 
 from museflow.domain.enums import JobStatus
 from museflow.infrastructure.adapters.database.models import JobModel
@@ -23,11 +25,14 @@ WAIT_TIMEOUT_SECONDS: Final[float] = 30.0
 
 # Waits until a job reaches a status, then returns it
 type JobWaiter = Callable[[uuid.UUID, JobStatus], Awaitable[JobModel]]
+# Waits until the enrichment a job queued ended
+type EnrichmentWaiter = Callable[[], Awaitable[None]]
 
 
 @pytest.fixture
 def worker(
     broker_url: str,
+    batch_queue: Queue,
     database_uri: str,
     file_storage_dir: Path,
     tmp_path: Path,
@@ -35,7 +40,8 @@ def worker(
 ) -> Iterator[CeleryWorker]:
     """A worker on the test database: its tasks commit, so the test reads with `async_session_trans`.
 
-    Its logs print at the end, which pytest shows for a failed test only.
+    It starts on an empty batch queue: a job run by another test leaves there the enrichment it queued. Its logs print
+    at the end, which pytest shows for a failed test only.
     """
     with CeleryWorker(
         broker_url=broker_url,
@@ -69,6 +75,21 @@ def wait_for_job(async_session_trans: AsyncSession) -> JobWaiter:
                 job_db = (await async_session_trans.execute(statement)).scalar_one()
                 if job_db.status == status:
                     return job_db
+                await anyio.sleep(0.2)
+
+    return wait
+
+
+@pytest.fixture
+def wait_for_enrichment(worker: CeleryWorker) -> EnrichmentWaiter:
+    """Polls the logs of the worker until the enrichment its job queued ended.
+
+    A worker stopped in the middle of a task loses the coverage of its process, the job's included.
+    """
+
+    async def wait() -> None:
+        with anyio.fail_after(WAIT_TIMEOUT_SECONDS):
+            while not re.search(r"Task track\.enrich\[.+\] succeeded", worker.logs):
                 await anyio.sleep(0.2)
 
     return wait

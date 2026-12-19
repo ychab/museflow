@@ -1,5 +1,3 @@
-import asyncio
-import uuid
 from collections.abc import Awaitable
 from collections.abc import Callable
 
@@ -38,6 +36,7 @@ from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.infrastructure.entrypoints.worker.celery_worker import CeleryWorker
+from tests.integration.infrastructure.entrypoints.worker.conftest import EnrichmentWaiter
 from tests.integration.infrastructure.entrypoints.worker.conftest import JobWaiter
 
 
@@ -70,6 +69,7 @@ class TestPlaylistCreateTasks:
         auth_token: OAuthProviderUserToken,
         job: Job,
         wait_for_job: JobWaiter,
+        wait_for_enrichment: EnrichmentWaiter,
     ) -> None:
         profile_id = (await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")).id
 
@@ -84,12 +84,20 @@ class TestPlaylistCreateTasks:
             job_db.id,
         )
         # The user's: the service pays the enrichment that follows
-        stmt = select(LLMUsageModel.step, LLMUsageModel.playlist_id).where(LLMUsageModel.user_id == user.id)
-        rows = (await async_session_trans.execute(stmt)).all()
+        usage_stmt = select(LLMUsageModel.step, LLMUsageModel.playlist_id).where(LLMUsageModel.user_id == user.id)
+        rows = (await async_session_trans.execute(usage_stmt)).all()
         assert sorted(rows) == [("advisor_artists", playlist_db.id), ("advisor_picks", playlist_db.id)]
         assert f"Job {job_db.id}: LLM cost $" in worker.logs
+
         # Its tracks enriched right after: the stub tags the first one
-        assert await self._wait_for_genres(async_session_trans, playlist_db.id) == ["folk", "indie-folk"]
+        await wait_for_enrichment()
+        stmt = (
+            select(TrackModel.genres)
+            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
+            .join(PlaylistTrackModel, PlaylistTrackModel.user_track_id == UserTrackModel.id)
+            .where(PlaylistTrackModel.playlist_id == playlist_db.id, TrackModel.genres != [])
+        )
+        assert (await async_session_trans.execute(stmt)).scalar_one() == ["folk", "indie-folk"]
 
     @pytest.mark.parametrize(
         "job",
@@ -104,6 +112,7 @@ class TestPlaylistCreateTasks:
         auth_token: OAuthProviderUserToken,
         job: Job,
         wait_for_job: JobWaiter,
+        wait_for_enrichment: EnrichmentWaiter,
     ) -> None:
         # The favourite artist, from the ratings: its catalogue is searched
         await UserTrackModelFactory.create_async(
@@ -116,7 +125,16 @@ class TestPlaylistCreateTasks:
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.EXPLORE, job_db.id)
-        assert await self._wait_for_genres(async_session_trans, playlist_db.id) == ["folk", "indie-folk"]
+
+        # Its tracks enriched right after: the stub tags the first one
+        await wait_for_enrichment()
+        stmt = (
+            select(TrackModel.genres)
+            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
+            .join(PlaylistTrackModel, PlaylistTrackModel.user_track_id == UserTrackModel.id)
+            .where(PlaylistTrackModel.playlist_id == playlist_db.id, TrackModel.genres != [])
+        )
+        assert (await async_session_trans.execute(stmt)).scalar_one() == ["folk", "indie-folk"]
 
     @pytest.mark.parametrize(
         "job",
@@ -146,23 +164,6 @@ class TestPlaylistCreateTasks:
             "tracks_count": 3,
         }
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.HISTORY, job_db.id)
-
-    async def _wait_for_genres(self, session: AsyncSession, playlist_id: uuid.UUID) -> list[str]:
-        """Polls the tracks of the playlist until the worker enriched one."""
-        stmt = (
-            select(TrackModel.genres)
-            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
-            .join(PlaylistTrackModel, PlaylistTrackModel.user_track_id == UserTrackModel.id)
-            .where(PlaylistTrackModel.playlist_id == playlist_id, TrackModel.genres != [])
-            .limit(1)
-        )
-
-        async with asyncio.timeout(30):
-            while (genres := (await session.execute(stmt)).scalar_one_or_none()) is None:
-                await session.commit()  # a new snapshot for the next read
-                await asyncio.sleep(0.2)
-
-        return genres
 
 
 @pytest.mark.usefixtures("worker_wiring")
