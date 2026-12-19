@@ -5,9 +5,9 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
+from museflow.application.inputs.playlist import PlaylistTitle
 from museflow.domain.const import DISCOVERY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import DISCOVERY_PROMPT_MAX_LENGTH
-from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import MusicProvider
@@ -101,11 +101,8 @@ class CreateDiscoveryPlaylistJobInput(BaseModel):
         pattern=TASTE_PROFILE_NAME_PATTERN,
         description="The taste profile guiding the advisor. Default: the latest one",
     )
-    title: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=PLAYLIST_TITLE_MAX_LENGTH,
-        description="The playlist title. Default: the advisor's suggestion",
+    title: PlaylistTitle | None = Field(
+        default=None, description="The playlist title. Default: the advisor's suggestion"
     )
     playlist_limit: int = Field(
         default=CreateDiscoveryPlaylistConfigInput.playlist_limit,
