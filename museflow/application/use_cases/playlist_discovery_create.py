@@ -1,8 +1,6 @@
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import UTC
-from datetime import datetime
 
 from museflow.application.inputs.discovery import CreateDiscoveryPlaylistConfigInput
 from museflow.application.outputs.progress import CandidatesFound
@@ -283,12 +281,9 @@ class CreateDiscoveryPlaylistUseCase:
             logger.debug("Dry-run mode: skipping playlist creation.")
             return CreateDiscoveryPlaylistResult(playlist=None, strategy=strategy, tracks=tracks)
 
-        name = config.title or (
-            f"[MF] - {strategy.suggested_playlist_name} - {datetime.now(UTC).isoformat(timespec='seconds')}"
-        )
         await self._progress.publish(StepStarted(step=ProgressStep.PLAYLIST_CREATE))
         playlist = await self._discovery.create_playlist(
-            name=name,
+            title=config.title or strategy.suggested_playlist_name,
             type=PlaylistType.DISCOVERY,
             tracks=tracks,
             dominant_genre=get_dominant_genre_kept(tracks_picked, tracks),

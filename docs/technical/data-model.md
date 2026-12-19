@@ -286,7 +286,7 @@ hold with another storage. Every entry checks it, as an outside value is never t
 the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
 provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. The
 provider links also grow from import to import, for every listener: the upsert stops adding at their bound. The bound
-of a playlist's name guards the imported YAML files, and its column.
+of a playlist's title guards the imported YAML files, and its column.
 
 | Word | Bound |
 |---|---|
@@ -295,7 +295,7 @@ of a playlist's name guards the imported YAML files, and its column.
 | A provider ID | 512 characters |
 | The artists of a track | 20 |
 | The provider links of a track | 100 |
-| A playlist's name | 512 characters |
+| A playlist's title | 512 characters |
 
 | Entry | A value over its bound |
 |---|---|

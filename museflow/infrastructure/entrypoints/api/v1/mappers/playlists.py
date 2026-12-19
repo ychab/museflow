@@ -9,7 +9,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.playlists import Playlis
 def to_playlist_summary_response(playlist: Playlist) -> PlaylistSummaryResponse:
     return PlaylistSummaryResponse(
         id=playlist.id,
-        name=playlist.name,
+        title=playlist.title,
         type=playlist.type,
         provider=playlist.provider,
         provider_id=playlist.provider_id,

@@ -81,7 +81,7 @@ def print_playlist_outcome(tracks: list[Track], playlist: Playlist | None, targe
     console.print(table)
     console.print()
 
-    # Text, not markup: a playlist name like "[MF] - …" would be read as a style tag.
+    # Text, not markup: a playlist title like "[Live] …" would be read as a style tag.
     if playlist is None:
         console.print(Text.assemble(("! ", "bold yellow"), ("Dry run: no playlist created", "yellow")))
     else:
@@ -89,7 +89,7 @@ def print_playlist_outcome(tracks: list[Track], playlist: Playlist | None, targe
             Text.assemble(
                 ("✓ ", "green"),
                 ("Playlist ", "bold"),
-                (playlist.name, "bold green"),
+                (playlist.title, "bold green"),
                 f" · {len(tracks)}/{target} tracks",
             )
         )

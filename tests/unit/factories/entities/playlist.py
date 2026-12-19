@@ -15,7 +15,7 @@ class PlaylistFactory(DataclassFactory[Playlist]):
     __set_as_default_factory_for_type__ = True
     __use_defaults__ = True
 
-    name = Use(DataclassFactory.__faker__.sentence)
+    title = Use(DataclassFactory.__faker__.sentence)
     type = PlaylistType.DISCOVERY
     tracks = Use(lambda: UserTrackFactory.batch(3))
 

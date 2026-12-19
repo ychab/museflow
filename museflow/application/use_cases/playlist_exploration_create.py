@@ -2,8 +2,6 @@ import logging
 import random
 import uuid
 from dataclasses import dataclass
-from datetime import UTC
-from datetime import datetime
 from typing import Final
 
 from museflow.application.inputs.explore import CreateExplorationPlaylistConfigInput
@@ -43,7 +41,7 @@ class CreateExplorationPlaylistResult:
 
 
 class CreateExplorationPlaylistUseCase:
-    _PLAYLIST_NAME: Final[str] = "Explore"
+    _DEFAULT_TITLE: Final[str] = "Explore"
     # The user's best-rated tracks of an artist shown to the advisor: what they love in them
     _LIKED_TRACKS_PER_ARTIST: Final[int] = 5
 
@@ -193,10 +191,9 @@ class CreateExplorationPlaylistUseCase:
             logger.debug("Dry-run mode: skipping playlist creation.")
             return CreateExplorationPlaylistResult(playlist=None, tracks=tracks)
 
-        name = config.title or f"[MF] - {self._PLAYLIST_NAME} - {datetime.now(UTC).isoformat(timespec='seconds')}"
         await self._progress.publish(StepStarted(step=ProgressStep.PLAYLIST_CREATE))
         playlist = await self._discovery.create_playlist(
-            name=name,
+            title=config.title or self._DEFAULT_TITLE,
             type=PlaylistType.EXPLORE,
             tracks=tracks,
             dominant_genre=get_dominant_genre_kept(tracks_picked, tracks),

@@ -41,12 +41,14 @@ class ProviderLibraryPort(ABC):
     @abstractmethod
     async def create_playlist(
         self,
-        name: str,
+        title: str,
         type: PlaylistType,
         tracks: list[Track],
         is_public: bool = False,
     ) -> Playlist:
         """Creates the playlist on the user's account, with the tracks in their order.
+
+        The provider may add a mark of ours to its name there: the playlist returned keeps the title as given.
 
         The playlist returned holds no track: the caller sets them, as its user has them.
         """

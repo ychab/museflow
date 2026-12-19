@@ -51,7 +51,7 @@ class TestImportPlaylistsUseCase:
             provider=MusicProvider.SPOTIFY,
             provider_id="playlist-id",
             type=PlaylistType.DISCOVERY,
-            name="Fictional Playlist",
+            title="Fictional Playlist",
             profile_name="my-profile",
             created_at=datetime(2026, 1, 15, 10, 30, tzinfo=UTC),
             tracks=[track_entry],
@@ -122,11 +122,11 @@ class TestImportPlaylistsUseCase:
         assert playlist.id != source_playlist.id
         assert playlist.profile_id == profile_db.id
         assert playlist.created_at == datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
-        assert (playlist.provider_id, playlist.snapshot_id, playlist.type, playlist.name) == (
+        assert (playlist.provider_id, playlist.snapshot_id, playlist.type, playlist.title) == (
             "playlist-id",
             "snapshot-id",
             PlaylistType.DISCOVERY,
-            source_playlist.name,
+            source_playlist.title,
         )
         assert (playlist.prompt, playlist.reasoning, playlist.focus, playlist.dominant_genre) == (
             source_playlist.prompt,

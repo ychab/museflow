@@ -16,7 +16,7 @@ class CreateExplorationPlaylistConfigInput:
 
     Attributes:
         prompt: Optional request on the sound wanted, in the user's words; the artists still come from their data.
-        title: Optional playlist name, used as is; if omitted the playlist is named `Explore` with a timestamp.
+        title: Optional playlist title; if omitted, `Explore`.
         artists_limit: The favourite artists the rounds draw from, best first; shuffled, so that two runs do not start
             with the same artists.
         ratings_confidence: Bayesian confidence constant ranking the favourites: an artist with fewer rated tracks
@@ -86,7 +86,7 @@ class CreateExplorationPlaylistJobInput(BaseModel):
         default=None,
         min_length=1,
         max_length=255,
-        description="The playlist name, used as is. Default: `Explore` with a timestamp",
+        description="The playlist title. Default: `Explore`",
     )
     playlist_limit: int = Field(
         default=CreateExplorationPlaylistConfigInput.playlist_limit,

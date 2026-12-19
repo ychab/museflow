@@ -133,7 +133,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
             f"- Provide up to {artists_limit} recommended artists, each with a discovery score (0.0–1.0).\n"
             "- Quality over quantity: only include an artist if your confidence score would be ≥ 0.7.\n"
             "  Score interpretation: 0.9+ = near-certain fit; 0.7–0.9 = solid pick; below 0.7 = omit.\n"
-            "- Keep suggested_playlist_name creative and thematic.\n"
+            "- Keep suggested_playlist_name creative, thematic and short: 2 to 5 words.\n"
             f"- {language_rule(locale)} Except suggested_playlist_name, always in English. The language you write in\n"
             "  says nothing of the artists wanted: it never favours artists who sing in it.\n"
         )

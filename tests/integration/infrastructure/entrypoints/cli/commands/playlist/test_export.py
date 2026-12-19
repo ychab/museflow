@@ -10,4 +10,6 @@ class TestPlaylistExportLogic:
 
         entries = await playlist_export_logic(email=user.email)
 
-        assert [(entry.provider_id, entry.name) for entry in entries] == [(playlist_db.provider_id, playlist_db.name)]
+        assert [(entry.provider_id, entry.title) for entry in entries] == [
+            (playlist_db.provider_id, playlist_db.title)
+        ]

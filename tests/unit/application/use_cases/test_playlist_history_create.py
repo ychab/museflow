@@ -1,4 +1,3 @@
-import re
 import uuid
 from datetime import date
 from unittest import mock
@@ -178,8 +177,11 @@ class TestCreateHistoryPlaylistUseCase:
         call_tracks = mock_provider_library.create_playlist.call_args.kwargs["tracks"]
         assert call_tracks == [track_b1.track, track_a1.track, track_a2.track, track_c1.track]
 
-    async def test__playlist_name__custom(
+    @pytest.mark.parametrize(("title", "expected"), [("My Mix", "My Mix"), (None, "History")])
+    async def test__title(
         self,
+        title: str | None,
+        expected: str,
         mock_uow: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_playlist_repository: mock.AsyncMock,
@@ -193,36 +195,12 @@ class TestCreateHistoryPlaylistUseCase:
 
         await create_history_playlist(
             user=user,
-            config=CreateHistoryPlaylistConfigInput(name_suffix="My Mix"),
+            config=CreateHistoryPlaylistConfigInput(title=title),
             uow=mock_uow,
             provider_library=mock_provider_library,
         )
 
-        name = mock_provider_library.create_playlist.call_args.kwargs["name"]
-        assert name == "[MF] - History - My Mix"
-
-    async def test__playlist_name__default__seconds_only(
-        self,
-        mock_uow: mock.AsyncMock,
-        mock_track_repository: mock.AsyncMock,
-        mock_playlist_repository: mock.AsyncMock,
-        mock_provider_library: mock.AsyncMock,
-    ) -> None:
-        user = UserFactory.build()
-        mock_track_repository.get_list.return_value = [UserTrackFactory.build()]
-        playlist = PlaylistFactory.build(user_id=user.id)
-        mock_provider_library.create_playlist.return_value = playlist
-        mock_playlist_repository.create.return_value = playlist
-
-        await create_history_playlist(
-            user=user,
-            config=CreateHistoryPlaylistConfigInput(),
-            uow=mock_uow,
-            provider_library=mock_provider_library,
-        )
-
-        name = mock_provider_library.create_playlist.call_args.kwargs["name"]
-        assert re.fullmatch(r"\[MF\] - History - \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00", name)
+        assert mock_provider_library.create_playlist.call_args.kwargs["title"] == expected
 
     async def test__date_filters__forwarded_to_repository(
         self,

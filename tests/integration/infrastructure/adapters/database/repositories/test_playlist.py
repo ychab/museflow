@@ -46,7 +46,7 @@ class TestPlaylistSQLRepository:
 
         assert saved.id == playlist.id
         assert saved.user_id == user.id
-        assert saved.name == playlist.name
+        assert saved.title == playlist.title
 
         playlist_count = (
             await async_session_db.execute(

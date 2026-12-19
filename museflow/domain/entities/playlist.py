@@ -18,7 +18,7 @@ class Playlist:
     id: uuid.UUID = field(default_factory=uuid.uuid4)
     user_id: uuid.UUID
 
-    name: str
+    title: str
     provider: MusicProvider = MusicProvider.SPOTIFY
     provider_id: str
 

@@ -4479,7 +4479,7 @@
               }
             ],
             "title": "Title",
-            "description": "The playlist name, used as is. Default: the advisor's suggestion with a timestamp"
+            "description": "The playlist title. Default: the advisor's suggestion"
           },
           "playlist_limit": {
             "type": "integer",
@@ -4527,7 +4527,7 @@
               }
             ],
             "title": "Title",
-            "description": "The playlist name, used as is. Default: `Explore` with a timestamp"
+            "description": "The playlist title. Default: `Explore`"
           },
           "playlist_limit": {
             "type": "integer",
@@ -4549,7 +4549,7 @@
             "description": "The music provider holding the playlist",
             "default": "spotify"
           },
-          "name_suffix": {
+          "title": {
             "anyOf": [
               {
                 "type": "string",
@@ -4560,8 +4560,8 @@
                 "type": "null"
               }
             ],
-            "title": "Name Suffix",
-            "description": "Ends the playlist name. Default: a timestamp"
+            "title": "Title",
+            "description": "The playlist title. Default: `History`"
           },
           "score_min": {
             "anyOf": [
@@ -5366,9 +5366,9 @@
             "format": "uuid",
             "title": "Playlist Id"
           },
-          "name": {
+          "title": {
             "type": "string",
-            "title": "Name"
+            "title": "Title"
           },
           "tracks_count": {
             "type": "integer",
@@ -5379,7 +5379,7 @@
         "type": "object",
         "required": [
           "playlist_id",
-          "name",
+          "title",
           "tracks_count"
         ],
         "title": "PlaylistCreateJobResultResponse",
@@ -5657,7 +5657,7 @@
           "provider": {
             "$ref": "#/components/schemas/MusicProvider"
           },
-          "name_suffix": {
+          "title": {
             "anyOf": [
               {
                 "type": "string"
@@ -5666,7 +5666,7 @@
                 "type": "null"
               }
             ],
-            "title": "Name Suffix"
+            "title": "Title"
           },
           "score_min": {
             "anyOf": [
@@ -5789,7 +5789,7 @@
         "type": "object",
         "required": [
           "provider",
-          "name_suffix",
+          "title",
           "score_min",
           "score_max",
           "artist_name",
@@ -5906,9 +5906,9 @@
             "format": "uuid",
             "title": "Id"
           },
-          "name": {
+          "title": {
             "type": "string",
-            "title": "Name"
+            "title": "Title"
           },
           "type": {
             "$ref": "#/components/schemas/PlaylistType"
@@ -6033,7 +6033,7 @@
         "type": "object",
         "required": [
           "id",
-          "name",
+          "title",
           "type",
           "provider",
           "provider_id",
@@ -6058,9 +6058,9 @@
             "format": "uuid",
             "title": "Id"
           },
-          "name": {
+          "title": {
             "type": "string",
-            "title": "Name"
+            "title": "Title"
           },
           "type": {
             "$ref": "#/components/schemas/PlaylistType"
@@ -6140,7 +6140,7 @@
         "type": "object",
         "required": [
           "id",
-          "name",
+          "title",
           "type",
           "provider",
           "provider_id",

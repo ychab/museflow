@@ -77,7 +77,7 @@ class TestPlaylistCreateTasks:
 
         job_db = await wait_for_job(job.id, JobStatus.DONE)
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
-        assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
+        assert job_db.result == {"playlist_id": str(playlist_db.id), "title": playlist_db.title, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.profile_id, playlist_db.job_id) == (
             PlaylistType.DISCOVERY,
             profile_id,
@@ -125,7 +125,7 @@ class TestPlaylistCreateTasks:
 
         job_db = await wait_for_job(job.id, JobStatus.DONE)
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
-        assert job_db.result == {"playlist_id": str(playlist_db.id), "name": playlist_db.name, "tracks_count": 2}
+        assert job_db.result == {"playlist_id": str(playlist_db.id), "title": playlist_db.title, "tracks_count": 2}
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.EXPLORE, job_db.id)
 
         # Its tracks enriched right after: the stub tags the first one
@@ -140,7 +140,7 @@ class TestPlaylistCreateTasks:
 
     @pytest.mark.parametrize(
         "job",
-        [(JobKind.PLAYLIST_HISTORY_CREATE, CreateHistoryPlaylistJobInput(name_suffix="Winter"))],
+        [(JobKind.PLAYLIST_HISTORY_CREATE, CreateHistoryPlaylistJobInput(title="Winter"))],
         indirect=True,
     )
     async def test__history__nominal(
@@ -162,7 +162,7 @@ class TestPlaylistCreateTasks:
         playlist_db = (await async_session_trans.execute(select(PlaylistModel))).scalar_one()
         assert job_db.result == {
             "playlist_id": str(playlist_db.id),
-            "name": "[MF] - History - Winter",
+            "title": "Winter",
             "tracks_count": 3,
         }
         assert (playlist_db.type, playlist_db.job_id) == (PlaylistType.HISTORY, job_db.id)
@@ -195,7 +195,7 @@ class TestPlaylistCreateWork:
 
         result = await work(job_db.to_entity())
 
-        assert result == PlaylistCreateJobResult(playlist_id=playlist_db.id, name=playlist_db.name, tracks_count=1)
+        assert result == PlaylistCreateJobResult(playlist_id=playlist_db.id, title=playlist_db.title, tracks_count=1)
         assert len((await async_session_db.execute(select(PlaylistModel.id))).all()) == 1
         # The first try may have died before it queued the enrichment
         message = batch_queue.get(no_ack=True)
@@ -221,7 +221,7 @@ class TestPlaylistCreateWork:
 
         result = await playlist_history_create_work(job_db.to_entity())
 
-        assert result == PlaylistCreateJobResult(playlist_id=playlist_db.id, name=playlist_db.name, tracks_count=1)
+        assert result == PlaylistCreateJobResult(playlist_id=playlist_db.id, title=playlist_db.title, tracks_count=1)
         assert len((await async_session_db.execute(select(PlaylistModel.id))).all()) == 1
         # Its tracks come from the history, enriched at its import
         assert batch_queue.get(no_ack=True) is None

@@ -17,7 +17,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProvi
 
 class PlaylistSummaryResponse(BaseModel):
     id: uuid.UUID
-    name: str
+    title: str
     type: PlaylistType
     provider: MusicProvider
     provider_id: str

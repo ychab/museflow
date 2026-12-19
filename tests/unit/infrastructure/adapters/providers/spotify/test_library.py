@@ -131,8 +131,10 @@ class TestSpotifyLibrary:
             url=f"{spotify_oauth.base_url}/me/playlists", method="POST", json=playlist_created_response
         )
 
-        playlist = await spotify_library.create_playlist(name="test", type=PlaylistType.DISCOVERY, tracks=[])
+        playlist = await spotify_library.create_playlist(title="test", type=PlaylistType.DISCOVERY, tracks=[])
 
+        assert json.loads(httpx_mock.get_requests()[0].content)["name"] == "[MF] test"
+        assert playlist.title == "test"
         items_requests = [r for r in httpx_mock.get_requests() if "/items" in str(r.url)]
         assert len(items_requests) == 0
         assert playlist.tracks == []
@@ -155,7 +157,7 @@ class TestSpotifyLibrary:
             json={"snapshot_id": "snap-only"},
         )
 
-        playlist = await spotify_library.create_playlist(name="test", type=PlaylistType.DISCOVERY, tracks=tracks)
+        playlist = await spotify_library.create_playlist(title="test", type=PlaylistType.DISCOVERY, tracks=tracks)
 
         items_requests = [r for r in httpx_mock.get_requests() if "/items" in str(r.url)]
         assert len(items_requests) == 1
@@ -187,7 +189,7 @@ class TestSpotifyLibrary:
             json={"snapshot_id": "snap-last"},
         )
 
-        playlist = await spotify_library.create_playlist(name="test", type=PlaylistType.DISCOVERY, tracks=tracks)
+        playlist = await spotify_library.create_playlist(title="test", type=PlaylistType.DISCOVERY, tracks=tracks)
 
         items_requests = [r for r in httpx_mock.get_requests() if "/items" in str(r.url)]
         assert len(items_requests) == 2

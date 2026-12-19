@@ -43,7 +43,7 @@ def playlist_list_command(
 
     table = Table(title="Playlists")
     table.add_column("ID", no_wrap=True)
-    table.add_column("Name")
+    table.add_column("Title")
     table.add_column("Type")
     table.add_column("Prompt", max_width=40, overflow="ellipsis", no_wrap=True)
     table.add_column("Focus")
@@ -52,7 +52,7 @@ def playlist_list_command(
     for playlist in playlists:
         table.add_row(
             str(playlist.id),
-            playlist.name,
+            playlist.title,
             playlist.type.value,
             playlist.prompt or "—",
             playlist.focus.value if playlist.focus else "—",

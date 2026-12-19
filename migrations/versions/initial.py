@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 157dee2d1f01
+Revision ID: 33f96961755d
 Revises:
-Create Date: 2026-12-19 10:59:41.539872
+Create Date: 2026-12-19 19:56:30.779199
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '157dee2d1f01'
+revision: str = '33f96961755d'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -214,7 +214,7 @@ def upgrade() -> None:
     sa.Column('provider_id', sa.String(length=512), nullable=False),
     sa.Column('snapshot_id', sa.String(length=512), nullable=True),
     sa.Column('type', sa.Enum('DISCOVERY', 'HISTORY', 'EXPLORE', name='playlisttype'), nullable=False),
-    sa.Column('name', sa.String(length=512), nullable=False),
+    sa.Column('title', sa.String(length=512), nullable=False),
     sa.Column('dominant_genre', sa.String(), nullable=True),
     sa.Column('profile_id', sa.UUID(), nullable=True),
     sa.Column('reasoning', sa.Text(), nullable=True),

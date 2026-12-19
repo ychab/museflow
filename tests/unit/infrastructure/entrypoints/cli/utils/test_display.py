@@ -103,13 +103,13 @@ class TestPrintPlaylistOutcome:
     def test__playlist_created(self, capsys: pytest.CaptureFixture[str]) -> None:
         tracks = [TrackFactory.build(name="Neon Harbor", album_name=None), TrackFactory.build()]
         # Brackets in a name are text, not a style tag
-        playlist = PlaylistFactory.build(name="[MF] - Friday night")
+        playlist = PlaylistFactory.build(title="[Live] Friday night")
 
         print_playlist_outcome(tracks=tracks, playlist=playlist, target=2, hint="Try again.")
 
         output = capsys.readouterr().out
         assert "Neon Harbor" in output
-        assert "✓ Playlist [MF] - Friday night · 2/2 tracks" in output
+        assert "✓ Playlist [Live] Friday night · 2/2 tracks" in output
         assert f"View it: museflow playlist view {playlist.id}" in output
         assert "Try again." not in output
 
