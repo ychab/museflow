@@ -13,6 +13,7 @@ from pydantic.fields import FieldInfo
 
 import typer
 
+from museflow.application.inputs.playlist import PlaylistTitle
 from museflow.application.inputs.user import UserCreateInput
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.types import LocaleCode
@@ -22,6 +23,7 @@ from museflow.infrastructure.types import LogHandler
 password_field_info: Final[FieldInfo] = UserCreateInput.model_fields["password"]
 
 EmailAdapter: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
+PlaylistTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(PlaylistTitle)
 PasswordAdapter: Final[TypeAdapter[str]] = TypeAdapter(Annotated[str, password_field_info])
 
 
@@ -75,6 +77,13 @@ def parse_taste_profile_name(value: str) -> str:
         raise typer.BadParameter("letters, digits, '-' and '_' only, 64 at most")
 
     return value
+
+
+def parse_playlist_title(value: str) -> str:
+    try:
+        return PlaylistTitleAdapter.validate_python(value)
+    except ValidationError as e:
+        raise typer.BadParameter(e.errors()[0]["msg"]) from e
 
 
 def parse_log_handlers(values: list[str]) -> list[str]:

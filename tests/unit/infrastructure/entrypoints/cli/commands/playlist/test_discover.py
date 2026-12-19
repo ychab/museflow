@@ -116,6 +116,11 @@ class TestPlaylistDiscoverParserCommand:
         output = clean_typer_text(result.output)
         assert "Invalid value for '--provider': Value error, 'foo' is not one of" in output
 
+    def test__title__too_long(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["playlist", "discover", "--email", "test@example.com", "--title", "x" * 513])
+        assert result.exit_code != 0
+        assert "Invalid value for '--title'" in clean_typer_text(result.output)
+
     def test__focus__invalid(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(
             app,
