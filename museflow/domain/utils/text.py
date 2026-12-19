@@ -67,8 +67,11 @@ def normalize_email(email: str) -> str:
 
 
 def strip_control_chars(text: str) -> str:
-    """Removes control characters (NUL, ESC, ...) an LLM may emit in place of a letter, then collapses whitespace."""
-    text = "".join(" " if unicodedata.category(char) == "Cc" else char for char in text)
+    """Removes control characters (NUL, ESC, ...) an LLM may emit in place of a letter, then collapses whitespace.
+
+    Half of a surrogate pair, a JSON escape cut in the middle of an emoji, goes too: no UTF-8 text can hold it.
+    """
+    text = "".join(" " if unicodedata.category(char) in {"Cc", "Cs"} else char for char in text)
     return " ".join(text.split())
 
 

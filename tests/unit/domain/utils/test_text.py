@@ -58,6 +58,8 @@ class TestStripControlChars:
             pytest.param("Caf\x00\x19", "Caf", id="trailing"),
             pytest.param("The\x1bFictional\tBand", "The Fictional Band", id="inner"),
             pytest.param("\x00\x7f\x85", "", id="only-control"),
+            pytest.param("Night\ud83c Drive", "Night Drive", id="half-emoji"),
+            pytest.param("Night 🌙 Drive", "Night 🌙 Drive", id="whole-emoji"),
         ],
     )
     def test__nominal(self, text: str, expected: str) -> None:
