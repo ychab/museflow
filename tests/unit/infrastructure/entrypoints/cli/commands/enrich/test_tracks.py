@@ -225,6 +225,7 @@ class TestEnrichTracksLogic:
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=None,
             fingerprints=None,
+            listener_id=None,
             max_tracks_per_listener=None,
             limit=100,
         )
@@ -244,6 +245,7 @@ class TestEnrichTracksLogic:
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset(EnrichField),
             fingerprints=["abc", "def"],
+            listener_id=None,
             max_tracks_per_listener=None,
             limit=None,
         )
@@ -263,6 +265,7 @@ class TestEnrichTracksLogic:
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset({EnrichField.LOCALE}),
             fingerprints=None,
+            listener_id=None,
             max_tracks_per_listener=None,
             limit=None,
         )
@@ -279,6 +282,7 @@ class TestEnrichTracksLogic:
         mock_track_repository.rank_for_enrichment.assert_awaited_once_with(
             missing_fields=frozenset(EnrichField),
             fingerprints=None,
+            listener_id=None,
             max_tracks_per_listener=None,
             limit=None,
         )
