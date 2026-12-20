@@ -361,7 +361,7 @@ class OpenRouterAdvisorAdapter(OpenRouterAdapterMixin, AdvisorPort):
 
         # The liked anchors are the global top, not filtered on the prompt: a free-text theme does not map to the
         # enriched genres without interpreting it, so the advisor picks the relevant anchors itself. If the
-        # playlists drift off theme, filter them here (see #137).
+        # playlists drift off theme, filter them here.
         liked_tracks_block = ""
         if liked_tracks:
             formatted = "\n".join(f"- {t.artists[0] if t.artists else 'Unknown'}: {t.name}" for t in liked_tracks)
