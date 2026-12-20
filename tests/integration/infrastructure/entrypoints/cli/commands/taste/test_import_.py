@@ -20,6 +20,7 @@ class TestTasteImportLogic:
             [taste_profile_db.to_entity()],
             mode="json",
         )
+        profiles_data[0]["title"] = " Winter\x1bevenings "
 
         result = await taste_import_logic(email=user.email, data=profiles_data)
 
@@ -32,6 +33,7 @@ class TestTasteImportLogic:
         )
         saved_db = (await async_session_db.execute(stmt)).scalar_one_or_none()
         assert saved_db is not None
+        assert saved_db.title == "Winter evenings"
 
     async def test__reimport_overwrites(self, user: User, async_session_db: AsyncSession) -> None:
         taste_profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="my-profile")

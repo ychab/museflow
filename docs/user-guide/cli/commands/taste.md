@@ -14,7 +14,7 @@ museflow taste build [--email <email>] --title <title> [--name <name>] [OPTIONS]
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--title` | every profile | Profile title, as shown (`"Soirées d'hiver"`), 255 characters at most. |
+| `--title` | required | Profile title, as shown (`"Soirées d'hiver"`), 255 characters at most. |
 | `--name` | the title as a slug (`soirees-d-hiver`) | Profile name keying it, unique per user: letters, digits, `-` and `_`, 64 at most, as it keys the profile in the API's URLs. |
 | `--resume` / `--no-resume` | `--no-resume` | Resume from last checkpoint, on the periods its first try cut: what was imported, rated or deleted since is left for the next build. `--rated-only` must match the first try. A profile already finished is shown as it is, with nothing paid. |
 | `--rated-only` / `--no-rated-only` | `--no-rated-only` | Restrict seed tracks to only those the user has explicitly rated (score 0-10): the periods are cut from their plays only. |
@@ -76,7 +76,7 @@ museflow taste list [--email <email>]
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 
-**Output.** A table with ID, name, logic version, status, tracks and last update, or `No taste profiles found.`.
+**Output.** A table with ID, name, title, logic version, status, tracks and last update, or `No taste profiles found.`.
 A profile whose build was paused shows an in-progress status and cannot be used for discovery until completed.
 
 ## `taste view`
@@ -90,7 +90,7 @@ museflow taste view [--email <email>] --name <name> [--format json|python|html]
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--name` | every profile | Profile name (unique per user). |
+| `--name` | required | Profile name (unique per user). |
 | `--format` | `json` | Output format: `json`, `python`, or `html` (browser). |
 
 **Example**
@@ -112,7 +112,7 @@ museflow taste delete [--email <email>] --name <name> [--yes]
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--name` | every profile | Profile name (unique per user). |
+| `--name` | required | Profile name (unique per user). |
 | `--yes`, `-y` | `false` | Skip the confirmation prompt. |
 
 **Output.** `Taste profile '<name>' of <email> deleted.`, or an error if no profile has that name. Discovery playlists built from
@@ -151,4 +151,5 @@ museflow taste import [--email <email>] --input <path>
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--input` | required | Path to the input YAML file. |
 
-**Output.** `Imported <n> taste profile(s): '<name>', ...`. A missing file or invalid YAML ends with an error.
+**Output.** `Imported <n> taste profile(s): '<name>', ...`. A missing file, invalid YAML or an invalid profile (a title over
+255 characters) ends with an error.

@@ -5,6 +5,7 @@ from pydantic import ValidationError
 import pytest
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
+from museflow.application.inputs.text import CLEANED_TEXT_RAW_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 
 
@@ -36,6 +37,8 @@ class TestBuildTasteProfileJobInput:
             ({"title": "  ", "name": "winter"}, "too_short"),
             ({"title": "\x00", "name": "winter"}, "too_short"),
             ({"title": "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1)}, "too_long"),
+            # Too long as typed, though not once cleaned
+            ({"title": "Winter" + " " * CLEANED_TEXT_RAW_MAX_LENGTH}, "string_too_long"),
             ({"title": 42}, "string_type"),
         ],
     )
