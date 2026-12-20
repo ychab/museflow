@@ -52,6 +52,7 @@ from museflow.infrastructure.adapters.http import WaitRetryAfter
 from museflow.infrastructure.observability.telemetry.metrics.llm import LLMMetrics
 from museflow.infrastructure.settings.openrouter import LLMSettings
 from museflow.infrastructure.settings.openrouter import openrouter_settings
+from museflow.infrastructure.utils.text import to_storable
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +154,7 @@ class OpenRouterClient(HttpClientMixin):
 
             raise
 
-        return cast(dict[str, Any], response.json())
+        return cast(dict[str, Any], to_storable(response.json()))
 
     async def check_models(self, steps: Mapping[str, LLMSettings]) -> None:
         """Fails fast on a misconfigured model, before any paid call, against OpenRouter's public listings.

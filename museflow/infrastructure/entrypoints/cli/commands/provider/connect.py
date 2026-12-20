@@ -17,6 +17,7 @@ from museflow.domain.exceptions import ProviderExchangeCodeError
 from museflow.domain.exceptions import ProviderOAuthAuthorizationError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
 from museflow.domain.exceptions import UserNotFoundError
+from museflow.domain.utils.text import has_unstorable_chars
 from museflow.infrastructure.entrypoints.cli.commands.provider import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import init_logic_runner
@@ -113,11 +114,15 @@ async def provider_connect_complete_logic(start: ConnectStart, redirect_url: str
         raise ValueError(f"Not the URL of the redirect: it starts with {redirect_uri}")
 
     params = {key: values[0] for key, values in parse_qs(url.query).items()}
+    state = params.get("state", "")
+    if has_unstorable_chars(state):
+        raise ProviderOAuthStateInvalidError()
+
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()
 
     # Single use, even when the consent was refused: a new flow needs a new command.
-    await consume_oauth_state(state=params.get("state", ""), user=start.user, provider=start.provider, uow=uow)
+    await consume_oauth_state(state=state, user=start.user, provider=start.provider, uow=uow)
 
     if "error" in params or "code" not in params:
         raise ProviderOAuthAuthorizationError(params.get("error", "no authorisation code received"))

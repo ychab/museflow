@@ -34,11 +34,15 @@ class TestTracksDeleteParserCommand:
         assert "An email address must have an @-sign" in clean_typer_text(result.output)
 
     # A byte that is not UTF-8 reaches the command as a lone surrogate
-    def test__artist__broken_character(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
-        result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com", "--artist", "Some\udcff"])
+    @pytest.mark.parametrize("option", ["--artist", "--name"])
+    def test__filter__broken_character(self, runner: CliRunner, option: str, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com", option, "Some\udcff"])
 
         assert result.exit_code != 0
-        assert "Invalid value for '--artist'" in clean_typer_text(result.output)
+        assert (
+            f"Invalid value for '{option}': Text should not contain a NUL or a broken character"
+            in clean_typer_text(result.output)
+        )
 
     def test__no_filters__fails(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com"])

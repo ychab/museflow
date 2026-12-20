@@ -111,7 +111,9 @@ class TestPlaylistHistoryParserCommand:
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--artist", "Some\udcff"])
 
         assert result.exit_code != 0
-        assert "Invalid value for '--artist'" in clean_typer_text(result.output)
+        assert "Invalid value for '--artist': Text should not contain a NUL or a broken character" in clean_typer_text(
+            result.output
+        )
 
     def test__title__too_long(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--title", "x" * 513])

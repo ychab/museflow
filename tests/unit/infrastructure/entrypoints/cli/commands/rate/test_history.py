@@ -52,7 +52,9 @@ class TestRateHistoryParserCommand:
         result = runner.invoke(app, ["rate", "history", "--email", "test@example.com", "--artist", "Some\udcff"])
 
         assert result.exit_code != 0
-        assert "Invalid value for '--artist'" in clean_typer_text(result.output)
+        assert "Invalid value for '--artist': Text should not contain a NUL or a broken character" in clean_typer_text(
+            result.output
+        )
 
     def test__limit__zero(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["rate", "history", "--email", "test@example.com", "--limit", "0"])

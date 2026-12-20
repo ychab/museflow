@@ -27,7 +27,7 @@ museflow playlist discover [PROMPT] [--email <email>] [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `PROMPT` | none | Optional freeform request for the advisor: genres, moods, a theme, in your own words (several genres or moods fit in one sentence). Without it, the advisor follows the profile and the focus. 500 characters at most. |
+| `PROMPT` | none | Optional freeform request for the advisor: genres, moods, a theme, in your own words (several genres or moods fit in one sentence). Without it, the advisor follows the profile and the focus. 500 characters at most, not blank. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--provider` | `spotify` | The music provider to use. |
 | `--name` | latest profile | Taste profile name (defaults to latest). |
@@ -117,7 +117,7 @@ museflow playlist explore [PROMPT] [--email <email>] [OPTIONS]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `PROMPT` | none | Optional request on the sound wanted ("calm and acoustic"). The artists still come from your data. 500 characters at most. |
+| `PROMPT` | none | Optional request on the sound wanted ("calm and acoustic"). The artists still come from your data. 500 characters at most, not blank. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--provider` | `spotify` | The music provider to use. |
 | `--model` | `OPENROUTER_ADVISOR__MODEL` | OpenRouter model id for this run, checked as for `discover`. |

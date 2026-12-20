@@ -266,6 +266,7 @@ class TestProviderConnectComplete:
             pytest.param({"state": "dummy"}, id="code_missing"),
             pytest.param({"code": "x" * 2_049, "state": "dummy"}, id="code_too_long"),
             pytest.param({"code": "my_secret_code", "state": "x" * 129}, id="state_too_long"),
+            pytest.param({"code": "my_secret_code", "state": "a\x00b"}, id="state_unstorable"),
         ],
     )
     async def test__payload__invalid(

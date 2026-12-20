@@ -23,7 +23,7 @@ def read_yaml(path: Path) -> Any:
             typer.secho(f"Error: File over {_YAML_FILE_MAX_SIZE_MB} MB: {path}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
 
-        data = yaml.load(content, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader
+        data = yaml.load(content, Loader=_StrictLoader)  # noqa: S506 - a SafeLoader
     except FileNotFoundError:
         typer.secho(f"Error: File not found: {path}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from None
@@ -39,7 +39,7 @@ def write_yaml(path: Path, data: Any) -> None:
         yaml.dump(data, file, Dumper=_NoAliasDumper, allow_unicode=True, sort_keys=False)
 
 
-class _NoAliasLoader(yaml.SafeLoader):
+class _StrictLoader(yaml.SafeLoader):
     # An alias repeats a node without repeating its text: nested ones make a small file a huge object to validate
     def compose_node(self, parent: yaml.Node | None, index: int) -> yaml.Node | None:
         if self.check_event(yaml.AliasEvent):
@@ -49,11 +49,16 @@ class _NoAliasLoader(yaml.SafeLoader):
 
     # The file itself holds none, as YAML refuses them: only an escape ("\0") writes one
     def construct_scalar(self, node: yaml.ScalarNode | yaml.MappingNode) -> Any:
+        # Our exports hold no bytes, whose text would escape the check below once validated as a `str`
+        if node.tag == "tag:yaml.org,2002:binary":
+            raise yaml.constructor.ConstructorError(None, None, "binary values are not allowed", node.start_mark)
+
         value = super().construct_scalar(node)
         if has_unstorable_chars(value):
             raise yaml.constructor.ConstructorError(
                 None, None, "a text holds a NUL or a broken character", node.start_mark
             )
+
         return value
 
 

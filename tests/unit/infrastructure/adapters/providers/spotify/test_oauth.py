@@ -118,6 +118,22 @@ class TestSpotifyOAuthAdapter:
         assert token_payload.refresh_token == response_json["refresh_token"]
         assert token_payload.expires_at == frozen_time + timedelta(seconds=response_json["expires_in"])
 
+    async def test__exchange_code_for_token__unstorable_token_type__replaced(
+        self, spotify_oauth: SpotifyOAuthAdapter, httpx_mock: HTTPXMock
+    ) -> None:
+        httpx_mock.add_response(
+            json={
+                "token_type": "some\x00type",
+                "access_token": "dummy-access-token",
+                "refresh_token": "dummy-refresh-token",
+                "expires_in": 3600,
+            }
+        )
+
+        token_payload = await spotify_oauth.exchange_code_for_token("dummy")
+
+        assert token_payload.token_type == "some type"
+
     async def test__exchange_code_for_token__exception_http_status(
         self,
         spotify_oauth: SpotifyOAuthAdapter,
@@ -166,6 +182,22 @@ class TestSpotifyOAuthAdapter:
         assert token_payload.access_token == response_json["access_token"]
         assert token_payload.refresh_token == response_json.get("refresh_token", old_refresh_token)
         assert token_payload.expires_at == frozen_time + timedelta(seconds=response_json["expires_in"])
+
+    async def test__refresh_access_token__unstorable_token_type__replaced(
+        self, spotify_oauth: SpotifyOAuthAdapter, httpx_mock: HTTPXMock
+    ) -> None:
+        httpx_mock.add_response(
+            json={
+                "token_type": "some\x00type",
+                "access_token": "dummy-access-token",
+                "refresh_token": "dummy-refresh-token",
+                "expires_in": 3600,
+            }
+        )
+
+        token_payload = await spotify_oauth.refresh_access_token("dummy")
+
+        assert token_payload.token_type == "some type"
 
     async def test__refresh_access_token__exception_http_status(
         self,

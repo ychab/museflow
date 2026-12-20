@@ -16,6 +16,6 @@ def to_storable(data: Any) -> Any:
         case list():
             return [to_storable(item) for item in data]
         case dict():
-            return {key: to_storable(value) for key, value in data.items()}
+            return {to_storable(key): to_storable(value) for key, value in data.items()}
         case _:
             return data

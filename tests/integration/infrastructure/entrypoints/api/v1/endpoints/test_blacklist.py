@@ -137,7 +137,9 @@ class TestBlacklistArtistAdd:
         artist_db = (await async_session_db.execute(select(BlacklistedArtistModel))).scalar_one()
         assert artist_db.artist_name == artist_name
 
-    @pytest.mark.parametrize("artist_name", ["", "   ", "x" * 513], ids=["empty", "blank", "too_long"])
+    @pytest.mark.parametrize(
+        "artist_name", ["", "   ", "x" * 513, "Nina\x00Vale"], ids=["empty", "blank", "too_long", "unstorable"]
+    )
     async def test__artist_name__invalid(
         self,
         artist_name: str,
@@ -147,6 +149,7 @@ class TestBlacklistArtistAdd:
         response = await async_client.post(app.url_path_for("blacklist_artist_add"), json={"artist_name": artist_name})
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["body", "artist_name"]
 
 
 class TestBlacklistTrackAdd:
@@ -174,12 +177,14 @@ class TestBlacklistTrackAdd:
         track_db = (await async_session_db.execute(select(BlacklistedTrackModel))).scalar_one()
         assert (str(track_db.id), track_db.user_id) == (response_data["id"], user.id)
 
-    async def test__name__blank(self, access_token: str, async_client: AsyncClient) -> None:
+    @pytest.mark.parametrize("name", [" ", "Blue\x00Hour"], ids=["blank", "unstorable"])
+    async def test__name__invalid(self, name: str, access_token: str, async_client: AsyncClient) -> None:
         response = await async_client.post(
-            app.url_path_for("blacklist_track_add"), json={"name": " ", "artist_name": "Nina Vale"}
+            app.url_path_for("blacklist_track_add"), json={"name": name, "artist_name": "Nina Vale"}
         )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["body", "name"]
 
 
 class TestBlacklistRemove:

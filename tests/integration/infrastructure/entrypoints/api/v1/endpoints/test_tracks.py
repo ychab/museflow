@@ -133,8 +133,29 @@ class TestTrackSearch:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
-    # The second one is base64 JSON, but a key without its ID
-    @pytest.mark.parametrize("cursor", ["not-a-cursor", "eyJuYW1lIjogIkNyZWVwIn0"], ids=["not_base64", "no_id"])
+    @pytest.mark.parametrize("field", ["name", "artist"])
+    async def test__filter__unstorable(
+        self,
+        url: str,
+        field: str,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.get(url, params={"provider": "spotify", field: "a\x00b"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["query", field]
+
+    # The last two are base64 JSON: a key without its ID, one whose name holds a NUL
+    @pytest.mark.parametrize(
+        "cursor",
+        [
+            "not-a-cursor",
+            "eyJuYW1lIjogIkNyZWVwIn0",
+            "eyJuYW1lIjogImFcdTAwMDBiIiwgImlkIjogIjZmMWMxYzNlLTNhMGYtNGE1My05ZDM5LTBkOGY0YjdhMmYxMCJ9",
+        ],
+        ids=["not_base64", "no_id", "unstorable"],
+    )
     async def test__cursor__invalid(
         self,
         url: str,
