@@ -48,7 +48,11 @@ class TestCreateDiscoveryPlaylistJobInput:
         [
             pytest.param("  ", "at least 1 character", id="blank"),
             pytest.param("\x00", "at least 1 character", id="control_chars"),
-            pytest.param("x" * (DISCOVERY_PROMPT_MAX_LENGTH + 1), "at most 500 characters", id="too_long"),
+            pytest.param(
+                "x" * (DISCOVERY_PROMPT_MAX_LENGTH + 1),
+                f"at most {DISCOVERY_PROMPT_MAX_LENGTH} characters",
+                id="too_long",
+            ),
         ],
     )
     def test__prompt__invalid(self, prompt: str, match: str) -> None:

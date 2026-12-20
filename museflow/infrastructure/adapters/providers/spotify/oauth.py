@@ -153,7 +153,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
         response.raise_for_status()
 
-        return to_domain_token_payload(SpotifyToken(**response.json()))
+        return to_domain_token_payload(SpotifyToken(**to_storable(response.json())))
 
     async def refresh_access_token(self, refresh_token: str) -> OAuthProviderTokenPayload:
         response = await self._client.post(
@@ -181,7 +181,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
         response.raise_for_status()
 
-        return to_domain_token_payload(SpotifyToken(**response.json()), refresh_token)
+        return to_domain_token_payload(SpotifyToken(**to_storable(response.json())), refresh_token)
 
     @retry(
         retry=retry_if_exception(_is_retryable_error),

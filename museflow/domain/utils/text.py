@@ -83,8 +83,8 @@ def has_unstorable_chars(text: str) -> bool:
     return _UNSTORABLE_PATTERN.search(text) is not None
 
 
-def replace_unstorable_chars(text: str, replacement: str = " ") -> str:
-    return _UNSTORABLE_PATTERN.sub(replacement, text)
+def replace_unstorable_chars(text: str) -> str:
+    return _UNSTORABLE_PATTERN.sub(" ", text)
 
 
 def generate_fingerprint(name: str, artist_names: list[str]) -> str:

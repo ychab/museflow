@@ -18,6 +18,7 @@ class Answer(BaseModel):
 class Review(BaseModel):
     reasoning: str
     tags: list[str]
+    traits: dict[str, float]
 
 
 VALID_RESPONSE: dict[str, Any] = {
@@ -33,12 +34,12 @@ class TestParseCompletion:
         assert result == Answer(value=42)
 
     def test__unstorable_characters__replaced(self) -> None:
-        content = r'{"reasoning": "Calm\u0000nights \ud83c", "tags": ["caf\u0000", "\ud83c\udfa7"]}'
+        content = r'{"reasoning": "Calm\u0000nights \ud83c", "tags": ["caf\u0000", "\ud83c\udfa7"], "traits": {"open\u0000ness": 0.5}}'
         envelope = ChatCompletionResponse.model_validate({"choices": [{"message": {"content": content}}]})
 
         result = parse_completion(envelope, Review, "test")
 
-        assert result == Review(reasoning="Calm nights  ", tags=["caf ", "🎧"])
+        assert result == Review(reasoning="Calm nights  ", tags=["caf ", "🎧"], traits={"open ness": 0.5})
 
     @pytest.mark.parametrize(
         ("response_data", "expected_kind", "expected_finish_reason", "expected_detail"),
@@ -113,6 +114,17 @@ class TestParseCompletion:
         assert record.__dict__["adapter"] == "test"
         assert record.__dict__["failure_kind"] == expected_kind.value
         assert record.__dict__["finish_reason"] == expected_finish_reason
+
+    def test__nested_too_deep__raises_self_healable_error(self) -> None:
+        envelope = ChatCompletionResponse.model_validate(
+            {"choices": [{"message": {"content": "[" * 5_000 + "]" * 5_000}, "finish_reason": "stop"}]}
+        )
+
+        with pytest.raises(LLMResponseError) as exc_info:
+            parse_completion(envelope, Answer, "test")
+
+        assert exc_info.value.failure_kind == LLMFailureKind.INVALID_JSON
+        assert exc_info.value.self_healable
 
     @pytest.mark.parametrize(
         ("response_data", "expected_kind", "expected_raw", "expected_detail"),

@@ -390,6 +390,21 @@ class TestOpenRouterClient:
         assert error.value == 1
         assert error.attributes == {"error.type": "unreachable"}
 
+    async def test__complete__unstorable_model__replaced(
+        self,
+        metered_client: OpenRouterClient,
+        meter: LLMUsageMeter,
+        llm: LLMSettings,
+        messages: list[ChatMessage],
+        httpx_mock: HTTPXMock,
+    ) -> None:
+        httpx_mock.add_response(url=URL, method="POST", json={**VALID_RESPONSE, "model": "some\x00model"})
+
+        await metered_client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
+
+        [recorded] = meter.run_usages
+        assert recorded.model == "some model"
+
     async def test__complete__reply_without_model_nor_usage__records_a_free_call(
         self,
         metered_client: OpenRouterClient,

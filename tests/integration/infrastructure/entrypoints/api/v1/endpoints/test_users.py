@@ -778,6 +778,14 @@ class TestUserLogin:
         response_data = response.json()
         assert response_data["detail"] == "Invalid credentials"
 
+    async def test__username__unstorable(self, async_client: AsyncClient) -> None:
+        response = await async_client.post(
+            app.url_path_for("user_login"), data={"username": "foo\x00@example.com", "password": "testtest"}
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["body", "username"]
+
     async def test__password_invalid(self, async_client: AsyncClient, user: User) -> None:
         url = app.url_path_for("user_login")
         headers = {"Content-Type": "application/x-www-form-urlencoded"}

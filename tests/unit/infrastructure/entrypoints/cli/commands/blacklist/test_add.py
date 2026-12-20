@@ -171,6 +171,17 @@ class TestBlacklistAddTrackParserCommand:
         assert expected_msg in clean_typer_text(result.output)
         mock_blacklist_add_track_logic.assert_not_called()
 
+    def test__artist__blank(
+        self, mock_blacklist_add_track_logic: mock.AsyncMock, runner: CliRunner, clean_typer_text: TextCleaner
+    ) -> None:
+        result = runner.invoke(
+            app, ["blacklist", "add-track", "--email", "test@example.com", "Some Track", "--artist", "  "]
+        )
+
+        assert result.exit_code != 0
+        assert "Invalid value for '--artist'" in clean_typer_text(result.output)
+        mock_blacklist_add_track_logic.assert_not_called()
+
 
 class TestBlacklistAddTrackCommand:
     @pytest.fixture(autouse=True)

@@ -1,6 +1,5 @@
 from typing import Final
 
-from pydantic import AfterValidator
 from pydantic import BeforeValidator
 
 from pydantic_core import PydanticCustomError
@@ -18,8 +17,8 @@ def _clean(value: object) -> object:
     return value
 
 
-def _check_storable(value: str) -> str:
-    if has_unstorable_chars(value):
+def _check_storable(value: object) -> object:
+    if isinstance(value, str) and has_unstorable_chars(value):
         raise PydanticCustomError("text_unstorable", "Text should not contain a NUL or a broken character")
     return value
 
@@ -28,4 +27,4 @@ def _check_storable(value: str) -> str:
 # Cleaned: a text to be read (a title, a prompt). Last, it still runs before the bounds: a text of spaces is empty
 Cleaned: Final[BeforeValidator] = BeforeValidator(_clean)
 # Storable: a text that finds something (a name, a filter), refused rather than changed into one that finds another
-Storable: Final[AfterValidator] = AfterValidator(_check_storable)
+Storable: Final[BeforeValidator] = BeforeValidator(_check_storable)

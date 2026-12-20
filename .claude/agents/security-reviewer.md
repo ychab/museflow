@@ -33,9 +33,9 @@ Never trust a value from outside: a request, an uploaded or imported file, a pro
 database is the heart of the project, and no such value may corrupt it or fail a save.
 - Every outside value is checked where it enters, before any write: type, format, and a maximum for every size (a
   text, a list, a file, a number). A missing maximum is a finding, even on a value only the operator supplies.
-- A free text holds no NUL nor lone surrogate, which PostgreSQL cannot store: its type ends with `Cleaned` or
-  `Storable` (`application/types.py`), or the document it comes from is checked as a whole (`read_yaml`,
-  `to_storable`).
+- A free text that reaches the database holds no NUL nor lone surrogate, which PostgreSQL cannot store: its type ends
+  with `Cleaned` or `Storable` (`application/types.py`), or its document is covered where it is decoded (`read_yaml`,
+  `to_storable`, `SpotifyHistoryName`).
 - The column holds the same bound (`String(n)`, a `CHECK`, `NOT NULL`, a unique key), from the same constant: the
   entry check gives a clean refusal, the column is the last guard.
 - What the code derives from an outside value (a normalized text, a fingerprint, a key) stays within its column and

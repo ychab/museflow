@@ -109,7 +109,8 @@ def _parse[T: BaseModel](envelope: ChatCompletionResponse, response_model: type[
     raw_text = message.content
     try:
         return response_model.model_validate(to_storable(json.loads(raw_text)))
-    except json.JSONDecodeError as e:
+    # A reply nested too deep, in the decoder or in the cleaning
+    except (json.JSONDecodeError, RecursionError) as e:
         raise _invalid_response(adapter, LLMFailureKind.INVALID_JSON, str(e), raw_text, finish_reason) from e
     except ValidationError as e:
         raise _invalid_response(

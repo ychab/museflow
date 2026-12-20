@@ -119,6 +119,12 @@ class TestTrackUnratedList:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
+    async def test__artist__unstorable(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url, params={"source": "history", "artist": "Nina\x00Vale"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["errors"][0]["loc"] == ["query", "artist"]
+
     async def test__other_user(self, url: str, access_token: str, async_client: AsyncClient) -> None:
         other_user_db = await UserModelFactory.create_async()
         await UserTrackModelFactory.create_async(user_id=other_user_db.id, source=TrackSource.DISCOVERY, score=None)

@@ -62,6 +62,15 @@ class TestTasteExportParserCommand:
         output = clean_typer_text(result.output)
         assert f"Invalid value for '--email': value is not a valid email address: {expected_msg}" in output
 
+    def test__name__invalid(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(
+            app,
+            ["taste", "export", "--output", "profiles.yaml", "--email", "test@example.com", "--name", "not a slug"],
+        )
+
+        assert result.exit_code != 0
+        assert "Invalid value for '--name': letters, digits, '-' and '_' only" in clean_typer_text(result.output)
+
 
 class TestTasteExportCommand:
     @pytest.fixture(autouse=True)

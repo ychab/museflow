@@ -247,6 +247,18 @@ class TestProviderConnectLogic:
         # The state is left to its flow: a wrong paste doesn't spend it.
         mock_auth_state_repository.consume.assert_not_awaited()
 
+    async def test__complete__state__unstorable(
+        self,
+        mock_auth_state_repository: mock.AsyncMock,
+        connect_start: ConnectStart,
+    ) -> None:
+        with pytest.raises(ProviderOAuthStateInvalidError):
+            await provider_connect_complete_logic(
+                connect_start, "http://127.0.0.1:65535/cli/callback?code=abc&state=a%00b"
+            )
+
+        mock_auth_state_repository.consume.assert_not_awaited()
+
     async def test__complete__state__other_user(
         self,
         mock_auth_state_repository: mock.AsyncMock,

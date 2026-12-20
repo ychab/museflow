@@ -333,6 +333,7 @@ class TestPlaylistHistoryCreate:
             ({"genres": ["rock"] * (len(GenreTag) + 1)}, f"List should have at most {len(GenreTag)} items"),
             ({"moods": ["chill"] * (len(MoodTag) + 1)}, f"List should have at most {len(MoodTag)} items"),
             ({"artist_name": "x" * 513}, "String should have at most 512 characters"),
+            ({"artist_name": "Nina\x00Vale"}, "Text should not contain a NUL or a broken character"),
             ({"limit": 201}, "less than or equal to 200"),
         ],
         ids=[
@@ -344,6 +345,7 @@ class TestPlaylistHistoryCreate:
             "genres_count",
             "moods_count",
             "artist_name_length",
+            "artist_name_unstorable",
             "limit",
         ],
     )

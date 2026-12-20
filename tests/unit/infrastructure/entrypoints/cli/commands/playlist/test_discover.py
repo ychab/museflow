@@ -182,6 +182,12 @@ class TestPlaylistDiscoverParserCommand:
         output = clean_typer_text(result.output)
         assert expected_msg in output
 
+    def test__name__invalid(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["playlist", "discover", "--email", "test@example.com", "--name", "not a slug"])
+
+        assert result.exit_code != 0
+        assert "Invalid value for '--name': letters, digits, '-' and '_' only" in clean_typer_text(result.output)
+
 
 class TestPlaylistDiscoverCommand:
     @pytest.fixture(autouse=True)
