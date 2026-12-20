@@ -1,9 +1,17 @@
+from typing import Final
+
 import pytest
 
+from museflow.domain.value_objects.track import AlbumCover
+from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_album_cover
 from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_token_payload
 from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_track
+from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyAlbum
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyTrack
+
+_URL_100: Final[str] = "https://img.example.com/100.jpg"
+_URL_300: Final[str] = "https://img.example.com/300.jpg"
 
 
 class TestToDomainTokenPayload:
@@ -89,3 +97,28 @@ class TestToDomainTrack:
         track = to_domain_track(spotify_track)
 
         assert track.artists == [f"Artist {i}" for i in range(20)]
+
+
+class TestToDomainAlbumCover:
+    @pytest.mark.parametrize(
+        ("images", "expected"),
+        [
+            pytest.param(
+                [{"url": "https://img.example.com/64.jpg", "width": 64}, {"url": _URL_100, "width": 100}],
+                AlbumCover(small=_URL_100, large=_URL_100),
+                id="none_wide_enough",
+            ),
+            pytest.param(
+                [{"url": "https://img.example.com/unknown.jpg", "width": None}, {"url": _URL_300, "width": 300}],
+                AlbumCover(small=_URL_300, large=_URL_300),
+                id="unknown_width_smallest",
+            ),
+        ],
+    )
+    def test__images(self, images: list[dict[str, str | int | None]], expected: AlbumCover) -> None:
+        album = SpotifyAlbum.model_validate({"name": "Demo", "images": images})
+
+        assert to_domain_album_cover(album) == expected
+
+    def test__no_album(self) -> None:
+        assert to_domain_album_cover(None) is None

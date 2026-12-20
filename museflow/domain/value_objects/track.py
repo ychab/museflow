@@ -11,6 +11,14 @@ from museflow.domain.types import LocaleCode
 
 
 @dataclass(frozen=True, kw_only=True)
+class AlbumCover:
+    """The cover of a track's album, as URLs on the provider's servers, which serve the images."""
+
+    small: str  # for a thumbnail: the smallest at least `ALBUM_COVER_SMALL_MIN_WIDTH` wide, or else the widest
+    large: str  # the widest
+
+
+@dataclass(frozen=True, kw_only=True)
 class TrackKnownIdentifiers:
     """The tracks a user already knows."""
 

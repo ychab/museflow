@@ -7,7 +7,9 @@ from museflow.application.outputs.pagination import TrackPageKey
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
 from museflow.domain.utils.text import has_unstorable_chars
+from museflow.domain.value_objects.track import AlbumCover
 from museflow.infrastructure.adapters.providers.links import build_track_url
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import AlbumCoverResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProviderLinkResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 
@@ -58,3 +60,7 @@ def to_track_provider_link_responses(track: Track) -> list[TrackProviderLinkResp
         )
         for link in track.provider_links
     ]
+
+
+def to_album_cover_response(cover: AlbumCover | None) -> AlbumCoverResponse | None:
+    return AlbumCoverResponse(small=cover.small, large=cover.large) if cover else None

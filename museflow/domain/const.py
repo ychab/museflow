@@ -7,6 +7,9 @@ OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 # Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
 HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 
+# A cover shown at 44 CSS pixels in a list takes three times as many on most phones: a smaller image looks blurred
+ALBUM_COVER_SMALL_MIN_WIDTH: Final[int] = 132
+
 # A fingerprint compares this many normalized characters of a name at most: the transliteration can make a name ten
 # times longer (a chess symbol gives a dozen letters), and a fingerprint, stored and indexed, needs a bounded size
 NORMALIZED_TEXT_MAX_LENGTH: Final[int] = 512

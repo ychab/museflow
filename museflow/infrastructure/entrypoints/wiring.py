@@ -18,10 +18,12 @@ from redis.asyncio import Redis
 
 from museflow.application.ports.advisors.agent import AdvisorPort
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.profilers.taste import TasteProfilerPort
+from museflow.application.ports.providers.catalog import ProviderCatalogPort
 from museflow.application.ports.providers.history import StreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
@@ -41,6 +43,7 @@ from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 from museflow.infrastructure.adapters.archive.zip import ArchiveLimits
 from museflow.infrastructure.adapters.archive.zip import ZipArchiveAdapter
+from museflow.infrastructure.adapters.cache.redis import RedisAlbumCoverCache
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
@@ -48,6 +51,8 @@ from museflow.infrastructure.adapters.email.notifier import EmailUserNotifier
 from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
+from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyAppToken
+from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyCatalogAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
@@ -92,6 +97,7 @@ class Wiring:
         self._redis_client = redis_client
         self._password_hashing_executor = password_hashing_executor
         self._s3_store = s3_store
+        self._spotify_app_token = SpotifyAppToken(buffer_seconds=spotify_settings.TOKEN_BUFFER_SECONDS)
 
     @classmethod
     @asynccontextmanager
@@ -155,6 +161,13 @@ class Wiring:
 
     def build_rate_limiter(self) -> RateLimiterPort:
         return RedisRateLimiter(self._redis_client, key_prefix=f"{redis_settings.KEY_PREFIX}:rate_limit")
+
+    def build_album_cover_cache(self) -> AlbumCoverCachePort:
+        return RedisAlbumCoverCache(
+            self._redis_client,
+            key_prefix=f"{redis_settings.KEY_PREFIX}:album_cover",
+            ttl=app_settings.ALBUM_COVER_CACHE_TTL,
+        )
 
     # --- Email ---
 
@@ -296,6 +309,19 @@ class Wiring:
                 async with self._build_spotify_oauth() as oauth_client:
                     library_factory = SpotifyLibraryFactory(uow=self.build_unit_of_work(), oauth_client=oauth_client)
                     yield library_factory.create(user=user, auth_token=auth_token)
+            case _:
+                raise ValueError(f"Unknown provider: {provider}")
+
+    @asynccontextmanager
+    async def build_provider_catalog(self, provider: MusicProvider) -> AsyncGenerator[ProviderCatalogPort]:
+        match provider:
+            case MusicProvider.SPOTIFY:
+                async with self._build_spotify_oauth() as oauth_client:
+                    yield SpotifyCatalogAdapter(
+                        oauth_client,
+                        app_token=self._spotify_app_token,
+                        timeout=spotify_settings.CATALOG_TIMEOUT_SECONDS,
+                    )
             case _:
                 raise ValueError(f"Unknown provider: {provider}")
 

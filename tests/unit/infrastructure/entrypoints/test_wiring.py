@@ -55,6 +55,13 @@ class TestBuildProviderLibrary:
                 pass
 
 
+class TestBuildProviderCatalog:
+    async def test__unknown(self, wiring: Wiring) -> None:
+        with pytest.raises(ValueError, match="Unknown provider: FOO"):
+            async with wiring.build_provider_catalog(provider="FOO"):  # type: ignore[arg-type]
+                pass
+
+
 class TestBuildStreamingHistory:
     def test__unknown(self, wiring: Wiring) -> None:
         with pytest.raises(ValueError, match="Unknown provider: FOO"):

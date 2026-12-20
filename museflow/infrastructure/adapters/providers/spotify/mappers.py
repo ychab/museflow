@@ -1,5 +1,6 @@
 import uuid
 
+from museflow.domain.const import ALBUM_COVER_SMALL_MIN_WIDTH
 from museflow.domain.const import TRACK_ARTISTS_MAX
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.track import ProviderLink
@@ -7,6 +8,8 @@ from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
+from museflow.domain.value_objects.track import AlbumCover
+from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyAlbum
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyPlaylist
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyTrack
@@ -44,6 +47,17 @@ def to_domain_track(spotify_track: SpotifyTrack) -> Track:
         album_name=None if is_track_name_too_long(album_name) else album_name,
         album_year=_to_year(spotify_track.album.release_date) if spotify_track.album else None,
     )
+
+
+def to_domain_album_cover(spotify_album: SpotifyAlbum | None) -> AlbumCover | None:
+    """Picks the sizes by width, which Spotify doesn't document: an image of unknown width counts as the smallest."""
+    if spotify_album is None or not spotify_album.images:
+        return None
+
+    images = sorted(spotify_album.images, key=lambda image: image.width or 0)
+    small = next((image for image in images if (image.width or 0) >= ALBUM_COVER_SMALL_MIN_WIDTH), images[-1])
+
+    return AlbumCover(small=small.url, large=images[-1].url)
 
 
 def to_domain_playlist(

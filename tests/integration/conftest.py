@@ -40,6 +40,7 @@ from museflow.application.inputs.auth import OAuthProviderUserTokenUpdateInput
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
@@ -91,6 +92,8 @@ from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
+from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyAppToken
+from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyCatalogAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
@@ -335,6 +338,11 @@ async def unavailable_redis_client() -> AsyncGenerator[Redis]:
 @pytest.fixture
 def rate_limiter(wiring: Wiring) -> RateLimiterPort:
     return wiring.build_rate_limiter()
+
+
+@pytest.fixture
+def album_cover_cache(wiring: Wiring) -> AlbumCoverCachePort:
+    return wiring.build_album_cover_cache()
 
 
 @pytest.fixture
@@ -743,6 +751,11 @@ def spotify_library(
 
 
 @pytest.fixture
+def spotify_catalog(spotify_oauth: SpotifyOAuthAdapter, spotify_app_token_stub: None) -> SpotifyCatalogAdapter:
+    return SpotifyCatalogAdapter(spotify_oauth, app_token=SpotifyAppToken(buffer_seconds=300), timeout=5.0)
+
+
+@pytest.fixture
 def spotify_streaming_history() -> SpotifyStreamingHistoryAdapter:
     return SpotifyStreamingHistoryAdapter()
 
@@ -815,6 +828,17 @@ async def openrouter_profiler(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator
 def spotify_wiremock() -> Iterable[WireMockContext]:
     with WireMockContext(base_url=os.getenv("WIREMOCK_SPOTIFY_ADMIN_URL", "")) as wiremock_context:
         yield wiremock_context
+
+
+@pytest.fixture
+def spotify_app_token_stub(spotify_wiremock: WireMockContext) -> None:
+    """The application's token, as the client credentials flow gives it: no refresh token."""
+    spotify_wiremock.create_mapping(
+        method="POST",
+        url_path="/api/token",
+        status=200,
+        json_body={"token_type": "Bearer", "access_token": "dummy-app-token", "expires_in": 3600},
+    )
 
 
 @pytest.fixture

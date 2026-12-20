@@ -1,14 +1,18 @@
 from typing import Annotated
 
 from fastapi import APIRouter
+from fastapi import Depends
 from fastapi import File
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
 from fastapi import status
 
+from pydantic import StringConstraints
+
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
 from museflow.application.inputs.track import TrackNameFilter
+from museflow.application.use_cases.track_album_cover_list import get_album_covers
 from museflow.application.use_cases.track_delete import DeleteTracksUseCase
 from museflow.application.use_cases.track_history_import_queue import queue_history_import
 from museflow.application.use_cases.track_search import search_tracks
@@ -18,14 +22,20 @@ from museflow.domain.mappers.track import to_track_source
 from museflow.infrastructure.entrypoints.api.const import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
+from museflow.infrastructure.entrypoints.api.const import PROVIDER_TRACK_ID_MAX_LENGTH
+from museflow.infrastructure.entrypoints.api.const import TRACK_COVERS_MAX
+from museflow.infrastructure.entrypoints.api.dependencies import AlbumCoverCacheDep
 from museflow.infrastructure.entrypoints.api.dependencies import ArchiveReaderDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import FileStorageDep
+from museflow.infrastructure.entrypoints.api.dependencies import ProviderCatalogDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
+from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.exceptions import TrackCursorInvalidError
 from museflow.infrastructure.entrypoints.api.routing import TokenFirstRoute
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_album_cover_response
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
@@ -33,9 +43,15 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPage
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import TrackHistoryImportJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackCoversResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackHistoryImportRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
+
+# Letters and digits only: a comma or a space would slip other IDs into the provider's request
+type ProviderTrackId = Annotated[
+    str, StringConstraints(min_length=1, max_length=PROVIDER_TRACK_ID_MAX_LENGTH, pattern=r"^[0-9A-Za-z]+$")
+]
 
 # Every route here needs a login, and one takes an upload
 router = APIRouter(route_class=TokenFirstRoute)
@@ -101,6 +117,32 @@ async def find_tracks(
     return CursorPageResponse[TrackResponse](
         items=[to_track_response(user_track) for user_track in page.items],
         next_cursor=to_cursor(page.next_key) if page.next_key is not None else None,
+    )
+
+
+# The user is not read: the login only keeps the route from serving anyone the provider's catalogue
+@router.get("/covers", name="track_cover_list", dependencies=[Depends(get_current_user)])
+async def list_track_covers(
+    *,
+    provider: Annotated[MusicProvider, Query(description="The provider of the IDs")],
+    ids: Annotated[
+        list[ProviderTrackId],
+        Query(min_length=1, max_length=TRACK_COVERS_MAX, description="The tracks' IDs at the provider"),
+    ],
+    cache: AlbumCoverCacheDep,
+    catalog: ProviderCatalogDep,
+) -> TrackCoversResponse:
+    """The album covers of tracks, as URLs on the provider's servers, which the client loads the images from.
+
+    A route of its own, so that a page of tracks never waits for the provider: show a placeholder meanwhile. The
+    covers of tracks seen recently answer at once, the others take the time of a call to the provider. A playlist
+    shows the cover of its first track.
+    """
+    covers = await get_album_covers(provider=provider, provider_ids=ids, cache=cache, catalog=catalog)
+
+    return TrackCoversResponse(
+        provider=provider,
+        covers={provider_id: to_album_cover_response(cover) for provider_id, cover in covers.items()},
     )
 
 

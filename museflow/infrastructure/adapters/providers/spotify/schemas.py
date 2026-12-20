@@ -12,6 +12,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import HttpUrl
 from pydantic import NonNegativeInt
+from pydantic import StringConstraints
 from pydantic import computed_field
 from pydantic import field_validator
 from pydantic import model_validator
@@ -42,10 +43,17 @@ class SpotifyTrackArtist(BaseModel):
     name: str = Field(..., min_length=1)
 
 
+class SpotifyImage(BaseModel):
+    # Handed to the clients, which load it: a plain URL on Spotify's servers, nothing else
+    url: Annotated[str, StringConstraints(max_length=2_048, pattern=r"^https://")]
+    width: int | None = None  # unknown for some images
+
+
 class SpotifyAlbum(BaseModel):
     name: str
     # "YYYY", "YYYY-MM" or "YYYY-MM-DD", following `release_date_precision`.
     release_date: str | None = None
+    images: list[SpotifyImage] = Field(default_factory=list)
 
 
 class SpotifyItem(BaseModel):
@@ -75,6 +83,16 @@ class SpotifyTrack(SpotifyItem):
                 "Unsupported local file",
             )
         return data
+
+
+class SpotifyCatalogTrack(BaseModel):
+    """A track of `GET /tracks`, read for its cover only: no other field can refuse it."""
+
+    album: SpotifyAlbum | None = None
+
+
+class SpotifyCatalogTracks(BaseModel):
+    tracks: list[SpotifyCatalogTrack | None]  # None for an unknown ID
 
 
 class SpotifyPage[T: SpotifyItem](BaseModel):
