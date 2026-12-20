@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from dataclasses import field
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -16,7 +17,7 @@ class OAuthProviderState:
 
     user_id: uuid.UUID
     provider: MusicProvider
-    state: str
+    state: str = field(repr=False)
 
     created_at: datetime
     updated_at: datetime
@@ -33,8 +34,8 @@ class OAuthProviderUserToken:
     provider: MusicProvider
 
     token_type: str
-    token_access: str
-    token_refresh: str
+    token_access: str = field(repr=False)
+    token_refresh: str = field(repr=False)
     token_expires_at: datetime
 
     def is_expired(self, buffer_seconds: int = 60) -> bool:

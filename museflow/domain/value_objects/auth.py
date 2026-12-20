@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from dataclasses import field
 from datetime import datetime
 
 from museflow.domain.enums import MusicProvider
@@ -7,8 +8,8 @@ from museflow.domain.enums import MusicProvider
 @dataclass(frozen=True, kw_only=True)
 class OAuthProviderTokenPayload:
     token_type: str
-    access_token: str
-    refresh_token: str
+    access_token: str = field(repr=False)
+    refresh_token: str = field(repr=False)
     expires_at: datetime
 
 

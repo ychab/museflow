@@ -16,14 +16,14 @@ Password = Annotated[str, Field(min_length=8, max_length=100)]
 
 
 class UserCreateInput(BaseInput):
-    email: Email
-    password: Password
+    email: Email = Field(repr=False)
+    password: Password = Field(repr=False)
     locale: Locale = Locale.EN
 
 
 class UserUpdateInput(BaseInput):
-    email: Email | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=100)
+    email: Email | None = Field(default=None, repr=False)
+    password: str | None = Field(default=None, min_length=8, max_length=100, repr=False)
     locale: Locale | None = None
 
     @model_validator(mode="after")
