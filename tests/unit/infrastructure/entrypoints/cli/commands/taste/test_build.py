@@ -96,10 +96,10 @@ class TestTasteBuildParserCommand:
     @pytest.mark.parametrize(
         ("title", "expected_msg"),
         [
-            pytest.param("  ", "Value should have at least 1 item", id="blank"),
+            pytest.param("  ", "String should have at least 1 character", id="blank"),
             pytest.param(
                 "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1),
-                f"Value should have at most {TASTE_PROFILE_TITLE_MAX_LENGTH} items",
+                f"String should have at most {TASTE_PROFILE_TITLE_MAX_LENGTH} characters",
                 id="too_long",
             ),
         ],

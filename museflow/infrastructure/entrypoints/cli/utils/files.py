@@ -5,6 +5,8 @@ from typing import Final
 import typer
 import yaml
 
+from museflow.domain.utils.text import has_unstorable_chars
+
 # Far above any export (a library of 20k rated tracks takes a few MB): the file is read whole before it is validated
 _YAML_FILE_MAX_SIZE_MB: Final[int] = 50
 
@@ -44,6 +46,15 @@ class _NoAliasLoader(yaml.SafeLoader):
             mark = self.peek_event().start_mark  # type: ignore[no-untyped-call]
             raise yaml.composer.ComposerError(None, None, "aliases are not allowed", mark)
         return super().compose_node(parent, index)
+
+    # The file itself holds none, as YAML refuses them: only an escape ("\0") writes one
+    def construct_scalar(self, node: yaml.ScalarNode | yaml.MappingNode) -> Any:
+        value = super().construct_scalar(node)
+        if has_unstorable_chars(value):
+            raise yaml.constructor.ConstructorError(
+                None, None, "a text holds a NUL or a broken character", node.start_mark
+            )
+        return value
 
 
 class _NoAliasDumper(yaml.SafeDumper):

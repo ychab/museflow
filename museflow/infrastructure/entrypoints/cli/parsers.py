@@ -13,8 +13,11 @@ from pydantic.fields import FieldInfo
 
 import typer
 
+from museflow.application.inputs.blacklist import BlacklistName
+from museflow.application.inputs.playlist import PlaylistPrompt
 from museflow.application.inputs.playlist import PlaylistTitle
 from museflow.application.inputs.taste import TasteProfileTitle
+from museflow.application.inputs.track import TrackNameFilter
 from museflow.application.inputs.user import UserCreateInput
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.types import LocaleCode
@@ -24,8 +27,11 @@ from museflow.infrastructure.types import LogHandler
 password_field_info: Final[FieldInfo] = UserCreateInput.model_fields["password"]
 
 EmailAdapter: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
+BlacklistNameAdapter: Final[TypeAdapter[str]] = TypeAdapter(BlacklistName)
+PlaylistPromptAdapter: Final[TypeAdapter[str]] = TypeAdapter(PlaylistPrompt)
 PlaylistTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(PlaylistTitle)
 TasteProfileTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(TasteProfileTitle)
+TrackNameFilterAdapter: Final[TypeAdapter[str]] = TypeAdapter(TrackNameFilter)
 PasswordAdapter: Final[TypeAdapter[str]] = TypeAdapter(Annotated[str, password_field_info])
 
 
@@ -79,6 +85,18 @@ def parse_taste_profile_name(value: str) -> str:
         raise typer.BadParameter("letters, digits, '-' and '_' only, 64 at most")
 
     return value
+
+
+def parse_blacklist_name(value: str) -> str:
+    return _parse_text(BlacklistNameAdapter, value)
+
+
+def parse_track_name_filter(value: str) -> str:
+    return _parse_text(TrackNameFilterAdapter, value)
+
+
+def parse_playlist_prompt(value: str) -> str:
+    return _parse_text(PlaylistPromptAdapter, value)
 
 
 def parse_playlist_title(value: str) -> str:

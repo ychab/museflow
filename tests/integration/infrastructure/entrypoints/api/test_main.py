@@ -1,5 +1,8 @@
+import base64
+import json
 import re
 from collections.abc import Iterator
+from typing import Any
 from unittest import mock
 
 from fastapi import status
@@ -87,3 +90,76 @@ async def test__cors__exposed(async_client: AsyncClient) -> None:
     response = await async_client.get(app.url_path_for("health_check"), headers={"Origin": "http://127.0.0.1:3000"})
 
     assert "X-Request-ID" in response.headers["Access-Control-Expose-Headers"]
+
+
+# PostgreSQL stores neither: a text that finds something is refused with a clean answer, before any query
+@pytest.mark.parametrize("char", [r"\u0000", r"\ud800"], ids=["nul", "lone_surrogate"])
+@pytest.mark.parametrize(
+    ("route", "path_params", "body"),
+    [
+        pytest.param("playlist_history_create", {}, '{"artist_name": "a%sb"}', id="history_artist"),
+        pytest.param("blacklist_artist_add", {}, '{"artist_name": "a%sb"}', id="blacklist_artist"),
+        pytest.param("blacklist_track_add", {}, '{"name": "a%sb", "artist_name": "Artist"}', id="blacklist_track"),
+        pytest.param(
+            "provider_connect_complete", {"provider": "spotify"}, '{"code": "c", "state": "a%sb"}', id="oauth_state"
+        ),
+    ],
+)
+async def test__free_text__body__unstorable(
+    route: str,
+    path_params: dict[str, str],
+    body: str,
+    char: str,
+    access_token: str,
+    async_client: AsyncClient,
+) -> None:
+    response = await async_client.post(
+        app.url_path_for(route, **path_params),
+        content=body % char,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["code"] == "validation_error"
+
+
+# A query and a form are percent-encoded UTF-8, which holds no surrogate: the NUL alone gets through
+@pytest.mark.parametrize(
+    ("route", "params"),
+    [
+        pytest.param("track_search", {"provider": "spotify", "name": "a\x00b"}, id="search_name"),
+        pytest.param("track_search", {"provider": "spotify", "artist": "a\x00b"}, id="search_artist"),
+        pytest.param("track_unrated_list", {"source": "history", "artist": "a\x00b"}, id="unrated_artist"),
+    ],
+)
+async def test__free_text__query__unstorable(
+    route: str,
+    params: dict[str, Any],
+    access_token: str,
+    async_client: AsyncClient,
+) -> None:
+    response = await async_client.get(app.url_path_for(route), params=params)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["errors"][0]["msg"] == "Text should not contain a NUL or a broken character"
+
+
+async def test__free_text__login__unstorable(async_client: AsyncClient) -> None:
+    response = await async_client.post(
+        app.url_path_for("user_login"), data={"username": "user\x00@example.com", "password": "password"}
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+@pytest.mark.parametrize("name", ["a\x00b", "a\ud800b"], ids=["nul", "lone_surrogate"])
+async def test__free_text__cursor__unstorable(name: str, access_token: str, async_client: AsyncClient) -> None:
+    key = {"name": name, "id": "6f1c1c3e-3a0f-4a53-9d39-0d8f4b7a2f10"}
+    cursor = base64.urlsafe_b64encode(json.dumps(key).encode()).decode()
+
+    response = await async_client.get(
+        app.url_path_for("track_search"), params={"provider": "spotify", "cursor": cursor}
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["code"] == "track_cursor_invalid"

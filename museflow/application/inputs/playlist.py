@@ -13,13 +13,14 @@ from pydantic import field_validator
 from pydantic import model_validator
 
 from museflow.application.inputs.track import TrackEntryInput
-from museflow.application.types import CleanedText
+from museflow.application.inputs.track import TrackNameFilter
+from museflow.application.types import Cleaned
+from museflow.domain.const import DISCOVERY_PROMPT_MAX_LENGTH
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
 from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
-from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
 from museflow.domain.enums import DiscoveryFocus
@@ -30,7 +31,8 @@ from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
 
-PlaylistTitle = Annotated[CleanedText, Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH)]
+PlaylistTitle = Annotated[str, Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH), Cleaned]
+PlaylistPrompt = Annotated[str, Field(min_length=1, max_length=DISCOVERY_PROMPT_MAX_LENGTH), Cleaned]
 
 # A `type` statement: a schema generated from the inputs names a locale after it, not after its pattern
 type LocaleCodeInput = Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]
@@ -73,9 +75,7 @@ class CreateHistoryPlaylistJobInput(BaseModel):
     title: PlaylistTitle | None = Field(default=None, description="The playlist title. Default: `History`")
     score_min: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
     score_max: int | None = Field(default=None, ge=TRACK_SCORE_MIN, le=TRACK_SCORE_MAX)
-    artist_name: str | None = Field(
-        default=None, min_length=1, max_length=TRACK_NAME_MAX_LENGTH, description="The primary artist of the tracks"
-    )
+    artist_name: TrackNameFilter | None = Field(default=None, description="The primary artist of the tracks")
     genres: list[GenreTag] = Field(
         default_factory=list, max_length=len(GenreTag), description="Tracks of any of these genres"
     )
@@ -123,7 +123,7 @@ class PlaylistEntryInput(BaseModel):
     title: PlaylistTitle
     dominant_genre: GenreTag | None = None
     profile_name: str | None = None
-    # Unbounded, as in the database: the CLI takes a request of any length, which its export must read back
+    # Unbounded, as in the database: older requests had no limit, and their export must read back
     reasoning: str | None = None
     prompt: str | None = None
     focus: DiscoveryFocus | None = None

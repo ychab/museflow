@@ -46,6 +46,29 @@ class TestBlacklistAddArtistParserCommand:
         assert result.exit_code != 0
         assert expected_msg in clean_typer_text(result.output)
 
+    @pytest.mark.parametrize(
+        ("artist_name", "expected_msg"),
+        [
+            pytest.param("  ", "String should have at least 1 character", id="blank"),
+            pytest.param("x" * 513, "String should have at most 512 characters", id="too_long"),
+        ],
+    )
+    def test__artist_name__invalid(
+        self,
+        mock_blacklist_add_artist_logic: mock.AsyncMock,
+        runner: CliRunner,
+        artist_name: str,
+        expected_msg: str,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        result = runner.invoke(
+            app, ["blacklist", "add-artist", "--email", "test@example.com", "Some Artist", artist_name]
+        )
+
+        assert result.exit_code != 0
+        assert expected_msg in clean_typer_text(result.output)
+        mock_blacklist_add_artist_logic.assert_not_called()
+
 
 class TestBlacklistAddArtistCommand:
     @pytest.fixture(autouse=True)
@@ -124,6 +147,29 @@ class TestBlacklistAddTrackParserCommand:
         )
         assert result.exit_code != 0
         assert expected_msg in clean_typer_text(result.output)
+
+    @pytest.mark.parametrize(
+        ("name", "expected_msg"),
+        [
+            pytest.param("  ", "String should have at least 1 character", id="blank"),
+            pytest.param("x" * 513, "String should have at most 512 characters", id="too_long"),
+        ],
+    )
+    def test__name__invalid(
+        self,
+        mock_blacklist_add_track_logic: mock.AsyncMock,
+        runner: CliRunner,
+        name: str,
+        expected_msg: str,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        result = runner.invoke(
+            app, ["blacklist", "add-track", "--email", "test@example.com", name, "--artist", "Some Artist"]
+        )
+
+        assert result.exit_code != 0
+        assert expected_msg in clean_typer_text(result.output)
+        mock_blacklist_add_track_logic.assert_not_called()
 
 
 class TestBlacklistAddTrackCommand:

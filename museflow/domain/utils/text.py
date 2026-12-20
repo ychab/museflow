@@ -10,6 +10,10 @@ from museflow.domain.types import LocaleCode
 
 _ASCII_LOWERCASE: Final[dict[int, int]] = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
+# PostgreSQL stores no NUL, neither in a text nor in a JSONB; no UTF-8 text holds half of a surrogate pair, a JSON
+# escape cut in the middle of an emoji
+_UNSTORABLE_PATTERN: Final[re.Pattern[str]] = re.compile(r"[\x00\ud800-\udfff]")
+
 
 def validate_locale(value: object) -> LocaleCode | None:
     if not isinstance(value, str):
@@ -73,6 +77,14 @@ def strip_control_chars(text: str) -> str:
     """
     text = "".join(" " if unicodedata.category(char) in {"Cc", "Cs"} else char for char in text)
     return " ".join(text.split())
+
+
+def has_unstorable_chars(text: str) -> bool:
+    return _UNSTORABLE_PATTERN.search(text) is not None
+
+
+def replace_unstorable_chars(text: str, replacement: str = " ") -> str:
+    return _UNSTORABLE_PATTERN.sub(replacement, text)
 
 
 def generate_fingerprint(name: str, artist_names: list[str]) -> str:

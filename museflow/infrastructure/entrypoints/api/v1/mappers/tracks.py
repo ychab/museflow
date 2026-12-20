@@ -6,6 +6,7 @@ from pydantic import TypeAdapter
 from museflow.application.outputs.pagination import TrackPageKey
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
+from museflow.domain.utils.text import has_unstorable_chars
 from museflow.infrastructure.adapters.providers.links import build_track_url
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackProviderLinkResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
@@ -25,7 +26,11 @@ def to_track_page_key(cursor: str) -> TrackPageKey:
     """Raises:
     ValueError: If the cursor is not one this API gave (not base64, not JSON, or not a key).
     """
-    return TrackPageKeyAdapter.validate_json(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+    key = TrackPageKeyAdapter.validate_json(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+    if has_unstorable_chars(key.name):
+        raise ValueError("No track has such a name")
+
+    return key
 
 
 def to_track_response(user_track: UserTrack) -> TrackResponse:

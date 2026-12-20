@@ -57,7 +57,7 @@ museflow/
 │   ├── mappers/     # pure functions between a domain shape and an input schema
 │   ├── ports/       # ABC interfaces (unit of work, repositories, providers, advisors, security, file storage,
 │   │                # archive)
-│   └── types.py     # types shared by several inputs (a cleaned text)
+│   └── types.py     # what the types of the inputs share (the characters of a free text)
 └── infrastructure/  # Implements ports
     ├── adapters/    # database (models, repositories, unit of work), providers, advisors, enrichers, profilers, progress,
     │                # storage, archive, queue, rate limiter
@@ -96,6 +96,11 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   builds it from values already typed: a flow config (`EnrichTracksConfigInput`), an entry an adapter maps from its
   validated DTO (`StreamingHistoryEntryInput`). Pydantic is the one outside library the application uses: a
   validation library with no I/O, kept out of the domain.
+- **Free texts**: every text from outside has a minimum, a maximum and ends with `Cleaned` or `Storable`
+  (`application/types.py`), as PostgreSQL stores neither a NUL nor a lone surrogate and fails the save. `Cleaned` for a
+  text to be read (a title, a prompt); `Storable`, which refuses, for one that finds something (a name, a filter). The
+  API and the CLI share the type (`PlaylistPrompt`, `parse_playlist_prompt`). What comes as a whole document is
+  covered where it is decoded: `read_yaml` refuses it, `to_storable` cleans a JSON answer (Spotify, the LLM).
 - **Use cases** are standalone async functions by default (`use_cases/user_create.py`). Use a class with a named method
   when it holds injected dependencies and is called with user-specific args (`use_cases/track_history_import.py`), and a
   class with one method per step when the entrypoint calls several steps of one flow, e.g. find, confirm, then delete

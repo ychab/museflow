@@ -27,7 +27,9 @@ from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import VerboseOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_prompt
 from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_title
+from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_name
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.display import print_playlist_outcome
@@ -43,12 +45,16 @@ def playlist_discover_command(
     prompt: Annotated[
         str | None,
         typer.Argument(
-            help="Optional freeform request for the advisor: genres, moods, a theme (e.g. 'lo-fi jazz and soul for focus')"
+            help="Optional freeform request for the advisor: genres, moods, a theme (e.g. 'lo-fi jazz and soul for focus')",
+            parser=parse_playlist_prompt,
         ),
     ] = None,
     email: EmailOption,
     provider: Annotated[MusicProvider, typer.Option(help="The music provider to use")] = MusicProvider.SPOTIFY,
-    name: Annotated[str | None, typer.Option("--name", help="Taste profile name (defaults to latest)")] = None,
+    name: Annotated[
+        str | None,
+        typer.Option("--name", help="Taste profile name (defaults to latest)", parser=parse_taste_profile_name),
+    ] = None,
     focus: Annotated[
         DiscoveryFocus | None,
         typer.Option(

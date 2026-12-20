@@ -30,6 +30,7 @@ from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.parsers import parse_date
 from museflow.infrastructure.entrypoints.cli.parsers import parse_locale
 from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_title
+from museflow.infrastructure.entrypoints.cli.parsers import parse_track_name_filter
 from museflow.infrastructure.entrypoints.cli.parsers import validate_score_range
 
 console = Console()
@@ -61,7 +62,9 @@ def playlist_history_command(
             max=TRACK_SCORE_MAX,
         ),
     ] = None,
-    artist: Annotated[str | None, typer.Option("--artist", help="Filter by primary artist name")] = None,
+    artist: Annotated[
+        str | None, typer.Option("--artist", help="Filter by primary artist name", parser=parse_track_name_filter)
+    ] = None,
     genre: Annotated[
         list[GenreTag],
         typer.Option(

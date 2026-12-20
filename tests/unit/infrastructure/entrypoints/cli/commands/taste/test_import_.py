@@ -183,5 +183,5 @@ class TestTasteImportLogic:
         taste_profile = TasteProfileFactory.build(title="x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1))
         data = TypeAdapter(list[TasteProfile]).dump_python([taste_profile], mode="json")
 
-        with pytest.raises(ValidationError, match="too_long"):
+        with pytest.raises(ValidationError, match="string_too_long"):
             await taste_import_logic(email="test@example.com", data=data)
