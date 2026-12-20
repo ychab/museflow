@@ -12,8 +12,8 @@ from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
 
-from museflow.application.inputs.text import CleanedText
 from museflow.application.inputs.track import TrackEntryInput
+from museflow.application.types import CleanedText
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
