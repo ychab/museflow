@@ -9,15 +9,15 @@ from museflow.application.inputs.base import BaseInput
 
 class OAuthProviderUserTokenCreateInput(BaseInput):
     token_type: str = Field(..., max_length=512)
-    token_access: str
-    token_refresh: str
+    token_access: str = Field(repr=False)
+    token_refresh: str = Field(repr=False)
     token_expires_at: AwareDatetime
 
 
 class OAuthProviderUserTokenUpdateInput(BaseInput):
     token_type: str | None = Field(None, max_length=512)
-    token_access: str | None = None
-    token_refresh: str | None = None
+    token_access: str | None = Field(None, repr=False)
+    token_refresh: str | None = Field(None, repr=False)
     token_expires_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
