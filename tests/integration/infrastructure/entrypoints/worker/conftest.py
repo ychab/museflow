@@ -40,8 +40,7 @@ def worker(
 ) -> Iterator[CeleryWorker]:
     """A worker on the test database: its tasks commit, so the test reads with `async_session_trans`.
 
-    It starts on an empty batch queue: a job run by another test leaves there the enrichment it queued. Its logs print
-    at the end, which pytest shows for a failed test only.
+    It starts on an empty batch queue: a job run by another test leaves there the enrichment it queued.
     """
     with CeleryWorker(
         broker_url=broker_url,
@@ -50,8 +49,6 @@ def worker(
         log_file=tmp_path / "worker.log",
     ) as worker:
         yield worker
-
-    print(worker.logs)
 
 
 @pytest.fixture

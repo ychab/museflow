@@ -19,10 +19,12 @@ class CeleryWorker:
     """A real Celery worker, prefork, run in a process of its own like `celery worker`, with the test tasks loaded.
 
     Started as a context manager, ready once it answers a ping; stopped on exit. `kill` ends it at once, its processes
-    with it, as a crash would: nothing gets acknowledged.
+    with it, as a crash would: nothing gets acknowledged. Its logs print at the end, which pytest shows for a failed
+    test only.
     """
 
     _READY_TIMEOUT_SECONDS: Final[float] = 30.0
+    _STOP_TIMEOUT_SECONDS: Final[float] = 10.0
 
     _process: subprocess.Popen[bytes]
 
@@ -106,7 +108,13 @@ class CeleryWorker:
                 command, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
             )
 
-        self._wait_ready()
+        try:
+            self._wait_ready()
+        except BaseException:
+            # Python calls no `__exit__` when `__enter__` raises, on a Ctrl-C too: the process would outlive the tests
+            self.kill()
+            print(self.logs)
+            raise
 
     def stop(self) -> None:
         """A cold shutdown: the test is over, no task left to finish; nothing left to do once killed.
@@ -115,7 +123,14 @@ class CeleryWorker:
         second in each child before it exits, and its threads wake once a second to see the pool stopped.
         """
         self._process.send_signal(signal.SIGQUIT)
-        self._process.wait(timeout=10)
+
+        try:
+            self._process.wait(timeout=self._STOP_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            self.kill()
+            raise
+        finally:
+            print(self.logs)
 
     def kill(self) -> None:
         os.killpg(self._process.pid, signal.SIGKILL)
