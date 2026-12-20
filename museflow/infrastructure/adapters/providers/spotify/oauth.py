@@ -187,6 +187,27 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
         return to_domain_token_payload(SpotifyToken(**to_storable(response.json())), refresh_token)
 
+    async def request_app_token(self) -> SpotifyToken:
+        """The application's own token (client credentials flow), for the public catalogue: no user, no refresh."""
+        response = await self._client.post(
+            url=str(self.token_endpoint),
+            headers={
+                "Authorization": self._get_basic_auth_header(),
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+            data={"grant_type": "client_credentials"},
+        )
+
+        if response.is_error:
+            logger.error(
+                f"Spotify app token request failed: HTTP {response.status_code}",
+                extra={"status_code": response.status_code},
+            )
+
+        response.raise_for_status()
+
+        return SpotifyToken(**to_storable(response.json()))
+
     async def make_api_call(  # type: ignore[override]  # not retried itself: `_send` is
         self,
         method: str,

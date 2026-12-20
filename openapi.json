@@ -2034,6 +2034,89 @@
         }
       }
     },
+    "/api/v1/tracks/covers": {
+      "get": {
+        "tags": [
+          "tracks"
+        ],
+        "summary": "Track Cover List",
+        "description": "The album covers of tracks, as URLs on the provider's servers, which the client loads the images from.\n\nA route of its own, so that a page of tracks never waits for the provider: show a placeholder meanwhile. The\ncovers of tracks seen recently answer at once, the others take the time of a call to the provider. A playlist\nshows the cover of its first track.",
+        "operationId": "track_cover_list",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MusicProvider"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ProviderTrackId"
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "description": "The tracks' IDs at the provider",
+              "title": "Ids"
+            },
+            "description": "The tracks' IDs at the provider"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackCoversResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tracks/batch-delete": {
       "post": {
         "tags": [
@@ -4177,6 +4260,26 @@
   },
   "components": {
     "schemas": {
+      "AlbumCoverResponse": {
+        "properties": {
+          "small": {
+            "type": "string",
+            "title": "Small",
+            "description": "For a thumbnail: at least 132 pixels wide when the provider has one that wide"
+          },
+          "large": {
+            "type": "string",
+            "title": "Large",
+            "description": "The widest the provider has"
+          }
+        },
+        "type": "object",
+        "required": [
+          "small",
+          "large"
+        ],
+        "title": "AlbumCoverResponse"
+      },
       "ArtistCandidateResponse": {
         "properties": {
           "artist": {
@@ -6407,6 +6510,12 @@
         ],
         "title": "ProviderConnectionResponse"
       },
+      "ProviderTrackId": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[0-9A-Za-z]+$"
+      },
       "RankingSortBy": {
         "type": "string",
         "enum": [
@@ -7039,6 +7148,35 @@
           "deleted_count"
         ],
         "title": "TrackBatchDeleteResponse"
+      },
+      "TrackCoversResponse": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/MusicProvider",
+            "description": "The provider serving the images, whose display rules apply"
+          },
+          "covers": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AlbumCoverResponse"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Covers",
+            "description": "By the track's ID at the provider: none for a track without a cover, or one the provider doesn't know. A track not reached in time is left out: ask for it again later"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "covers"
+        ],
+        "title": "TrackCoversResponse"
       },
       "TrackHistoryImportJobInputResponse": {
         "properties": {

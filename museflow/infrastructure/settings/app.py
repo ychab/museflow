@@ -140,6 +140,9 @@ class AppSettings(BaseSettings):
     # costs a database read
     JOB_POLL_INTERVAL_SECONDS: int = Field(default=5, ge=1)
 
+    # How long an album cover is kept: the provider's terms allow only a temporary copy, without a duration
+    ALBUM_COVER_CACHE_TTL: timedelta = Field(default=timedelta(hours=24), ge=timedelta(minutes=1))
+
     # The most a user may spend on LLM calls per period, in USD, before the API refuses their paid jobs and the worker
     # stops enriching their tracks; a period left out has no cap. A user's own budgets (`llm budget set`) take
     # precedence. JSON: {"day": 0.5, "week": 2}

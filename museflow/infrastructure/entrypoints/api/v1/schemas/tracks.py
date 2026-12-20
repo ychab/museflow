@@ -7,6 +7,7 @@ from fastapi import UploadFile
 from pydantic import BaseModel
 from pydantic import Field
 
+from museflow.domain.const import ALBUM_COVER_SMALL_MIN_WIDTH
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
@@ -18,6 +19,22 @@ class TrackProviderLinkResponse(BaseModel):
     provider: MusicProvider
     provider_id: str = Field(description="The track's ID at the provider")
     url: str = Field(description="The track's page at the provider, to listen to it")
+
+
+class AlbumCoverResponse(BaseModel):
+    small: str = Field(
+        description=f"For a thumbnail: at least {ALBUM_COVER_SMALL_MIN_WIDTH} pixels wide when the provider has one "
+        "that wide"
+    )
+    large: str = Field(description="The widest the provider has")
+
+
+class TrackCoversResponse(BaseModel):
+    provider: MusicProvider = Field(description="The provider serving the images, whose display rules apply")
+    covers: dict[str, AlbumCoverResponse | None] = Field(
+        description="By the track's ID at the provider: none for a track without a cover, or one the provider doesn't "
+        "know. A track not reached in time is left out: ask for it again later"
+    )
 
 
 class TrackResponse(BaseModel):

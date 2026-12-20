@@ -43,6 +43,7 @@ class WireMockContext:
         scenario_name: str | None = None,
         required_state: str | None = None,
         new_state: str | None = None,
+        delay_ms: int | None = None,
     ) -> None:
         body: dict[str, Any] = {
             "priority": priority,
@@ -61,6 +62,8 @@ class WireMockContext:
             body["response"]["jsonBody"] = json_body
         if body_file_name:
             body["response"]["bodyFileName"] = body_file_name
+        if delay_ms:
+            body["response"]["fixedDelayMilliseconds"] = delay_ms
 
         if scenario_name:
             body["scenarioName"] = scenario_name

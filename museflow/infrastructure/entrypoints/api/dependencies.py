@@ -19,7 +19,9 @@ import jwt
 
 from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.archive import ArchivePort
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.notifier import UserNotifierPort
+from museflow.application.ports.providers.catalog import ProviderCatalogPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
@@ -228,6 +230,18 @@ async def get_provider_oauth(
         yield provider_oauth
 
 
+def get_album_cover_cache(wiring: Annotated[Wiring, Depends(get_wiring)]) -> AlbumCoverCachePort:
+    return wiring.build_album_cover_cache()
+
+
+async def get_provider_catalog(
+    provider: MusicProvider,
+    wiring: Annotated[Wiring, Depends(get_wiring)],
+) -> AsyncGenerator[ProviderCatalogPort]:
+    async with wiring.build_provider_catalog(provider) as provider_catalog:
+        yield provider_catalog
+
+
 def get_access_token_claims(
     token: Annotated[str, Depends(oauth2_scheme)],
     access_token_manager: Annotated[AccessTokenManagerPort, Depends(get_access_token_manager)],
@@ -270,6 +284,8 @@ RefreshTokenManagerDep = Annotated[RefreshTokenManagerPort, Depends(get_refresh_
 EmailTokenManagerDep = Annotated[EmailTokenManagerPort, Depends(get_email_token_manager)]
 UserNotifierDep = Annotated[UserNotifierPort, Depends(get_user_notifier)]
 ProviderOAuthDep = Annotated[ProviderOAuthPort, Depends(get_provider_oauth)]
+ProviderCatalogDep = Annotated[ProviderCatalogPort, Depends(get_provider_catalog)]
+AlbumCoverCacheDep = Annotated[AlbumCoverCachePort, Depends(get_album_cover_cache)]
 FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
 PageParamsDep = Annotated[PageParams, Depends(get_page_params)]

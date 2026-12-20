@@ -25,6 +25,68 @@ from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.utils.wiremock import WireMockContext
+
+
+class TestTrackCoverList:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("track_cover_list")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url, params={"provider": "spotify", "ids": ["abc"]})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.wiremock("spotify")
+    async def test__nominal(
+        self,
+        url: str,
+        spotify_wiremock: WireMockContext,
+        spotify_settings_wiremock: None,
+        spotify_app_token_stub: None,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        spotify_wiremock.create_mapping(
+            method="GET",
+            url_path="/tracks",
+            query_params={"ids": "7J5pB49l9ycy9ImB6D9hu0"},
+            status=200,
+            json_body={
+                "tracks": [
+                    {
+                        "id": "7J5pB49l9ycy9ImB6D9hu0",
+                        "album": {
+                            "name": "Demo",
+                            "images": [
+                                {"url": "https://img.example.com/640.jpg", "width": 640},
+                                {"url": "https://img.example.com/300.jpg", "width": 300},
+                            ],
+                        },
+                    }
+                ]
+            },
+        )
+
+        response = await async_client.get(url, params={"provider": "spotify", "ids": ["7J5pB49l9ycy9ImB6D9hu0"]})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {
+            "provider": "spotify",
+            "covers": {
+                "7J5pB49l9ycy9ImB6D9hu0": {
+                    "small": "https://img.example.com/300.jpg",
+                    "large": "https://img.example.com/640.jpg",
+                },
+            },
+        }
+
+    async def test__ids__invalid(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        # A comma would slip another ID into the provider's request
+        response = await async_client.get(url, params={"provider": "spotify", "ids": ["abc,def"]})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestTrackSearch:

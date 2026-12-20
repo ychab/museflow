@@ -57,6 +57,13 @@ class RateLimiterUnavailableError(Exception):
     """The shared rate limiter cannot answer: whether a hit is allowed is unknown."""
 
 
+# --- Cache exceptions ---
+
+
+class CacheUnavailableError(Exception):
+    """The cache cannot answer: what it holds is unknown, and nothing new is kept."""
+
+
 # --- Security exceptions ---
 
 
