@@ -55,11 +55,12 @@ reviewer again only after a fix that reshaped what it reviewed.
 
 ## 4. The PR
 
-1. Commit, in a shell that sourced `.envrc` (`set -a; source .envrc; set +a`): the `openapi` pre-commit hook loads the
-   settings. A conventional message (`feat(scope): …`), its body saying what and why, `Closes #N` (or `Part of #N` for
-   one PR of several), and the co-author trailer the session gives.
-2. Mark the HEAD as validated: `git rev-parse HEAD > "$(git rev-parse --git-dir)/museflow-pre-pr"`. A commit after it
-   needs the gates and this step again: the hook compares the HEAD.
+1. Commit, in a shell that sourced `.claude/scripts/env.sh`: the `openapi` pre-commit hook loads the settings. A
+   conventional message (`feat(scope): …`), its body saying what and why, `Closes #N` (or `Part of #N` for one PR of
+   several), and the co-author trailer the session gives.
+2. Mark the HEAD as validated: `git rev-parse HEAD > "$(git rev-parse --git-dir)/museflow-pre-pr"`, in a call of its
+   own, before the one of `gh pr create`: the hook reads the mark before that command runs. A commit after it needs
+   the gates and this step again: the hook compares the HEAD.
 3. Push, then `gh pr create --base <base without origin/>`. The body:
    - `Closes #N` (or `Part of #N` and where it stands);
    - `## What changes`: the decisions, as a reader of the diff needs them, not a list of files;
