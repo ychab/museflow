@@ -65,7 +65,7 @@ class TestTasteBuildParserCommand:
         assert mock_taste_build_logic.call_args.kwargs["rated_only"] is True
 
     def test__title__slug_as_name(self, mock_taste_build_logic: mock.AsyncMock, runner: CliRunner) -> None:
-        runner.invoke(app, ["taste", "build", "--email", "test@example.com", "--title", "Soirées d'hiver"])
+        runner.invoke(app, ["taste", "build", "--email", "test@example.com", "--title", " Soirées  d'hiver "])
 
         assert mock_taste_build_logic.call_args.kwargs["title"] == "Soirées d'hiver"
         assert mock_taste_build_logic.call_args.kwargs["name"] == "soirees-d-hiver"
@@ -93,12 +93,23 @@ class TestTasteBuildParserCommand:
         )
         mock_taste_build_logic.assert_not_called()
 
-    @pytest.mark.parametrize("title", ["  ", "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1)], ids=["blank", "too_long"])
+    @pytest.mark.parametrize(
+        ("title", "expected_msg"),
+        [
+            pytest.param("  ", "Value should have at least 1 item", id="blank"),
+            pytest.param(
+                "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1),
+                f"Value should have at most {TASTE_PROFILE_TITLE_MAX_LENGTH} items",
+                id="too_long",
+            ),
+        ],
+    )
     def test__title__invalid(
         self,
         mock_taste_build_logic: mock.AsyncMock,
         runner: CliRunner,
         title: str,
+        expected_msg: str,
         clean_typer_text: TextCleaner,
     ) -> None:
         # With a name, no slug is needed from the title
@@ -107,7 +118,7 @@ class TestTasteBuildParserCommand:
         )
 
         assert result.exit_code != 0
-        assert "Invalid value for '--title': Value should have at" in clean_typer_text(result.output)
+        assert f"Invalid value for '--title': {expected_msg}" in clean_typer_text(result.output)
         mock_taste_build_logic.assert_not_called()
 
     def test__models__passed_to_logic(

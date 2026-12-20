@@ -8,6 +8,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_validator
 
+from museflow.application.inputs.text import CLEANED_TEXT_RAW_MAX_LENGTH
 from museflow.application.inputs.text import CleanedText
 from museflow.domain.const import TASTE_PROFILE_NAME_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
@@ -57,7 +58,8 @@ class BuildTasteProfileJobInput(BaseModel):
     @classmethod
     def _default_name(cls, data: object) -> object:
         if isinstance(data, dict) and not data.get("name") and isinstance(data.get("title"), str):
-            name = slugify(data["title"], max_length=TASTE_PROFILE_NAME_MAX_LENGTH)
+            # Cut as the title is not validated yet: one this long is refused anyway
+            name = slugify(data["title"][:CLEANED_TEXT_RAW_MAX_LENGTH], max_length=TASTE_PROFILE_NAME_MAX_LENGTH)
             if not name:
                 raise ValueError("The title needs a letter or a digit, or give a name")
             data = {**data, "name": name}

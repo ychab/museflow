@@ -46,9 +46,10 @@ async def taste_import_logic(email: EmailStr, data: list[dict[str, Any]]) -> lis
     uow = get_wiring().build_unit_of_work()
     user = await get_user(email=email, uow=uow)
 
-    # No bound on a profile's data, stored as JSON: the size cap of the file is its only guard
+    # Only the title is bounded: the profile's data, stored as JSON, has the size cap of the file as its only guard
     taste_profiles = [
         replace(profile, title=TasteProfileTitleAdapter.validate_python(profile.title))
         for profile in TasteProfilesAdapter.validate_python(data)
     ]
+
     return await import_taste_profiles(user_id=user.id, taste_profiles=taste_profiles, uow=uow)
