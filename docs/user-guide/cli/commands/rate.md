@@ -7,7 +7,7 @@ the [`stats`](stats.md) commands, and the blacklist prompts.
 Both interactive commands (`history` and `playlist`) behave the same way. For each track the prompt is:
 
 ```text
-[3/10] Some Artist — Some Track [played: 42x]
+[3/10] Some Artist - Some Track [played: 42x]
   Rate (0-10, s=skip, u=permanently skip) [s]:
 ```
 

@@ -15,6 +15,7 @@ from museflow.infrastructure.entrypoints.cli.commands.tracks.delete import Track
 from museflow.infrastructure.entrypoints.cli.commands.tracks.delete import tracks_delete_logic
 from museflow.infrastructure.entrypoints.cli.main import app
 
+from tests.unit.factories.entities.track import TrackFactory
 from tests.unit.factories.entities.track import UserTrackFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
 
@@ -193,22 +194,24 @@ class TestTracksDeleteLogic:
         mock_track_repository: mock.AsyncMock,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        tracks: list[UserTrack] = UserTrackFactory.batch(size=3)
-        mock_track_repository.search.return_value = tracks
-        mock_track_repository.delete.return_value = 3
+        mock_track_repository.search.return_value = [
+            UserTrackFactory.build(track=TrackFactory.build(name="First Song", artists=["Some Artist"])),
+            UserTrackFactory.build(track=TrackFactory.build(name="Second Song", artists=["Some Artist", "A Guest"])),
+        ]
+        mock_track_repository.delete.return_value = 2
 
         await tracks_delete_logic(
             email="test@example.com",
-            artist="Radiohead",
-            name="Creep",
+            artist="Some Artist",
+            name="Song",
             source=None,
             provider=None,
             yes=True,
         )
 
         output = capsys.readouterr().out
-        for user_track in tracks:
-            assert str(user_track) in output, f"Track {user_track.id} not shown"
+        assert "Some Artist - First Song" in output
+        assert "Some Artist, A Guest - Second Song" in output
 
     async def test__purge__no_track_list_shown(
         self,

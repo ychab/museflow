@@ -84,8 +84,9 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   entrypoint.
 - An entity often written on one line gives that text in its `__str__` (`Track`, `Playlist`), not every entity: the
   messages and the logs use it, never their own. It is plain text: the CLI escapes it where Rich reads markup. Tables
-  and LLM prompts keep their own format. Neither it nor the `repr` holds personal data or a secret: the `__str__` of
-  `User` is its id, and `field(repr=False)` hides the rest.
+  keep their columns, and the LLM prompts their own format, except the advisor's list of tracks kept: a change of
+  `Track.__str__` changes that prompt. It never holds personal data or a secret: that of `User` is its id, and
+  `field(repr=False)` keeps its email and password hash out of the `repr` too.
 
 ## Application
 - **Ports** are `abc.ABC` + `@abstractmethod`. They accept input schemas and return domain entities or outputs.
