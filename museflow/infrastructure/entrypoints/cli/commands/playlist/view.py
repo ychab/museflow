@@ -40,7 +40,7 @@ def playlist_view_command(
     console.print(
         Panel(
             playlist.reasoning or "—",
-            title=f"{escape(playlist.title)} ({playlist.type.value})",
+            title=f"{escape(str(playlist))} ({playlist.type.value})",
             border_style="blue",
         )
     )

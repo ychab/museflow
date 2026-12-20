@@ -94,7 +94,7 @@ Give `--id`, or `--artist` and/or `--name`, or `--purge`.
 museflow tracks delete --artist "Some Artist" --source history
 ```
 
-**Output.** The matching tracks are listed, as `name - artist`, sorted by name (not with `--purge`). Unless `--yes` is given, a
+**Output.** The matching tracks are listed, as `artists - name`, sorted by name (not with `--purge`). Unless `--yes` is given, a
 prompt `About to delete N track(s) of <email>. Continue?` must be confirmed. Then `Deleted N track(s) of <email>.`, or
 `No tracks found matching the filters.`.
 
