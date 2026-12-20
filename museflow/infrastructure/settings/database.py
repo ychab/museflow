@@ -47,6 +47,10 @@ class DatabaseSettings(BaseSettings):
     POOL_SIZE: int = Field(default=5, ge=1)
     MAX_OVERFLOW: int = Field(default=10, ge=0)
 
+    # Shows the values of a failed statement in its error, so in the logs and the traces: an email, a password hash.
+    # For development, where they help to debug and the data is our own.
+    SHOW_VALUES_IN_ERRORS: bool = False
+
     @model_validator(mode="after")
     def build_or_validate_uri(self) -> Self:
         if self.URI is not None:

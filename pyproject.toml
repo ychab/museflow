@@ -346,6 +346,8 @@ env = [
     'D:DATABASE_USER=museflow',
     'D:DATABASE_PASSWORD=museflow',
     'D:DATABASE_PATH=museflow',
+    # The errors as in production, whatever the shell says: without the values of the statement
+    'DATABASE_SHOW_VALUES_IN_ERRORS=False',
     # Broker required settings (could be overriden); each test process gets a virtual host of its own on it
     'D:BROKER_HOST=127.0.0.1',
     'D:BROKER_PORT=5672',

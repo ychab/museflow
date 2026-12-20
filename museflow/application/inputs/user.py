@@ -2,6 +2,7 @@ from typing import Annotated
 from typing import Self
 
 from pydantic import AfterValidator
+from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
 from pydantic import model_validator
@@ -16,12 +17,18 @@ Password = Annotated[str, Field(min_length=8, max_length=100)]
 
 
 class UserCreateInput(BaseInput):
+    # A refused value stays out of the error: it may be a password
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     email: Email = Field(repr=False)
     password: Password = Field(repr=False)
     locale: Locale = Locale.EN
 
 
 class UserUpdateInput(BaseInput):
+    # A refused value stays out of the error: it may be a password
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     email: Email | None = Field(default=None, repr=False)
     password: str | None = Field(default=None, min_length=8, max_length=100, repr=False)
     locale: Locale | None = None

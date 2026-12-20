@@ -28,8 +28,8 @@ Chosen with `--log-handlers` on the CLI (repeatable) or the settings `MUSEFLOW_L
 
 The levels come from `--log-level` / `-l` (CLI) and the settings `MUSEFLOW_LOG_LEVEL_CLI`, `MUSEFLOW_LOG_LEVEL_API`,
 `MUSEFLOW_LOG_LEVEL_WORKER` (`INFO` by default: a job's progress goes there) for the `museflow` loggers, `MUSEFLOW_LOG_LEVEL_THIRD_PARTY` for the libraries. Two libraries stay at `WARNING`
-whatever the setting: from `INFO`, `sqlalchemy.engine` logs the SQL with its parameters (tokens, password hashes) and
-`httpx` every URL with its query string. The uvicorn access logs, one line per request, follow
+whatever the setting: from `INFO`, `sqlalchemy.engine` logs every statement, with its parameters when
+`DATABASE_SHOW_VALUES_IN_ERRORS` is on, and `httpx` every URL with its query string. The uvicorn access logs, one line per request, follow
 `MUSEFLOW_LOG_LEVEL_THIRD_PARTY` too, `INFO` shows them, except the container checks' calls of `/health`, every few
 seconds from the loopback (nginx leaves them out of its log too). The containers of `make up` get the levels of the API, the
 workers and the libraries from the shell or `.env`, as `make run` does; `.envrc` sets the workers to `DEBUG` in
@@ -65,6 +65,9 @@ plain lines on stderr, which an aggregator ingests as raw text.
 - **`extra` for the data worth querying** (IDs, counts, costs): only the `json` handler ships it, to be filtered or
   summed in an aggregator.
 - **Never a secret**: log IDs, never tokens or passwords.
+- **A database error hides the values of its statement**, its parameters and PostgreSQL's `DETAIL` line alike: the
+  statement and the constraint it names say what to fix. `DATABASE_SHOW_VALUES_IN_ERRORS` shows them, on in
+  development only (`.envrc`).
 - In an `except` block, the traceback carries an unexpected error: `logger.exception(...)`, or
   `logger.warning(..., exc_info=True)` when the run goes on; the message gives the context. An expected error that
   its message explains (a rate limit, a rejected query) logs no traceback.
