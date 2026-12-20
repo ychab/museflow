@@ -5,7 +5,7 @@ from pydantic import ValidationError
 import pytest
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
-from museflow.application.inputs.text import CLEANED_TEXT_RAW_MAX_LENGTH
+from museflow.application.types import CLEANED_TEXT_RAW_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 
 

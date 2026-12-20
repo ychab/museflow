@@ -55,8 +55,9 @@ museflow/
 │   ├── inputs/      # command/input schemas
 │   ├── outputs/     # shapes handed to the entrypoints for display, by theme (stats, LLM usage, progress events)
 │   ├── mappers/     # pure functions between a domain shape and an input schema
-│   └── ports/       # ABC interfaces (unit of work, repositories, providers, advisors, security, file storage,
-│                    # archive)
+│   ├── ports/       # ABC interfaces (unit of work, repositories, providers, advisors, security, file storage,
+│   │                # archive)
+│   └── types.py     # types shared by several inputs (a cleaned text)
 └── infrastructure/  # Implements ports
     ├── adapters/    # database (models, repositories, unit of work), providers, advisors, enrichers, profilers, progress,
     │                # storage, archive, queue, rate limiter
