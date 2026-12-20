@@ -3,8 +3,9 @@
 The instruction file for coding agents, at the root of a tree of them. Claude Code reads them natively: never add a
 `CLAUDE.md` or `CLAUDE.local.md`, which would replace them. A nested `AGENTS.md` is loaded when working in its folder:
 testing rules in `tests/AGENTS.md`, schema change rules in `migrations/AGENTS.md`, documentation rules in
-`docs/AGENTS.md`, and the rules of a layer next to its code (see [Infrastructure](#infrastructure)). The Claude Code
-skill `/pre-pr` and the reviewer subagents it runs live in `.claude/`.
+`docs/AGENTS.md`, and the rules of a layer next to its code (see [Infrastructure](#infrastructure)). Creating a file
+or editing one through the shell loads none: read the folder's `AGENTS.md` yourself first. The Claude Code skill
+`/pre-pr` and the reviewer subagents it runs live in `.claude/`.
 
 ## Stack & tools
 - **Python:** 3.14 managed by `uv`
@@ -143,8 +144,7 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   functions (`to_domain_track(dto) -> Track`) hold the transformations (`providers/spotify/mappers.py`).
 - **Layer rules** live next to their code, each loaded when the agent reads a file of its folder:
   `adapters/database/AGENTS.md` (models, repositories), `entrypoints/AGENTS.md` (wiring, entrypoint parameters),
-  `entrypoints/api/AGENTS.md` (API schemas and errors), `entrypoints/cli/AGENTS.md` (CLI). Read it yourself before
-  creating a file there or editing one through the shell, which load nothing.
+  `entrypoints/api/AGENTS.md` (API schemas and errors), `entrypoints/cli/AGENTS.md` (CLI).
 
 ## Naming
 | Name | Meaning | Type |
@@ -293,6 +293,9 @@ global to the process, as a logger is, so the class is never built nor injected.
   one, so that `no:milestone` lists exactly what is left to triage.
 - Issues, PRs and docs are public: never real user data (genres, artists, taste profiles, listening history), only
   counts, costs and fictional examples.
+- Run `gh` from the repo's folder. `gh issue view` fails without `--json title,body,comments`, and `gh pr edit` fails
+  outright: use `gh api -X PATCH repos/ychab/museflow/pulls/<N>`. A body written to a file goes out from a script
+  under `set -euo pipefail` that checks the file is not empty: an empty one erases the issue or the PR.
 
 ## Testing
 100% branch coverage; integration tests first, unit tests for error paths. Full rules: `tests/AGENTS.md`.

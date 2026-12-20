@@ -138,6 +138,13 @@ A worker costs seconds per test, its work a fraction of one: each test of a task
 
 Coverage measures those processes too (`patch` in `[tool.coverage.run]`), except one that the test kills.
 
+## Running the tests
+- Run pytest by hand from a shell that sourced `.claude/scripts/env.sh`, not `.envrc` alone: the script follows the
+  port the database container publishes.
+- WireMock reads its stubs at start only: after a stub of `tests/assets/wiremock/` changes, send
+  `POST /__admin/mappings/reset` to the container that serves it (`museflow-wiremock-spotify` or
+  `museflow-wiremock-openrouter`) before the tests.
+
 ## Markers
 - `@pytest.mark.slow`: skipped by default, run with `--slow`.
 - `@pytest.mark.spotify_live`: requires `--spotify-refresh-token`, hits real Spotify.
