@@ -87,7 +87,7 @@ default_conf: Final[dict[str, Any]] = {
             "handlers": ["console"],
             "propagate": False,
         },
-        # Stays at WARNING: from INFO, it logs the SQL with its parameters (tokens, password hashes).
+        # Stays at WARNING: from INFO, it logs every statement.
         "sqlalchemy.engine": {
             "level": "WARNING",
             "handlers": ["console"],

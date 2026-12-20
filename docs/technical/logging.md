@@ -65,9 +65,9 @@ plain lines on stderr, which an aggregator ingests as raw text.
 - **`extra` for the data worth querying** (IDs, counts, costs): only the `json` handler ships it, to be filtered or
   summed in an aggregator.
 - **Never a secret**: log IDs, never tokens or passwords.
-- **A database error hides the values of its statement**, its parameters and PostgreSQL's `DETAIL` line alike: the
-  statement and the constraint it names say what to fix. `DATABASE_SHOW_VALUES_IN_ERRORS` shows them, on in
-  development only (`.envrc`).
+- **By default, a database error hides the values of its statement**, its parameters and PostgreSQL's `DETAIL` line
+  alike: the statement and the name of the constraint say what to fix. `DATABASE_SHOW_VALUES_IN_ERRORS` shows them, on
+  in development only (`.envrc`).
 - In an `except` block, the traceback carries an unexpected error: `logger.exception(...)`, or
   `logger.warning(..., exc_info=True)` when the run goes on; the message gives the context. An expected error that
   its message explains (a rate limit, a rejected query) logs no traceback.

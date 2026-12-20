@@ -83,7 +83,8 @@ flowchart TB
 - **Off by default** (`MUSEFLOW_TELEMETRY_ENABLED`, with the [metrics](../technical/observability.md)): the tests and
   a host process pay nothing. Where the spans go comes from the standard `OTEL_*` variables, which every backend
   speaks: the code never names one.
-- **Nothing private leaves in a span.** The SQL is recorded without its parameters, the URLs of the API and of the
+- **Nothing private leaves in a span.** The SQL is recorded without its parameters, in a
+  [database error](../technical/logging.md#writing-a-log) too by default, the URLs of the API and of the
   providers without their query (a search names artists), and Redis, whose keys hold emails and addresses, is not
   traced. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a task failing on
   a provider call records its exception, whose chained error names the URL with its query; the collector of
