@@ -153,12 +153,9 @@ async def rate_playlist_logic(
             if provider is not None and not await play_track(use_case, track, provider):
                 break
 
-            artists_display = ", ".join(track.artists)
             score_display = f"{user_track.score}/10" if user_track.score is not None else "unrated"
             playing_indicator = " ▶ Playing..." if provider is not None else ""
-            typer.echo(
-                f"\n[{i + 1}/{total}] {artists_display} — {track.name} [current: {score_display}]{playing_indicator}"
-            )
+            typer.echo(f"\n[{i + 1}/{total}] {user_track} [current: {score_display}]{playing_indicator}")
 
             answers.append(await rate_track(use_case, user_track, allow_permanent_skip=False))
 

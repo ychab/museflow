@@ -139,11 +139,8 @@ async def rate_history_logic(
             if provider is not None and not await play_track(use_case, track, provider):
                 break
 
-            artists_display = ", ".join(track.artists)
             playing_indicator = " ▶ Playing..." if provider is not None else ""
-            typer.echo(
-                f"\n[{i + 1}/{total}] {artists_display} — {track.name} [played: {user_track.played_count}x]{playing_indicator}"
-            )
+            typer.echo(f"\n[{i + 1}/{total}] {user_track} [played: {user_track.played_count}x]{playing_indicator}")
 
             answers.append(await rate_track(use_case, user_track, allow_permanent_skip=True))
 

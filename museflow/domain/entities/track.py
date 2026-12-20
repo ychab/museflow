@@ -83,6 +83,9 @@ class UserTrack:
     played_at_last: datetime | None = None
     played_count: int = 0
 
+    def __str__(self) -> str:
+        return str(self.track)
+
     def __post_init__(self) -> None:
         # A constant, not a setting: a new scale changes it along with a migration of the saved ratings, and a
         # missed migration fails here rather than skewing the stats.

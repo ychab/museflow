@@ -200,7 +200,7 @@ def _print_profile(profile: TasteProfile) -> None:
     console.print(
         Panel(
             Group(*lines),
-            title=Text.assemble(("✓ ", "green"), f"Taste profile '{profile.title}' ({profile.name})"),
+            title=Text.assemble(("✓ ", "green"), f"Taste profile '{profile}' ({profile.name})"),
             title_align="left",
             border_style="green",
         )

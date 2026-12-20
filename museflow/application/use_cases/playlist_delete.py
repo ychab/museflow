@@ -68,7 +68,7 @@ class DeletePlaylistUseCase:
                 await provider_library.delete_playlist(playlist.provider_id)
             except Exception:
                 logger.warning(
-                    f"Failed to delete remote {playlist.provider} playlist '{playlist.title}', kept locally",
+                    f"Failed to delete remote {playlist.provider} playlist '{playlist}', kept locally",
                     extra={"playlist_id": str(playlist.id), "provider": playlist.provider},
                     exc_info=True,
                 )
