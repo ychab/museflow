@@ -59,10 +59,15 @@ class TestCreateEngine:
 
     @pytest.mark.parametrize(
         ("engine", "shown"),
-        [({}, False), ({"show_values_in_errors": True}, True)],
+        [({"show_values_in_errors": False}, False), ({"show_values_in_errors": True}, True)],
         indirect=["engine"],
     )
-    async def test__error__values(self, engine: AsyncEngine, shown: bool, token_cipher: TokenCipherPort) -> None:
+    async def test__show_values_in_errors__unique_violation(
+        self,
+        engine: AsyncEngine,
+        shown: bool,
+        token_cipher: TokenCipherPort,
+    ) -> None:
         unit_of_work = SQLUnitOfWork(async_sessionmaker(bind=engine, expire_on_commit=False), token_cipher)
         user_in = UserCreateInputFactory.build(email="taken@example.com")
 

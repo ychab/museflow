@@ -33,6 +33,7 @@ def create_engine(
         },
         hide_parameters=not show_values_in_errors,
     )
+
     if not show_values_in_errors:
         event.listen(engine.sync_engine, "handle_error", _drop_error_detail)
 
