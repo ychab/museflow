@@ -20,6 +20,7 @@ class TestUserCreateInput:
 
         assert "1 validation error for UserCreateInput\npassword" in str(exc_info.value)
         assert error_msg in str(exc_info.value)
+        assert "input_value" not in str(exc_info.value)
 
 
 class TestUserUpdateInput:
@@ -36,6 +37,7 @@ class TestUserUpdateInput:
 
         assert "1 validation error for UserUpdateInput\npassword" in str(exc_info.value)
         assert error_msg in str(exc_info.value)
+        assert "input_value" not in str(exc_info.value)
 
     def test__model_validator__one_value_set__exception(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
