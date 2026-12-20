@@ -1,6 +1,3 @@
-import asyncpg
-from sqlalchemy import event
-from sqlalchemy.engine import ExceptionContext
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -10,6 +7,7 @@ from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.database import database_settings
+from museflow.infrastructure.utils.postgresql import hide_values_in_errors
 
 
 def create_engine(
@@ -31,11 +29,10 @@ def create_engine(
         connect_args={
             "server_settings": {"idle_in_transaction_session_timeout": str(idle_in_transaction_timeout * 1000)},
         },
-        hide_parameters=not show_values_in_errors,
     )
 
     if not show_values_in_errors:
-        event.listen(engine.sync_engine, "handle_error", _drop_error_detail)
+        hide_values_in_errors(engine)
 
     return engine
 
@@ -76,14 +73,3 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
         autoflush=False,
         autocommit=False,
     )
-
-
-def _drop_error_detail(context: ExceptionContext) -> None:
-    """Drops the `DETAIL` PostgreSQL adds to an error, which quotes the refused values, up to a whole row.
-
-    Accepted risk: asyncpg quotes the first 40 characters of a value it can't encode, in the message itself. Only a
-    bug of ours passes one.
-    """
-    postgres_error = context.original_exception.__cause__
-    if isinstance(postgres_error, asyncpg.PostgresError):
-        postgres_error.detail = None

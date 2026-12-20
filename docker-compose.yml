@@ -1,5 +1,7 @@
 x-common-env: &common-env
   DATABASE_URI: postgresql+asyncpg://${DATABASE_USER:-museflow}:${DATABASE_PASSWORD:-museflow}@db:5432/${DATABASE_PATH:-museflow}
+  # From the shell or .env, as for `make run`: hidden otherwise, as in production
+  DATABASE_SHOW_VALUES_IN_ERRORS: ${DATABASE_SHOW_VALUES_IN_ERRORS:-false}
 
 # What the API and the workers share: they publish and consume the same tasks, and build the same adapters
 x-app-env: &app-env
@@ -17,7 +19,6 @@ x-app-env: &app-env
   MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY: ${MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY:-}
   # From the shell or .env, as for `make run`: production defaults otherwise
   MUSEFLOW_API_DOCS_ENABLED: ${MUSEFLOW_API_DOCS_ENABLED:-false}
-  DATABASE_SHOW_VALUES_IN_ERRORS: ${DATABASE_SHOW_VALUES_IN_ERRORS:-false}
   MUSEFLOW_LOG_LEVEL_API: ${MUSEFLOW_LOG_LEVEL_API:-WARNING}
   MUSEFLOW_LOG_LEVEL_WORKER: ${MUSEFLOW_LOG_LEVEL_WORKER:-INFO}
   # INFO shows uvicorn's access logs (one line per request)

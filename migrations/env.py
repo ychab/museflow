@@ -3,6 +3,7 @@ from logging.config import fileConfig
 
 from alembic import context
 from museflow.infrastructure.settings.database import database_settings
+from museflow.infrastructure.utils.postgresql import hide_values_in_errors
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -78,6 +79,10 @@ async def run_async_migrations() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+
+    # A constraint the existing rows break: its error would quote them
+    if not database_settings.SHOW_VALUES_IN_ERRORS:
+        hide_values_in_errors(connectable)
 
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

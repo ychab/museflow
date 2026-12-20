@@ -1,4 +1,5 @@
 import asyncio
+import traceback
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Final
@@ -10,6 +11,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -21,6 +23,20 @@ ROOT_DIR = Path(__file__).parents[3]
 
 # Percent-encoded in the URI, which the ConfigParser of Alembic reads as an interpolation
 ENCODED_PASSWORD: Final[str] = "migration@pass"
+
+# A migration that the existing rows break. The email is built by the database: whole in the code, the traceback would
+# show it with the line
+FAILING_REVISION: Final[str] = """
+from alembic import op
+
+revision = "failing"
+down_revision = None
+
+
+def upgrade() -> None:
+    op.execute("CREATE TABLE account AS SELECT 'taken' || '@example.com' AS email FROM generate_series(1, 2)")
+    op.create_index("uq_account_email", "account", ["email"], unique=True)
+"""
 
 
 class TestMigrations:
@@ -141,3 +157,18 @@ class TestMigrations:
                 assert await conn.scalar(text("SELECT count(*) FROM alembic_version")) == 1
         finally:
             await engine.dispose()
+
+    async def test__upgrade_head__error_hides_values(self, migration_db_url: str, tmp_path: Path) -> None:
+        (tmp_path / "failing.py").write_text(FAILING_REVISION)
+        config = Config()
+        config.set_main_option("script_location", str(ROOT_DIR / "migrations"))
+        config.set_main_option("path_separator", "os")
+        config.set_main_option("version_locations", str(tmp_path))
+        config.set_main_option("sqlalchemy.url", migration_db_url)
+
+        with pytest.raises(IntegrityError) as exc_info:
+            await asyncio.to_thread(command.upgrade, config, "head")
+
+        logged = "".join(traceback.format_exception(exc_info.value))
+        assert 'could not create unique index "uq_account_email"' in logged
+        assert "taken@example.com" not in logged
