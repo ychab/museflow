@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from dataclasses import field
 from datetime import date
 from typing import Annotated
-from typing import Final
 from typing import Self
 
 from pydantic import AwareDatetime
@@ -31,9 +30,6 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
-
-# Far above the bound of a new request, which older ones did not have: an imported prompt is never sent to an advisor
-IMPORTED_PROMPT_MAX_LENGTH: Final[int] = 10_000
 
 PlaylistTitle = Annotated[str, Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH), Cleaned]
 PlaylistPrompt = Annotated[str, Field(min_length=1, max_length=DISCOVERY_PROMPT_MAX_LENGTH), Cleaned]
@@ -129,7 +125,7 @@ class PlaylistEntryInput(BaseModel):
     profile_name: str | None = None
     # Unbounded, as in the database: the advisor wrote it, at any length, and its export must read back
     reasoning: str | None = None
-    prompt: str | None = Field(default=None, max_length=IMPORTED_PROMPT_MAX_LENGTH)
+    prompt: PlaylistPrompt | None = None
     focus: DiscoveryFocus | None = None
     created_at: AwareDatetime
     tracks: list[TrackEntryInput]

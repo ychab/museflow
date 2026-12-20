@@ -2,9 +2,9 @@ from pydantic import ValidationError
 
 import pytest
 
-from museflow.application.inputs.playlist import IMPORTED_PROMPT_MAX_LENGTH
 from museflow.application.inputs.playlist import CreateHistoryPlaylistJobInput
 from museflow.application.inputs.playlist import PlaylistEntryInput
+from museflow.domain.const import DISCOVERY_PROMPT_MAX_LENGTH
 from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
 
 
@@ -41,14 +41,14 @@ class TestPlaylistEntryInput:
             )
 
     def test__prompt__too_long(self) -> None:
-        with pytest.raises(ValidationError, match=f"at most {IMPORTED_PROMPT_MAX_LENGTH} characters"):
+        with pytest.raises(ValidationError, match=f"at most {DISCOVERY_PROMPT_MAX_LENGTH} characters"):
             PlaylistEntryInput.model_validate(
                 {
                     "provider": "spotify",
                     "provider_id": "playlist-id",
                     "type": "discovery",
                     "title": "Fictional Playlist",
-                    "prompt": "x" * (IMPORTED_PROMPT_MAX_LENGTH + 1),
+                    "prompt": "x" * (DISCOVERY_PROMPT_MAX_LENGTH + 1),
                     "created_at": "2026-01-15T10:30:00Z",
                     "tracks": [],
                 }
