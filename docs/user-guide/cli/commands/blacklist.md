@@ -13,7 +13,7 @@ museflow blacklist add-artist <artist_name> [<artist_name> ...] [--email <email>
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `artist_names` | required | Artist name(s) to blacklist. |
+| `artist_names` | required | Artist name(s) to blacklist, not blank. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 
 **Example**
@@ -34,8 +34,8 @@ museflow blacklist add-track <name> --artist <artist_name> [--email <email>]
 
 | Argument / option | Default | Description |
 | --- | --- | --- |
-| `name` | required | Track name. |
-| `--artist` | required | Artist name. |
+| `name` | required | Track name, not blank. |
+| `--artist` | required | Artist name, not blank. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 
 **Example**

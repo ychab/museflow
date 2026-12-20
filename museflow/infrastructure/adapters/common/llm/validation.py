@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMFailureKind
 from museflow.infrastructure.adapters.common.llm.exceptions import LLMResponseError
 from museflow.infrastructure.adapters.common.llm.schemas import ChatCompletionResponse
+from museflow.infrastructure.utils.text import to_storable
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,7 @@ def _parse[T: BaseModel](envelope: ChatCompletionResponse, response_model: type[
 
     raw_text = message.content
     try:
-        return response_model.model_validate(json.loads(raw_text))
+        return response_model.model_validate(to_storable(json.loads(raw_text)))
     except json.JSONDecodeError as e:
         raise _invalid_response(adapter, LLMFailureKind.INVALID_JSON, str(e), raw_text, finish_reason) from e
     except ValidationError as e:

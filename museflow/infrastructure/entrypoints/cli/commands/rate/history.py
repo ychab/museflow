@@ -21,6 +21,7 @@ from museflow.infrastructure.entrypoints.cli.commands.rate.utils import rate_tra
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import init_logic_runner
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_track_name_filter
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -44,7 +45,10 @@ def rate_history_command(
         MusicProvider | None,
         typer.Option("--play-provider", help="Provider to use for playback (default: spotify). Requires --play."),
     ] = None,
-    artist: Annotated[str | None, typer.Option("--artist", help="Filter by primary artist (case-insensitive)")] = None,
+    artist: Annotated[
+        str | None,
+        typer.Option("--artist", help="Filter by primary artist (case-insensitive)", parser=parse_track_name_filter),
+    ] = None,
 ) -> None:
     if play_provider is not None and not play:
         raise typer.BadParameter("--play-provider requires --play")

@@ -9,14 +9,14 @@ from pydantic import Field
 from pydantic import model_validator
 
 from museflow.application.types import CLEANED_TEXT_RAW_MAX_LENGTH
-from museflow.application.types import CleanedText
+from museflow.application.types import Cleaned
 from museflow.domain.const import TASTE_PROFILE_NAME_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.utils.text import slugify
 
-TasteProfileTitle = Annotated[CleanedText, Field(min_length=1, max_length=TASTE_PROFILE_TITLE_MAX_LENGTH)]
+TasteProfileTitle = Annotated[str, Field(min_length=1, max_length=TASTE_PROFILE_TITLE_MAX_LENGTH), Cleaned]
 
 
 @dataclass(frozen=True, kw_only=True)

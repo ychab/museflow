@@ -6,8 +6,8 @@ from fastapi import APIRouter
 from fastapi import Query
 from fastapi import status
 
+from museflow.application.inputs.track import TrackNameFilter
 from museflow.application.use_cases.track_rate import RateTrackUseCase
-from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.enums import SourceFilter
 from museflow.domain.mappers.track import to_track_source
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
@@ -43,12 +43,8 @@ async def list_unrated_tracks(
         Query(description="The tracks to rate: from the imported history, or suggested by a discovery playlist"),
     ],
     artist: Annotated[
-        str | None,
-        Query(
-            min_length=1,
-            max_length=TRACK_NAME_MAX_LENGTH,
-            description="History only: the tracks of this primary artist",
-        ),
+        TrackNameFilter | None,
+        Query(description="History only: the tracks of this primary artist"),
     ] = None,
     page_params: PageParamsDep,
     current_user: CurrentUserDep,

@@ -33,6 +33,13 @@ class TestTracksDeleteParserCommand:
         assert result.exit_code != 0
         assert "An email address must have an @-sign" in clean_typer_text(result.output)
 
+    # A byte that is not UTF-8 reaches the command as a lone surrogate
+    def test__artist__broken_character(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com", "--artist", "Some\udcff"])
+
+        assert result.exit_code != 0
+        assert "Invalid value for '--artist'" in clean_typer_text(result.output)
+
     def test__no_filters__fails(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["tracks", "delete", "--email", "test@example.com"])
         assert result.exit_code != 0

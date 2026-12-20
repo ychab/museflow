@@ -17,6 +17,7 @@ from museflow.infrastructure.entrypoints.cli.commands.tracks import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_track_name_filter
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -32,10 +33,18 @@ def tracks_delete_command(
         uuid.UUID | None, typer.Option("--id", help="The ID of the one track to delete, as the API gives it")
     ] = None,
     artist: Annotated[
-        str | None, typer.Option("--artist", help="Filter by a part of the primary artist name (case-insensitive)")
+        str | None,
+        typer.Option(
+            "--artist",
+            help="Filter by a part of the primary artist name (case-insensitive)",
+            parser=parse_track_name_filter,
+        ),
     ] = None,
     name: Annotated[
-        str | None, typer.Option("--name", help="Filter by a part of the track name (case-insensitive)")
+        str | None,
+        typer.Option(
+            "--name", help="Filter by a part of the track name (case-insensitive)", parser=parse_track_name_filter
+        ),
     ] = None,
     source: Annotated[SourceFilter, typer.Option("--source", help="Filter by track source")] = SourceFilter.ALL,
     provider: Annotated[

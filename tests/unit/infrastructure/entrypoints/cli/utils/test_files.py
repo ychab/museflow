@@ -27,6 +27,18 @@ class TestReadYaml:
 
         assert "aliases are not allowed" in capsys.readouterr().err
 
+    @pytest.mark.parametrize("char", [r"\0", r"\ud800"], ids=["nul", "lone_surrogate"])
+    def test__unstorable_text(self, tmp_path: Path, capsys: pytest.CaptureFixture[str], char: str) -> None:
+        path = tmp_path / "ratings.yaml"
+        path.write_text(f'- name: "a{char}b"\n', encoding="utf-8")
+
+        with pytest.raises(typer.Exit):
+            read_yaml(path)
+
+        error = capsys.readouterr().err
+        assert "a text holds a NUL or a broken character" in error
+        assert "line 1, column 9" in error
+
 
 class TestWriteYaml:
     def test__shared_object__read_back(self, tmp_path: Path) -> None:

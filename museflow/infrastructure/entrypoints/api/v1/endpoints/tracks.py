@@ -8,6 +8,7 @@ from fastapi import Response
 from fastapi import status
 
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
+from museflow.application.inputs.track import TrackNameFilter
 from museflow.application.use_cases.track_delete import DeleteTracksUseCase
 from museflow.application.use_cases.track_history_import_queue import queue_history_import
 from museflow.application.use_cases.track_search import search_tracks
@@ -54,12 +55,12 @@ async def find_tracks(
     *,
     provider: Annotated[MusicProvider, Query(description="The tracks linked to this provider")],
     artist: Annotated[
-        str | None,
-        Query(min_length=1, max_length=255, description="The tracks whose primary artist contains it, ignoring case"),
+        TrackNameFilter | None,
+        Query(description="The tracks whose primary artist contains it, ignoring case"),
     ] = None,
     name: Annotated[
-        str | None,
-        Query(min_length=1, max_length=255, description="The tracks whose name contains it, ignoring case"),
+        TrackNameFilter | None,
+        Query(description="The tracks whose name contains it, ignoring case"),
     ] = None,
     source: Annotated[SourceFilter, Query(description="The tracks of this source")] = SourceFilter.ALL,
     # Bounds the decoding: a key holds a name of up to `TRACK_NAME_MAX_LENGTH` characters, 4 bytes each at most, then

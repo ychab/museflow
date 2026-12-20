@@ -22,6 +22,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import VerboseOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_prompt
 from museflow.infrastructure.entrypoints.cli.parsers import parse_playlist_title
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
@@ -36,7 +37,8 @@ def playlist_explore_command(
     prompt: Annotated[
         str | None,
         typer.Argument(
-            help="Optional request on the sound wanted (e.g. 'calm and acoustic'); the artists still come from your data"
+            help="Optional request on the sound wanted (e.g. 'calm and acoustic'); the artists still come from your data",
+            parser=parse_playlist_prompt,
         ),
     ] = None,
     email: EmailOption,

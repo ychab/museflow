@@ -13,6 +13,7 @@ from pydantic import field_validator
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
 from museflow.application.outputs.security import UserSessionTokens
+from museflow.application.types import Storable
 from museflow.domain.entities.user import User
 from museflow.domain.enums import Locale
 from museflow.domain.enums import MusicProvider
@@ -101,7 +102,7 @@ class UserLoginRequest(BaseModel):
 
     # Not an `Email`: a malformed address is a wrong credential, answered as an unknown account. Longer than any
     # address stored: a bigger one is refused before the rate limiter counts it
-    username: str = Field(min_length=1, max_length=255, description="The account's email")
+    username: Annotated[str, Field(min_length=1, max_length=255, description="The account's email"), Storable]
     password: CurrentPassword
 
 

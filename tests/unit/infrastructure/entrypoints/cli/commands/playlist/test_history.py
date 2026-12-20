@@ -106,6 +106,13 @@ class TestPlaylistHistoryParserCommand:
         config = mock_playlist_history_logic.call_args.kwargs["config"]
         assert config.title == "My Mix"
 
+    # A byte that is not UTF-8 reaches the command as a lone surrogate
+    def test__artist__broken_character(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
+        result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--artist", "Some\udcff"])
+
+        assert result.exit_code != 0
+        assert "Invalid value for '--artist'" in clean_typer_text(result.output)
+
     def test__title__too_long(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["playlist", "history", "--email", "test@example.com", "--title", "x" * 513])
         assert result.exit_code != 0

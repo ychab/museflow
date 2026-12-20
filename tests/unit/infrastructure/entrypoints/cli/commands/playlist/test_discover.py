@@ -118,6 +118,27 @@ class TestPlaylistDiscoverParserCommand:
         output = clean_typer_text(result.output)
         assert "Invalid value for '--provider': Value error, 'foo' is not one of" in output
 
+    @pytest.mark.parametrize(
+        ("prompt", "expected_msg"),
+        [
+            pytest.param("  ", "String should have at least 1 character", id="blank"),
+            pytest.param("x" * 501, "String should have at most 500 characters", id="too_long"),
+        ],
+    )
+    def test__prompt__invalid(
+        self,
+        mock_playlist_discover_logic: mock.AsyncMock,
+        runner: CliRunner,
+        prompt: str,
+        expected_msg: str,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        result = runner.invoke(app, ["playlist", "discover", prompt, "--email", "test@example.com"])
+
+        assert result.exit_code != 0
+        assert expected_msg in clean_typer_text(result.output)
+        mock_playlist_discover_logic.assert_not_called()
+
     def test__title__too_long(self, runner: CliRunner, clean_typer_text: TextCleaner) -> None:
         result = runner.invoke(app, ["playlist", "discover", "--email", "test@example.com", "--title", "x" * 513])
         assert result.exit_code != 0

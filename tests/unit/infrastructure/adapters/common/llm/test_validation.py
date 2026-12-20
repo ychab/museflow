@@ -15,6 +15,11 @@ class Answer(BaseModel):
     value: int
 
 
+class Review(BaseModel):
+    reasoning: str
+    tags: list[str]
+
+
 VALID_RESPONSE: dict[str, Any] = {
     "model": "google/gemini-2.5-flash",
     "choices": [{"message": {"role": "assistant", "content": '{"value": 42}'}, "finish_reason": "stop"}],
@@ -26,6 +31,14 @@ class TestParseCompletion:
         result = parse_completion(ChatCompletionResponse.model_validate(VALID_RESPONSE), Answer, "test")
 
         assert result == Answer(value=42)
+
+    def test__unstorable_characters__replaced(self) -> None:
+        content = r'{"reasoning": "Calm\u0000nights \ud83c", "tags": ["caf\u0000", "\ud83c\udfa7"]}'
+        envelope = ChatCompletionResponse.model_validate({"choices": [{"message": {"content": content}}]})
+
+        result = parse_completion(envelope, Review, "test")
+
+        assert result == Review(reasoning="Calm nights  ", tags=["caf ", "🎧"])
 
     @pytest.mark.parametrize(
         ("response_data", "expected_kind", "expected_finish_reason", "expected_detail"),

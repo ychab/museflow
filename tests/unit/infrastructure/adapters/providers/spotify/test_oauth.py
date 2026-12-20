@@ -222,6 +222,20 @@ class TestSpotifyOAuthAdapter:
         )
         assert response_data == response_json
 
+    async def test__make_api_call__unstorable_characters__replaced(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        httpx_mock: HTTPXMock,
+        token_payload: OAuthProviderTokenPayload,
+    ) -> None:
+        httpx_mock.add_response(json={"items": [{"name": "Some\x00Track", "popularity": 12}]})
+
+        response_data = await spotify_oauth.make_api_call(
+            method="get", endpoint="/foo/bar", token_payload=token_payload
+        )
+
+        assert response_data == {"items": [{"name": "Some Track", "popularity": 12}]}
+
     async def test__make_api_call__no_content(
         self,
         spotify_oauth: SpotifyOAuthAdapter,

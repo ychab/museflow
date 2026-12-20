@@ -41,6 +41,7 @@ from museflow.infrastructure.adapters.providers.spotify.types import SpotifyScop
 from museflow.infrastructure.observability.telemetry.metrics.provider import ProviderMetrics
 from museflow.infrastructure.observability.telemetry.metrics.provider import RateLimitSource
 from museflow.infrastructure.settings.spotify import spotify_settings
+from museflow.infrastructure.utils.text import to_storable
 
 logger = logging.getLogger(__name__)
 
@@ -261,7 +262,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         if response.status_code == codes.NO_CONTENT or not response.content:
             return {}
 
-        return cast(dict[str, Any], response.json())
+        return cast(dict[str, Any], to_storable(response.json()))
 
     async def _wait_for_rate_limit(self) -> None:
         """Takes the next slot of the shared budget, then waits until it starts.

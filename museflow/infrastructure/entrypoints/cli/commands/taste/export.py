@@ -16,6 +16,7 @@ from museflow.infrastructure.entrypoints.cli.commands.taste.import_ import Taste
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_name
 from museflow.infrastructure.entrypoints.cli.utils.files import write_yaml
 
 
@@ -24,7 +25,10 @@ def taste_export_command(
     *,
     email: EmailOption,
     name: Annotated[
-        str | None, typer.Option(help="Profile name (unique per user); every profile when omitted")
+        str | None,
+        typer.Option(
+            help="Profile name (unique per user); every profile when omitted", parser=parse_taste_profile_name
+        ),
     ] = None,
     output: Annotated[Path, typer.Option(help="Path to the output YAML file")],
 ) -> None:

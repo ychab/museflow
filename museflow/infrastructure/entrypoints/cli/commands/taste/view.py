@@ -24,6 +24,7 @@ from museflow.infrastructure.entrypoints.cli.commands.taste import console
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_name
 
 TasteProfileAdapter: Final[TypeAdapter[TasteProfile]] = TypeAdapter(TasteProfile)
 
@@ -37,7 +38,7 @@ class ViewFormat(StrEnum):
 @app.command("view", help="View a taste profile.")
 def taste_view_command(
     email: EmailOption,
-    name: Annotated[str, typer.Option(help="Profile name (unique per user)")],
+    name: Annotated[str, typer.Option(help="Profile name (unique per user)", parser=parse_taste_profile_name)],
     output_format: Annotated[
         ViewFormat, typer.Option("--format", help="Output format: json, python, or html (browser)")
     ] = ViewFormat.json,

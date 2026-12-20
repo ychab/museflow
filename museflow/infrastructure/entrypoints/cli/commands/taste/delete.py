@@ -12,12 +12,13 @@ from museflow.infrastructure.entrypoints.cli.commands.taste import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_name
 
 
 @app.command("delete", help="Delete a taste profile. Playlists built from it are kept.")
 def taste_delete_command(
     email: EmailOption,
-    name: Annotated[str, typer.Option(help="Profile name (unique per user)")],
+    name: Annotated[str, typer.Option(help="Profile name (unique per user)", parser=parse_taste_profile_name)],
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip confirmation prompt")] = False,
 ) -> None:
     if not yes:

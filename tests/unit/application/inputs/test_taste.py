@@ -34,9 +34,9 @@ class TestBuildTasteProfileJobInput:
         [
             ({"title": "!!!"}, "needs a letter or a digit"),
             ({"title": "Winter", "name": "not a slug"}, "string_pattern_mismatch"),
-            ({"title": "  ", "name": "winter"}, "too_short"),
-            ({"title": "\x00", "name": "winter"}, "too_short"),
-            ({"title": "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1)}, "too_long"),
+            ({"title": "  ", "name": "winter"}, "string_too_short"),
+            ({"title": "\x00", "name": "winter"}, "string_too_short"),
+            ({"title": "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1)}, "string_too_long"),
             # Too long as typed, though not once cleaned
             ({"title": "Winter" + " " * CLEANED_TEXT_RAW_MAX_LENGTH}, "string_too_long"),
             ({"title": 42}, "string_type"),
