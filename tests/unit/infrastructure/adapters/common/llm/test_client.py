@@ -473,16 +473,21 @@ class TestOpenRouterClient:
         messages: list[ChatMessage],
         httpx_mock: HTTPXMock,
         mock_tenacity_sleep: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         httpx_mock.add_response(
             url=URL, method="POST", status_code=codes.TOO_MANY_REQUESTS, headers={"Retry-After": "3"}
         )
         httpx_mock.add_response(url=URL, method="POST", json=VALID_RESPONSE)
 
-        result = await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
+        with caplog.at_level(logging.WARNING):
+            result = await client.complete(messages, response_model=Answer, schema=SCHEMA, llm=llm, adapter="test")
 
         assert result == Answer(value=42)
         mock_tenacity_sleep.assert_awaited_once_with(4)
+        assert caplog.messages == [
+            "OpenRouter error 429 on POST /api/v1/chat/completions, attempt 1/10, retrying in 4s"
+        ]
 
     async def test__complete__429_with_retry_after_above_max__raises_rate_limit(
         self,

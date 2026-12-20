@@ -1,3 +1,5 @@
+import logging
+from collections.abc import Callable
 from types import TracebackType
 from typing import Any
 from typing import Self
@@ -55,6 +57,35 @@ class WaitRetryAfter(wait_base):
             return exception.delay
 
         return self._fallback(retry_state)
+
+
+def to_error_label(error: httpx.HTTPError) -> str:
+    """The status, or the class of a network error, whose message is often empty (a timeout)."""
+    return str(error.response.status_code) if isinstance(error, httpx.HTTPStatusError) else type(error).__name__
+
+
+def log_retry(logger: logging.Logger, service: str, max_attempts: int) -> Callable[[RetryCallState], None]:
+    """A tenacity `before_sleep`: one warning per failed attempt that another one follows, without traceback.
+
+    The path alone, never the query string: a search holds names of artists and tracks.
+    """
+
+    def log_attempt(retry_state: RetryCallState) -> None:
+        exception = retry_state.outcome.exception()  # type: ignore[union-attr]
+        error = cast(
+            httpx.HTTPStatusError | httpx.RequestError,
+            exception.__cause__ if isinstance(exception, RateLimitRetry) else exception,
+        )
+        label = to_error_label(error)
+        method, path = error.request.method, error.request.url.path
+        attempt, delay = retry_state.attempt_number, retry_state.upcoming_sleep
+
+        logger.warning(
+            f"{service} error {label} on {method} {path}, attempt {attempt}/{max_attempts}, retrying in {delay:.0f}s",
+            extra={"error": label, "method": method, "path": path, "attempt": attempt, "delay": delay},
+        )
+
+    return log_attempt
 
 
 class HttpClientMixin:
