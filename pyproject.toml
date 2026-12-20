@@ -360,6 +360,9 @@ env = [
     'D:SPOTIFY_CLIENT_SECRET=dummy-client-secret',
     # The redirect URIs of the API clients the tests expect, whatever a local .env says
     'SPOTIFY_REDIRECT_URIS=["https://app.example.com/spotify/callback", "museflow://spotify/callback"]',
+    # The attempts the tests count, whatever a local .env says
+    'SPOTIFY_HTTP_MAX_RETRIES=5',
+    'OPENROUTER_HTTP_MAX_RETRIES=10',
     # Wiremock spotify settings
     'WIREMOCK_SPOTIFY_ADMIN_URL=http://localhost:8081',
     'WIREMOCK_SPOTIFY_BASE_URL=https://localhost:8444',

@@ -99,8 +99,9 @@ Each layer retries what it alone can fix, and hands the rest up:
 | The enrichment use case | Nothing: a batch that fails is skipped | | After 3 failed batches in a row, or a fatal error; the taste build [pauses](checkpoints.md#the-taste-build-an-explicit-checkpoint-322) at the first |
 | The Celery task (`MuseflowTask`, [`main.py`](https://github.com/ychab/museflow/blob/main/museflow/infrastructure/entrypoints/worker/main.py), #296) | `TRANSIENT_ERRORS`: the database or the network unreachable | Exponential, capped at 600 s, with jitter | After 5 retries: the job failed, the message to the [dead-letter queue](message-queues.md#delivery-296) |
 
-- **A failed attempt is a warning, the failed call an error**: one line without traceback while another attempt follows,
-  so that a call that recovers never looks like a crash.
+- **A retried attempt is one warning line, without traceback**: a call that recovers never looks like a crash. Once
+  Spotify's attempts are spent, the failure is an error with its traceback, unless it is a rate limit, which its
+  message explains.
 - **No jitter at the HTTP layer**: a handful of processes call each service, and the Spotify calls are already spaced
   by the [shared rate limiter](rate-limiting.md#the-spotify-calls-268).
 - **The task retries no HTTP error**: its adapter already retried it, and turned it into a domain error. Celery
