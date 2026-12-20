@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 from typing import Any
@@ -16,6 +17,7 @@ from museflow.infrastructure.entrypoints.cli.commands.taste import app
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
+from museflow.infrastructure.entrypoints.cli.parsers import TasteProfileTitleAdapter
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
 
 TasteProfilesAdapter: Final[TypeAdapter[list[TasteProfile]]] = TypeAdapter(list[TasteProfile])
@@ -45,5 +47,8 @@ async def taste_import_logic(email: EmailStr, data: list[dict[str, Any]]) -> lis
     user = await get_user(email=email, uow=uow)
 
     # No bound on a profile's data, stored as JSON: the size cap of the file is its only guard
-    taste_profiles = TasteProfilesAdapter.validate_python(data)
+    taste_profiles = [
+        replace(profile, title=TasteProfileTitleAdapter.validate_python(profile.title))
+        for profile in TasteProfilesAdapter.validate_python(data)
+    ]
     return await import_taste_profiles(user_id=user.id, taste_profiles=taste_profiles, uow=uow)

@@ -5,9 +5,16 @@ from pydantic import ValidationError
 import pytest
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
+from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 
 
 class TestBuildTasteProfileJobInput:
+    def test__title__cleaned(self) -> None:
+        job_in = BuildTasteProfileJobInput(title=" Winter\x00evenings ")
+
+        assert job_in.title == "Winter evenings"
+        assert job_in.name == "winter-evenings"
+
     @pytest.mark.parametrize(
         ("data", "expected"),
         [
@@ -26,7 +33,9 @@ class TestBuildTasteProfileJobInput:
         [
             ({"title": "!!!"}, "needs a letter or a digit"),
             ({"title": "Winter", "name": "not a slug"}, "string_pattern_mismatch"),
-            ({"title": "", "name": "winter"}, "string_too_short"),
+            ({"title": "  ", "name": "winter"}, "too_short"),
+            ({"title": "\x00", "name": "winter"}, "too_short"),
+            ({"title": "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1)}, "too_long"),
             ({"title": 42}, "string_type"),
         ],
     )

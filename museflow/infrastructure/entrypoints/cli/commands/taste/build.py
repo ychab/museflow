@@ -28,6 +28,7 @@ from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
 from museflow.infrastructure.entrypoints.cli.options import VerboseOption
 from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_name
+from museflow.infrastructure.entrypoints.cli.parsers import parse_taste_profile_title
 from museflow.infrastructure.entrypoints.cli.utils.display import console
 from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_handler
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
@@ -40,7 +41,12 @@ _STEPS_ORDER: Final[tuple[str, ...]] = ("segment", "merge", "reflect")
 @app.command("build", help="Build a master taste profile from your library.")
 def taste_build_command(
     email: EmailOption,
-    title: Annotated[str, typer.Option("--title", help='Profile title, as shown (e.g. "Soirées d\'hiver")')],
+    title: Annotated[
+        str,
+        typer.Option(
+            "--title", help='Profile title, as shown (e.g. "Soirées d\'hiver")', parser=parse_taste_profile_title
+        ),
+    ],
     name: Annotated[
         str | None,
         typer.Option(

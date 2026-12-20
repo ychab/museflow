@@ -7,6 +7,7 @@ from unittest import mock
 import pytest
 from typer.testing import CliRunner
 
+from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.exceptions import TasteProfileBuildPausedError
 from museflow.domain.exceptions import TasteProfileNoSeedError
@@ -90,6 +91,23 @@ class TestTasteBuildParserCommand:
         assert "Invalid value for '--title': needs a letter or a digit, or pass --name" in clean_typer_text(
             result.output
         )
+        mock_taste_build_logic.assert_not_called()
+
+    @pytest.mark.parametrize("title", ["  ", "x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1)], ids=["blank", "too_long"])
+    def test__title__invalid(
+        self,
+        mock_taste_build_logic: mock.AsyncMock,
+        runner: CliRunner,
+        title: str,
+        clean_typer_text: TextCleaner,
+    ) -> None:
+        # With a name, no slug is needed from the title
+        result = runner.invoke(
+            app, ["taste", "build", "--email", "test@example.com", "--title", title, "--name", "winter"]
+        )
+
+        assert result.exit_code != 0
+        assert "Invalid value for '--title': Value should have at" in clean_typer_text(result.output)
         mock_taste_build_logic.assert_not_called()
 
     def test__models__passed_to_logic(
