@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 from museflow.domain.entities.taste import TasteProfile as TasteProfileEntity
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.value_objects.taste import TasteProfileData
@@ -27,7 +28,7 @@ class TasteProfileModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __table_args__ = (UniqueConstraint("user_id", "name", name="uq_museflow_taste_profile_user_name"),)
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str] = mapped_column(String(TASTE_PROFILE_TITLE_MAX_LENGTH), nullable=False)
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("museflow_user.id", ondelete="CASCADE"),
         nullable=False,

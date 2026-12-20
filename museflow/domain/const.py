@@ -65,6 +65,7 @@ TASTE_TIMELINE_MAX_ERAS: Final[int] = 15
 # a library of about 10k played tracks: absorbing on similarity alone left 3 eras for 20 periods, the first spanning 7
 # years; at 3 periods an era, 20 periods give 7 eras at least.
 TASTE_ERA_MAX_PERIODS: Final[int] = 3
+TASTE_PROFILE_TITLE_MAX_LENGTH: Final[int] = 255
 # A profile name keys the profile in the API's URLs: a slug, never a `/` nor a space to encode
 TASTE_PROFILE_NAME_MAX_LENGTH: Final[int] = 64
 TASTE_PROFILE_NAME_PATTERN: Final[str] = rf"^[A-Za-z0-9_-]{{1,{TASTE_PROFILE_NAME_MAX_LENGTH}}}$"

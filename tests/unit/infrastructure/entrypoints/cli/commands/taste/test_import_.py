@@ -3,11 +3,14 @@ from pathlib import Path
 from typing import Final
 from unittest import mock
 
+from pydantic import TypeAdapter
 from pydantic import ValidationError
 
 import pytest
 from typer.testing import CliRunner
 
+from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
+from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.taste.import_ import taste_import_logic
 from museflow.infrastructure.entrypoints.cli.main import app
@@ -174,3 +177,11 @@ class TestTasteImportLogic:
 
         with pytest.raises(ValidationError):
             await taste_import_logic(email="test@example.com", data=[{"invalid": "data"}])
+
+    async def test__title__too_long(self, mock_user_repository: mock.AsyncMock) -> None:
+        mock_user_repository.get_by_email.return_value = UserFactory.build()
+        taste_profile = TasteProfileFactory.build(title="x" * (TASTE_PROFILE_TITLE_MAX_LENGTH + 1))
+        data = TypeAdapter(list[TasteProfile]).dump_python([taste_profile], mode="json")
+
+        with pytest.raises(ValidationError, match="too_long"):
+            await taste_import_logic(email="test@example.com", data=data)

@@ -1,6 +1,7 @@
 from pydantic import EmailStr
 
 import typer
+from rich.markup import escape
 from rich.table import Table
 
 from museflow.application.use_cases.taste_profile_list import get_taste_profiles
@@ -43,7 +44,7 @@ def taste_list_command(
         table.add_row(
             str(profile.id),
             profile.name,
-            profile.title,
+            escape(profile.title),
             profile.logic_version,
             profile.status.value,
             str(profile.tracks_count),

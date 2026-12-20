@@ -14,6 +14,7 @@ from pydantic.fields import FieldInfo
 import typer
 
 from museflow.application.inputs.playlist import PlaylistTitle
+from museflow.application.inputs.taste import TasteProfileTitle
 from museflow.application.inputs.user import UserCreateInput
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.types import LocaleCode
@@ -24,6 +25,7 @@ password_field_info: Final[FieldInfo] = UserCreateInput.model_fields["password"]
 
 EmailAdapter: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
 PlaylistTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(PlaylistTitle)
+TasteProfileTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(TasteProfileTitle)
 PasswordAdapter: Final[TypeAdapter[str]] = TypeAdapter(Annotated[str, password_field_info])
 
 
@@ -80,10 +82,11 @@ def parse_taste_profile_name(value: str) -> str:
 
 
 def parse_playlist_title(value: str) -> str:
-    try:
-        return PlaylistTitleAdapter.validate_python(value)
-    except ValidationError as e:
-        raise typer.BadParameter(e.errors()[0]["msg"]) from e
+    return _parse_text(PlaylistTitleAdapter, value)
+
+
+def parse_taste_profile_title(value: str) -> str:
+    return _parse_text(TasteProfileTitleAdapter, value)
 
 
 def parse_log_handlers(values: list[str]) -> list[str]:
@@ -97,3 +100,10 @@ def parse_log_handlers(values: list[str]) -> list[str]:
 def validate_score_range(score_min: int | None, score_max: int | None) -> None:
     if score_min is not None and score_max is not None and score_min > score_max:
         raise typer.BadParameter("--score-min cannot be greater than --score-max")
+
+
+def _parse_text(adapter: TypeAdapter[str], value: str) -> str:
+    try:
+        return adapter.validate_python(value)
+    except ValidationError as e:
+        raise typer.BadParameter(e.errors()[0]["msg"]) from e

@@ -14,7 +14,7 @@ museflow taste build [--email <email>] --title <title> [--name <name>] [OPTIONS]
 | Option | Default | Description |
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--title` | every profile | Profile title, as shown (`"Soirées d'hiver"`). |
+| `--title` | every profile | Profile title, as shown (`"Soirées d'hiver"`), 255 characters at most. |
 | `--name` | the title as a slug (`soirees-d-hiver`) | Profile name keying it, unique per user: letters, digits, `-` and `_`, 64 at most, as it keys the profile in the API's URLs. |
 | `--resume` / `--no-resume` | `--no-resume` | Resume from last checkpoint, on the periods its first try cut: what was imported, rated or deleted since is left for the next build. `--rated-only` must match the first try. A profile already finished is shown as it is, with nothing paid. |
 | `--rated-only` / `--no-rated-only` | `--no-rated-only` | Restrict seed tracks to only those the user has explicitly rated (score 0-10): the periods are cut from their plays only. |

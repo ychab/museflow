@@ -1,16 +1,21 @@
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Annotated
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_validator
 
+from museflow.application.inputs.text import CleanedText
 from museflow.domain.const import TASTE_PROFILE_NAME_MAX_LENGTH
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
+from museflow.domain.const import TASTE_PROFILE_TITLE_MAX_LENGTH
 from museflow.domain.types import LLMBudgetAmounts
 from museflow.domain.utils.text import slugify
+
+TasteProfileTitle = Annotated[CleanedText, Field(min_length=1, max_length=TASTE_PROFILE_TITLE_MAX_LENGTH)]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,9 +43,7 @@ class BuildTasteProfileJobInput(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    title: str = Field(
-        min_length=1, max_length=255, description='The profile title, as shown (e.g. "Soirées d\'hiver")'
-    )
+    title: TasteProfileTitle = Field(description='The profile title, as shown (e.g. "Soirées d\'hiver")')
     # Optional in the body, always set once validated: empty, it is derived from the title before the pattern check
     name: str = Field(
         default="",

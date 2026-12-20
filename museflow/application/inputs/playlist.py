@@ -5,7 +5,6 @@ from datetime import date
 from typing import Annotated
 from typing import Self
 
-from pydantic import AfterValidator
 from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -13,6 +12,7 @@ from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
 
+from museflow.application.inputs.text import CleanedText
 from museflow.application.inputs.track import TrackEntryInput
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
@@ -29,12 +29,8 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistHistoryOrderBy
 from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
-from museflow.domain.utils.text import strip_control_chars
 
-# Cleaned first, so that a title of spaces is refused as an empty one
-PlaylistTitle = Annotated[
-    str, AfterValidator(strip_control_chars), Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH)
-]
+PlaylistTitle = Annotated[CleanedText, Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH)]
 
 # A `type` statement: a schema generated from the inputs names a locale after it, not after its pattern
 type LocaleCodeInput = Annotated[LocaleCode, Field(pattern=r"^[a-z]{2}$")]
