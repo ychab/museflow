@@ -36,7 +36,7 @@ from tests.conftest import MetricsCollector
 class TestSpotifyOAuthAdapter:
     @pytest.fixture
     def mock_tenacity_sleep(self) -> Iterable[mock.AsyncMock]:
-        retry_controller = SpotifyOAuthAdapter.make_api_call.retry
+        retry_controller = SpotifyOAuthAdapter._send.retry
         original_sleep = retry_controller.sleep
 
         retry_controller.sleep = mock.AsyncMock(return_value=None)
@@ -389,6 +389,7 @@ class TestSpotifyOAuthAdapter:
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
         mock_tenacity_sleep: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         httpx_mock.add_response(
             url=f"{spotify_oauth.base_url}/foo/bar",
@@ -407,13 +408,20 @@ class TestSpotifyOAuthAdapter:
             json={"success": True},
         )
 
-        response = await spotify_oauth.make_api_call(
-            method="GET",
-            endpoint="/foo/bar",
-            token_payload=token_payload,
-        )
+        with caplog.at_level(logging.WARNING):
+            response = await spotify_oauth.make_api_call(
+                method="GET",
+                endpoint="/foo/bar",
+                token_payload=token_payload,
+            )
+
         assert response == {"success": True}
         assert len(httpx_mock.get_requests()) == 3
+        assert caplog.messages == [
+            "Spotify error 500 on GET /v1/foo/bar, attempt 1/5, retrying in 2s",
+            "Spotify error 503 on GET /v1/foo/bar, attempt 2/5, retrying in 2s",
+        ]
+        assert [(record.levelno, record.exc_info) for record in caplog.records] == [(logging.WARNING, None)] * 2
 
     async def test__make_api_call__retry__network_error(
         self,
@@ -421,8 +429,9 @@ class TestSpotifyOAuthAdapter:
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
         mock_tenacity_sleep: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        httpx_mock.add_exception(httpx.ConnectError("Network down"))
+        httpx_mock.add_exception(httpx.ReadTimeout(""))
         httpx_mock.add_response(
             url=f"{spotify_oauth.base_url}/foo/bar",
             method="GET",
@@ -430,13 +439,16 @@ class TestSpotifyOAuthAdapter:
             json={"success": True},
         )
 
-        response = await spotify_oauth.make_api_call(
-            method="GET",
-            endpoint="/foo/bar",
-            token_payload=token_payload,
-        )
+        with caplog.at_level(logging.WARNING):
+            response = await spotify_oauth.make_api_call(
+                method="GET",
+                endpoint="/foo/bar",
+                token_payload=token_payload,
+            )
+
         assert response == {"success": True}
         assert len(httpx_mock.get_requests()) == 2
+        assert caplog.messages == ["Spotify error ReadTimeout on GET /v1/foo/bar, attempt 1/5, retrying in 2s"]
 
     async def test__make_api_call__retry__max_attempts_exceeded(
         self,
@@ -444,6 +456,7 @@ class TestSpotifyOAuthAdapter:
         token_payload: OAuthProviderTokenPayload,
         httpx_mock: HTTPXMock,
         mock_tenacity_sleep: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         for _ in range(5):
             httpx_mock.add_response(
@@ -452,7 +465,7 @@ class TestSpotifyOAuthAdapter:
                 status_code=codes.INTERNAL_SERVER_ERROR,
             )
 
-        with pytest.raises(httpx.HTTPStatusError) as exc_info:
+        with caplog.at_level(logging.WARNING), pytest.raises(httpx.HTTPStatusError) as exc_info:
             await spotify_oauth.make_api_call(
                 method="GET",
                 endpoint="/foo/bar",
@@ -461,6 +474,9 @@ class TestSpotifyOAuthAdapter:
 
         assert exc_info.value.response.status_code == codes.INTERNAL_SERVER_ERROR
         assert len(httpx_mock.get_requests()) == 5
+        assert [record.levelno for record in caplog.records] == [logging.WARNING] * 4 + [logging.ERROR]
+        assert caplog.messages[-1] == "Spotify API error 500 on GET /foo/bar"
+        assert caplog.records[-1].exc_info is not None
 
     async def test__make_api_call__retry__rate_limit__with_header(
         self,
@@ -470,6 +486,7 @@ class TestSpotifyOAuthAdapter:
         mock_tenacity_sleep: mock.AsyncMock,
         mock_sleep: mock.AsyncMock,
         collect_metrics: MetricsCollector,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         retry_after: int = 1
         expected_attempt: int = 2  # One 429 then one 200
@@ -488,16 +505,20 @@ class TestSpotifyOAuthAdapter:
             json={"success": True},
         )
 
-        response = await spotify_oauth.make_api_call(
-            method="GET",
-            endpoint="/foo/bar",
-            token_payload=token_payload,
-        )
+        with caplog.at_level(logging.WARNING):
+            response = await spotify_oauth.make_api_call(
+                method="GET",
+                endpoint="/foo/bar",
+                token_payload=token_payload,
+            )
+
         mock_tenacity_sleep.assert_awaited_once_with(expected_wait)
         mock_sleep.assert_not_awaited()
 
         assert response == {"success": True}
         assert len(httpx_mock.get_requests()) == expected_attempt
+
+        assert caplog.messages == ["Spotify error 429 on GET /v1/foo/bar, attempt 1/5, retrying in 2s"]
 
         points = collect_metrics()
         [refused] = points["museflow.provider.rate_limited"]
@@ -652,6 +673,34 @@ class TestSpotifyOAuthAdapter:
         assert wait.attributes == {"museflow.provider.name": "spotify"}
         # A call that waited its turn is not refused
         assert "museflow.provider.rate_limited" not in points
+
+    @pytest.mark.parametrize(
+        ("wait", "expected_messages"),
+        [
+            pytest.param(timedelta(seconds=4.9), [], id="short"),
+            pytest.param(
+                timedelta(seconds=5), ["Spotify shared rate limit reached, calling in 5.0 seconds"], id="long"
+            ),
+        ],
+    )
+    async def test__make_api_call__rate_limit__logs_a_long_wait_only(
+        self,
+        spotify_oauth: SpotifyOAuthAdapter,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+        httpx_mock: HTTPXMock,
+        mock_sleep: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
+        wait: timedelta,
+        expected_messages: list[str],
+    ) -> None:
+        mock_rate_limiter.reserve.return_value = RateLimitSlot(wait=wait, reserved=True)
+        httpx_mock.add_response(url=f"{spotify_oauth.base_url}/foo/bar", method="GET", json={})
+
+        with caplog.at_level(logging.DEBUG, logger="museflow"):
+            await spotify_oauth.make_api_call(method="GET", endpoint="/foo/bar", token_payload=token_payload)
+
+        assert caplog.messages == expected_messages
 
     async def test__make_api_call__rate_limit__slot_too_late(
         self,

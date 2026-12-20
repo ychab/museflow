@@ -694,8 +694,7 @@ async def spotify_oauth(
 ) -> AsyncGenerator[SpotifyOAuthAdapter]:
     base_url: str | None = os.getenv("WIREMOCK_SPOTIFY_BASE_URL")
 
-    retry_method = SpotifyOAuthAdapter.make_api_call
-    monkeypatch.setattr(retry_method.retry, "stop", stop_after_attempt(1))
+    monkeypatch.setattr(SpotifyOAuthAdapter._send.retry, "stop", stop_after_attempt(1))
 
     async with SpotifyOAuthAdapter(
         client_id="dummy-client-id",
@@ -839,7 +838,7 @@ def spotify_settings_wiremock(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(spotify_settings, "BASE_URL", HttpUrl(base_url))
     monkeypatch.setattr(spotify_settings, "TOKEN_ENDPOINT", HttpUrl(f"{base_url}/api/token"))
     monkeypatch.setattr(spotify_settings, "VERIFY_SSL", False)
-    monkeypatch.setattr(SpotifyOAuthAdapter.make_api_call.retry, "stop", stop_after_attempt(1))
+    monkeypatch.setattr(SpotifyOAuthAdapter._send.retry, "stop", stop_after_attempt(1))
 
 
 # --- Security impl helper ---

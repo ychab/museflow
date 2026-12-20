@@ -17,7 +17,6 @@ from pydantic import BaseModel
 from pydantic import HttpUrl
 from pydantic import ValidationError
 
-from tenacity import before_sleep_log
 from tenacity import retry
 from tenacity import retry_if_exception
 from tenacity import stop_after_attempt
@@ -49,6 +48,7 @@ from museflow.infrastructure.adapters.common.llm.validation import parse_complet
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.http import WaitRetryAfter
+from museflow.infrastructure.adapters.http import log_retry
 from museflow.infrastructure.observability.telemetry.metrics.llm import LLMMetrics
 from museflow.infrastructure.settings.openrouter import LLMSettings
 from museflow.infrastructure.settings.openrouter import openrouter_settings
@@ -110,7 +110,7 @@ class OpenRouterClient(HttpClientMixin):
         retry=retry_if_exception(_is_retryable_error),
         wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),
         stop=stop_after_attempt(openrouter_settings.HTTP_MAX_RETRIES),
-        before_sleep=before_sleep_log(logger, logging.WARNING),
+        before_sleep=log_retry(logger, "OpenRouter", openrouter_settings.HTTP_MAX_RETRIES),
         reraise=True,
     )
     async def make_api_call(
@@ -145,10 +145,6 @@ class OpenRouterClient(HttpClientMixin):
                         f"OpenRouter rate limit {retry_delay}s exceeds max wait {self._max_retry_wait}s"
                     ) from e
 
-                logger.debug(
-                    f"OpenRouter rate limit ({e.response.status_code}), retrying in {retry_delay} seconds",
-                    extra={"status_code": e.response.status_code, "retry_delay": retry_delay},
-                )
                 # A second more: the header counts whole seconds, rounded down
                 raise RateLimitRetry(delay=retry_delay + 1) from e
 

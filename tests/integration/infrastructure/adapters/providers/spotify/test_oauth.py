@@ -29,7 +29,7 @@ class TestSpotifyOAuthAdapter:
         rate_limiter: RateLimiterPort,
     ) -> AsyncGenerator[tuple[SpotifyOAuthAdapter, SpotifyOAuthAdapter]]:
         """The adapters of two processes (two workers), on one application: they share its budget in Redis."""
-        monkeypatch.setattr(SpotifyOAuthAdapter.make_api_call.retry, "stop", stop_after_attempt(1))
+        monkeypatch.setattr(SpotifyOAuthAdapter._send.retry, "stop", stop_after_attempt(1))
 
         async with AsyncExitStack() as stack:
             first, second = [

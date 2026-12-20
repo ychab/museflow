@@ -32,6 +32,8 @@ from museflow.domain.value_objects.rate_limit import RateLimitSlot
 from museflow.infrastructure.adapters.http import HttpClientMixin
 from museflow.infrastructure.adapters.http import RateLimitRetry
 from museflow.infrastructure.adapters.http import WaitRetryAfter
+from museflow.infrastructure.adapters.http import log_retry
+from museflow.infrastructure.adapters.http import to_error_label
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyApiError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
@@ -75,6 +77,8 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
     # The longest pause a Retry-After imposes on every process: a header of any size would lock them all out, and
     # overflow a timedelta past about 10^14 seconds. A longer ban still stops each call that meets it.
     _MAX_SHARED_WAIT_SECONDS: Final[int] = 3600
+    # A search waits a moment for most of its slots: only a wait long enough to look like a hang is logged
+    _MIN_LOGGED_WAIT: Final[timedelta] = timedelta(seconds=5)
 
     def __init__(
         self,
@@ -183,13 +187,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
 
         return to_domain_token_payload(SpotifyToken(**to_storable(response.json())), refresh_token)
 
-    @retry(
-        retry=retry_if_exception(_is_retryable_error),
-        wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),
-        stop=stop_after_attempt(spotify_settings.HTTP_MAX_RETRIES),
-        reraise=True,
-    )
-    async def make_api_call(
+    async def make_api_call(  # type: ignore[override]  # not retried itself: `_send` is
         self,
         method: str,
         endpoint: str,
@@ -204,6 +202,41 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         if token_payload:
             headers["Authorization"] = f"{token_payload.token_type} {token_payload.access_token}"
 
+        try:
+            return await self._send(
+                method,
+                endpoint,
+                headers=headers,
+                params=params,
+                json_data=json_data,
+                ignored_status_codes=ignored_status_codes,
+            )
+        except httpx.HTTPError as e:
+            # Out of the retries: an attempt that another one follows is no error
+            error = to_error_label(e)
+            logger.exception(
+                f"Spotify API error {error} on {method} {endpoint}",
+                extra={"error": error, "method": method, "endpoint": endpoint},
+            )
+            raise
+
+    @retry(
+        retry=retry_if_exception(_is_retryable_error),
+        wait=WaitRetryAfter(fallback=wait_exponential(multiplier=1, min=2, max=60)),
+        stop=stop_after_attempt(spotify_settings.HTTP_MAX_RETRIES),
+        before_sleep=log_retry(logger, "Spotify", spotify_settings.HTTP_MAX_RETRIES),
+        reraise=True,
+    )
+    async def _send(
+        self,
+        method: str,
+        endpoint: str,
+        *,
+        headers: dict[str, str],
+        params: dict[str, Any] | None,
+        json_data: dict[str, Any] | None,
+        ignored_status_codes: frozenset[int] | None,
+    ) -> dict[str, Any]:
         await self._wait_for_rate_limit()
 
         try:
@@ -242,21 +275,12 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
                             f"Spotify rate limit {retry_after} exceeds max wait {self.max_retry_wait}"
                         ) from e
 
-                    logger.debug(f"Spotify rate limit exceeded, retrying in {retry_after} seconds")
                     raise RateLimitRetry(delay=wait_seconds) from e
 
             if ignored_status_codes and e.response.status_code in ignored_status_codes:
                 raise SpotifyApiError(status_code=e.response.status_code) from e
 
-            logger.exception(
-                f"Spotify API error {e.response.status_code} on {method} {endpoint}",
-                extra={
-                    "status_code": e.response.status_code,
-                    "method": method,
-                    "endpoint": endpoint,
-                },
-            )
-            raise e
+            raise
 
         # Some writes answer 200 with an empty body (DELETE /me/library), not a 204
         if response.status_code == codes.NO_CONTENT or not response.content:
@@ -292,7 +316,9 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         # Accepted risk: a slot whose call never comes (the task cancelled while it waits) is lost, not given back.
         # The budget then serves fewer calls than it could, never more than Spotify allows.
         if wait_seconds > 0:
-            logger.debug(f"Spotify shared rate limit reached, calling in {wait_seconds:.1f} seconds")
+            if slot.wait >= self._MIN_LOGGED_WAIT:
+                logger.debug(f"Spotify shared rate limit reached, calling in {wait_seconds:.1f} seconds")
+
             await asyncio.sleep(wait_seconds)
 
     async def _reserve_rate_limit(self) -> RateLimitSlot | None:
