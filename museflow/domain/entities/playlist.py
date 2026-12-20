@@ -44,6 +44,9 @@ class Playlist:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
+    def __str__(self) -> str:
+        return self.title
+
 
 @dataclass(frozen=True, kw_only=True)
 class PlaylistVerdict:

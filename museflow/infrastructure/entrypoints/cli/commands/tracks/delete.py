@@ -118,7 +118,7 @@ async def tracks_delete_logic(
     # The filters match a part of the name and of the artist: the user sees what they caught before confirming
     if not purge:
         for user_track in tracks:
-            typer.echo(f"  {user_track.track.name} - {user_track.track.primary_artist}")
+            typer.echo(f"  {user_track}")
 
     # The confirmation waits for the user: keep it out of any block.
     if not yes:

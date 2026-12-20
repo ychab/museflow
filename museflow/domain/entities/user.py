@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from dataclasses import field
 from datetime import UTC
 from datetime import datetime
 
@@ -10,14 +11,18 @@ from museflow.domain.enums import Locale
 @dataclass(frozen=True, kw_only=True)
 class User:
     id: uuid.UUID
-    email: str
-    hashed_password: str
+    # Out of the repr, so that a log of the user never reveals them
+    email: str = field(repr=False)
+    hashed_password: str = field(repr=False)
     locale: Locale = Locale.EN
 
     is_active: bool = True
 
     created_at: datetime
     updated_at: datetime
+
+    def __str__(self) -> str:
+        return str(self.id)
 
 
 @dataclass(frozen=True, kw_only=True)

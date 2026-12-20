@@ -82,6 +82,10 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   the test being that the rule would hold with another storage: the application inputs check it, the column reuses it,
   the entity checks nothing; a bound of one technology alone (a cursor, a provider's format) stays in its adapter or
   entrypoint.
+- An entity often written on one line gives that text in its `__str__` (`Track`, `Playlist`), not every entity: the
+  messages and the logs use it, never their own. It is plain text: the CLI escapes it where Rich reads markup. Tables
+  and LLM prompts keep their own format. Neither it nor the `repr` holds personal data or a secret: the `__str__` of
+  `User` is its id, and `field(repr=False)` hides the rest.
 
 ## Application
 - **Ports** are `abc.ABC` + `@abstractmethod`. They accept input schemas and return domain entities or outputs.

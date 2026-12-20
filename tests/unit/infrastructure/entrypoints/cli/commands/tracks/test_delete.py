@@ -208,8 +208,7 @@ class TestTracksDeleteLogic:
 
         output = capsys.readouterr().out
         for user_track in tracks:
-            track = user_track.track
-            assert f"{track.name} - {track.primary_artist}" in output, f"Track {user_track.id} not shown"
+            assert str(user_track) in output, f"Track {user_track.id} not shown"
 
     async def test__purge__no_track_list_shown(
         self,

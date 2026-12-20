@@ -207,7 +207,7 @@ def playlist_history_command(
             fg=typer.colors.YELLOW,
         )
     else:
-        typer.secho(f"\n\nSuccessfully saved into playlist '{result.playlist.title}'! ✅", fg=typer.colors.GREEN)
+        typer.secho(f"\n\nSuccessfully saved into playlist '{result.playlist}'! ✅", fg=typer.colors.GREEN)
         typer.secho(f"Saved playlist ID: {result.playlist.id}", fg=typer.colors.CYAN)
         typer.secho(f"  View it: museflow playlist view {result.playlist.id}", fg=typer.colors.CYAN)
 

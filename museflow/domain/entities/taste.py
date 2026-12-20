@@ -33,6 +33,9 @@ class TasteProfile:
     created_at: datetime
     updated_at: datetime
 
+    def __str__(self) -> str:
+        return self.title
+
     def __post_init__(self) -> None:
         if not re.fullmatch(TASTE_PROFILE_NAME_PATTERN, self.name):
             raise ValueError(
