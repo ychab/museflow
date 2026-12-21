@@ -285,9 +285,11 @@ global to the process, as a logger is, so the class is never built nor injected.
 ## Issues and PRs
 - The backlog lives in GitHub issues; a PR closes its issue with `Closes #N` (the rest of the body: see `/pre-pr`).
 - An issue is short: a context paragraph, **Plan**, then **Done when** (or **Next time it fails** for a bug not yet
-  reproduced, e.g. #85). Labels come from the repo's list. The title is a few plain words naming the subject
-  ("Album covers"), not a sentence describing the solution: a milestone's list then reads at a glance, and the
-  plan goes in the body.
+  reproduced, e.g. #85). A **Model** line before the plan suggests who writes it, with the reason in a few words:
+  Sonnet for a settled plan on a known pattern, whose mistakes the gates catch; Opus for an open design, concurrency,
+  security, a schema change or an external API. Labels come from the repo's list. The title is a few plain words
+  naming the subject ("Album covers"), not a sentence describing the solution: a milestone's list then reads at a
+  glance, and the plan goes in the body.
 - Every open issue has a milestone once triaged: a release (e.g. `V4`) when it is planned, `Backlog` when it is
   accepted but not planned. The user triages: an agent creates an issue without a milestone unless the user names
   one, so that `no:milestone` lists exactly what is left to triage.
