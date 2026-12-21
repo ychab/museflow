@@ -5,9 +5,9 @@ from unittest import mock
 import pytest
 from time_machine import TimeMachineFixture
 
-from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyAppToken
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
+from museflow.infrastructure.adapters.providers.spotify.token import SpotifyAppToken
 
 
 @pytest.fixture

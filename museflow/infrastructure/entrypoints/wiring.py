@@ -51,11 +51,11 @@ from museflow.infrastructure.adapters.email.notifier import EmailUserNotifier
 from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
-from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyAppToken
 from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyCatalogAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
+from museflow.infrastructure.adapters.providers.spotify.token import SpotifyAppToken
 from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher

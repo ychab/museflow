@@ -25,7 +25,7 @@ TRACK_BATCH_DELETE_MAX: Final[int] = 500
 TRACK_COVERS_MAX: Final[int] = 100
 # An ID at a provider (22 characters at Spotify): the most IDs asked at once still fit the URL length servers accept
 # (8 KB for nginx)
-PROVIDER_TRACK_ID_MAX_LENGTH: Final[int] = 64
+TRACK_COVERS_ID_MAX_LENGTH: Final[int] = 64
 
 # OAuth sets no length to a code: far above the few hundred characters a provider sends
 OAUTH_CODE_MAX_LENGTH: Final[int] = 2_048

@@ -1,0 +1,18 @@
+{{#parseJson 'ids'}}["{{{replace request.query.ids ',' '","'}}}"]{{/parseJson}}
+{
+  "tracks": [
+    {{#each ids as |id|}}{{#unless @first}},{{/unless}}
+    {
+      "id": "{{id}}",
+      "album": {
+        "name": "Northern Hours",
+        "images": [
+          {"url": "https://img.example.com/{{id}}/640.jpg", "width": 640, "height": 640},
+          {"url": "https://img.example.com/{{id}}/300.jpg", "width": 300, "height": 300},
+          {"url": "https://img.example.com/{{id}}/64.jpg", "width": 64, "height": 64}
+        ]
+      }
+    }
+    {{/each}}
+  ]
+}

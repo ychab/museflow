@@ -1,7 +1,7 @@
 """The first journey of a user against the offline stack (`make e2e-up`), as a web client runs it: `make e2e-journey`.
 
-Register through Mailpit, connect Spotify, import a streaming history, tag its tracks, build a taste profile, then
-create a discovery playlist, whose tracks the stubs decide.
+Register through Mailpit, connect Spotify, import a streaming history, tag its tracks, build a taste profile,
+create a discovery playlist, whose tracks the stubs decide, then show its album covers.
 """
 
 import re
@@ -83,6 +83,14 @@ def main() -> None:
         if tracks != PLAYLIST_TRACKS:
             raise SystemExit(f"Unexpected playlist tracks: {sorted(tracks)}")
         print(f"  '{playlist['title']}': {len(tracks)} tracks")
+
+        _step("Show the album covers")
+        track_ids = {link["provider_id"] for track in playlist["tracks"] for link in track["provider_links"]}
+        response = client.get("/tracks/covers", params={"provider": "spotify", "ids": sorted(track_ids)})
+        covers = response.raise_for_status().json()["covers"]
+        if {track_id for track_id, cover in covers.items() if cover} != track_ids:
+            raise SystemExit(f"Unexpected album covers: {covers}")
+        print(f"  {len(covers)} covers")
 
     _step("Journey done")
 
