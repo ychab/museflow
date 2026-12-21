@@ -331,7 +331,7 @@ services:
     # Collector, Tempo, Prometheus and Loki behind one Grafana, as in production. `make up` starts it, a bare
     # `docker compose up` leaves it out. Grafana shows them: http://127.0.0.1:3001 (3000 is the web client's)
     profiles: [telemetry]
-    image: grafana/otel-lgtm:0.43.0
+    image: grafana/otel-lgtm:0.44.0
     container_name: museflow-lgtm
     ports:
       # OTLP over HTTP, for the processes of the host (`make run`)
