@@ -278,8 +278,8 @@ sets them in the environment of `make e2e-up` (see the compose file).
   tag, so that the worker, which enriches the tracks brought in, never races with them.
 - **The journey as proof.** `make e2e-journey` runs a user's first journey through the API, as a client would
   ([`e2e/journey.py`](https://github.com/ychab/museflow/blob/main/e2e/journey.py)): register through Mailpit, connect
-  Spotify, import, tag, build a profile, create a discovery playlist and check its tracks. A change of an adapter that
-  the stubs no longer follow fails it here, before a client meets it.
+  Spotify, import, tag, build a profile, create a discovery playlist, then check its tracks and their album covers. A
+  change of an adapter that the stubs no longer follow fails it here, before a client meets it.
 
 ## Static analysis
 

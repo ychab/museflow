@@ -6,9 +6,9 @@ import pytest
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.value_objects.track import AlbumCover
-from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyAppToken
 from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyCatalogAdapter
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
+from museflow.infrastructure.adapters.providers.spotify.token import SpotifyAppToken
 
 from tests.integration.utils.wiremock import WireMockContext
 

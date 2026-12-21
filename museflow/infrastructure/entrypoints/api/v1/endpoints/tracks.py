@@ -22,7 +22,7 @@ from museflow.domain.mappers.track import to_track_source
 from museflow.infrastructure.entrypoints.api.const import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
-from museflow.infrastructure.entrypoints.api.const import PROVIDER_TRACK_ID_MAX_LENGTH
+from museflow.infrastructure.entrypoints.api.const import TRACK_COVERS_ID_MAX_LENGTH
 from museflow.infrastructure.entrypoints.api.const import TRACK_COVERS_MAX
 from museflow.infrastructure.entrypoints.api.dependencies import AlbumCoverCacheDep
 from museflow.infrastructure.entrypoints.api.dependencies import ArchiveReaderDep
@@ -50,7 +50,7 @@ from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
 
 # Letters and digits only: a comma or a space would slip other IDs into the provider's request
 type ProviderTrackId = Annotated[
-    str, StringConstraints(min_length=1, max_length=PROVIDER_TRACK_ID_MAX_LENGTH, pattern=r"^[0-9A-Za-z]+$")
+    str, StringConstraints(min_length=1, max_length=TRACK_COVERS_ID_MAX_LENGTH, pattern=r"^[0-9A-Za-z]+$")
 ]
 
 # Every route here needs a login, and one takes an upload

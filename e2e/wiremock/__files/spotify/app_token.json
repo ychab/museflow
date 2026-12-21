@@ -1,0 +1,5 @@
+{
+  "access_token": "e2e-app-access-token",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}

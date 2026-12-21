@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/spotify/v1/tracks",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Bearer e2e-app-access-token"
+      }
+    },
+    "queryParameters": {
+      "ids": {
+        "matches": ".+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "spotify/tracks.json.hbs",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}
