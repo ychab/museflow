@@ -294,7 +294,7 @@ services:
     # Catches the emails, for development and the integration tests: `make up` and `make up-test` start it, a bare
     # `docker compose up` leaves it out. Its page lists them: http://127.0.0.1:8025
     profiles: [test]
-    image: axllent/mailpit:v1.35.0
+    image: axllent/mailpit:v1.35.1
     container_name: museflow-mailpit
     ports:
       - "127.0.0.1:1025:1025"
