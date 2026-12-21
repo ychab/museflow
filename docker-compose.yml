@@ -269,7 +269,7 @@ services:
   wiremock-spotify:
     # For the integration tests only: `make up` leaves it out, `make up-wiremock` names it
     profiles: [test]
-    image: wiremock/wiremock:3.13.2
+    image: wiremock/wiremock:3.13.3-1
     container_name: museflow-wiremock-spotify
     ports:
       - "127.0.0.1:8081:8080"
@@ -281,7 +281,7 @@ services:
   wiremock-openrouter:
     # For the integration tests only: `make up` leaves it out, `make up-wiremock` names it
     profiles: [test]
-    image: wiremock/wiremock:3.13.2
+    image: wiremock/wiremock:3.13.3-1
     container_name: museflow-wiremock-openrouter
     ports:
       - "127.0.0.1:8082:8080"
