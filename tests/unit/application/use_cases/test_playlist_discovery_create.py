@@ -11,6 +11,7 @@ from museflow.application.outputs.progress import CandidatesFound
 from museflow.application.outputs.progress import PicksMade
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.outputs.progress import StrategyChosen
+from museflow.application.outputs.track import TracksFound
 from museflow.application.use_cases.playlist_discovery_create import CreateDiscoveryPlaylistUseCase
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
@@ -82,6 +83,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_playlist_repository: mock.AsyncMock,
         mock_taste_profile_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
+        mock_album_cover_cache: mock.AsyncMock,
         mock_advisor: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
         track_roundtrip: None,
@@ -95,6 +97,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         return CreateDiscoveryPlaylistUseCase(
             uow=mock_uow,
             provider_library=mock_provider_library,
+            cover_cache=mock_album_cover_cache,
             advisor=mock_advisor,
             progress=mock_progress,
         )
@@ -111,7 +114,9 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_taste_profile_repository.get.return_value = TasteProfileFactory.build(user_id=user.id, name="my-profile")
         mock_advisor.get_discovery_artists.return_value = discovery_artist_strategy
         artist = discovery_artist_strategy.artists[0].name
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist])]
+        )
 
         await use_case.create_playlist(
             user=user,
@@ -163,8 +168,8 @@ class TestCreateDiscoveryPlaylistUseCase:
         # The advisor calls billed before the failure, saved by their attempt: nothing is left for the end of the run.
         mock_advisor.pop_usages.side_effect = [[LLMUsageFactory.build()], []]
         artist = discovery_artist_strategy.artists[0].name
-        mock_provider_library.search_artist_tracks.return_value = (
-            [TrackFactory.build(artists=[artist])] if found else []
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist])] if found else []
         )
         mock_track_repository.get_known_identifiers.return_value = mock.Mock(is_known=mock.Mock(return_value=True))
 
@@ -193,7 +198,9 @@ class TestCreateDiscoveryPlaylistUseCase:
             DiscoveryArtistStrategyFactory.build(artists=[artist_1]),
             AdvisorRateLimitExceededError("Rate limit"),
         ]
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist_1.name])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist_1.name])]
+        )
         usage_1, usage_2 = LLMUsageFactory.batch(2)
         mock_advisor.pop_usages.side_effect = [[usage_1], [usage_2]]
 
@@ -215,7 +222,9 @@ class TestCreateDiscoveryPlaylistUseCase:
     ) -> None:
         artist = ArtistSuggestedFactory.build()
         mock_advisor.get_discovery_artists.return_value = DiscoveryArtistStrategyFactory.build(artists=[artist])
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist.name])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist.name])]
+        )
         mock_advisor.pop_usages.side_effect = [[LLMUsageFactory.build()], []]
 
         result = await use_case.create_playlist(
@@ -239,7 +248,9 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_advisor.get_discovery_artists.return_value = DiscoveryArtistStrategyFactory.build(
             artists=[artist], suggested_playlist_name=""
         )
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist.name])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist.name])]
+        )
 
         await use_case.create_playlist(
             user=user, config=CreateDiscoveryPlaylistConfigInput(playlist_limit=1, max_attempts=1)
@@ -262,7 +273,10 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_advisor.get_discovery_artists.side_effect = [strategy_1, strategy_2]
         picked_1 = TrackFactory.build(artists=[artist_1.name, artist_2.name])
         picked_2 = TrackFactory.build(artists=[artist_2.name])
-        mock_provider_library.search_artist_tracks.side_effect = [[picked_1], [picked_1, picked_2]]
+        mock_provider_library.search_artist_tracks.side_effect = [
+            TracksFound(tracks=[picked_1]),
+            TracksFound(tracks=[picked_1, picked_2]),
+        ]
 
         result = await use_case.create_playlist(
             user=user,
@@ -321,7 +335,7 @@ class TestCreateDiscoveryPlaylistUseCase:
             TrackFactory.build(artists=["A Guest Band", artist]),
             TrackFactory.build(artists=[artist]),
         )
-        mock_provider_library.search_artist_tracks.return_value = [low, high, featured, capped]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(tracks=[low, high, featured, capped])
         mock_advisor.pick_discovery_tracks.side_effect = None
         mock_advisor.pick_discovery_tracks.return_value = [
             TrackPicked(track=low, score=0.7, genre=GenreTag.ROCK),
@@ -357,8 +371,8 @@ class TestCreateDiscoveryPlaylistUseCase:
         # Counts for the other artist only: the requested one is not capped.
         featuring = TrackFactory.build(artists=[requested.name, other.name])
         track_other = TrackFactory.build(artists=[other.name])
-        mock_provider_library.search_artist_catalogue.return_value = [*tracks_requested, featuring]
-        mock_provider_library.search_artist_tracks.return_value = [track_other]
+        mock_provider_library.search_artist_catalogue.return_value = TracksFound(tracks=[*tracks_requested, featuring])
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(tracks=[track_other])
 
         result = await use_case.create_playlist(
             user=user,
@@ -387,7 +401,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         requested = ArtistSuggestedFactory.build(requested=True)
         mock_advisor.get_discovery_artists.return_value = DiscoveryArtistStrategyFactory.build(artists=[requested])
         track = TrackFactory.build(artists=[requested.name])
-        mock_provider_library.search_artist_catalogue.return_value = [track]
+        mock_provider_library.search_artist_catalogue.return_value = TracksFound(tracks=[track])
 
         result = await use_case.create_playlist(
             user=user,
@@ -413,7 +427,7 @@ class TestCreateDiscoveryPlaylistUseCase:
             DiscoveryArtistStrategyFactory.build(artists=[]),
         ]
         track = TrackFactory.build(artists=[artist.name])
-        mock_provider_library.search_artist_tracks.return_value = [track]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(tracks=[track])
 
         result = await use_case.create_playlist(
             user=user,
@@ -445,7 +459,10 @@ class TestCreateDiscoveryPlaylistUseCase:
         ]
         tracks_1 = TrackFactory.batch(3, artists=[artist_1.name])
         track_2 = TrackFactory.build(artists=[artist_2.name])
-        mock_provider_library.search_artist_tracks.side_effect = [tracks_1, [track_2]]
+        mock_provider_library.search_artist_tracks.side_effect = [
+            TracksFound(tracks=tracks_1),
+            TracksFound(tracks=[track_2]),
+        ]
 
         with caplog.at_level(logging.INFO):
             result = await use_case.create_playlist(
@@ -471,7 +488,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         artists = ArtistSuggestedFactory.batch(2)
         tracks = [TrackFactory.build(artists=[artist.name]) for artist in artists]
         strategies = iter(DiscoveryArtistStrategyFactory.build(artists=[artist]) for artist in artists)
-        searches = iter([[track] for track in tracks])
+        searches = iter([TracksFound(tracks=[track]) for track in tracks])
         picks = iter([[TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)] for track in tracks])
 
         # Each remote call records whether a unit of work block was open while it ran.
@@ -527,7 +544,9 @@ class TestCreateDiscoveryPlaylistUseCase:
         )
         mock_advisor.get_discovery_artists.return_value = discovery_artist_strategy
         artist = discovery_artist_strategy.artists[0].name
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist])]
+        )
 
         await use_case.create_playlist(
             user=user,
@@ -574,7 +593,9 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_track_repository.get_list.side_effect = [[], disliked_tracks, []]
         mock_advisor.get_discovery_artists.return_value = discovery_artist_strategy
         artist = discovery_artist_strategy.artists[0].name
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist])]
+        )
 
         await use_case.create_playlist(
             user=user,
@@ -601,7 +622,9 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_track_repository.get_covered_artists.return_value = covered_artists
         mock_advisor.get_discovery_artists.return_value = discovery_artist_strategy
         artist = discovery_artist_strategy.artists[0].name
-        mock_provider_library.search_artist_tracks.return_value = [TrackFactory.build(artists=[artist])]
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[TrackFactory.build(artists=[artist])]
+        )
 
         await use_case.create_playlist(
             user=user,

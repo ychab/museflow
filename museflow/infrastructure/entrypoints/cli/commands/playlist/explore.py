@@ -144,6 +144,10 @@ async def playlist_explore_logic(
         advisor = await stack.enter_async_context(wiring.build_advisor(model, meter=meter))
 
         use_case = CreateExplorationPlaylistUseCase(
-            uow=uow, provider_library=provider_library, advisor=advisor, progress=progress
+            uow=uow,
+            provider_library=provider_library,
+            cover_cache=wiring.build_album_cover_cache(),
+            advisor=advisor,
+            progress=progress,
         )
         return await use_case.create_playlist(user=user, config=config)

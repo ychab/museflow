@@ -3,6 +3,8 @@ import logging
 import uuid
 from dataclasses import replace
 
+from museflow.application.outputs.track import TracksFound
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.utils.discovery import drop_tracks_known_by_credits
@@ -18,10 +20,12 @@ from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
+from museflow.domain.exceptions import CacheUnavailableError
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.domain.utils.text import get_fingerprint_title
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import ArtistSearch
+from museflow.domain.value_objects.track import AlbumCover
 from museflow.domain.value_objects.track import TrackRejectionRule
 
 logger = logging.getLogger(__name__)
@@ -30,9 +34,15 @@ logger = logging.getLogger(__name__)
 class DiscoveryService:
     """The steps shared by the use cases building a playlist from artists' catalogues: `discover` and `explore`."""
 
-    def __init__(self, uow: UnitOfWorkPort, provider_library: ProviderLibraryPort) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWorkPort,
+        provider_library: ProviderLibraryPort,
+        cover_cache: AlbumCoverCachePort,
+    ) -> None:
         self._uow = uow
         self._provider_library = provider_library
+        self._cover_cache = cover_cache
 
     async def get_unknown_artist_tracks(
         self,
@@ -51,6 +61,9 @@ class DiscoveryService:
         `artist_tracks_pages` deep. A track is kept only when it credits the artist, and is neither blacklisted nor in
         `fingerprints_kept` (kept by an earlier round). The `artists_deep` are the ones whose original tracks are
         wanted: their live recordings and medleys are left out too.
+
+        The album covers of the tracks returned are kept in the cover cache, so that the playlist built from them shows
+        its covers without asking the provider again.
         """
         # Searched concurrently, a few at a time not to hit the rate limit; gather keeps the artists' order, so the
         # first artist still keeps a track two of them share.
@@ -75,12 +88,16 @@ class DiscoveryService:
                 search.cancel()
 
         artist_searches: list[ArtistSearch] = []
+        covers: dict[str, AlbumCover | None] = {}
         fingerprints_seen = set(fingerprints_kept)
 
-        for artist, tracks in zip(artists, results, strict=True):
-            if tracks is None:
+        for artist, result in zip(artists, results, strict=True):
+            if result is None:
                 artist_searches.append(ArtistSearch(artist=artist, rejected=True))
                 continue
+
+            tracks = result.tracks
+            covers |= result.covers
 
             tracks_matched = filter_by_artist(artist=artist, tracks=tracks)
             tracks_wanted = tracks_matched
@@ -103,6 +120,9 @@ class DiscoveryService:
             replace(search, tracks=[track for track in search.tracks if track.fingerprint in fingerprints_unknown])
             for search in artist_searches
         ]
+
+        await self._cache_covers(tracks=tracks_unknown, covers=covers)
+
         found = sum(search.found for search in artist_searches)
         matched = sum(search.matched for search in artist_searches)
         artists_left = sum(1 for search in artist_searches if search.tracks)
@@ -165,7 +185,7 @@ class DiscoveryService:
         max_pages: int,
         deep: bool,
         semaphore: asyncio.Semaphore,
-    ) -> list[Track] | None:
+    ) -> TracksFound | None:
         """Returns the catalogue tracks found for the artist, or None if the provider rejected its search query."""
         async with semaphore:
             try:
@@ -178,6 +198,22 @@ class DiscoveryService:
                 # One malformed name must not end the run: the other artists, and the advisor call paid, are kept.
                 logger.warning(f"Artist skipped, its search query was rejected: {artist!r}")
                 return None
+
+    async def _cache_covers(self, tracks: list[Track], covers: dict[str, AlbumCover | None]) -> None:
+        provider = self._provider_library.provider
+        covers_kept = {
+            provider_id: covers[provider_id]
+            for track in tracks
+            if (provider_id := track.get_provider_id(provider)) in covers
+        }
+        if not covers_kept:
+            return
+
+        try:
+            await self._cover_cache.set_many(provider, covers_kept)
+        except CacheUnavailableError:
+            # A cover is never worth failing a playlist: its first display asks the provider instead
+            logger.warning(f"Album cover cache unavailable, {len(covers_kept)} covers not kept", exc_info=True)
 
     async def _drop_known_tracks(self, user: User, tracks: list[Track]) -> list[Track]:
         if not tracks:

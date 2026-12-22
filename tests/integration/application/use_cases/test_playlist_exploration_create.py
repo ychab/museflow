@@ -6,12 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.application.inputs.explore import CreateExplorationPlaylistConfigInput
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.playlist_exploration_create import CreateExplorationPlaylistUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
@@ -31,17 +33,23 @@ class TestCreateExplorationPlaylistUseCase:
         self,
         uow: UnitOfWorkPort,
         spotify_library: ProviderLibraryPort,
+        album_cover_cache: AlbumCoverCachePort,
         openrouter_advisor: OpenRouterAdvisorAdapter,
         progress: RichProgressAdapter,
     ) -> CreateExplorationPlaylistUseCase:
         return CreateExplorationPlaylistUseCase(
-            uow=uow, provider_library=spotify_library, advisor=openrouter_advisor, progress=progress
+            uow=uow,
+            provider_library=spotify_library,
+            cover_cache=album_cover_cache,
+            advisor=openrouter_advisor,
+            progress=progress,
         )
 
     async def test__nominal(
         self,
         async_session_db: AsyncSession,
         use_case: CreateExplorationPlaylistUseCase,
+        album_cover_cache: AlbumCoverCachePort,
         user: User,
         progress_output: io.StringIO,
     ) -> None:
@@ -69,6 +77,10 @@ class TestCreateExplorationPlaylistUseCase:
         assert "2 unknown track(s) · 1/1 artists" in output
         assert "2 → 2/2 kept" in output
         assert "Playlist created" in output
+        provider_ids = [track.get_provider_id(MusicProvider.SPOTIFY) or "" for track in result.tracks]
+        covers = await album_cover_cache.get_many(MusicProvider.SPOTIFY, provider_ids)
+        assert list(covers) == provider_ids
+        assert all(cover is not None for cover in covers.values())
 
         stmt = (
             select(TrackModel.name)

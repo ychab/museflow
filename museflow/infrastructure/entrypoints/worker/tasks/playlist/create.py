@@ -92,7 +92,11 @@ async def playlist_discovery_create_work(job: Job) -> PlaylistCreateJobResult:
             wiring.build_advisor(meter=meter) as advisor,
         ):
             use_case = CreateDiscoveryPlaylistUseCase(
-                uow=uow, provider_library=provider_library, advisor=advisor, progress=LogProgressAdapter()
+                uow=uow,
+                provider_library=provider_library,
+                cover_cache=wiring.build_album_cover_cache(),
+                advisor=advisor,
+                progress=LogProgressAdapter(),
             )
             result = await use_case.create_playlist(user=user, config=config)
     finally:
@@ -135,7 +139,11 @@ async def playlist_exploration_create_work(job: Job) -> PlaylistCreateJobResult:
             wiring.build_advisor(meter=meter) as advisor,
         ):
             use_case = CreateExplorationPlaylistUseCase(
-                uow=uow, provider_library=provider_library, advisor=advisor, progress=LogProgressAdapter()
+                uow=uow,
+                provider_library=provider_library,
+                cover_cache=wiring.build_album_cover_cache(),
+                advisor=advisor,
+                progress=LogProgressAdapter(),
             )
             result = await use_case.create_playlist(user=user, config=config)
     finally:

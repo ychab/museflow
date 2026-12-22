@@ -9,6 +9,7 @@ from typing import Final
 from pydantic import ValidationError
 
 from museflow import __project_name__
+from museflow.application.outputs.track import TracksFound
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
@@ -23,6 +24,7 @@ from museflow.domain.exceptions import ProviderPageValidationError
 from museflow.domain.exceptions import ProviderPremiumRequiredError
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyApiError
+from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_album_cover
 from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_playlist
 from museflow.infrastructure.adapters.providers.spotify.mappers import to_domain_track
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
@@ -76,18 +78,22 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
     # Public API
     # -------------------------------------------------------------------------
 
+    @property
+    def provider(self) -> MusicProvider:
+        return MusicProvider.SPOTIFY
+
     async def search_artist_tracks(
         self,
         artist: str,
         max_pages: int,
         page_size: int = 10,
-    ) -> list[Track]:
+    ) -> TracksFound:
         query = SpotifySearchArtistQuery(artist=artist)
-        tracks = await self._search_tracks(query, max_pages=max_pages, page_size=page_size)
-        logger.debug(f"Search query {query.get_query()!r} returned {len(tracks)} track(s)")
-        return tracks
+        found = await self._search_tracks(query, max_pages=max_pages, page_size=page_size)
+        logger.debug(f"Search query {query.get_query()!r} returned {len(found.tracks)} track(s)")
+        return found
 
-    async def search_artist_catalogue(self, artist: str, max_pages: int) -> list[Track]:
+    async def search_artist_catalogue(self, artist: str, max_pages: int) -> TracksFound:
         # One search per release year range, a few at a time not to hit the rate limit; gather keeps the ranges'
         # order. The ranges do not overlap: a track, on one album, comes from one range only.
         semaphore = asyncio.Semaphore(self.search_concurrency)
@@ -103,11 +109,14 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
             for search in searches:
                 search.cancel()
 
-        tracks = [track for tracks in results for track in tracks]
-        logger.debug(
-            f"Catalogue search of {artist!r} returned {len(tracks)} track(s) over {len(searches)} year ranges"
+        found = TracksFound(
+            tracks=[track for result in results for track in result.tracks],
+            covers={provider_id: cover for result in results for provider_id, cover in result.covers.items()},
         )
-        return tracks
+        logger.debug(
+            f"Catalogue search of {artist!r} returned {len(found.tracks)} track(s) over {len(searches)} year ranges"
+        )
+        return found
 
     async def create_playlist(
         self,
@@ -129,9 +138,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         spotify_playlist = SpotifyPlaylist.model_validate(data)
 
         all_uris = [
-            f"spotify:track:{pid}"
-            for track in tracks
-            if (pid := track.get_provider_id(MusicProvider.SPOTIFY)) is not None
+            f"spotify:track:{pid}" for track in tracks if (pid := track.get_provider_id(self.provider)) is not None
         ]
         for batch in itertools.batched(all_uris, SPOTIFY_PLAYLIST_ITEMS_LIMIT, strict=False):
             data = await self._execute_request(
@@ -175,7 +182,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         self,
         endpoint: str,
         page_model: type[SpotifyPage[SpotifyTrack]],
-        page_processor: Callable[[SpotifyPage[SpotifyTrack], int], list[Track]],
+        page_processor: Callable[[SpotifyPage[SpotifyTrack], int], list[SpotifyTrack]],
         max_pages: int,
         method: str = "GET",
         params: dict[str, Any] | None = None,
@@ -184,7 +191,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         log_prefix: str = "",
         response_key: str | None = None,
         ignored_status_codes: frozenset[int] | None = None,
-    ) -> list[Track]:
+    ) -> list[SpotifyTrack]:
         """Fetches the pages of a Spotify resource, until `max_pages` or an empty page.
 
         A short page does not end the walk. Seen in November 2026: for an `artist:"…"` search with a limit
@@ -194,7 +201,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         same tracks as a walk by 5. Once a short page comes with a consistent total again, a short page, or reaching
         the `total`, can end the walk.
         """
-        items: list[Track] = []
+        items: list[SpotifyTrack] = []
         pages_count = 0
 
         while True:
@@ -257,9 +264,9 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         query: SpotifySearchArtistQuery,
         max_pages: int,
         page_size: int = 10,
-    ) -> list[Track]:
+    ) -> TracksFound:
         try:
-            return await self._fetch_pages(
+            items = await self._fetch_pages(
                 endpoint="/search",
                 page_model=SpotifyPage[SpotifyTrack],
                 page_processor=self._extract_search_tracks,
@@ -279,12 +286,18 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
                 f"Spotify rejected the search query for artist {query.artist!r}"
             ) from e
 
+        # The album images come with each answer: handed over, they spare the covers a call of their own
+        return TracksFound(
+            tracks=[to_domain_track(item) for item in items],
+            covers={item.id: to_domain_album_cover(item.album) for item in items},
+        )
+
     async def _search_tracks_bounded(
         self,
         query: SpotifySearchArtistQuery,
         max_pages: int,
         semaphore: asyncio.Semaphore,
-    ) -> list[Track]:
+    ) -> TracksFound:
         async with semaphore:
             return await self._search_tracks(query, max_pages=max_pages)
 
@@ -292,8 +305,8 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
     # Extractors
     # -------------------------------------------------------------------------
 
-    def _extract_search_tracks(self, page: SpotifyPage[SpotifyTrack], *_: Any) -> list[Track]:
-        tracks: list[Track] = []
+    def _extract_search_tracks(self, page: SpotifyPage[SpotifyTrack], *_: Any) -> list[SpotifyTrack]:
+        items: list[SpotifyTrack] = []
         for item in filter(None, page.items):
             # The name and the primary artist make the fingerprint: a featuring or an album too long is left out
             # by the mapper, not the track
@@ -304,6 +317,6 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
                 )
                 continue
 
-            tracks.append(to_domain_track(item))
+            items.append(item)
 
-        return tracks
+        return items

@@ -8,12 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.application.inputs.discovery import CreateDiscoveryPlaylistConfigInput
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.playlist_discovery_create import CreateDiscoveryPlaylistUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import LLMOperation
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.enums import TrackSource
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
@@ -37,12 +39,14 @@ class TestCreateDiscoveryPlaylistUseCase:
         self,
         uow: UnitOfWorkPort,
         spotify_library: ProviderLibraryPort,
+        album_cover_cache: AlbumCoverCachePort,
         openrouter_advisor: OpenRouterAdvisorAdapter,
         progress: RichProgressAdapter,
     ) -> CreateDiscoveryPlaylistUseCase:
         return CreateDiscoveryPlaylistUseCase(
             uow=uow,
             provider_library=spotify_library,
+            cover_cache=album_cover_cache,
             advisor=openrouter_advisor,
             progress=progress,
         )
@@ -51,6 +55,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         self,
         async_session_db: AsyncSession,
         use_case: CreateDiscoveryPlaylistUseCase,
+        album_cover_cache: AlbumCoverCachePort,
         user: User,
         progress_output: io.StringIO,
     ) -> None:
@@ -84,6 +89,11 @@ class TestCreateDiscoveryPlaylistUseCase:
         assert "2 unknown track(s) · 1/1 artists" in output
         assert "2 → 2/2 kept" in output
         assert "Playlist created" in output
+        # The covers came with the search: the playlist's are there without asking the provider
+        provider_ids = [track.get_provider_id(MusicProvider.SPOTIFY) or "" for track in result.tracks]
+        covers = await album_cover_cache.get_many(MusicProvider.SPOTIFY, provider_ids)
+        assert list(covers) == provider_ids
+        assert all(cover is not None for cover in covers.values())
 
         stmt = (
             select(TrackModel.name, UserTrackModel.source)
@@ -157,6 +167,7 @@ class TestCreateDiscoveryPlaylistUseCase:
     async def test__known_tracks__not_offered(
         self,
         use_case: CreateDiscoveryPlaylistUseCase,
+        album_cover_cache: AlbumCoverCachePort,
         user: User,
         progress_output: io.StringIO,
     ) -> None:
@@ -174,6 +185,10 @@ class TestCreateDiscoveryPlaylistUseCase:
         output = progress_output.getvalue()
         assert "1 unknown track(s) · 1/1 artists" in output
         assert "1 → 1/1 kept" in output
+        # Only the candidates' covers are kept: not the known track's, the first result of the search
+        candidate_id = result.tracks[0].get_provider_id(MusicProvider.SPOTIFY) or ""
+        covers = await album_cover_cache.get_many(MusicProvider.SPOTIFY, ["30xocklvViCtxktihAEZM8", candidate_id])
+        assert list(covers) == [candidate_id]
 
     async def test__rejected_tracks__not_offered(
         self,

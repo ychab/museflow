@@ -8,6 +8,7 @@ from museflow.application.inputs.explore import CreateExplorationPlaylistConfigI
 from museflow.application.outputs.progress import CandidatesFound
 from museflow.application.outputs.progress import PicksMade
 from museflow.application.outputs.progress import StepStarted
+from museflow.application.outputs.track import TracksFound
 from museflow.application.use_cases.playlist_exploration_create import CreateExplorationPlaylistUseCase
 from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
@@ -38,6 +39,7 @@ class TestCreateExplorationPlaylistUseCase:
         mock_blacklist_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
+        mock_album_cover_cache: mock.AsyncMock,
         mock_advisor: mock.AsyncMock,
         mock_progress: mock.AsyncMock,
     ) -> CreateExplorationPlaylistUseCase:
@@ -56,12 +58,16 @@ class TestCreateExplorationPlaylistUseCase:
         mock_blacklist_repository.get.return_value = UserBlacklist()
         mock_track_repository.get_list.return_value = []
         mock_track_repository.get_known_identifiers.return_value = mock.Mock(is_known=mock.Mock(return_value=False))
-        mock_provider_library.search_artist_catalogue.side_effect = lambda artist, **_: [
-            TrackFactory.build(artists=[artist])
-        ]
+        mock_provider_library.search_artist_catalogue.side_effect = lambda artist, **_: TracksFound(
+            tracks=[TrackFactory.build(artists=[artist])]
+        )
         mock_advisor.pick_exploration_tracks.side_effect = _pick
         return CreateExplorationPlaylistUseCase(
-            uow=mock_uow, provider_library=mock_provider_library, advisor=mock_advisor, progress=mock_progress
+            uow=mock_uow,
+            provider_library=mock_provider_library,
+            cover_cache=mock_album_cover_cache,
+            advisor=mock_advisor,
+            progress=mock_progress,
         )
 
     async def test__artists__drawn__catalogue_searched__capped(
@@ -90,10 +96,9 @@ class TestCreateExplorationPlaylistUseCase:
         ]
         tracks_most_played = TrackFactory.batch(2, artists=["Most Played"])
         track_played = TrackFactory.build(artists=["Played"])
-        mock_provider_library.search_artist_catalogue.side_effect = lambda artist, **_: {
-            "Most Played": tracks_most_played,
-            "Played": [track_played],
-        }[artist]
+        mock_provider_library.search_artist_catalogue.side_effect = lambda artist, **_: TracksFound(
+            tracks={"Most Played": tracks_most_played, "Played": [track_played]}[artist]
+        )
 
         result = await use_case.create_playlist(
             user=user,
@@ -333,7 +338,7 @@ class TestCreateExplorationPlaylistUseCase:
 
             return call
 
-        mock_provider_library.search_artist_catalogue.side_effect = recording([track])
+        mock_provider_library.search_artist_catalogue.side_effect = recording(TracksFound(tracks=[track]))
         mock_advisor.pick_exploration_tracks.side_effect = recording(
             ExplorationPicks(
                 tracks=[TrackPicked(track=track, score=0.9, genre=GenreTag.ROCK)], suggested_playlist_name=""

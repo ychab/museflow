@@ -190,6 +190,7 @@ async def playlist_discover_logic(
         use_case = CreateDiscoveryPlaylistUseCase(
             uow=uow,
             provider_library=provider_library,
+            cover_cache=wiring.build_album_cover_cache(),
             advisor=advisor,
             progress=progress,
         )
