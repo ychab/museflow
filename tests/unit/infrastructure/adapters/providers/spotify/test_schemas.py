@@ -46,9 +46,11 @@ class TestSpotifyTrack:
 
 class TestSpotifyAlbum:
     def test__images__not_a_list(self) -> None:
-        """Only the images of a list are sorted out: another shape is refused, as before."""
-        with pytest.raises(ValidationError):
+        """Only the images of a list are sorted out: another shape is refused."""
+        with pytest.raises(ValidationError) as exc_info:
             SpotifyAlbum.model_validate({"name": "An Album", "images": "https://img.example.com/640.jpg"})
+
+        assert [error["loc"] for error in exc_info.value.errors()] == [("images",)]
 
 
 class TestSpotifyToken:

@@ -48,8 +48,8 @@ class SpotifyTrackArtist(BaseModel):
 
 
 class SpotifyImage(BaseModel):
-    # Handed to the clients, which load it: a plain URL on Spotify's servers, nothing else
-    url: Annotated[str, StringConstraints(max_length=2_048, pattern=r"^https://")]
+    # Handed to the clients, which load it: a plain https URL, with nothing that breaks out of an HTML attribute
+    url: Annotated[str, StringConstraints(max_length=2_048, pattern=r"^https://[^\s\"'<>\\]+$")]
     width: int | None = None  # unknown for some images
 
 
@@ -71,7 +71,10 @@ class SpotifyAlbum(BaseModel):
             try:
                 images.append(SpotifyImage.model_validate(image))
             except ValidationError:
-                logger.warning("Spotify album image left out: not a URL the clients may load")
+                continue
+
+        if left_out := len(value) - len(images):
+            logger.warning(f"Spotify album: {left_out} malformed image(s) left out")
 
         return images
 
