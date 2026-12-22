@@ -40,6 +40,8 @@ class Playlist:
     # Read with the playlist, never stored on it: the verdict outlives it
     verdict: Verdict | None = None
     verdict_reason: VerdictReason | None = None
+    # The provider's ID of its first track, whose album cover shows it; None when it is empty or that track has no link
+    cover_provider_id: str | None = None
 
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))

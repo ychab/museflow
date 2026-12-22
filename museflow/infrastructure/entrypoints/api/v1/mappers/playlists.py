@@ -14,6 +14,7 @@ def to_playlist_summary_response(playlist: Playlist) -> PlaylistSummaryResponse:
         provider=playlist.provider,
         provider_id=playlist.provider_id,
         url=build_playlist_url(playlist.provider, playlist.provider_id),
+        cover_provider_id=playlist.cover_provider_id,
         dominant_genre=playlist.dominant_genre,
         prompt=playlist.prompt,
         focus=playlist.focus,

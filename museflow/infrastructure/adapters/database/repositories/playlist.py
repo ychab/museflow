@@ -18,6 +18,7 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.selectable import LateralFromClause
 
 from museflow.application.outputs.playlist import PlaylistQualityGroup
 from museflow.application.outputs.playlist import PlaylistQualitySummary
@@ -25,6 +26,7 @@ from museflow.application.outputs.playlist import PlaylistQualityTotals
 from museflow.application.ports.repositories.playlist import PlaylistRepository
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.playlist import PlaylistVerdict
+from museflow.domain.entities.track import UserTrack
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistQualityGroupBy
 from museflow.domain.enums import PlaylistType
@@ -34,6 +36,7 @@ from museflow.infrastructure.adapters.database.models.playlist import PlaylistMo
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistVerdictModel
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
+from museflow.infrastructure.adapters.database.models.track import ProviderLinkDict
 from museflow.infrastructure.adapters.database.models.track import TrackModel
 from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
@@ -53,7 +56,12 @@ class PlaylistSQLRepository(PlaylistRepository):
         await self.session.flush()
 
         return replace(
-            playlist_db.to_entity(profile_name=playlist.profile_name, verdict=None, verdict_reason=None),
+            playlist_db.to_entity(
+                profile_name=playlist.profile_name,
+                verdict=None,
+                verdict_reason=None,
+                cover_provider_id=self._cover_provider_id(playlist.tracks, playlist.provider),
+            ),
             tracks=playlist.tracks,
         )
 
@@ -65,15 +73,18 @@ class PlaylistSQLRepository(PlaylistRepository):
         limit: int | None = None,
         offset: int = 0,
     ) -> list[Playlist]:
+        first_track = self._first_track_links()
         stmt = (
             select(
                 PlaylistModel,
                 TasteProfileModel.name.label("profile_name"),
                 PlaylistVerdictModel.verdict,
                 PlaylistVerdictModel.reason,
+                first_track.c.provider_links,
             )
             .outerjoin(TasteProfileModel, TasteProfileModel.id == PlaylistModel.profile_id)
             .outerjoin(PlaylistVerdictModel, PlaylistVerdictModel.playlist_id == PlaylistModel.id)
+            .outerjoin(first_track, true())
             .where(*self._filters(user_id, type=type, provider=provider))
             # The ID breaks the ties: pages stay stable between two calls
             .order_by(PlaylistModel.created_at.desc(), PlaylistModel.id)
@@ -83,8 +94,13 @@ class PlaylistSQLRepository(PlaylistRepository):
 
         result = await self.session.execute(stmt)
         return [
-            playlist_db.to_entity(profile_name=profile_name, verdict=verdict, verdict_reason=reason)
-            for playlist_db, profile_name, verdict, reason in result.tuples()
+            playlist_db.to_entity(
+                profile_name=profile_name,
+                verdict=verdict,
+                verdict_reason=reason,
+                cover_provider_id=self._linked_provider_id(links, playlist_db.provider),
+            )
+            for playlist_db, profile_name, verdict, reason, links in result.tuples()
         ]
 
     async def count(
@@ -148,6 +164,7 @@ class PlaylistSQLRepository(PlaylistRepository):
                 profile_name=rows[0].profile_name,
                 verdict=rows[0].verdict,
                 verdict_reason=rows[0].reason,
+                cover_provider_id=self._cover_provider_id(tracks, playlist_db.provider),
             ),
             tracks=tracks,
         )
@@ -282,6 +299,42 @@ class PlaylistSQLRepository(PlaylistRepository):
             )
         )
         await self.session.execute(stmt)
+
+    @staticmethod
+    def _first_track_links() -> LateralFromClause:
+        """The `provider_links` of the first track of each playlist the outer query selects, by position.
+
+        A LATERAL subquery, run once per playlist row: join it with `.outerjoin(..., true())`, as a playlist without
+        tracks keeps its row, with no links.
+        """
+        # The first row is picked before the joins: they would else read every track of the playlist
+        first_user_track_id = (
+            select(PlaylistTrackModel.user_track_id)
+            .where(PlaylistTrackModel.playlist_id == PlaylistModel.id)
+            .order_by(PlaylistTrackModel.position)
+            .limit(1)
+            .correlate(PlaylistModel)
+            .scalar_subquery()
+        )
+        return (
+            select(TrackModel.provider_links)
+            .join(UserTrackModel, UserTrackModel.track_id == TrackModel.id)
+            .where(UserTrackModel.id == first_user_track_id)
+            .lateral("first_track")
+        )
+
+    @staticmethod
+    def _cover_provider_id(tracks: list[UserTrack], provider: MusicProvider) -> str | None:
+        """The provider's ID of the first of these tracks, given in the playlist's order.
+
+        None without tracks, or when that one has no link there.
+        """
+        return tracks[0].track.get_provider_id(provider) if tracks else None
+
+    @staticmethod
+    def _linked_provider_id(links: list[ProviderLinkDict] | None, provider: MusicProvider) -> str | None:
+        """The provider's ID in the stored links of a track; None without a track or a link there."""
+        return next((link["provider_id"] for link in links or [] if link["provider"] == provider), None)
 
     @staticmethod
     def _ratings(filters: list[ColumnElement[bool]]) -> Subquery:

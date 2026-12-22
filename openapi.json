@@ -6028,6 +6028,18 @@
             "title": "Url",
             "description": "The playlist's page at the provider"
           },
+          "cover_provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Provider Id",
+            "description": "The provider's ID of its first track, whose album cover shows the playlist: ask `GET /api/v1/tracks/covers` for it. None when the playlist is empty, or that track has no link at this provider"
+          },
           "dominant_genre": {
             "anyOf": [
               {
@@ -6141,6 +6153,7 @@
           "provider",
           "provider_id",
           "url",
+          "cover_provider_id",
           "dominant_genre",
           "prompt",
           "focus",
@@ -6179,6 +6192,18 @@
             "type": "string",
             "title": "Url",
             "description": "The playlist's page at the provider"
+          },
+          "cover_provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Provider Id",
+            "description": "The provider's ID of its first track, whose album cover shows the playlist: ask `GET /api/v1/tracks/covers` for it. None when the playlist is empty, or that track has no link at this provider"
           },
           "dominant_genre": {
             "anyOf": [
@@ -6248,6 +6273,7 @@
           "provider",
           "provider_id",
           "url",
+          "cover_provider_id",
           "dominant_genre",
           "prompt",
           "focus",

@@ -1,5 +1,6 @@
 import uuid
 
+from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
@@ -12,6 +13,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistTrackModel
+from museflow.infrastructure.adapters.database.models.track import UserTrackModel
 
 from tests.integration.factories.models.job import JobModelFactory
 from tests.integration.factories.models.playlist import PlaylistModelFactory
@@ -79,12 +81,14 @@ class TestPlaylistSQLRepository:
             id=playlist_id,
             user_id=user.id,
             profile_id=taste_profile_db.id,
+            provider=MusicProvider.SPOTIFY,
             tracks=[track_1, track_2],
         )
 
         saved = await playlist_repository.create(playlist)
 
         assert len(saved.tracks) == 2
+        assert saved.cover_provider_id == track_1.track.provider_links[0].provider_id
 
     async def test__get_list__returns_playlists_ordered_desc(
         self,
@@ -179,6 +183,73 @@ class TestPlaylistSQLRepository:
 
         assert [playlist.id for playlist in playlists] == sorted(playlist_db.id for playlist_db in playlists_db)
 
+    async def test__get_list__cover_provider_id__first_by_position(
+        self,
+        user: User,
+        async_session_db: AsyncSession,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        inserted_first = await UserTrackModelFactory.create_entity_async(user_id=user.id)
+        inserted_last = await UserTrackModelFactory.create_entity_async(user_id=user.id)
+        await PlaylistModelFactory.create_async(
+            user_id=user.id, provider=MusicProvider.SPOTIFY, user_track_ids=[inserted_first.id, inserted_last.id]
+        )
+        await async_session_db.execute(
+            update(PlaylistTrackModel).where(PlaylistTrackModel.user_track_id == inserted_first.id).values(position=2)
+        )
+
+        playlists = await playlist_repository.get_list(user.id)
+
+        assert [playlist.cover_provider_id for playlist in playlists] == [
+            inserted_last.track.provider_links[0].provider_id
+        ]
+
+    async def test__get_list__cover_provider_id__empty_playlist(
+        self,
+        user: User,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[])
+
+        playlists = await playlist_repository.get_list(user.id)
+
+        assert [playlist.cover_provider_id for playlist in playlists] == [None]
+
+    async def test__get_list__cover_provider_id__no_link_at_provider(
+        self,
+        user: User,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(
+            user_id=user.id, provider_links=[{"provider": "other", "provider_id": "abc"}]
+        )
+        await PlaylistModelFactory.create_async(user_id=user.id, user_track_ids=[user_track_db.id])
+
+        playlists = await playlist_repository.get_list(user.id)
+
+        assert [playlist.cover_provider_id for playlist in playlists] == [None]
+
+    async def test__cover_provider_id__first_track_deleted(
+        self,
+        user: User,
+        async_session_db: AsyncSession,
+        playlist_repository: PlaylistRepository,
+    ) -> None:
+        first = await UserTrackModelFactory.create_entity_async(user_id=user.id)
+        second = await UserTrackModelFactory.create_entity_async(user_id=user.id)
+        playlist_db = await PlaylistModelFactory.create_async(
+            user_id=user.id, provider=MusicProvider.SPOTIFY, user_track_ids=[first.id, second.id]
+        )
+        await async_session_db.execute(delete(UserTrackModel).where(UserTrackModel.id == first.id))
+
+        playlists = await playlist_repository.get_list(user.id)
+        playlist = await playlist_repository.get(user.id, playlist_db.id)
+
+        second_provider_id = second.track.provider_links[0].provider_id
+        assert [listed.cover_provider_id for listed in playlists] == [second_provider_id]
+        assert playlist is not None
+        assert playlist.cover_provider_id == second_provider_id
+
     async def test__count(
         self,
         user: User,
@@ -220,6 +291,7 @@ class TestPlaylistSQLRepository:
         assert result is not None
         assert result.id == playlist_db.id
         assert result.tracks == []
+        assert result.cover_provider_id is None
 
     async def test__get__returns_none_when_not_found(
         self,

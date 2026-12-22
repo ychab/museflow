@@ -49,8 +49,13 @@ class TestPlaylistList:
         assert response.json()["code"] == "not_authenticated"
 
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        first = await UserTrackModelFactory.create_entity_async(user_id=user.id)
+        second = await UserTrackModelFactory.create_entity_async(user_id=user.id)
         playlists_db = [
-            await PlaylistModelFactory.create_async(user_id=user.id, provider=MusicProvider.SPOTIFY) for _ in range(3)
+            await PlaylistModelFactory.create_async(
+                user_id=user.id, provider=MusicProvider.SPOTIFY, user_track_ids=[first.id, second.id]
+            )
+            for _ in range(3)
         ]
 
         response = await async_client.get(app.url_path_for("playlist_list"), params={"limit": 2, "offset": 1})
@@ -68,6 +73,7 @@ class TestPlaylistList:
             "provider": playlists_db[1].provider.value,
             "provider_id": playlists_db[1].provider_id,
             "url": f"https://open.spotify.com/playlist/{playlists_db[1].provider_id}",
+            "cover_provider_id": first.track.provider_links[0].provider_id,
             "dominant_genre": playlists_db[1].dominant_genre,
             "prompt": playlists_db[1].prompt,
             "focus": playlists_db[1].focus.value if playlists_db[1].focus else None,
@@ -421,6 +427,7 @@ class TestPlaylistGet:
             "provider": playlist_db.provider,
             "provider_id": playlist_db.provider_id,
             "url": f"https://open.spotify.com/playlist/{playlist_db.provider_id}",
+            "cover_provider_id": second.track.provider_links[0].provider_id,
             "dominant_genre": playlist_db.dominant_genre,
             "prompt": playlist_db.prompt,
             "focus": playlist_db.focus,
