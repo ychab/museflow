@@ -150,4 +150,5 @@ async def playlist_explore_logic(
             advisor=advisor,
             progress=progress,
         )
+
         return await use_case.create_playlist(user=user, config=config)

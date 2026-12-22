@@ -7,6 +7,7 @@ import pytest
 
 from museflow.application.outputs.track import TracksFound
 from museflow.application.services.discovery import DiscoveryService
+from museflow.domain.entities.track import ProviderLink
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
@@ -171,12 +172,11 @@ class TestGetUnknownArtistTracks:
     ) -> None:
         """A cache that cannot keep the covers leaves the search as it is."""
         artist = "The Fictional Band"
-        track = TrackFactory.build(artists=[artist])
-        provider_id = track.get_provider_id(MusicProvider.SPOTIFY) or ""
-        cover = AlbumCover(small="https://img.example.com/300.jpg", large="https://img.example.com/640.jpg")
-        mock_provider_library.search_artist_tracks.return_value = TracksFound(
-            tracks=[track], covers={provider_id: cover}
+        track = TrackFactory.build(
+            artists=[artist], provider_links=[ProviderLink(provider=MusicProvider.SPOTIFY, provider_id="abc")]
         )
+        cover = AlbumCover(small="https://img.example.com/300.jpg", large="https://img.example.com/640.jpg")
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(tracks=[track], covers={"abc": cover})
         mock_album_cover_cache.set_many.side_effect = CacheUnavailableError("The album cover cache cannot be written")
 
         with caplog.at_level(logging.WARNING):
@@ -192,7 +192,7 @@ class TestGetUnknownArtistTracks:
             )
 
         assert searches == [ArtistSearch(artist=artist, found=1, matched=1, tracks=[track])]
-        mock_album_cover_cache.set_many.assert_awaited_once_with(MusicProvider.SPOTIFY, {provider_id: cover})
+        mock_album_cover_cache.set_many.assert_awaited_once_with(MusicProvider.SPOTIFY, {"abc": cover})
         assert "Album cover cache unavailable, 1 covers not kept" in caplog.text
 
     async def test__searches__concurrent__bounded__artists_order_kept(

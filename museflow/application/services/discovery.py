@@ -201,6 +201,7 @@ class DiscoveryService:
 
     async def _cache_covers(self, tracks: list[Track], covers: dict[str, AlbumCover | None]) -> None:
         provider = self._provider_library.provider
+
         covers_kept = {
             provider_id: covers[provider_id]
             for track in tracks

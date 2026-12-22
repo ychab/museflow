@@ -14,7 +14,7 @@ class ProviderLibraryPort(ABC):
     @property
     @abstractmethod
     def provider(self) -> MusicProvider:
-        """The provider this library reads, whose IDs key what the caller keeps of it (the album covers)."""
+        """The provider whose IDs the tracks and the covers found carry."""
         ...
 
     @abstractmethod
