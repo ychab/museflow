@@ -48,9 +48,6 @@ x-app-env-file: &app-env-file
 x-app-build: &app-build
   context: .
   dockerfile: Dockerfile
-  args:
-    PYTHON_VERSION: ${PYTHON_VERSION:-3.14}
-    UV_VERSION: ${UV_VERSION:-0.13.5}
 
 # What the workers share: one per task queue (`worker-batch` and `worker-interactive` below), each with processes of its own
 x-worker: &worker

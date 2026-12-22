@@ -1,0 +1,60 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["pep621", "github-actions", "dockerfile", "docker-compose", "pre-commit"],
+  "pre-commit": { "enabled": true },
+  "timezone": "Europe/Paris",
+  "schedule": ["after 6pm on friday"],
+  "dependencyDashboard": { "enabled": true },
+  "labels": ["dependencies", "chore"],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "rangeStrategy": "bump",
+  "minimumReleaseAge": "7 days",
+  "rebaseWhen": "behind-base-branch",
+  "platformAutomerge": false,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 4am on the first day of the month"]
+  },
+  "packageRules": [
+    {
+      "description": "Minor and patch: merged by the bot once every check of the PR passes",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "Python packages and their hooks, minor and patch: one PR",
+      "matchManagers": ["pep621", "pre-commit"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python dependencies"
+    },
+    {
+      "description": "Actions, minor and patch: one PR",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "uv: the Dockerfile and the workflows move together",
+      "matchDepNames": ["astral-sh/uv", "ghcr.io/astral-sh/uv"],
+      "groupName": "uv"
+    },
+    {
+      "description": "A new Python is a minor to Renovate, and it only sees the Dockerfile",
+      "matchManagers": ["dockerfile"],
+      "matchDepNames": ["python"],
+      "automerge": false,
+      "prBodyNotes": ["Not merged by the bot: the workflows and pyproject.toml name the version too."]
+    },
+    {
+      "description": "Version-locked to pydantic: bumped through it",
+      "matchDepNames": ["pydantic-core"],
+      "enabled": false
+    },
+    {
+      "description": "The Python versions the project supports are our choice",
+      "matchDepTypes": ["requires-python"],
+      "enabled": false
+    }
+  ]
+}

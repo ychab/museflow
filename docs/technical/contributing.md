@@ -42,7 +42,7 @@ Run `make help` for the full list.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, with an optional scope (`feat(llm): check the configured models against the OpenRouter catalog`). The convention has been used since the V2 line started in May 2026; earlier history uses free-form messages.
 - Everything written for the repository is **in English**: code, comments, docstrings, log messages, CLI help, tests, commit messages and docs.
 - Commits made with an AI assistant carry a `Co-Authored-By` trailer.
-- Dependency updates arrive as a single weekly Dependabot PR; patch and minor updates are auto-merged, major ones are reviewed by hand (see [Quality & testing](quality.md#continuous-integration)).
+- Renovate opens the dependency update PRs; it merges the minor and patch ones once their checks pass, a major one is merged by hand (see [Dependency updates](quality.md#dependency-updates)).
 
 ## Pull request checklist
 
