@@ -121,6 +121,36 @@ class TestSpotifyLibrary:
         assert kept.artists == [artist["name"] for artist in items[2]["artists"][:-1]]
         assert kept.album_name is None
 
+    async def test__search_artist_tracks__image_invalid(
+        self,
+        spotify_library: SpotifyLibraryAdapter,
+        spotify_wiremock: WireMockContext,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A malformed album image is left out, not its track nor the page: the cover comes from the others."""
+        search_page = json.loads(
+            (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
+        )
+        items = search_page["tracks"]["items"]
+        items[0]["album"]["images"][0]["url"] = "http://img.example.com/640.jpg"
+        spotify_wiremock.create_mapping(
+            method="GET",
+            url_path="/search",
+            status=200,
+            json_body=search_page,
+            priority=0,
+        )
+
+        with caplog.at_level(logging.WARNING):
+            found = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=1)
+
+        assert len(found.tracks) == 5
+        assert found.covers[items[0]["id"]] == AlbumCover(
+            small=items[0]["album"]["images"][1]["url"],
+            large=items[0]["album"]["images"][1]["url"],
+        )
+        assert "Spotify album image left out: not a URL the clients may load" in caplog.messages
+
     async def test__search_artist_tracks__empty_page__stops(
         self,
         spotify_library: SpotifyLibraryAdapter,

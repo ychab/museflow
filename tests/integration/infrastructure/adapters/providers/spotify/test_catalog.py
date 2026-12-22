@@ -141,10 +141,6 @@ class TestSpotifyCatalogAdapter:
         [
             pytest.param({"tracks": "none"}, id="not_a_list"),
             pytest.param({"tracks": []}, id="another_length"),
-            pytest.param(
-                {"tracks": [{"album": {"name": "Demo", "images": [{"url": "http://img.example.com/640.jpg"}]}}]},
-                id="not_https",
-            ),
         ],
     )
     async def test__get_album_covers__unexpected_shape(
@@ -160,6 +156,23 @@ class TestSpotifyCatalogAdapter:
             await spotify_catalog.get_album_covers(["abc"])
 
         assert "Spotify album covers in an unexpected shape" in caplog.text
+
+    async def test__get_album_covers__image_invalid(
+        self,
+        spotify_wiremock: WireMockContext,
+        spotify_catalog: SpotifyCatalogAdapter,
+    ) -> None:
+        """An image the clients may not load is left out: a track with no other image has no cover."""
+        spotify_wiremock.create_mapping(
+            method="GET",
+            url_path="/tracks",
+            status=200,
+            json_body={"tracks": [{"album": {"name": "Demo", "images": [{"url": "http://img.example.com/640.jpg"}]}}]},
+        )
+
+        covers = await spotify_catalog.get_album_covers(["abc"])
+
+        assert covers == {"abc": None}
 
     @pytest.mark.usefixtures("app_token_given_once")
     async def test__get_album_covers__app_token_reused(self, spotify_catalog: SpotifyCatalogAdapter) -> None:
