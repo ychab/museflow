@@ -8,6 +8,7 @@ from pydantic import ValidationError
 import pytest
 
 from museflow.domain.entities.user import User
+from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyAlbum
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyToken
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyTrack
 from museflow.infrastructure.adapters.providers.spotify.schemas import SpotifyTrackArtist
@@ -41,6 +42,13 @@ class TestSpotifyTrack:
         assert exc_info.value.errors()[0]["type"] == LocalUnsupported
         assert "1 validation error for SpotifyTrack" in str(exc_info.value)
         assert "Unsupported local file" in str(exc_info.value)
+
+
+class TestSpotifyAlbum:
+    def test__images__not_a_list(self) -> None:
+        """Only the images of a list are sorted out: another shape is refused, as before."""
+        with pytest.raises(ValidationError):
+            SpotifyAlbum.model_validate({"name": "An Album", "images": "https://img.example.com/640.jpg"})
 
 
 class TestSpotifyToken:

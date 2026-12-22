@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Sequence
 from datetime import UTC
 from datetime import datetime
@@ -13,6 +14,7 @@ from pydantic import Field
 from pydantic import HttpUrl
 from pydantic import NonNegativeInt
 from pydantic import StringConstraints
+from pydantic import ValidationError
 from pydantic import computed_field
 from pydantic import field_validator
 from pydantic import model_validator
@@ -20,6 +22,8 @@ from pydantic import model_validator
 from pydantic_core import PydanticCustomError
 
 from museflow.infrastructure.adapters.providers.spotify.types import LocalUnsupported
+
+logger = logging.getLogger(__name__)
 
 # PostgreSQL stores no NUL character: stripped, as one damaged name is no reason to refuse years of history
 type SpotifyHistoryName = Annotated[str, AfterValidator(lambda value: value.replace("\x00", ""))]
@@ -54,6 +58,22 @@ class SpotifyAlbum(BaseModel):
     # "YYYY", "YYYY-MM" or "YYYY-MM-DD", following `release_date_precision`.
     release_date: str | None = None
     images: list[SpotifyImage] = Field(default_factory=list)
+
+    @field_validator("images", mode="before")
+    @classmethod
+    def drop_invalid_images(cls, value: object) -> object:
+        # A cover is never worth refusing a track, nor the page of a search: a malformed image alone is left out
+        if not isinstance(value, list):
+            return value
+
+        images: list[SpotifyImage] = []
+        for image in value:
+            try:
+                images.append(SpotifyImage.model_validate(image))
+            except ValidationError:
+                logger.warning("Spotify album image left out: not a URL the clients may load")
+
+        return images
 
 
 class SpotifyItem(BaseModel):
