@@ -113,6 +113,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
             tracks=[track for result in results for track in result.tracks],
             covers={provider_id: cover for result in results for provider_id, cover in result.covers.items()},
         )
+
         logger.debug(
             f"Catalogue search of {artist!r} returned {len(found.tracks)} track(s) over {len(searches)} year ranges"
         )
