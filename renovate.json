@@ -14,7 +14,8 @@
   "platformAutomerge": false,
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 4am on the first day of the month"]
+    "schedule": ["before 4am on the first day of the month"],
+    "minimumReleaseAge": null
   },
   "packageRules": [
     {
@@ -40,11 +41,17 @@
       "groupName": "uv"
     },
     {
+      "description": "GHCR dates no release, so the image would wait its minimum age for ever: read the releases of uv",
+      "matchDepNames": ["ghcr.io/astral-sh/uv"],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "astral-sh/uv"
+    },
+    {
       "description": "A new Python is a minor to Renovate, and it only sees the Dockerfile",
       "matchManagers": ["dockerfile"],
       "matchDepNames": ["python"],
       "automerge": false,
-      "prBodyNotes": ["Not merged by the bot: the workflows and pyproject.toml name the version too."]
+      "prBodyNotes": ["Not merged by the bot: other files name the Python version too, search for it."]
     },
     {
       "description": "Version-locked to pydantic: bumped through it",

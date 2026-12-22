@@ -302,13 +302,13 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 | [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main`, push of a `v*` tag | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers, Mailpit and Garage, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
 
-Once the tests pass, the `image` job of `ci.yml` builds the `Dockerfile`; a push, not a pull request, also publishes it to `ghcr.io/ychab/museflow`. A push on `main` is tagged `main-<run number>-<short sha>`, which Flux sorts by run number to find the newest; a `v*` tag is tagged with its version (`4.1.0`). There is no `latest`: a tag that moves would hide what is deployed.
+A pull request builds the `Dockerfile` in the `image-build` job of `ci.yml`, with no right to publish. Once the tests pass, a push also runs the `image` job, which publishes it to `ghcr.io/ychab/museflow`. A push on `main` is tagged `main-<run number>-<short sha>`, which Flux sorts by run number to find the newest; a `v*` tag is tagged with its version (`4.1.0`). There is no `latest`: a tag that moves would hide what is deployed.
 
 A recurring maintenance cost is visible in the history: dependency bumps regularly require code adaptations (for example commit `fix: adapt codebase to bumped dependencies`), which is the price of a 100% gate on fast-moving libraries and also what makes the bumps safe to merge.
 
 ## Dependency updates
 
-[Renovate](https://docs.renovatebot.com/), a GitHub app configured by `renovate.json`, opens the update PRs: no
+[Renovate](https://docs.renovatebot.com/), a GitHub app configured by [`renovate.json`](https://github.com/ychab/museflow/blob/main/renovate.json), opens the update PRs: no
 workflow of ours, and no token on GitHub.
 
 ```mermaid
@@ -317,7 +317,7 @@ flowchart TB
   kind -- "minor or patch" --> checks{"Checks of the PR pass?"}
   kind -- "major, Python,<br/>lock file" --> you(["Merged by hand"])
   checks -- "yes" --> auto(["Merged by the bot"])
-  checks -- "no" --> you
+  checks -- "no" --> open(["Stays open until fixed"])
 ```
 
 It covers the Python dependencies (`pyproject.toml` and `uv.lock`), the actions, the images of the `Dockerfile` and of
@@ -331,6 +331,7 @@ requires. Accepted risks:
   and a break shows at the next use.
 - The 7 days may not cover a transitive dependency that `uv` resolves: hence the lock file is merged by hand.
 - A merge on `main` publishes an image, the bot's included.
+- The actions are named by tag, not by commit: a tag moved upstream runs at once, with no PR nor 7 days.
 
 **Security fixes** come from GitHub's *Dependabot alerts*, which only detect: Renovate reads them and opens the fix
 without waiting for Friday nor the 7 days, merged under the same rules.
@@ -343,10 +344,13 @@ without waiting for Friday nor the 7 days, merged under the same rules.
    read the Dependabot alerts. It writes code, PRs and workflow files: it is trusted like a collaborator.
 3. It creates the *Dependency Dashboard* issue; ticking an update there opens its PR without waiting.
 
-**Check a change** of `renovate.json`:
+**Check a change** of `renovate.json`, once committed: the first command validates it, the second lists the updates it
+finds and writes nothing. Without a GitHub token it skips what comes from GitHub (actions, hooks, uv). Both run on a
+copy of the committed files, out of reach of your `.env`.
 
 ```sh
-docker run --rm -v "$PWD":/repo:ro -w /repo renovate/renovate:latest renovate-config-validator --strict
-docker run --rm -v "$PWD":/repo:ro -w /repo -e RENOVATE_CONFIG_FILE=/repo/renovate.json -e LOG_LEVEL=debug \
+copy=$(mktemp -d) && chmod 755 "$copy" && git archive HEAD | tar -x -C "$copy"
+docker run --rm -v "$copy":/repo:ro -w /repo renovate/renovate:latest renovate-config-validator --strict
+docker run --rm -v "$copy":/repo:ro -w /repo -e RENOVATE_CONFIG_FILE=/repo/renovate.json -e LOG_LEVEL=debug \
   renovate/renovate:latest renovate --platform=local
 ```
