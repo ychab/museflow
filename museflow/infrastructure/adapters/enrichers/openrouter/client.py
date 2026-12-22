@@ -4,7 +4,7 @@ from typing import Final
 import httpx
 from httpx import codes
 
-from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.enricher import TrackEnricherPort
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import GENRE_MESO_TAGS
 from museflow.domain.const import GENRE_MICRO_TAGS

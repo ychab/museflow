@@ -3,7 +3,7 @@ from typing import Final
 
 from pydantic import BaseModel
 
-from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.advisor import AdvisorPort
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.track import Track
 from museflow.domain.enums import DiscoveryFocus

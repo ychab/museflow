@@ -5,7 +5,7 @@ from typing import cast
 
 from pydantic import BaseModel
 
-from museflow.application.ports.profilers.taste import TasteProfilerPort
+from museflow.application.ports.profiler import TasteProfilerPort
 from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import GENRE_MESO_TAGS
 from museflow.domain.const import GENRE_MICRO_TAGS

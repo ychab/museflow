@@ -8,8 +8,8 @@ from unittest import mock
 import pytest
 from typer.testing import CliRunner
 
-from museflow.application.ports.enrichers.track import TrackEnricherPort
-from museflow.application.ports.profilers.taste import TasteProfilerPort
+from museflow.application.ports.enricher import TrackEnricherPort
+from museflow.application.ports.profiler import TasteProfilerPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.domain.enums import ReasoningEffort
 from museflow.infrastructure.adapters.common.llm.schemas import ChatUsage

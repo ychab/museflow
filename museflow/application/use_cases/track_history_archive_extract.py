@@ -1,5 +1,5 @@
 from museflow.application.ports.archive import ArchivePort
-from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.storage import FileStoragePort
 from museflow.domain.entities.user import User
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
@@ -11,7 +11,7 @@ async def extract_history_archive(
     prefix: str,
     file_storage: FileStoragePort,
     archive_reader: ArchivePort,
-    streaming_history: StreamingHistoryPort,
+    streaming_history: ProviderStreamingHistoryPort,
 ) -> int:
     """Extracts the provider's streaming history files of the export archive into the user's file storage, under the
     prefix, and returns how many. The other files of the export are skipped.

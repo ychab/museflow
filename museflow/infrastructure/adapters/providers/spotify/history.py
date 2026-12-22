@@ -12,7 +12,7 @@ import ijson
 
 from museflow.application.inputs.history import StreamingHistoryEntryInput
 from museflow.application.inputs.history import StreamingHistoryFileStats
-from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.domain.const import TRACK_NAME_MAX_LENGTH
 from museflow.domain.exceptions import StreamingHistoryInvalidFormatError
 from museflow.domain.exceptions import StreamingHistoryTooLargeError
@@ -22,7 +22,7 @@ from museflow.infrastructure.utils.text import is_track_name_too_long
 logger = logging.getLogger(__name__)
 
 
-class SpotifyStreamingHistoryAdapter(StreamingHistoryPort):
+class SpotifyStreamingHistoryAdapter(ProviderStreamingHistoryPort):
     _TRACK_URI_PATTERN: Final[re.Pattern[str]] = re.compile(r"spotify:track:(?P<track_id>[0-9A-Za-z]{22})")
     # The user moved on to another track: the other ends of a short listen (paused, app closed, logged out) say
     # nothing of the track. Spotify's own `skipped` flag is set on far fewer of them.

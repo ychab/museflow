@@ -9,7 +9,7 @@ from museflow.application.outputs.progress import PicksMade
 from museflow.application.outputs.progress import PlaylistCreated
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.outputs.progress import StrategyChosen
-from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.advisor import AdvisorPort
 from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.library import ProviderLibraryPort

@@ -5,7 +5,7 @@ from museflow.application.inputs.history import StreamingHistoryEntryInput
 from museflow.application.inputs.history import StreamingHistoryFileStats
 
 
-class StreamingHistoryPort(ABC):
+class ProviderStreamingHistoryPort(ABC):
     @property
     @abstractmethod
     def file_pattern(self) -> str:

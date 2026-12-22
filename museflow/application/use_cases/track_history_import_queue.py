@@ -3,7 +3,7 @@ import uuid
 
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
 from museflow.application.ports.archive import ArchivePort
-from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.const import HISTORY_UPLOAD_PREFIX
@@ -25,7 +25,7 @@ async def queue_history_import(
     uow: UnitOfWorkPort,
     file_storage: FileStoragePort,
     archive_reader: ArchivePort,
-    streaming_history: StreamingHistoryPort,
+    streaming_history: ProviderStreamingHistoryPort,
 ) -> Job:
     """Checks the streaming history export, stores it as is, then records the job that imports it, for a worker to
     run.

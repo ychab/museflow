@@ -7,12 +7,12 @@ from pydantic import HttpUrl
 import pytest
 
 from museflow.application.inputs.history import StreamingHistoryFileStats
-from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.advisor import AdvisorPort
 from museflow.application.ports.cache import AlbumCoverCachePort
-from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.enricher import TrackEnricherPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
-from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
@@ -313,7 +313,7 @@ def mock_album_cover_cache() -> mock.AsyncMock:
 
 @pytest.fixture
 def mock_streaming_history() -> mock.AsyncMock:
-    port = mock.AsyncMock(spec=StreamingHistoryPort)
+    port = mock.AsyncMock(spec=ProviderStreamingHistoryPort)
     port.file_pattern = "Streaming_History_Audio_*.json"
     port.parse_file.return_value = ([], StreamingHistoryFileStats())
     return port
