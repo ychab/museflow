@@ -105,7 +105,7 @@ services:
 
   wiremock:
     # Spotify under /spotify, OpenRouter under /openrouter: the stubs of e2e/wiremock
-    image: wiremock/wiremock:3.13.2
+    image: wiremock/wiremock:3.13.3
     # Only the HTTP port: the browser opens the authorize page there
     ports:
       - 127.0.0.1:${E2E_WIREMOCK_PORT:-8090}:8080
