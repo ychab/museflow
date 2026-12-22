@@ -301,10 +301,52 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 |---|---|---|
 | [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main`, push of a `v*` tag | Install `uv` (version pinned) and Python 3.14, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers, Mailpit and Garage, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
-| [`dependabot-auto-merge.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/dependabot-auto-merge.yml) | Pull requests from Dependabot | Enables auto-merge for patch and minor updates; major bumps stay manual |
 
-Once the tests pass, a push (not a pull request) also runs the `image` job of `ci.yml`, which publishes the `Dockerfile` to `ghcr.io/ychab/museflow`. A push on `main` is tagged `main-<run number>-<short sha>`, which Flux sorts by run number to find the newest; a `v*` tag is tagged with its version (`4.1.0`). There is no `latest`: a tag that moves would hide what is deployed.
-
-[`dependabot.yml`](https://github.com/ychab/museflow/blob/main/.github/dependabot.yml) updates Python dependencies (`uv`, grouped into one weekly PR), GitHub Actions, Dockerfile base images and Compose service images. `pydantic-core` is ignored because it is version-locked to Pydantic. Auto-merge only waits for CI if the repository's branch protection requires it; that setting is not visible from the code.
+Once the tests pass, the `image` job of `ci.yml` builds the `Dockerfile`; a push, not a pull request, also publishes it to `ghcr.io/ychab/museflow`. A push on `main` is tagged `main-<run number>-<short sha>`, which Flux sorts by run number to find the newest; a `v*` tag is tagged with its version (`4.1.0`). There is no `latest`: a tag that moves would hide what is deployed.
 
 A recurring maintenance cost is visible in the history: dependency bumps regularly require code adaptations (for example commit `fix: adapt codebase to bumped dependencies`), which is the price of a 100% gate on fast-moving libraries and also what makes the bumps safe to merge.
+
+## Dependency updates
+
+[Renovate](https://docs.renovatebot.com/), a GitHub app configured by `renovate.json`, opens the update PRs: no
+workflow of ours, and no token on GitHub.
+
+```mermaid
+flowchart TB
+  bot(["Renovate"]) --> kind{"What changes?"}
+  kind -- "minor or patch" --> checks{"Checks of the PR pass?"}
+  kind -- "major, Python,<br/>lock file" --> you(["Merged by hand"])
+  checks -- "yes" --> auto(["Merged by the bot"])
+  checks -- "no" --> you
+```
+
+It covers the Python dependencies (`pyproject.toml` and `uv.lock`), the actions, the images of the `Dockerfile` and of
+the Compose files, `uv` and the pre-commit hooks. Updates come on Friday evening, once a version is 7 days old, and the
+lock file is refreshed monthly. The Python and uv versions of the image are set in the `Dockerfile` only.
+
+The bot merges once every check of the PR passes, the docs build included when it runs, not only the one `main`
+requires. Accepted risks:
+
+- The e2e stack is in no check, nor do the tests start nginx or the telemetry container: they serve development only,
+  and a break shows at the next use.
+- The 7 days may not cover a transitive dependency that `uv` resolves: hence the lock file is merged by hand.
+- A merge on `main` publishes an image, the bot's included.
+
+**Security fixes** come from GitHub's *Dependabot alerts*, which only detect: Renovate reads them and opens the fix
+without waiting for Friday nor the 7 days, merged under the same rules.
+
+**Install**, once, after `renovate.json` is on `main`:
+
+1. In the repository, *Settings > Advanced Security*: enable *Dependency graph* and *Dependabot alerts*, and leave
+   *Dependabot security updates* off.
+2. Open <https://github.com/apps/renovate>, add this repository to the ones the app can access, and check that it may
+   read the Dependabot alerts. It writes code, PRs and workflow files: it is trusted like a collaborator.
+3. It creates the *Dependency Dashboard* issue; ticking an update there opens its PR without waiting.
+
+**Check a change** of `renovate.json`:
+
+```sh
+docker run --rm -v "$PWD":/repo:ro -w /repo renovate/renovate:latest renovate-config-validator --strict
+docker run --rm -v "$PWD":/repo:ro -w /repo -e RENOVATE_CONFIG_FILE=/repo/renovate.json -e LOG_LEVEL=debug \
+  renovate/renovate:latest renovate --platform=local
+```
