@@ -10,6 +10,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.exceptions import ProviderPageValidationError
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
+from museflow.domain.value_objects.track import AlbumCover
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 
 from tests import ASSETS_DIR
@@ -67,17 +68,23 @@ class TestSpotifyLibrary:
     ) -> None:
         """A short first page does not end the search: the pages are read up to `max_pages`."""
         with caplog.at_level(logging.DEBUG):
-            tracks = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=2)
+            found = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=2)
 
         # 5 tracks on the first page of 10, then 3 more on the next one.
-        assert len(tracks) == 8
+        assert len(found.tracks) == 8
         assert [message for message in caplog.messages if message.startswith("Search query")] == [
             "Search query 'artist:\"Grupo Niche\"' returned 8 track(s)",
         ]
-        assert [(track.name, track.album_name, track.album_year) for track in tracks[:2]] == [
+        assert [(track.name, track.album_name, track.album_year) for track in found.tracks[:2]] == [
             ("Mi Pueblo", "The Best", 1988),
             ("Mi Pueblo", "Llegando Al 100%", 1992),
         ]
+        # The album images of each answer, one cover per track
+        assert list(found.covers) == [track.get_provider_id(MusicProvider.SPOTIFY) for track in found.tracks]
+        assert found.covers["30xocklvViCtxktihAEZM8"] == AlbumCover(
+            small="https://i.scdn.co/image/ab67616d00001e0251c9409f7962e3aee55c74c6",
+            large="https://i.scdn.co/image/ab67616d0000b27351c9409f7962e3aee55c74c6",
+        )
 
     async def test__search_artist_tracks__long_name(
         self,
@@ -104,12 +111,13 @@ class TestSpotifyLibrary:
         )
 
         with caplog.at_level(logging.WARNING):
-            tracks = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=1)
+            found = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=1)
 
-        assert tracks[0].name == "a" * 512
-        assert items[1]["id"] not in [track.get_provider_id(MusicProvider.SPOTIFY) for track in tracks]
+        assert found.tracks[0].name == "a" * 512
+        assert items[1]["id"] not in [track.get_provider_id(MusicProvider.SPOTIFY) for track in found.tracks]
+        assert items[1]["id"] not in found.covers
         assert f"Spotify track {items[1]['id']} skipped: a name over 512 characters" in caplog.messages
-        kept = next(track for track in tracks if track.get_provider_id(MusicProvider.SPOTIFY) == items[2]["id"])
+        kept = next(track for track in found.tracks if track.get_provider_id(MusicProvider.SPOTIFY) == items[2]["id"])
         assert kept.artists == [artist["name"] for artist in items[2]["artists"][:-1]]
         assert kept.album_name is None
 
@@ -126,9 +134,9 @@ class TestSpotifyLibrary:
             json_body=EMPTY_SEARCH_PAGE,
         )
 
-        tracks = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=10)
+        found = await spotify_library.search_artist_tracks(artist="Grupo Niche", max_pages=10)
 
-        assert len(tracks) == 8
+        assert len(found.tracks) == 8
 
     async def test__search_artist_catalogue__nominal(
         self,
@@ -156,13 +164,15 @@ class TestSpotifyLibrary:
                 priority=0,
             )
 
-        tracks = await spotify_library.search_artist_catalogue(artist="Grupo Niche", max_pages=1)
+        found = await spotify_library.search_artist_catalogue(artist="Grupo Niche", max_pages=1)
 
-        assert [(track.name, track.album_year) for track in tracks] == [
+        assert [(track.name, track.album_year) for track in found.tracks] == [
             ("Mi Pueblo Natal", 2005),
             ("Mi Pueblo", 2007),
             ("Mi Pueblo", 1988),
         ]
+        # The covers of every year range
+        assert set(found.covers) == {items[0]["id"], items[2]["id"], items[3]["id"]}
 
     async def test__search_artist_catalogue__query_invalid(
         self,

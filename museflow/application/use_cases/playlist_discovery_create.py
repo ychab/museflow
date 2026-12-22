@@ -10,6 +10,7 @@ from museflow.application.outputs.progress import PlaylistCreated
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.outputs.progress import StrategyChosen
 from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
@@ -55,13 +56,14 @@ class CreateDiscoveryPlaylistUseCase:
         self,
         uow: UnitOfWorkPort,
         provider_library: ProviderLibraryPort,
+        cover_cache: AlbumCoverCachePort,
         advisor: AdvisorPort,
         progress: ProgressPort,
     ) -> None:
         self._uow = uow
         self._advisor = advisor
         self._progress = progress
-        self._discovery = DiscoveryService(uow=uow, provider_library=provider_library)
+        self._discovery = DiscoveryService(uow=uow, provider_library=provider_library, cover_cache=cover_cache)
         self._llm_usage = LLMUsageService(uow=uow)
 
     async def create_playlist(

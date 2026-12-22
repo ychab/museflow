@@ -40,7 +40,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | API sessions | `museflow_user_session` | One row per login on a device: the SHA-256 of its refresh token, never the token, and its expiry |
 | Email links | `museflow_user_email_token` | The address and the SHA-256 of the link's secret, deleted once expired |
 | Rate limit counters | Redis | Keyed by the SHA-256 of an email or an address, never in clear; they expire with their window |
-| Album covers | Redis | The URLs of a track's cover, keyed by its Spotify ID, no user; they expire after `MUSEFLOW_ALBUM_COVER_CACHE_TTL`, as Spotify allows only a temporary copy |
+| Album covers | Redis | The URLs of a track's cover, keyed by its Spotify ID, no user, kept from the searches of a discovery or an exploration too; they expire after `MUSEFLOW_ALBUM_COVER_CACHE_TTL`, as Spotify allows only a temporary copy |
 | Spotify OAuth tokens | `museflow_provider_auth_token` | Access and refresh token, encrypted (see [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250)) |
 | Raw export files | Wherever the user keeps them; the upload in the file storage during its import: a directory (`MUSEFLOW_FILE_STORAGE_DIR`, `.storage/` by default) or [a bucket](#to-the-bucket-of-the-uploads) (`MUSEFLOW_FILE_STORAGE=s3`) | An upload to the API is kept there until its job ends. The history files extracted from it, or copied by `tracks history`, stay in a temporary directory of the machine that imports them, deleted after the import, also when it fails. The originals are never modified |
 

@@ -107,8 +107,8 @@ class TestSpotifyLibraryLive:
         return [to_domain_track(SpotifyTrack.model_validate(item)) for item in top_track_page.items[:3]]
 
     async def test__search(self, spotify_library_live: SpotifyLibraryAdapter) -> None:
-        tracks = await spotify_library_live.search_artist_tracks(artist="Grupo Niche", max_pages=1)
-        assert len(tracks) > 0
+        found = await spotify_library_live.search_artist_tracks(artist="Grupo Niche", max_pages=1)
+        assert len(found.tracks) > 0
 
     async def test__playlist_create(
         self,

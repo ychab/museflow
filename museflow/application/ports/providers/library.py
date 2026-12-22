@@ -1,13 +1,21 @@
 from abc import ABC
 from abc import abstractmethod
 
+from museflow.application.outputs.track import TracksFound
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.entities.track import Track
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 
 
 class ProviderLibraryPort(ABC):
     """The catalogue search and the playlists of the user's account on a music provider."""
+
+    @property
+    @abstractmethod
+    def provider(self) -> MusicProvider:
+        """The provider this library reads, whose IDs key what the caller keeps of it (the album covers)."""
+        ...
 
     @abstractmethod
     async def search_artist_tracks(
@@ -15,7 +23,7 @@ class ProviderLibraryPort(ABC):
         artist: str,
         max_pages: int,
         page_size: int = 10,
-    ) -> list[Track]:
+    ) -> TracksFound:
         """Retrieves tracks of an artist, in the provider's relevance order, over at most `max_pages` pages.
 
         The provider may also return tracks of artists with a close name: the caller checks the candidates.
@@ -26,7 +34,7 @@ class ProviderLibraryPort(ABC):
         ...
 
     @abstractmethod
-    async def search_artist_catalogue(self, artist: str, max_pages: int) -> list[Track]:
+    async def search_artist_catalogue(self, artist: str, max_pages: int) -> TracksFound:
         """Retrieves as much of an artist's catalogue as the provider's search reaches, `max_pages` per query.
 
         Deeper than `search_artist_tracks`, whose first results are the artist's best-known tracks, and costlier: the

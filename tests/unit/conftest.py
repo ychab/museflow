@@ -8,6 +8,7 @@ import pytest
 
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.enrichers.track import TrackEnricherPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
@@ -40,6 +41,7 @@ from museflow.domain.entities.auth import OAuthProviderState
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.taste import TasteProfile
 from museflow.domain.entities.user import User
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import ReasoningEffort
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.rate_limit import RateLimit
@@ -301,7 +303,12 @@ def mock_provider_oauth(token_payload: OAuthProviderTokenPayload) -> mock.AsyncM
 
 @pytest.fixture
 def mock_provider_library() -> mock.AsyncMock:
-    return mock.AsyncMock(spec=ProviderLibraryPort)
+    return mock.AsyncMock(spec=ProviderLibraryPort, provider=MusicProvider.SPOTIFY)
+
+
+@pytest.fixture
+def mock_album_cover_cache() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=AlbumCoverCachePort)
 
 
 @pytest.fixture

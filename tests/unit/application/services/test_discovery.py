@@ -5,14 +5,17 @@ from unittest import mock
 
 import pytest
 
+from museflow.application.outputs.track import TracksFound
 from museflow.application.services.discovery import DiscoveryService
-from museflow.domain.entities.track import Track
 from museflow.domain.entities.user import User
+from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
+from museflow.domain.exceptions import CacheUnavailableError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.domain.value_objects.blacklist import UserBlacklist
 from museflow.domain.value_objects.taste import ArtistSearch
+from museflow.domain.value_objects.track import AlbumCover
 
 from tests.unit.factories.entities.blacklist import BlacklistedArtistFactory
 from tests.unit.factories.entities.blacklist import BlacklistedTrackFactory
@@ -20,8 +23,12 @@ from tests.unit.factories.entities.track import TrackFactory
 
 
 @pytest.fixture
-def service(mock_uow: mock.AsyncMock, mock_provider_library: mock.AsyncMock) -> DiscoveryService:
-    return DiscoveryService(uow=mock_uow, provider_library=mock_provider_library)
+def service(
+    mock_uow: mock.AsyncMock,
+    mock_provider_library: mock.AsyncMock,
+    mock_album_cover_cache: mock.AsyncMock,
+) -> DiscoveryService:
+    return DiscoveryService(uow=mock_uow, provider_library=mock_provider_library, cover_cache=mock_album_cover_cache)
 
 
 class TestGetUnknownArtistTracks:
@@ -50,10 +57,10 @@ class TestGetUnknownArtistTracks:
         shared = TrackFactory.build(artists=[first, second])
         only_known = TrackFactory.build(artists=[second])
         mock_provider_library.search_artist_tracks.side_effect = [
-            [kept, close_name, blacklisted_artist, blacklisted_track, known, kept_earlier, shared],
-            [shared, only_known],
+            TracksFound(tracks=[kept, close_name, blacklisted_artist, blacklisted_track, known, kept_earlier, shared]),
+            TracksFound(tracks=[shared, only_known]),
             # Only an artist with a close name: nothing of the asked one.
-            [TrackFactory.build(artists=[f"{third} Jr"])],
+            TracksFound(tracks=[TrackFactory.build(artists=[f"{third} Jr"])]),
         ]
         blacklist = UserBlacklist(
             artists=[BlacklistedArtistFactory.build(artist_name="A Blacklisted Band", fingerprint="")],
@@ -95,8 +102,10 @@ class TestGetUnknownArtistTracks:
         live_deep = TrackFactory.build(name="Neon Harbor - Live", artists=[deep])
         medley_deep = TrackFactory.build(name="Glass Rain / Paper Moon / Neon Harbor", artists=[deep])
         track_plain = TrackFactory.build(name="Glass Rain (Live)", artists=[plain])
-        mock_provider_library.search_artist_catalogue.return_value = [track_deep, live_deep, medley_deep]
-        mock_provider_library.search_artist_tracks.return_value = [track_plain]
+        mock_provider_library.search_artist_catalogue.return_value = TracksFound(
+            tracks=[track_deep, live_deep, medley_deep]
+        )
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(tracks=[track_plain])
 
         searches = await service.get_unknown_artist_tracks(
             user=user,
@@ -127,7 +136,10 @@ class TestGetUnknownArtistTracks:
     ) -> None:
         malformed, valid = "Caf\x00", "The Fictional Band"
         track = TrackFactory.build(artists=[valid])
-        mock_provider_library.search_artist_tracks.side_effect = [ProviderSearchQueryInvalidError(), [track]]
+        mock_provider_library.search_artist_tracks.side_effect = [
+            ProviderSearchQueryInvalidError(),
+            TracksFound(tracks=[track]),
+        ]
 
         with caplog.at_level(logging.WARNING):
             searches = await service.get_unknown_artist_tracks(
@@ -148,6 +160,41 @@ class TestGetUnknownArtistTracks:
         # repr: the control character shows escaped
         assert f"Artist skipped, its search query was rejected: {malformed!r}" in caplog.text
 
+    async def test__covers__cache_unavailable(
+        self,
+        service: DiscoveryService,
+        user: User,
+        mock_uow: mock.AsyncMock,
+        mock_provider_library: mock.AsyncMock,
+        mock_album_cover_cache: mock.AsyncMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A cache that cannot keep the covers leaves the search as it is."""
+        artist = "The Fictional Band"
+        track = TrackFactory.build(artists=[artist])
+        provider_id = track.get_provider_id(MusicProvider.SPOTIFY) or ""
+        cover = AlbumCover(small="https://img.example.com/300.jpg", large="https://img.example.com/640.jpg")
+        mock_provider_library.search_artist_tracks.return_value = TracksFound(
+            tracks=[track], covers={provider_id: cover}
+        )
+        mock_album_cover_cache.set_many.side_effect = CacheUnavailableError("The album cover cache cannot be written")
+
+        with caplog.at_level(logging.WARNING):
+            searches = await service.get_unknown_artist_tracks(
+                user=user,
+                artists=[artist],
+                artists_deep=set(),
+                blacklist=UserBlacklist(),
+                fingerprints_kept=set(),
+                artist_tracks_pages=2,
+                catalogue_tracks_pages=10,
+                concurrency=4,
+            )
+
+        assert searches == [ArtistSearch(artist=artist, found=1, matched=1, tracks=[track])]
+        mock_album_cover_cache.set_many.assert_awaited_once_with(MusicProvider.SPOTIFY, {provider_id: cover})
+        assert "Album cover cache unavailable, 1 covers not kept" in caplog.text
+
     async def test__searches__concurrent__bounded__artists_order_kept(
         self,
         service: DiscoveryService,
@@ -166,7 +213,7 @@ class TestGetUnknownArtistTracks:
         yields = {artist: len(artists) - i for i, artist in enumerate(artists)}
         running = running_max = 0
 
-        async def _search(artist: str, **_: object) -> list[Track]:
+        async def _search(artist: str, **_: object) -> TracksFound:
             nonlocal running, running_max
             running += 1
             running_max = max(running_max, running)
@@ -175,7 +222,7 @@ class TestGetUnknownArtistTracks:
                 await asyncio.sleep(0)
 
             running -= 1
-            return tracks[artist]
+            return TracksFound(tracks=tracks[artist])
 
         mock_provider_library.search_artist_tracks.side_effect = _search
 
@@ -203,9 +250,9 @@ class TestGetUnknownArtistTracks:
         mock_provider_library: mock.AsyncMock,
     ) -> None:
         failing, pending = "The Fictional Band", "Another Band"
-        never: asyncio.Future[list[Track]] = asyncio.get_running_loop().create_future()
+        never: asyncio.Future[TracksFound] = asyncio.get_running_loop().create_future()
 
-        async def _search(artist: str, **_: object) -> list[Track]:
+        async def _search(artist: str, **_: object) -> TracksFound:
             if artist == failing:
                 raise ProviderRateLimitExceededError("Spotify rate limit")
             return await never
