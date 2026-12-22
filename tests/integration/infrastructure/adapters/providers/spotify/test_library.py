@@ -1,6 +1,7 @@
 import json
 import logging
 from typing import Any
+from typing import cast
 
 import pytest
 
@@ -24,6 +25,12 @@ EMPTY_SEARCH_PAGE = {
 
 @pytest.mark.wiremock("spotify")
 class TestSpotifyLibrary:
+    @pytest.fixture
+    def search_page(self) -> dict[str, Any]:
+        """The first page of the search stub, for a test to change before it serves its own."""
+        filepath = ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json"
+        return cast(dict[str, Any], json.loads(filepath.read_text()))
+
     @pytest.fixture
     def playlist_tracks(self) -> list[Track]:
         return [
@@ -88,15 +95,13 @@ class TestSpotifyLibrary:
 
     async def test__search_artist_tracks__long_name(
         self,
+        search_page: dict[str, Any],
         spotify_library: SpotifyLibraryAdapter,
         spotify_wiremock: WireMockContext,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A name at the maximum is kept; a primary artist beyond leaves its track out, not the page; a featuring or
         an album beyond leaves out only itself."""
-        search_page = json.loads(
-            (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
-        )
         items = search_page["tracks"]["items"]
         items[0]["name"] = "a" * 512
         items[1]["artists"][0]["name"] = "a" * 513
@@ -123,14 +128,12 @@ class TestSpotifyLibrary:
 
     async def test__search_artist_tracks__image_invalid(
         self,
+        search_page: dict[str, Any],
         spotify_library: SpotifyLibraryAdapter,
         spotify_wiremock: WireMockContext,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A malformed album image is left out, not its track nor the page: the cover comes from the others."""
-        search_page = json.loads(
-            (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
-        )
         items = search_page["tracks"]["items"]
         items[0]["album"]["images"][0]["url"] = "http://img.example.com/640.jpg"
         spotify_wiremock.create_mapping(
@@ -149,7 +152,7 @@ class TestSpotifyLibrary:
             small=items[0]["album"]["images"][1]["url"],
             large=items[0]["album"]["images"][1]["url"],
         )
-        assert "Spotify album image left out: not a URL the clients may load" in caplog.messages
+        assert "Spotify album: 1 malformed image(s) left out" in caplog.messages
 
     async def test__search_artist_tracks__empty_page__stops(
         self,
@@ -170,13 +173,11 @@ class TestSpotifyLibrary:
 
     async def test__search_artist_catalogue__nominal(
         self,
+        search_page: dict[str, Any],
         spotify_library: SpotifyLibraryAdapter,
         spotify_wiremock: WireMockContext,
     ) -> None:
         """One search per release year range, newest first: here only two ranges hold tracks."""
-        search_page = json.loads(
-            (ASSETS_DIR / "wiremock" / "spotify" / "__files" / "search_track_page_1.json").read_text()
-        )
         items = search_page["tracks"]["items"]
 
         def page(tracks: list[dict[str, Any]]) -> dict[str, Any]:
