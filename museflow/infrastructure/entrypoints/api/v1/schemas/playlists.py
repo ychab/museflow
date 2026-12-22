@@ -22,6 +22,10 @@ class PlaylistSummaryResponse(BaseModel):
     provider: MusicProvider
     provider_id: str
     url: str = Field(description="The playlist's page at the provider")
+    cover_provider_id: str | None = Field(
+        description="The provider's ID of its first track, whose album cover shows the playlist: ask "
+        "`GET /api/v1/tracks/covers` for it. None when the playlist is empty, or that track has no link at this provider"
+    )
     dominant_genre: GenreTag | None = Field(
         description="The broad genre most of its tracks share, set at its creation; none when none had one"
     )

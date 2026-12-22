@@ -93,6 +93,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
         profile_name: str | None,
         verdict: Verdict | None,
         verdict_reason: VerdictReason | None,
+        cover_provider_id: str | None,
     ) -> PlaylistEntity:
         return PlaylistEntity(
             id=self.id,
@@ -111,6 +112,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             job_id=self.job_id,
             verdict=verdict,
             verdict_reason=verdict_reason,
+            cover_provider_id=cover_provider_id,
             created_at=self.created_at,
             updated_at=self.updated_at,
         )

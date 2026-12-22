@@ -84,12 +84,18 @@ def main() -> None:
             raise SystemExit(f"Unexpected playlist tracks: {sorted(tracks)}")
         print(f"  '{playlist['title']}': {len(tracks)} tracks")
 
+        first_track_ids = {link["provider_id"] for link in playlist["tracks"][0]["provider_links"]}
+        if playlist["cover_provider_id"] not in first_track_ids:
+            raise SystemExit(f"Unexpected playlist cover: {playlist['cover_provider_id']}")
+
         _step("Show the album covers")
         track_ids = {link["provider_id"] for track in playlist["tracks"] for link in track["provider_links"]}
         response = client.get("/tracks/covers", params={"provider": "spotify", "ids": sorted(track_ids)})
         covers = response.raise_for_status().json()["covers"]
         if {track_id for track_id, cover in covers.items() if cover} != track_ids:
             raise SystemExit(f"Unexpected album covers: {covers}")
+        if not covers.get(playlist["cover_provider_id"]):
+            raise SystemExit("The playlist has no album cover")
         print(f"  {len(covers)} covers")
 
     _step("Journey done")
