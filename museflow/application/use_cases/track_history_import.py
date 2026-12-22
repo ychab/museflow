@@ -9,7 +9,7 @@ from museflow.application.outputs.progress import StepAdvanced
 from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepStarted
 from museflow.application.ports.progress import ProgressPort
-from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.storage import FileStoragePort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.entities.track import ProviderLink
@@ -57,7 +57,7 @@ class ImportStreamingHistoryUseCase:
         self,
         provider: MusicProvider,
         uow: UnitOfWorkPort,
-        streaming_history: StreamingHistoryPort,
+        streaming_history: ProviderStreamingHistoryPort,
         file_storage: FileStoragePort,
         progress: ProgressPort,
     ) -> None:

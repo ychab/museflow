@@ -106,7 +106,7 @@ infrastructure's ([#49](https://github.com/ychab/museflow/pull/49)). Three point
 
 - **The domain holds rules, not only data.** A `Track` computes its own fingerprint in `__post_init__`, from its title and artists normalized by `domain/utils`: that fingerprint is how a track is recognised across providers, imports and discovery runs. No I/O, deterministic, so it lives in the domain. A rule only one flow uses stays a pure helper next to its use case (`application/utils/`), with no class or injection around it.
 - **Value objects are business values; outputs are not.** A value object is a word of the business language: a listening period, a discovery strategy, the blacklist of a user. The shapes the application only hands over for display (statistics, an LLM usage summary, progress events) carry no business rule, so they live in `application/outputs/`. The test is what a shape *is*, not which layer uses it today.
-- **Ports are defined by the application, not by the infrastructure.** For example `AdvisorPort` ([`museflow/application/ports/advisors/agent.py`](https://github.com/ychab/museflow/blob/main/museflow/application/ports/advisors/agent.py)) exposes `get_discovery_artists(...)` in domain terms (`TasteProfile`, `Track`, `DiscoveryFocus`) and returns a `DiscoveryArtistStrategy`. Nothing in it mentions HTTP or JSON.
+- **Ports are defined by the application, not by the infrastructure.** For example `AdvisorPort` ([`museflow/application/ports/advisor.py`](https://github.com/ychab/museflow/blob/main/museflow/application/ports/advisor.py)) exposes `get_discovery_artists(...)` in domain terms (`TasteProfile`, `Track`, `DiscoveryFocus`) and returns a `DiscoveryArtistStrategy`. Nothing in it mentions HTTP or JSON.
 
 ### The ports and their adapters
 
@@ -114,7 +114,9 @@ infrastructure's ([#49](https://github.com/ychab/museflow/pull/49)). Three point
 |---|---|
 | `ProviderLibraryPort` (search, create / delete playlist, play) | `SpotifyLibraryAdapter`, built by `SpotifyLibraryFactory` |
 | `ProviderOAuthPort` | `SpotifyOAuthAdapter` |
-| `StreamingHistoryPort` (parse an export file) | `SpotifyStreamingHistoryAdapter` |
+| `ProviderStreamingHistoryPort` (parse an export file) | `SpotifyStreamingHistoryAdapter` |
+| `ProviderCatalogPort` (album covers, read with the application's own credentials) | `SpotifyCatalogAdapter` |
+| `AlbumCoverCachePort` (the covers, kept for a while) | `RedisAlbumCoverCache` |
 | `FileStoragePort` (a user's files between their upload and their processing, keyed per user) | `LocalFileStorage`, a directory per user on a disk or a shared volume; `S3FileStorage`, the same keys in a bucket, at any service speaking the S3 API |
 | `ArchivePort` (check, then extract, an archive a user gives) | `ZipArchiveAdapter` |
 | `JobPublisherPort` (send a job to its task queue) | `CeleryJobPublisher` |

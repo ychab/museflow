@@ -15,7 +15,7 @@ from museflow.application.outputs.progress import StepAdvanced
 from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepResumed
 from museflow.application.outputs.progress import StepStarted
-from museflow.application.ports.profilers.taste import TasteProfilerPort
+from museflow.application.ports.profiler import TasteProfilerPort
 from museflow.application.use_cases.taste_profile_build import BuildTasteProfileUseCase
 from museflow.domain.entities.user import User
 from museflow.domain.enums import LLMOperation

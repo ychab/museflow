@@ -11,7 +11,7 @@ from museflow.application.outputs.progress import StepAdvanced
 from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepResumed
 from museflow.application.outputs.progress import StepStarted
-from museflow.application.ports.profilers.taste import TasteProfilerPort
+from museflow.application.ports.profiler import TasteProfilerPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.services.llm_budget import LLMBudgetService

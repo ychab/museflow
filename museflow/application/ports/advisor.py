@@ -12,16 +12,14 @@ from museflow.domain.value_objects.taste import TrackPicked
 
 
 class AdvisorPort(ABC):
-    """Abstract port for an AI advisor that picks artists, then tracks among theirs, for a discovery playlist.
+    """Picks artists, then tracks among theirs, for a discovery playlist.
 
     It also picks among the unknown tracks of artists the user already knows, for an exploration playlist.
     """
 
     @property
     @abstractmethod
-    def display_name(self) -> str:
-        """The display name of the advisor."""
-        ...
+    def display_name(self) -> str: ...
 
     @abstractmethod
     def pop_usages(self) -> list[LLMUsage]:

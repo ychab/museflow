@@ -16,15 +16,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from obstore.store import S3Store
 from redis.asyncio import Redis
 
-from museflow.application.ports.advisors.agent import AdvisorPort
+from museflow.application.ports.advisor import AdvisorPort
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.email import EmailSenderPort
-from museflow.application.ports.enrichers.track import TrackEnricherPort
+from museflow.application.ports.enricher import TrackEnricherPort
 from museflow.application.ports.notifier import UserNotifierPort
-from museflow.application.ports.profilers.taste import TasteProfilerPort
+from museflow.application.ports.profiler import TasteProfilerPort
 from museflow.application.ports.providers.catalog import ProviderCatalogPort
-from museflow.application.ports.providers.history import StreamingHistoryPort
+from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
@@ -325,7 +325,7 @@ class Wiring:
             case _:
                 raise ValueError(f"Unknown provider: {provider}")
 
-    def build_streaming_history(self, provider: MusicProvider) -> StreamingHistoryPort:
+    def build_streaming_history(self, provider: MusicProvider) -> ProviderStreamingHistoryPort:
         match provider:
             case MusicProvider.SPOTIFY:
                 return SpotifyStreamingHistoryAdapter()

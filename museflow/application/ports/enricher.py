@@ -8,7 +8,7 @@ from museflow.domain.value_objects.track import TrackEnrichment
 
 
 class TrackEnricherPort(ABC):
-    """Abstract port for a service that infers genre and mood metadata for tracks."""
+    """Infers the genre and mood metadata of tracks."""
 
     @abstractmethod
     def pop_usages(self) -> list[LLMUsage]:
