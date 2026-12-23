@@ -1,4 +1,4 @@
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION=3.15
 ARG UV_VERSION=0.13.5
 
 # ---------------------------
