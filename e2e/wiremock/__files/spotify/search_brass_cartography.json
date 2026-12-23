@@ -19,7 +19,12 @@
         "album": {
           "name": "Maps for Trumpets",
           "release_date": "2023-09-01",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000004/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000004/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000004/64.jpg", "width": 64, "height": 64}
+          ]
         }
       },
       {
@@ -39,7 +44,12 @@
         "album": {
           "name": "Maps for Trumpets",
           "release_date": "2023-09-01",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000005/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000005/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000005/64.jpg", "width": 64, "height": 64}
+          ]
         }
       },
       {
@@ -59,7 +69,12 @@
         "album": {
           "name": "Maps for Trumpets",
           "release_date": "2023-09-01",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000006/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000006/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000006/64.jpg", "width": 64, "height": 64}
+          ]
         }
       }
     ],
