@@ -285,8 +285,8 @@ sets them in the environment of `make e2e-up` (see the compose file).
 
 | Tool | Role | Configuration |
 |---|---|---|
-| Ruff | Lint and format, line length 119 | Rule sets `E F I UP B PERF FURB` plus `S101` (no `assert` outside tests); isort with one import per line and custom sections (FastAPI, Pydantic, SQLAlchemy grouped separately) |
-| mypy | Static typing over `museflow` and `tests` | `strict = true`, Pydantic plugin on, Python 3.15 target |
+| Ruff | Lint and format, line length 119 | Rule sets `E F I UP B PERF FURB` plus `S101` and `W505` (length of comments and docstrings) (no `assert` outside tests); isort with one import per line and custom sections (FastAPI, Pydantic, SQLAlchemy grouped separately) |
+| mypy | Static typing over `museflow`, `tests` and `e2e` | `strict = true`, Pydantic plugin on, Python 3.15 target |
 | deptry | Unused, missing and transitive dependency detection | `asyncpg` allow-listed as a driver loaded by SQLAlchemy |
 | import-linter | Architecture contracts over the import graph, transitive imports included | Seven contracts in `pyproject.toml`: the hexagonal layers (infrastructure → application → domain), no framework in `domain`, no infrastructure framework in `application` (Pydantic allowed for input schemas, no `pathlib`), adapters independent of entrypoints, resources free of adapters and entrypoints, the wiring free of entrypoints, API, CLI and worker independent of each other |
 | pre-commit | Runs the above plus hygiene hooks (merge-conflict markers, YAML / TOML / JSON validity, trailing whitespace, debug statements) | `.pre-commit-config.yaml` |
