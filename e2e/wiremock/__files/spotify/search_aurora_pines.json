@@ -19,7 +19,12 @@
         "album": {
           "name": "Northern Hours",
           "release_date": "2024-03-15",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000001/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000001/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000001/64.jpg", "width": 64, "height": 64}
+          ]
         }
       },
       {
@@ -39,7 +44,12 @@
         "album": {
           "name": "Northern Hours",
           "release_date": "2024-03-15",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000002/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000002/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000002/64.jpg", "width": 64, "height": 64}
+          ]
         }
       },
       {
@@ -59,7 +69,12 @@
         "album": {
           "name": "Northern Hours",
           "release_date": "2024-03-15",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000003/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000003/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000003/64.jpg", "width": 64, "height": 64}
+          ]
         }
       }
     ],

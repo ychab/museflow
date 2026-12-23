@@ -19,7 +19,12 @@
         "album": {
           "name": "Small Constellations",
           "release_date": "2022-11-11",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000010/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000010/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000010/64.jpg", "width": 64, "height": 64}
+          ]
         }
       },
       {
@@ -39,7 +44,12 @@
         "album": {
           "name": "Small Constellations",
           "release_date": "2022-11-11",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000011/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000011/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000011/64.jpg", "width": 64, "height": 64}
+          ]
         }
       },
       {
@@ -59,7 +69,12 @@
         "album": {
           "name": "Small Constellations",
           "release_date": "2022-11-11",
-          "release_date_precision": "day"
+          "release_date_precision": "day",
+          "images": [
+            {"url": "https://img.example.com/e2ediscovery0000000012/640.jpg", "width": 640, "height": 640},
+            {"url": "https://img.example.com/e2ediscovery0000000012/300.jpg", "width": 300, "height": 300},
+            {"url": "https://img.example.com/e2ediscovery0000000012/64.jpg", "width": 64, "height": 64}
+          ]
         }
       }
     ],
