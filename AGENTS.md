@@ -201,6 +201,7 @@ global to the process, as a logger is, so the class is never built nor injected.
 - Parameters grouped by role: inputs first, then the unit of work, then other ports. DI parameters stay contiguous;
   a new port goes next to the others, never at the end.
 - No single-letter names, except in comprehensions, lambdas, loop indexes and `except ... as e`.
+- No private function called only once: inline it.
 - Public members first, private helpers (`_`-prefixed) after: a reader opens a module for what it exposes. A helper
   run at import time (a decorator argument such as `_is_retryable_error`) stays above its first use. Group members by
   kind; never class/function/class.
