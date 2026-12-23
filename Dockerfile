@@ -1,5 +1,5 @@
 ARG PYTHON_VERSION=3.15
-ARG UV_VERSION=0.13.5
+ARG UV_VERSION=0.14.0
 
 # ---------------------------
 # UV Image Alias Stage
