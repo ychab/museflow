@@ -21,6 +21,7 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
 from museflow.domain.exceptions import ProviderPageValidationError
+from museflow.domain.exceptions import ProviderPlaybackRefusedError
 from museflow.domain.exceptions import ProviderPremiumRequiredError
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyApiError
@@ -160,24 +161,33 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         )
 
     async def play_track(self, track_provider_id: str) -> None:
-        try:
-            await self._execute_request(
-                method="PUT",
-                endpoint="/me/player/play",
-                json_data={"uris": [f"spotify:track:{track_provider_id}"]},
-                ignored_status_codes=frozenset({404, 403}),
-            )
-        except SpotifyApiError as e:
-            if e.status_code == 404:
-                raise ProviderNoActiveDeviceError() from e
-            if e.status_code == 403:
-                raise ProviderPremiumRequiredError() from e
+        # Accepted risk: Spotify answers a 204 even for an ID that does not exist, so no error tells that nothing plays
+        await self._control_player("/me/player/play", json_data={"uris": [f"spotify:track:{track_provider_id}"]})
 
-            raise  # pragma: no cover
+    async def pause_playback(self) -> None:
+        await self._control_player("/me/player/pause")
 
     # -------------------------------------------------------------------------
     # Core Logic
     # -------------------------------------------------------------------------
+
+    async def _control_player(self, endpoint: str, json_data: dict[str, Any] | None = None) -> None:
+        try:
+            await self._execute_request(
+                method="PUT",
+                endpoint=endpoint,
+                json_data=json_data,
+                ignored_status_codes=frozenset({404, 403}),
+            )
+        except SpotifyApiError as e:
+            if e.status_code == 404:
+                raise ProviderNoActiveDeviceError("No active Spotify device") from e
+            # Never seen on a real free account: Spotify documents the 403, not this reason. Should it send another
+            # one, the refusal below still tells the user that nothing plays.
+            if e.reason == "PREMIUM_REQUIRED":
+                raise ProviderPremiumRequiredError("Spotify plays on a device for Premium accounts only") from e
+
+            raise ProviderPlaybackRefusedError(f"Spotify refused the playback command (reason: {e.reason})") from e
 
     async def _fetch_pages(
         self,

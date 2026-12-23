@@ -125,6 +125,15 @@ class SpotifyPage[T: SpotifyItem](BaseModel):
     offset: Annotated[int, Field(ge=0)]
 
 
+class SpotifyErrorDetail(BaseModel):
+    # On some errors only, those of the player among them. A code, never a free text: it ends up in the terminal
+    reason: Annotated[str, Field(max_length=64, pattern=r"^[A-Z_]+$")] | None = None
+
+
+class SpotifyErrorBody(BaseModel):
+    error: SpotifyErrorDetail
+
+
 class SpotifyHistoryEntry(BaseModel):
     """An entry of the extended streaming history export: a track, or a podcast episode, which has no track fields."""
 

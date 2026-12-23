@@ -2,13 +2,18 @@ from dataclasses import dataclass
 
 import typer
 
+from museflow.application.use_cases.playback_control import ControlPlaybackUseCase
 from museflow.application.use_cases.track_rate import RateTrackUseCase
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
-from museflow.domain.enums import MusicProvider
+from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
+from museflow.domain.exceptions import ProviderPlaybackRefusedError
+from museflow.domain.exceptions import ProviderPremiumRequiredError
+from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
+from museflow.domain.exceptions import TrackNotLinkedError
 from museflow.infrastructure.settings.app import app_settings
 
 
@@ -20,21 +25,48 @@ class RateAnswer:
     artist_blacklisted: bool = False
 
 
-async def play_track(use_case: RateTrackUseCase, track: Track, provider: MusicProvider) -> bool:
-    """Plays the track, asking once to start a device; returns False when there is still none."""
-    try:
-        await use_case.play(track)
-    except ProviderNoActiveDeviceError:
-        typer.secho(f"No active {provider} device found.", fg=typer.colors.YELLOW)
-        input("Start playback on your device and press Enter to retry...")
+async def play_track(use_case: ControlPlaybackUseCase, user_track: UserTrack) -> bool:
+    """Plays the track, asking once to start a device; returns False when there is still none.
 
+    A track the provider can't play now returns True: it is rated all the same.
+    """
+    is_retry = False
+
+    while True:
         try:
-            await use_case.play(track)
+            await use_case.play(user_track.id)
         except ProviderNoActiveDeviceError:
-            typer.secho("Device still unavailable — stopping session.", fg=typer.colors.RED, err=True)
-            return False
+            if is_retry:
+                typer.secho("  Device still unavailable — stopping session.", fg=typer.colors.RED, err=True)
+                return False
 
-    return True
+            typer.secho("  No active device found.", fg=typer.colors.YELLOW)
+            input("  Start playback on your device and press Enter to retry...")
+            is_retry = True
+        except TrackNotLinkedError:
+            typer.secho("  Not linked to the provider: not played.", fg=typer.colors.YELLOW)
+            return True
+        except (ProviderPlaybackRefusedError, ProviderRateLimitExceededError, ProviderRequestError) as e:
+            typer.secho(f"  Not played: {e}", fg=typer.colors.YELLOW)
+            return True
+        else:
+            typer.echo("  ▶ Playing...")
+            return True
+
+
+async def pause_playback(use_case: ControlPlaybackUseCase) -> None:
+    """Pauses the last track once the session is over; a failure only warns, as the ratings are already saved."""
+    try:
+        await use_case.pause()
+    except (
+        ProviderAuthTokenNotFoundError,
+        ProviderNoActiveDeviceError,
+        ProviderPlaybackRefusedError,
+        ProviderPremiumRequiredError,
+        ProviderRateLimitExceededError,
+        ProviderRequestError,
+    ):
+        typer.secho("\nPlayback not paused: pause it on your device.", fg=typer.colors.YELLOW)
 
 
 async def rate_track(use_case: RateTrackUseCase, user_track: UserTrack, allow_permanent_skip: bool) -> RateAnswer:

@@ -10,7 +10,9 @@ from redis.asyncio import Redis
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
+from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.entrypoints.wiring import Wiring
+from museflow.infrastructure.settings.spotify import spotify_settings
 
 from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory
 
@@ -53,6 +55,38 @@ class TestBuildProviderLibrary:
         with pytest.raises(ValueError, match="Unknown provider: FOO"):
             async with wiring.build_provider_library("FOO", user=user, uow=mock_uow):  # type: ignore[arg-type]
                 pass
+
+    @pytest.mark.parametrize(
+        ("interactive", "expected_max_retry_wait", "expected_total_timeout"),
+        [
+            pytest.param(
+                True,
+                spotify_settings.INTERACTIVE_MAX_RETRY_WAIT,
+                spotify_settings.INTERACTIVE_TIMEOUT,
+                id="interactive",
+            ),
+            pytest.param(False, spotify_settings.HTTP_MAX_RETRY_WAIT, None, id="background"),
+        ],
+    )
+    async def test__interactive__limits(
+        self,
+        interactive: bool,
+        expected_max_retry_wait: int,
+        expected_total_timeout: float | None,
+        wiring: Wiring,
+        user: User,
+        mock_uow: mock.AsyncMock,
+        mock_auth_token_repository: mock.AsyncMock,
+    ) -> None:
+        mock_auth_token_repository.get.return_value = OAuthProviderUserTokenFactory.build(user_id=user.id)
+
+        async with wiring.build_provider_library(
+            MusicProvider.SPOTIFY, user=user, uow=mock_uow, interactive=interactive
+        ) as provider_library:
+            assert isinstance(provider_library, SpotifyLibraryAdapter)
+            oauth_client = provider_library.session_client.oauth_client
+            assert oauth_client.max_retry_wait == expected_max_retry_wait
+            assert oauth_client.total_timeout == expected_total_timeout
 
 
 class TestBuildProviderCatalog:

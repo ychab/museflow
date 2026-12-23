@@ -111,6 +111,10 @@ class ProviderNoActiveDeviceError(Exception): ...
 class ProviderPremiumRequiredError(Exception): ...
 
 
+class ProviderPlaybackRefusedError(Exception):
+    """The provider refuses a playback command, for no reason it tells: often what the device plays forbids it."""
+
+
 class ProviderSearchQueryInvalidError(Exception): ...
 
 
@@ -193,6 +197,10 @@ class BlacklistItemNotFoundError(Exception): ...
 
 
 class TrackNotFoundError(Exception): ...
+
+
+class TrackNotLinkedError(Exception):
+    """The track has no ID at the provider asked: it can't be played there."""
 
 
 class RateScoreInvalidError(Exception): ...

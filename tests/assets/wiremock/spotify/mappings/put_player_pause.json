@@ -1,0 +1,10 @@
+{
+  "request": {
+    "method": "PUT",
+    "urlPath": "/me/player/pause"
+  },
+  "response": {
+    "status": 200,
+    "body": "not-a-json-body"
+  }
+}

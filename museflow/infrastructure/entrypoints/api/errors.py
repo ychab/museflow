@@ -28,7 +28,10 @@ from museflow.domain.exceptions import PlaylistNotFoundError
 from museflow.domain.exceptions import PlaylistVerdictNotApplicableError
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderExchangeCodeError
+from museflow.domain.exceptions import ProviderNoActiveDeviceError
 from museflow.domain.exceptions import ProviderOAuthStateInvalidError
+from museflow.domain.exceptions import ProviderPlaybackRefusedError
+from museflow.domain.exceptions import ProviderPremiumRequiredError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.exceptions import RateLimiterUnavailableError
@@ -43,6 +46,7 @@ from museflow.domain.exceptions import TasteProfileStatusNotReadyError
 from museflow.domain.exceptions import TooManyAttemptsError
 from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.domain.exceptions import TrackNotFoundError
+from museflow.domain.exceptions import TrackNotLinkedError
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserEmailUnchangedError
@@ -363,6 +367,21 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         code=ProblemCode.PROVIDER_FAILED,
         detail="The provider failed: nothing was changed",
     ),
+    ProviderNoActiveDeviceError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.PROVIDER_NO_ACTIVE_DEVICE,
+        detail="No active device: start a track in the provider's app, then try again",
+    ),
+    ProviderPremiumRequiredError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.PROVIDER_PREMIUM_REQUIRED,
+        detail="The provider plays on a device for its Premium accounts only",
+    ),
+    ProviderPlaybackRefusedError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.PROVIDER_PLAYBACK_REFUSED,
+        detail="The provider refused the playback command",
+    ),
     # Never an amount: the backend logs the figures
     LLMBudgetExceededError: Problem(
         status=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -390,6 +409,11 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
     ),
     TrackNotFoundError: Problem(
         status=status.HTTP_404_NOT_FOUND, code=ProblemCode.TRACK_NOT_FOUND, detail="Track not found"
+    ),
+    TrackNotLinkedError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.TRACK_NOT_LINKED,
+        detail="The track is not linked to this provider",
     ),
     BlacklistItemNotFoundError: Problem(
         status=status.HTTP_404_NOT_FOUND,

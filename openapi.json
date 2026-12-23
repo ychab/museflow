@@ -2649,6 +2649,196 @@
         }
       }
     },
+    "/api/v1/playback/play": {
+      "post": {
+        "tags": [
+          "playback"
+        ],
+        "summary": "Playback Play",
+        "description": "Starts a track on the user's active device, in place of what plays.\n\nWith no active device, the user starts a track in the provider's app, then the request is sent again: opening the\napp is not enough.",
+        "operationId": "playback_play",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackPlayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The provider failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The provider is rate limiting: answered at once rather than after a long wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no such track",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing was started: the provider is not connected, has no active device, needs a Premium account or refuses the command, or the track is not linked to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/playback/pause": {
+      "post": {
+        "tags": [
+          "playback"
+        ],
+        "summary": "Playback Pause",
+        "description": "Pauses the user's active device, whatever it plays; already paused, it stays so.",
+        "operationId": "playback_pause",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackPauseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The provider failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The provider is rate limiting: answered at once rather than after a long wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The provider is not connected, has no active device, needs a Premium account or refuses the command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/blacklist/artists": {
       "get": {
         "tags": [
@@ -5462,6 +5652,38 @@
         ],
         "title": "PageResponse[TrackResponse]"
       },
+      "PlaybackPauseRequest": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/MusicProvider",
+            "description": "The provider whose active device is paused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "PlaybackPauseRequest"
+      },
+      "PlaybackPlayRequest": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/MusicProvider",
+            "description": "The provider whose active device plays the track"
+          },
+          "track_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Track Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "track_id"
+        ],
+        "title": "PlaybackPlayRequest"
+      },
       "PlaylistCreateJobResultResponse": {
         "properties": {
           "playlist_id": {
@@ -6408,6 +6630,9 @@
           "provider_not_connected",
           "provider_busy",
           "provider_failed",
+          "provider_no_active_device",
+          "provider_premium_required",
+          "provider_playback_refused",
           "llm_budget_exceeded",
           "job_not_found",
           "job_already_active",
@@ -6420,6 +6645,7 @@
           "playlist_not_found",
           "playlist_verdict_not_applicable",
           "track_not_found",
+          "track_not_linked",
           "track_library_empty",
           "blacklist_entry_not_found",
           "archive_invalid",

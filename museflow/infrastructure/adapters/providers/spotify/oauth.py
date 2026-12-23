@@ -25,6 +25,7 @@ from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.rate_limit import RateLimit
@@ -94,7 +95,14 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         timeout: float = 30.0,
         token_buffer_seconds: int = 300,
         max_retry_wait: int = 60,
+        total_timeout: float | None = None,
     ) -> None:
+        """
+        Args:
+            total_timeout: In seconds, for a whole API call, its retries and waits for the rate limit included; None
+                sets no limit. The token calls are out of it: one cut before its answer is saved could lose the
+                refresh token Spotify just replaced.
+        """
         super().__init__(
             base_url=base_url or HttpUrl("https://api.spotify.com/v1"),
             verify_ssl=verify_ssl,
@@ -106,6 +114,7 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
         self.redirect_uri = redirect_uri
         self.token_buffer_seconds = token_buffer_seconds
         self.max_retry_wait = max_retry_wait
+        self.total_timeout = total_timeout
 
         self._rate_limiter = rate_limiter
         self._rate_limit = rate_limit
@@ -224,14 +233,18 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             headers["Authorization"] = f"{token_payload.token_type} {token_payload.access_token}"
 
         try:
-            return await self._send(
-                method,
-                endpoint,
-                headers=headers,
-                params=params,
-                json_data=json_data,
-                ignored_status_codes=ignored_status_codes,
-            )
+            async with asyncio.timeout(self.total_timeout):
+                return await self._send(
+                    method,
+                    endpoint,
+                    headers=headers,
+                    params=params,
+                    json_data=json_data,
+                    ignored_status_codes=ignored_status_codes,
+                )
+        except TimeoutError as e:
+            logger.warning(f"Spotify {method} {endpoint} took more than {self.total_timeout}s, aborting")
+            raise ProviderRequestError(f"Spotify {method} {endpoint} timed out") from e
         except httpx.HTTPError as e:
             # Out of the retries: an attempt that another one follows is no error
             error = to_error_label(e)
@@ -299,12 +312,17 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
                     raise RateLimitRetry(delay=wait_seconds) from e
 
             if ignored_status_codes and e.response.status_code in ignored_status_codes:
-                raise SpotifyApiError(status_code=e.response.status_code) from e
+                raise SpotifyApiError.from_response(e.response) from e
 
             raise
 
-        # Some writes answer 200 with an empty body (DELETE /me/library), not a 204
-        if response.status_code == codes.NO_CONTENT or not response.content:
+        # Some writes answer 200 with an empty body (DELETE /me/library), not a 204, and the commands of the player may
+        # answer 200 with a text that is no JSON (PUT /me/player/pause)
+        if (
+            response.status_code == codes.NO_CONTENT
+            or not response.content
+            or (method.upper() == "PUT" and endpoint.startswith("/me/player/"))
+        ):
             return {}
 
         return cast(dict[str, Any], to_storable(response.json()))

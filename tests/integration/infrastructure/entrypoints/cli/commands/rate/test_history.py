@@ -25,6 +25,11 @@ class TestRateHistoryLogic:
         with mock.patch.object(SpotifyLibraryAdapter, "play_track", new_callable=mock.AsyncMock) as patched:
             yield patched
 
+    @pytest.fixture
+    def mock_pause_playback(self) -> Iterable[mock.AsyncMock]:
+        with mock.patch.object(SpotifyLibraryAdapter, "pause_playback", new_callable=mock.AsyncMock) as patched:
+            yield patched
+
     async def test__nominal(
         self,
         async_session_db: AsyncSession,
@@ -77,6 +82,7 @@ class TestRateHistoryLogic:
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
         mock_play_track: mock.AsyncMock,
+        mock_pause_playback: mock.AsyncMock,
     ) -> None:
         track_db = await TrackModelFactory.create_async()
         user_track_db = await UserTrackModelFactory.create_async(
@@ -88,6 +94,7 @@ class TestRateHistoryLogic:
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
         mock_play_track.assert_awaited_once_with(track_db.provider_links[0]["provider_id"])
+        mock_pause_playback.assert_awaited_once_with()
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)
         updated = (await async_session_db.execute(stmt)).scalar_one()

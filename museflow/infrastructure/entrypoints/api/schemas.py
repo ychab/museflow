@@ -46,6 +46,9 @@ class ProblemCode(StrEnum):
     PROVIDER_NOT_CONNECTED = "provider_not_connected"
     PROVIDER_BUSY = "provider_busy"  # the provider rate limits us: nothing was changed
     PROVIDER_FAILED = "provider_failed"  # the provider failed past the retries: nothing was changed
+    PROVIDER_NO_ACTIVE_DEVICE = "provider_no_active_device"  # start a track in the provider's app, then try again
+    PROVIDER_PREMIUM_REQUIRED = "provider_premium_required"  # the account can't be controlled from here
+    PROVIDER_PLAYBACK_REFUSED = "provider_playback_refused"  # by the device or what it plays, for no reason given
     # --- Jobs and the objects of the user ---
     LLM_BUDGET_EXCEEDED = "llm_budget_exceeded"  # the LLM quota of the period, until `Retry-After`
     JOB_NOT_FOUND = "job_not_found"
@@ -59,6 +62,7 @@ class ProblemCode(StrEnum):
     PLAYLIST_NOT_FOUND = "playlist_not_found"
     PLAYLIST_VERDICT_NOT_APPLICABLE = "playlist_verdict_not_applicable"  # a history playlist
     TRACK_NOT_FOUND = "track_not_found"
+    TRACK_NOT_LINKED = "track_not_linked"  # the provider asked has no known version of it
     TRACK_LIBRARY_EMPTY = "track_library_empty"
     BLACKLIST_ENTRY_NOT_FOUND = "blacklist_entry_not_found"
     # --- Upload ---

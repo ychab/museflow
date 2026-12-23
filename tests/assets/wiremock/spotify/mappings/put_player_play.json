@@ -1,7 +1,10 @@
 {
   "request": {
     "method": "PUT",
-    "urlPath": "/me/player/play"
+    "urlPath": "/me/player/play",
+    "bodyPatterns": [
+      { "equalToJson": { "uris": ["spotify:track:6rqhFgbbKwnb9MLmUQDhG6"] } }
+    ]
   },
   "response": {
     "status": 204

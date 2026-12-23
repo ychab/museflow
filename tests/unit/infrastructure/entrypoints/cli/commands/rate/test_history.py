@@ -13,6 +13,7 @@ from museflow.domain.enums import TrackSource
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.domain.exceptions import ProviderNoActiveDeviceError
 from museflow.domain.exceptions import ProviderPremiumRequiredError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.rate.history import RateHistoryResult
 from museflow.infrastructure.entrypoints.cli.commands.rate.history import rate_history_logic
@@ -403,7 +404,28 @@ class TestRateHistoryLogic:
         mock_blacklist_repository.add_track.assert_not_awaited()
         mock_blacklist_repository.add_artist.assert_not_awaited()
 
-    async def test__play__calls_play_track(
+    async def test__play__provider_failed__still_rated(
+        self,
+        user: User,
+        mock_user_repository: mock.AsyncMock,
+        mock_track_repository: mock.AsyncMock,
+        mock_provider_library: mock.AsyncMock,
+        mock_typer_prompt: mock.Mock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        user_track = UserTrackFactory.build()
+        mock_user_repository.get_by_email.return_value = user
+        mock_track_repository.get_list.return_value = [user_track]
+        mock_track_repository.search.return_value = [user_track]
+        mock_provider_library.play_track.side_effect = ProviderRequestError("Spotify timed out")
+        mock_typer_prompt.return_value = "7"
+
+        await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
+
+        assert "Not played: Spotify timed out" in capsys.readouterr().out
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
+
+    async def test__play__pause_failed__ratings_kept(
         self,
         user: User,
         mock_user_repository: mock.AsyncMock,
@@ -411,18 +433,20 @@ class TestRateHistoryLogic:
         mock_provider_library: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
         mock_typer_confirm: mock.Mock,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
-        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
+        user_track = UserTrackFactory.build()
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = [user_track]
+        mock_track_repository.search.return_value = [user_track]
+        mock_provider_library.pause_playback.side_effect = ProviderNoActiveDeviceError()
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
 
-        await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
+        result = await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
-        mock_provider_library.play_track.assert_awaited_once_with(
-            user_track.track.get_provider_id(MusicProvider.SPOTIFY)
-        )
+        assert result.rated_count == 1
+        assert "Playback not paused: pause it on your device." in capsys.readouterr().out
 
     async def test__play__premium_required__raises(
         self,
@@ -434,6 +458,7 @@ class TestRateHistoryLogic:
         user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = [user_track]
+        mock_track_repository.search.return_value = [user_track]
         mock_provider_library.play_track.side_effect = ProviderPremiumRequiredError()
 
         with pytest.raises(ProviderPremiumRequiredError):
@@ -454,6 +479,7 @@ class TestRateHistoryLogic:
         user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = [user_track]
+        mock_track_repository.search.return_value = [user_track]
         mock_provider_library.play_track.side_effect = [ProviderNoActiveDeviceError(), mock.DEFAULT]
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
@@ -496,6 +522,7 @@ class TestRateHistoryLogic:
         tracks = [UserTrackFactory.build(), UserTrackFactory.build()]
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = tracks
+        mock_track_repository.search.return_value = tracks
         mock_provider_library.play_track.side_effect = [
             ProviderNoActiveDeviceError(),
             ProviderNoActiveDeviceError(),
@@ -504,30 +531,31 @@ class TestRateHistoryLogic:
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
         assert mock_provider_library.play_track.await_count == 2
+        mock_provider_library.pause_playback.assert_not_awaited()
         mock_track_repository.rate.assert_not_awaited()
 
-    async def test__play__no_provider_id_for_track__skips_play(
+    async def test__play__track_not_linked__still_rated(
         self,
         user: User,
         mock_user_repository: mock.AsyncMock,
         mock_track_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         track = mock.MagicMock(spec=Track)
         track.get_provider_id.return_value = None
-        track.artists = ["Artist A"]
-        track.name = "Test Song"
-        track.primary_artist = "Artist A"
-        user_track = UserTrackFactory.build(track=track, played_count=5)
+        user_track = UserTrackFactory.build(track=track)
         mock_user_repository.get_by_email.return_value = user
         mock_track_repository.get_list.return_value = [user_track]
-        mock_typer_prompt.return_value = "s"
+        mock_track_repository.search.return_value = [user_track]
+        mock_typer_prompt.return_value = "7"
 
         await rate_history_logic(email=user.email, limit=10, provider=MusicProvider.SPOTIFY)
 
         mock_provider_library.play_track.assert_not_awaited()
-        mock_track_repository.rate.assert_not_awaited()
+        assert "Not linked to the provider: not played." in capsys.readouterr().out
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
     async def test__u_key__skips_rating(
         self,

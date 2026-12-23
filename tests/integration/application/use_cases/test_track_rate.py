@@ -23,7 +23,7 @@ class TestRateTrackUseCase:
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, rating_skipped=True)
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=None)
         await UserTrackModelFactory.create_async(source=TrackSource.HISTORY, score=None)
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         page = await use_case.find_history_tracks(limit=10, artist=None)
 
@@ -40,7 +40,7 @@ class TestRateTrackUseCase:
         await UserTrackModelFactory.create_async(
             user_id=user.id, source=TrackSource.HISTORY, score=None, artists=["Portishead"], played_count=20
         )
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         page = await use_case.find_history_tracks(limit=1, artist="radiohead", offset=1)
 
@@ -54,7 +54,7 @@ class TestRateTrackUseCase:
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=7)
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=None)
         await UserTrackModelFactory.create_async(source=TrackSource.DISCOVERY, score=None)
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         page = await use_case.find_discovery_tracks(limit=10)
 
@@ -67,7 +67,7 @@ class TestRateTrackUseCase:
         playlist_db = await PlaylistModelFactory.create_async(
             user_id=user.id, user_track_ids=[rated_db.id, unrated_db.id]
         )
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         tracks = await use_case.find_playlist_tracks(playlist_id=playlist_db.id)
 
@@ -75,7 +75,7 @@ class TestRateTrackUseCase:
 
     async def test__rate(self, uow: UnitOfWorkPort, async_session_db: AsyncSession, user: User) -> None:
         user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None)
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         await use_case.rate(user_track_id=user_track_db.id, score=8)
 
@@ -86,7 +86,7 @@ class TestRateTrackUseCase:
 
     async def test__skip_rating(self, uow: UnitOfWorkPort, async_session_db: AsyncSession, user: User) -> None:
         user_track_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None)
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         await use_case.skip_rating(user_track_id=user_track_db.id)
 
@@ -96,7 +96,7 @@ class TestRateTrackUseCase:
     async def test__reset_scores(self, uow: UnitOfWorkPort, user: User) -> None:
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.HISTORY, score=7)
         await UserTrackModelFactory.create_async(user_id=user.id, source=TrackSource.DISCOVERY, score=7)
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         count = await use_case.reset_scores(source=TrackSource.HISTORY)
 
@@ -105,7 +105,7 @@ class TestRateTrackUseCase:
         assert (await use_case.find_discovery_tracks(limit=10)).total == 0
 
     async def test__blacklist(self, uow: UnitOfWorkPort, user: User) -> None:
-        use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         await use_case.blacklist_track(name="Creep", artist_name="Radiohead")
         await use_case.blacklist_artist(artist_name="Portishead")
