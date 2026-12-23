@@ -37,7 +37,7 @@ How this project is built with AI agents: [AI-assisted development](https://ycha
 To work with this project, you will need the following tools installed on your machine:
 
 *   **Python**: 3.15
-*   **UV**: 0.13.5
+*   **UV**: 0.14.0
 *   **Docker Compose**: v2
 *   **direnv**: For automatic environment variable loading ([install guide](https://direnv.net/docs/installation.html))
 
