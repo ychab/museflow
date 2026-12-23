@@ -100,7 +100,7 @@ class PlaylistSQLRepository(PlaylistRepository):
                 verdict_reason=reason,
                 cover_provider_id=self._linked_provider_id(links, playlist_db.provider),
             )
-            for playlist_db, profile_name, verdict, reason, links in result.tuples()
+            for playlist_db, profile_name, verdict, reason, links in result
         ]
 
     async def count(
