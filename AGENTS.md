@@ -8,7 +8,7 @@ or editing one through the shell loads none: read the folder's `AGENTS.md` yours
 `/pre-pr` and the reviewer subagents it runs live in `.claude/`.
 
 ## Stack & tools
-- **Python:** 3.14 managed by `uv`
+- **Python:** 3.15 managed by `uv`
 - **Frameworks:** FastAPI (API), Typer (CLI), SQLAlchemy 2.0 async, Pydantic v2
 - **HTTP:** httpx (async), tenacity (retry logic)
 - **Quality:** Ruff, mypy (strict), deptry; pytest + polyfactory + WireMock, 100% branch coverage

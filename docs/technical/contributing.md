@@ -4,7 +4,7 @@ MuseFlow is a personal project and showcase, but it is set up so that a change c
 
 ## Setup
 
-Requirements and step-by-step installation (Python 3.14, `uv`, Docker Compose, `direnv`, a Spotify developer app and an OpenRouter API key) are in the [README](https://github.com/ychab/museflow#readme). In short:
+Requirements and step-by-step installation (Python 3.15, `uv`, Docker Compose, `direnv`, a Spotify developer app and an OpenRouter API key) are in the [README](https://github.com/ychab/museflow#readme). In short:
 
 ```bash
 make install        # dependencies and pre-commit hooks

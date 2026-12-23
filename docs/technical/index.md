@@ -6,7 +6,7 @@ MuseFlow is a Python backend with a CLI as its primary interface and a small Fas
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Language / tooling | Python 3.14, [`uv`](https://docs.astral.sh/uv/) | Dependencies locked in `uv.lock`; `Makefile` wraps every workflow |
+| Language / tooling | Python 3.15, [`uv`](https://docs.astral.sh/uv/) | Dependencies locked in `uv.lock`; `Makefile` wraps every workflow |
 | Entrypoints | Typer (CLI), FastAPI (API) | Both are thin: parse, call a use case, render |
 | Persistence | PostgreSQL, SQLAlchemy 2 async (`asyncpg`), Alembic | PostgreSQL-specific features on purpose: `JSONB`, `ARRAY`, `ON CONFLICT` upserts |
 | Validation | Pydantic v2, `pydantic-settings` | External DTOs, structured LLM output, settings |

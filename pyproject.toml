@@ -7,7 +7,7 @@ name = "museflow"
 version = "4.0.0"
 description = "MuseFlow helps you discover new music by offering recommendations based on your listening history."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = { text = "MIT" }
 authors = [
   { name = "Yannick Chabbert", email = "yannick.chabbert.it@gmail.com" }
@@ -125,7 +125,7 @@ version = "{new_version}"
 
 [tool.ruff]
 src = ["museflow", "tests", "e2e"]
-target-version = "py314"
+target-version = "py315"
 line-length = 119
 fix = true
 
@@ -187,7 +187,7 @@ sections.sqlalchemy = [
 ]
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.15"
 files = ["museflow", "tests", "e2e"]
 plugins = "pydantic.mypy"
 strict = true

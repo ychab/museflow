@@ -1,6 +1,6 @@
 # MuseFlow
 
-![Python](https://img.shields.io/badge/python-3.14-blue?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.15-blue?logo=python&logoColor=white)
 [![CI](https://github.com/ychab/museflow/actions/workflows/ci.yml/badge.svg)](https://github.com/ychab/museflow/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/ychab/museflow/graph/badge.svg)](https://codecov.io/gh/ychab/museflow)
 [![Docs](https://img.shields.io/badge/docs-ychab.github.io%2Fmuseflow-blue?logo=materialformkdocs&logoColor=white)](https://ychab.github.io/museflow/)
@@ -36,7 +36,7 @@ How this project is built with AI agents: [AI-assisted development](https://ycha
 
 To work with this project, you will need the following tools installed on your machine:
 
-*   **Python**: 3.14
+*   **Python**: 3.15
 *   **UV**: 0.13.5
 *   **Docker Compose**: v2
 *   **direnv**: For automatic environment variable loading ([install guide](https://direnv.net/docs/installation.html))
