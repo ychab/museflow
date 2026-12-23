@@ -2,14 +2,12 @@ import re
 from datetime import date
 from decimal import Decimal
 from decimal import InvalidOperation
-from typing import Annotated
 from typing import Final
 from typing import get_args
 
 from pydantic import EmailStr
 from pydantic import TypeAdapter
 from pydantic import ValidationError
-from pydantic.fields import FieldInfo
 
 import typer
 
@@ -18,13 +16,11 @@ from museflow.application.inputs.playlist import PlaylistPrompt
 from museflow.application.inputs.playlist import PlaylistTitle
 from museflow.application.inputs.taste import TasteProfileTitle
 from museflow.application.inputs.track import TrackNameFilter
-from museflow.application.inputs.user import UserCreateInput
+from museflow.application.inputs.user import Password
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.types import LocaleCode
 from museflow.domain.utils.text import validate_locale
 from museflow.infrastructure.types import LogHandler
-
-password_field_info: Final[FieldInfo] = UserCreateInput.model_fields["password"]
 
 EmailAdapter: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
 BlacklistNameAdapter: Final[TypeAdapter[str]] = TypeAdapter(BlacklistName)
@@ -32,7 +28,7 @@ PlaylistPromptAdapter: Final[TypeAdapter[str]] = TypeAdapter(PlaylistPrompt)
 PlaylistTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(PlaylistTitle)
 TasteProfileTitleAdapter: Final[TypeAdapter[str]] = TypeAdapter(TasteProfileTitle)
 TrackNameFilterAdapter: Final[TypeAdapter[str]] = TypeAdapter(TrackNameFilter)
-PasswordAdapter: Final[TypeAdapter[str]] = TypeAdapter(Annotated[str, password_field_info])
+PasswordAdapter: Final[TypeAdapter[str]] = TypeAdapter(Password)
 
 
 def parse_password(value: str) -> str:
