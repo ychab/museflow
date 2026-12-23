@@ -28,6 +28,8 @@ or editing one through the shell loads none: read the folder's `AGENTS.md` yours
 Before considering a task done, run `make lint` and the relevant tests. Before a PR, run `/pre-pr`: the gates, the
 reviews, then the PR itself; a hook refuses `gh pr create` from a HEAD it did not validate.
 
+Never edit a file while the gates or the tests run: shifted lines break the coverage report.
+
 ## Language
 Everything written for the repo is in English, whatever the conversation language: code, comments, docstrings, logs,
 CLI help, tests, commit messages, issues, PR descriptions, plans and docs.
