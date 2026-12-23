@@ -327,6 +327,8 @@ lock file is refreshed monthly. The Python and uv versions of the image are set 
 The bot merges once every check of the PR passes, the docs build included when it runs, not only the one `main`
 requires. Accepted risks:
 
+- A deprecation fails no check, as that would block the bot's PRs: the gates of `/pre-pr` list the warnings of the
+  tests, so one is only read at the next ticket.
 - The e2e stack is in no check, nor do the tests start nginx or the telemetry container: they serve development only,
   and a break shows at the next use.
 - The 7 days may not cover a transitive dependency that `uv` resolves: hence the lock file is merged by hand.
