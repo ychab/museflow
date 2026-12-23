@@ -290,7 +290,7 @@ DELETE /tracks/ratings?source=history|discovery|all                      clear t
 
 - **The unrated tracks**: the history ones the most played first, without those whose rating was skipped for good,
   and can be narrowed to one `artist`; the discovery ones the newest first. Each track carries its provider links,
-  so that the client opens it there: playback on a device stays CLI-only.
+  so that the client opens it there, or [plays it](#playback-is-a-remote-control) without leaving its screen.
 - **Rating a track and skipping its rating are idempotent** (`204`), and rating clears the rating skip; another
   user's track is a `404`. Clearing the ratings of a source, as the CLI `--reset`, makes its tracks unrated and clears
   their rating skips.
@@ -298,6 +298,31 @@ DELETE /tracks/ratings?source=history|discovery|all                      clear t
 - **A playlist** is rated from `GET /playlists/{playlist_id}`, whose tracks carry their score: no list repeats it.
   The blacklist after a low score goes through the blacklist routes below: the client already holds the track's
   name and primary artist.
+
+## Playback is a remote control
+
+```mermaid
+flowchart LR
+    C["Client"] -- "POST /playback/play" --> A["API"] -- "play this track" --> S["Spotify"] -- "sound" --> D["The user's<br/>active device"]
+```
+
+```
+POST /playback/play   {"provider": "spotify", "track_id": "…"}   start a track, in place of what plays
+POST /playback/pause  {"provider": "spotify"}                    pause, whatever plays
+```
+
+- **No sound goes through the API**, and the provider's token never leaves it: the same routes serve the web and a
+  phone, and the CLI shares their use case. They know nothing of the ratings: any screen plays a track.
+- **A `409` says why nothing plays**, each with its own `code`, as the client reacts to each differently: the
+  provider not connected (connect it), no active device (ask the user to start a track in the provider's app, then try
+  again), Premium required or a refusal (show the link to the track), a track not linked to the provider.
+- **The user waits, so it fails soon**: these calls share the rate limit of the jobs, but take a slot only if it starts
+  within 3 seconds (`SPOTIFY_INTERACTIVE_MAX_RETRY_WAIT`, a `503` otherwise), and give up after 5 seconds in all,
+  retries included (`SPOTIFY_INTERACTIVE_TIMEOUT`, a `502`).
+- **The active device only**: a phone left idle for a while is no longer one, and opening the app is not enough.
+  Listing the devices to choose one needs one more scope, so every user would connect again (#610).
+- **Accepted risk**: Spotify answers a success even for a track ID that does not exist: the client then shows a track as
+  playing in silence.
 
 ## Cleaning the library: search, then delete (#259)
 

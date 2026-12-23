@@ -166,7 +166,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    S["make_api_call<br/>(any process)"] --> H{"reserve provider:spotify<br/>within HTTP_MAX_RETRY_WAIT"}
+    S["make_api_call<br/>(any process)"] --> H{"reserve provider:spotify<br/>within the max wait"}
     H -- "reserved" --> Z["sleep until the slot starts"] --> C["Call Spotify"]
     H -- "Redis down" --> C
     H -- "slot too late,<br/>nothing taken" --> X["ProviderRateLimitExceededError<br/>Spotify not called"]:::fail

@@ -40,9 +40,10 @@ museflow rate history [--email <email>] [OPTIONS]
 | `--artist` | none | Filter by primary artist (case-insensitive). |
 
 **Prerequisites.** Imported history. For `--play`, a connected Spotify account and an **active Spotify device**
-(the desktop or mobile app open, or a web player). When no device is found, the command warns and retries; if
-the device is still unavailable it stops the session. The Spotify Android app (seen with 9.1.94) may stop the current
-song without starting the track; the web player and the desktop app play it.
+(a desktop, mobile or web player that plays, or did a short while ago: opening the app is not enough). When no
+device is found, the command asks to start one, then retries; if the device is still unavailable it stops the session.
+A track that can't be played (not linked to the provider, or Spotify fails) is rated all the same.
+The playback is paused once the last track is rated.
 
 **Example**
 
@@ -71,6 +72,8 @@ museflow rate playlist [playlist_id] [--email <email>] [OPTIONS]
 | `--limit` | `20` | Max unrated tracks to show (queue mode only). |
 | `--play` | off | Play each track before rating. |
 | `--play-provider` | `spotify` | Provider to use for playback. Requires `--play` (an error otherwise). |
+
+`--play` works as in [`rate history`](#rate-history).
 
 **Examples**
 

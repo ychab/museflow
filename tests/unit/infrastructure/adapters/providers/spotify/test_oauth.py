@@ -21,6 +21,7 @@ from time_machine import TimeMachineFixture
 
 from museflow.domain.enums import RateLimitScope
 from museflow.domain.exceptions import ProviderRateLimitExceededError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.domain.value_objects.rate_limit import RateLimit
@@ -606,6 +607,24 @@ class TestSpotifyOAuthAdapter:
                 )
 
         assert len(httpx_mock.get_requests()) == 1
+
+    async def test__make_api_call__total_timeout(
+        self,
+        token_payload: OAuthProviderTokenPayload,
+        mock_rate_limiter: mock.AsyncMock,
+    ) -> None:
+        # The wait for a slot counts too: Spotify is never called
+        mock_rate_limiter.reserve.return_value = RateLimitSlot(reserved=True, wait=timedelta(seconds=30))
+
+        async with SpotifyOAuthAdapter(
+            client_id="dummy-client-id",
+            client_secret="dummy-client-secret",
+            rate_limiter=mock_rate_limiter,
+            rate_limit=RateLimit(hits=20, period=timedelta(seconds=30)),
+            total_timeout=0.01,
+        ) as client:
+            with pytest.raises(ProviderRequestError, match="timed out"):
+                await client.make_api_call(method="PUT", endpoint="/foo/bar", token_payload=token_payload)
 
     async def test__make_api_call__retry__rate_limit__without_header(
         self,

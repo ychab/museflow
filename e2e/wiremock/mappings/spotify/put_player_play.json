@@ -1,0 +1,9 @@
+{
+  "request": {
+    "method": "PUT",
+    "urlPath": "/spotify/v1/me/player/play"
+  },
+  "response": {
+    "status": 204
+  }
+}

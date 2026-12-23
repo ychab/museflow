@@ -6,7 +6,7 @@ from pydantic import EmailStr
 
 import typer
 
-from museflow.application.ports.providers.library import ProviderLibraryPort
+from museflow.application.use_cases.playback_control import ControlPlaybackUseCase
 from museflow.application.use_cases.track_rate import RateTrackUseCase
 from museflow.application.use_cases.user_get import get_user
 from museflow.domain.enums import MusicProvider
@@ -16,6 +16,7 @@ from museflow.domain.exceptions import ProviderPremiumRequiredError
 from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.entrypoints.cli.commands.rate import app
 from museflow.infrastructure.entrypoints.cli.commands.rate.utils import RateAnswer
+from museflow.infrastructure.entrypoints.cli.commands.rate.utils import pause_playback
 from museflow.infrastructure.entrypoints.cli.commands.rate.utils import play_track
 from museflow.infrastructure.entrypoints.cli.commands.rate.utils import rate_track
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
@@ -103,7 +104,7 @@ async def rate_history_reset_logic(email: EmailStr) -> int:
 
     user = await get_user(email=email, uow=uow)
 
-    use_case = RateTrackUseCase(user_id=user.id, provider=None, uow=uow)
+    use_case = RateTrackUseCase(user_id=user.id, uow=uow)
     return await use_case.reset_scores(source=TrackSource.HISTORY)
 
 
@@ -119,13 +120,14 @@ async def rate_history_logic(
 
         user = await get_user(email=email, uow=uow)
 
-        provider_library: ProviderLibraryPort | None = None
+        playback: ControlPlaybackUseCase | None = None
         if provider is not None:
             provider_library = await stack.enter_async_context(
-                wiring.build_provider_library(provider, user=user, uow=uow)
+                wiring.build_provider_library(provider, user=user, uow=uow, interactive=True)
             )
+            playback = ControlPlaybackUseCase(user_id=user.id, uow=uow, provider_library=provider_library)
 
-        use_case = RateTrackUseCase(user_id=user.id, provider=provider, uow=uow, provider_library=provider_library)
+        use_case = RateTrackUseCase(user_id=user.id, uow=uow)
 
         tracks = (await use_case.find_history_tracks(limit=limit, artist=artist)).items
         if not tracks:
@@ -135,14 +137,16 @@ async def rate_history_logic(
         answers: list[RateAnswer] = []
 
         for i, user_track in enumerate(tracks):
-            track = user_track.track
-            if provider is not None and not await play_track(use_case, track, provider):
+            typer.echo(f"\n[{i + 1}/{total}] {user_track} [played: {user_track.played_count}x]")
+
+            if playback is not None and not await play_track(playback, user_track):
                 break
 
-            playing_indicator = " ▶ Playing..." if provider is not None else ""
-            typer.echo(f"\n[{i + 1}/{total}] {user_track} [played: {user_track.played_count}x]{playing_indicator}")
-
             answers.append(await rate_track(use_case, user_track, allow_permanent_skip=True))
+        else:
+            # Not after a break: no device plays then
+            if playback is not None:
+                await pause_playback(playback)
 
     return RateHistoryResult(
         rated_count=sum(answer.rated for answer in answers),

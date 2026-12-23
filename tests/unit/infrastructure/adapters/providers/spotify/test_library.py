@@ -10,8 +10,7 @@ from pytest_httpx import HTTPXMock
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
 from museflow.domain.enums import PlaylistType
-from museflow.domain.exceptions import ProviderNoActiveDeviceError
-from museflow.domain.exceptions import ProviderPremiumRequiredError
+from museflow.domain.exceptions import ProviderPlaybackRefusedError
 from museflow.domain.exceptions import ProviderRequestError
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
@@ -78,33 +77,29 @@ class TestSpotifyLibrary:
             "items": {"limit": 100, "next": None, "offset": 0, "previous": None, "href": "", "total": 0, "items": []},
         }
 
-    async def test__no_active_device(
+    # A proxy in front of the API may send no JSON at all
+    @pytest.mark.parametrize(
+        "text",
+        [
+            pytest.param('{"error": {"status": 403, "message": "Forbidden"}}', id="no_reason"),
+            pytest.param("<html>Forbidden</html>", id="not_json"),
+        ],
+    )
+    async def test__pause_playback__refused(
         self,
+        text: str,
         spotify_library: SpotifyLibraryAdapter,
         spotify_oauth: SpotifyOAuthAdapter,
         httpx_mock: HTTPXMock,
     ) -> None:
         httpx_mock.add_response(
-            url=f"{spotify_oauth.base_url}/me/player/play",
-            method="PUT",
-            status_code=codes.NOT_FOUND,
-        )
-        with pytest.raises(ProviderNoActiveDeviceError):
-            await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6")
-
-    async def test__premium_required(
-        self,
-        spotify_library: SpotifyLibraryAdapter,
-        spotify_oauth: SpotifyOAuthAdapter,
-        httpx_mock: HTTPXMock,
-    ) -> None:
-        httpx_mock.add_response(
-            url=f"{spotify_oauth.base_url}/me/player/play",
+            url=f"{spotify_oauth.base_url}/me/player/pause",
             method="PUT",
             status_code=codes.FORBIDDEN,
+            text=text,
         )
-        with pytest.raises(ProviderPremiumRequiredError):
-            await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6")
+        with pytest.raises(ProviderPlaybackRefusedError):
+            await spotify_library.pause_playback()
 
     async def test__unhandled_http_error__provider_request_error(
         self,

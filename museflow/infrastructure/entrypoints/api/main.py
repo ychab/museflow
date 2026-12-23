@@ -28,6 +28,7 @@ from museflow.infrastructure.entrypoints.api.schemas import HealthCheckResponse
 from museflow.infrastructure.entrypoints.api.v1.endpoints.blacklist import router as blacklist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.jobs import router as job_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.llm_budgets import router as llm_budget_router
+from museflow.infrastructure.entrypoints.api.v1.endpoints.playback import router as playback_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.playlists import router as playlist_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.provider import router as provider_router
 from museflow.infrastructure.entrypoints.api.v1.endpoints.ratings import router as rating_router
@@ -98,6 +99,7 @@ authenticated_router.include_router(playlist_router, prefix="/playlists", tags=[
 authenticated_router.include_router(job_router, prefix="/jobs", tags=["jobs"])
 authenticated_router.include_router(track_router, prefix="/tracks", tags=["tracks"])
 authenticated_router.include_router(rating_router, prefix="/tracks", tags=["track ratings"])
+authenticated_router.include_router(playback_router, prefix="/playback", tags=["playback"])
 authenticated_router.include_router(blacklist_router, prefix="/blacklist", tags=["blacklist"])
 authenticated_router.include_router(taste_profile_router, prefix="/taste-profiles", tags=["taste profiles"])
 authenticated_router.include_router(stats_router, prefix="/stats", tags=["stats"])

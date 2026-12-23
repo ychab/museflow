@@ -475,29 +475,6 @@ class TestRatePlaylistLogic:
 
         mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)
 
-    async def test__play__calls_play_track(
-        self,
-        user: User,
-        mock_user_repository: mock.AsyncMock,
-        mock_playlist_repository: mock.AsyncMock,
-        mock_track_repository: mock.AsyncMock,
-        mock_provider_library: mock.AsyncMock,
-        mock_typer_prompt: mock.Mock,
-        mock_typer_confirm: mock.Mock,
-    ) -> None:
-        user_track = UserTrackFactory.build(track=TrackFactory.build(artists=["Artist A"]))
-        playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
-        mock_user_repository.get_by_email.return_value = user
-        mock_playlist_repository.get.return_value = playlist
-        mock_typer_prompt.return_value = "7"
-        mock_typer_confirm.return_value = False
-
-        await rate_playlist_logic(email=user.email, playlist_id=playlist.id, provider=MusicProvider.SPOTIFY)
-
-        mock_provider_library.play_track.assert_awaited_once_with(
-            user_track.track.get_provider_id(MusicProvider.SPOTIFY)
-        )
-
     async def test__play__premium_required__raises(
         self,
         user: User,
@@ -510,6 +487,7 @@ class TestRatePlaylistLogic:
         playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
+        mock_track_repository.search.return_value = [user_track]
         mock_provider_library.play_track.side_effect = ProviderPremiumRequiredError()
 
         with pytest.raises(ProviderPremiumRequiredError):
@@ -532,6 +510,7 @@ class TestRatePlaylistLogic:
         playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
+        mock_track_repository.search.return_value = [user_track]
         mock_provider_library.play_track.side_effect = [ProviderNoActiveDeviceError(), mock.DEFAULT]
         mock_typer_prompt.return_value = "7"
         mock_typer_confirm.return_value = False
@@ -554,6 +533,7 @@ class TestRatePlaylistLogic:
         playlist = PlaylistFactory.build(user_id=user.id, tracks=tracks)
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
+        mock_track_repository.search.return_value = tracks
         mock_provider_library.play_track.side_effect = [
             ProviderNoActiveDeviceError(),
             ProviderNoActiveDeviceError(),
@@ -562,9 +542,10 @@ class TestRatePlaylistLogic:
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id, provider=MusicProvider.SPOTIFY)
 
         assert mock_provider_library.play_track.await_count == 2
+        mock_provider_library.pause_playback.assert_not_awaited()
         mock_track_repository.rate.assert_not_awaited()
 
-    async def test__play__no_provider_id_for_track__skips_play(
+    async def test__play__track_not_linked__still_rated(
         self,
         user: User,
         mock_user_repository: mock.AsyncMock,
@@ -572,19 +553,19 @@ class TestRatePlaylistLogic:
         mock_track_repository: mock.AsyncMock,
         mock_provider_library: mock.AsyncMock,
         mock_typer_prompt: mock.Mock,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         track = mock.MagicMock(spec=Track)
         track.get_provider_id.return_value = None
-        track.artists = ["Artist A"]
-        track.name = "Test Song"
-        track.primary_artist = "Artist A"
-        user_track = UserTrackFactory.build(track=track, score=None)
+        user_track = UserTrackFactory.build(track=track)
         playlist = PlaylistFactory.build(user_id=user.id, tracks=[user_track])
         mock_user_repository.get_by_email.return_value = user
         mock_playlist_repository.get.return_value = playlist
-        mock_typer_prompt.return_value = "s"
+        mock_track_repository.search.return_value = [user_track]
+        mock_typer_prompt.return_value = "7"
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist.id, provider=MusicProvider.SPOTIFY)
 
         mock_provider_library.play_track.assert_not_awaited()
-        mock_track_repository.rate.assert_not_awaited()
+        assert "Not linked to the provider: not played." in capsys.readouterr().out
+        mock_track_repository.rate.assert_awaited_once_with(user_id=user.id, user_track_id=user_track.id, score=7)

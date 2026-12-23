@@ -290,11 +290,15 @@ class Wiring:
         provider: MusicProvider,
         user: User,
         uow: UnitOfWorkPort,
+        interactive: bool = False,
     ) -> AsyncGenerator[ProviderLibraryPort]:
         """Builds the user's provider library from their stored token: call it outside any `uow` block.
 
         A token refreshed during a remote call of the library is saved through a unit of work of its own, not the
         one of the use case, which may be inside a block at that moment.
+
+        Args:
+            interactive: A user waits for each call: it fails soon rather than being retried for long.
 
         Raises:
             ProviderAuthTokenNotFoundError: If the user never connected the provider.
@@ -306,7 +310,7 @@ class Wiring:
 
         match provider:
             case MusicProvider.SPOTIFY:
-                async with self._build_spotify_oauth() as oauth_client:
+                async with self._build_spotify_oauth(interactive=interactive) as oauth_client:
                     library_factory = SpotifyLibraryFactory(uow=self.build_unit_of_work(), oauth_client=oauth_client)
                     yield library_factory.create(user=user, auth_token=auth_token)
             case _:
@@ -346,7 +350,11 @@ class Wiring:
         )
 
     @asynccontextmanager
-    async def _build_spotify_oauth(self, redirect_uri: AnyUrl | None = None) -> AsyncGenerator[SpotifyOAuthAdapter]:
+    async def _build_spotify_oauth(
+        self,
+        redirect_uri: AnyUrl | None = None,
+        interactive: bool = False,
+    ) -> AsyncGenerator[SpotifyOAuthAdapter]:
         async with SpotifyOAuthAdapter(
             client_id=spotify_settings.CLIENT_ID,
             client_secret=spotify_settings.CLIENT_SECRET.get_secret_value(),
@@ -357,8 +365,11 @@ class Wiring:
             auth_endpoint=spotify_settings.AUTH_ENDPOINT,
             token_endpoint=spotify_settings.TOKEN_ENDPOINT,
             verify_ssl=spotify_settings.VERIFY_SSL,
-            timeout=spotify_settings.HTTP_TIMEOUT,
+            timeout=spotify_settings.INTERACTIVE_TIMEOUT if interactive else spotify_settings.HTTP_TIMEOUT,
             token_buffer_seconds=spotify_settings.TOKEN_BUFFER_SECONDS,
-            max_retry_wait=spotify_settings.HTTP_MAX_RETRY_WAIT,
+            max_retry_wait=(
+                spotify_settings.INTERACTIVE_MAX_RETRY_WAIT if interactive else spotify_settings.HTTP_MAX_RETRY_WAIT
+            ),
+            total_timeout=spotify_settings.INTERACTIVE_TIMEOUT if interactive else None,
         ) as oauth_client:
             yield oauth_client

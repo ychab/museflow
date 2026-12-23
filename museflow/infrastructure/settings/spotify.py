@@ -48,6 +48,11 @@ class SpotifySettings(BaseSettings):
     # The album covers of a page are asked while the client waits: past this, in seconds, it gets them without
     CATALOG_TIMEOUT_SECONDS: float = Field(default=3.0, gt=0)
 
+    # A user waits for the answer (play, pause): past these, in seconds, they get an error rather than a late song.
+    # The first is for the whole call, retries included, the second for one wait of the rate limit
+    INTERACTIVE_TIMEOUT: float = Field(default=5.0, gt=0)
+    INTERACTIVE_MAX_RETRY_WAIT: int = Field(default=3, ge=0)
+
     # The calls of every process, shared in Redis: Spotify limits the application over a rolling 30 s window, at a
     # rate it doesn't publish. Measured on 2026-12-01: 100 searches in 2 s met no 429, 250 in a row met 6. A 429 still
     # pauses every process for its Retry-After. JSON, the period in seconds or ISO 8601: {"hits": 100, "period": 30}

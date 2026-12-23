@@ -1,13 +1,10 @@
 import uuid
 
 from museflow.application.outputs.pagination import Page
-from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.entities.track import Track
 from museflow.domain.entities.track import UserTrack
-from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import SortOrder
 from museflow.domain.enums import TrackOrderBy
 from museflow.domain.enums import TrackSource
@@ -16,22 +13,11 @@ from museflow.domain.exceptions import RateScoreInvalidError
 
 
 class RateTrackUseCase:
-    """Rates a user's tracks one at a time: each step is its own transaction, so every answer is saved at once.
+    """Rates a user's tracks one at a time: each step is its own transaction, so every answer is saved at once."""
 
-    With a provider and its library, `play` starts each track on the user's device before it is rated.
-    """
-
-    def __init__(
-        self,
-        user_id: uuid.UUID,
-        provider: MusicProvider | None,
-        uow: UnitOfWorkPort,
-        provider_library: ProviderLibraryPort | None = None,
-    ) -> None:
+    def __init__(self, user_id: uuid.UUID, uow: UnitOfWorkPort) -> None:
         self._user_id = user_id
-        self._provider = provider
         self._uow = uow
-        self._provider_library = provider_library
 
     async def reset_scores(self, source: TrackSource | None) -> int:
         """Clears the ratings and the rating skips of the tracks of the source; None clears those of every source."""
@@ -89,19 +75,6 @@ class RateTrackUseCase:
             raise PlaylistNotFoundError()
 
         return playlist.tracks
-
-    async def play(self, track: Track) -> None:
-        """Starts the track on the user's device; does nothing for a track not linked to the provider.
-
-        Raises:
-            ProviderNoActiveDeviceError: If no device is currently active.
-        """
-        if self._provider is None or self._provider_library is None:
-            raise ValueError("Playback needs a provider and its library")
-
-        track_provider_id = track.get_provider_id(self._provider)
-        if track_provider_id is not None:
-            await self._provider_library.play_track(track_provider_id)
 
     async def rate(self, user_track_id: uuid.UUID, score: int) -> None:
         if not TRACK_SCORE_MIN <= score <= TRACK_SCORE_MAX:

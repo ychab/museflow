@@ -33,7 +33,7 @@ A client switches on `code`, never on `detail`:
 | `401` | No valid access token |
 | `403` | An inactive account, or a wrong current password on an account change or deletion: the access token is fine |
 | `404` | Not found, **or another user's**: a client never learns that an ID exists |
-| `409` | A conflict with the current state: a job of this kind already running, or nothing for a job to work on |
+| `409` | A conflict with the current state: a job of this kind already running, nothing for a job to work on, or no device to play on |
 | `413` | An uploaded archive too large |
 | `429` | A rate limit (#264), or the user's LLM quota used up (#263), with `Retry-After` |
 | `500` | Anything unmapped: a generic body, the traceback in the logs only |

@@ -60,7 +60,7 @@ async def list_unrated_tracks(
     if source == SourceFilter.DISCOVERY and artist is not None:
         raise ArtistFilterNotApplicableError()
 
-    use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
+    use_case = RateTrackUseCase(user_id=current_user.id, uow=uow)
     if source == SourceFilter.HISTORY:
         page = await use_case.find_history_tracks(limit=page_params.limit, artist=artist, offset=page_params.offset)
     else:
@@ -88,7 +88,7 @@ async def reset_ratings(
 
     A track can come from both sources: one played after a discovery playlist suggested it is cleared with either.
     """
-    use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
+    use_case = RateTrackUseCase(user_id=current_user.id, uow=uow)
     reset_count = await use_case.reset_scores(source=to_track_source(source))
     return TrackRatingsResetResponse(reset_count=reset_count)
 
@@ -106,7 +106,7 @@ async def rate_track(
     uow: UnitOfWorkDep,
 ) -> None:
     """Rates a track, or rates it again: the latest score wins."""
-    use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
+    use_case = RateTrackUseCase(user_id=current_user.id, uow=uow)
     await use_case.rate(user_track_id=track_id, score=rating_in.score)
 
 
@@ -122,5 +122,5 @@ async def skip_track_rating(
     uow: UnitOfWorkDep,
 ) -> None:
     """Skips the rating of a track for good: it never comes back among the unrated history tracks."""
-    use_case = RateTrackUseCase(user_id=current_user.id, provider=None, uow=uow)
+    use_case = RateTrackUseCase(user_id=current_user.id, uow=uow)
     await use_case.skip_rating(user_track_id=track_id)

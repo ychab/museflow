@@ -9,7 +9,7 @@ from museflow.domain.enums import PlaylistType
 
 
 class ProviderLibraryPort(ABC):
-    """The catalogue search and the playlists of the user's account on a music provider."""
+    """The catalogue search, the playlists and the playback of the user's account on a music provider."""
 
     @property
     @abstractmethod
@@ -74,5 +74,17 @@ class ProviderLibraryPort(ABC):
         Raises:
             ProviderNoActiveDeviceError: If no device is currently active.
             ProviderPremiumRequiredError: If the user's account doesn't support playback control.
+            ProviderPlaybackRefusedError: If the provider refuses the command for another reason.
+        """
+        ...
+
+    @abstractmethod
+    async def pause_playback(self) -> None:
+        """Pause the user's active provider device, whatever it plays; already paused, it stays so.
+
+        Raises:
+            ProviderNoActiveDeviceError: If no device is currently active.
+            ProviderPremiumRequiredError: If the user's account doesn't support playback control.
+            ProviderPlaybackRefusedError: If the provider refuses the command for another reason.
         """
         ...
