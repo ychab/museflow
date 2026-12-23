@@ -25,8 +25,10 @@ until the file is committed with the change; the `refs` gate flags an issue numb
 that is not an open issue (see the comments rule of `AGENTS.md`). After 3 failed attempts on one failure, follow the
 Dead End Protocol of `tests/AGENTS.md`.
 
-The gates pass with deprecation warnings, listed under `DEPRECATIONS:`. Handle each one, whether or not the change
-caused it: fix it in a commit of its own, or, when it does not fit in this PR, open an issue (check that none exists).
+Deprecation warnings of the tests don't fail the gates: they are listed under `DEPRECATIONS:`. Handle each one,
+whether or not the change caused it, as the dependency updates merge alone and nobody else reads them: fix it in a
+commit of its own, then run the gates and `scripts/route.sh` again (the fix may call for another reviewer), or, when it
+does not fit in this PR, open an issue (check that none exists).
 
 ## 2. The reviews, in parallel
 

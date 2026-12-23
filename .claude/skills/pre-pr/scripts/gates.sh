@@ -44,7 +44,7 @@ gate openapi openapi_fresh
 gate docs make docs-build
 gate tests uv run pytest ./tests -n auto --dist=loadgroup -q
 
-# A deprecation fails no check, which would block the updates merged alone: listed here to be handled
+# Listed, not failed: a failing check would block the dependency updates that merge automatically
 deprecations=$(grep -E ': [A-Za-z0-9_]*Deprecat[A-Za-z0-9_]*: ' "$logs/tests.log" | sed 's/^ *//' | sort -u)
 [[ -z $deprecations ]] || printf 'DEPRECATIONS:\n%s\n' "$deprecations"
 
