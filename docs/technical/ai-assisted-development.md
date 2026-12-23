@@ -131,7 +131,7 @@ flowchart TB
 | Piece | What it does |
 |---|---|
 | `/pre-pr` (skill) | Runs inline, keeping the ticket's context: the gates, the reviewers, one consolidated report, the fixes, then the PR |
-| `gates.sh`, `route.sh` | Scripts of the skill: the same gates and the same routing every time, whatever the shell |
+| `gates.sh`, `route.sh` | Scripts of the skill: the same gates and the same routing every time, whatever the shell. The gates list the deprecation warnings of the tests without failing on them: the session fixes each one or opens an issue |
 | `code-reviewer` | The source against the root `AGENTS.md` and the nested one of its layer, with the slips that came back |
 | `test-reviewer` | The tests against `tests/AGENTS.md`: what they prove, not whether they pass |
 | `docs-reviewer` | The pages and instruction files against `docs/AGENTS.md`, the privacy rule, and the code they describe |

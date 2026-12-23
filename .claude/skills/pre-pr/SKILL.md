@@ -25,6 +25,9 @@ until the file is committed with the change; the `refs` gate flags an issue numb
 that is not an open issue (see the comments rule of `AGENTS.md`). After 3 failed attempts on one failure, follow the
 Dead End Protocol of `tests/AGENTS.md`.
 
+The gates pass with deprecation warnings, listed under `DEPRECATIONS:`. Handle each one, whether or not the change
+caused it: fix it in a commit of its own, or, when it does not fit in this PR, open an issue (check that none exists).
+
 ## 2. The reviews, in parallel
 
 Launch every reviewer listed above in **one message**, one Agent call each (`subagent_type` = the reviewer's name), so
