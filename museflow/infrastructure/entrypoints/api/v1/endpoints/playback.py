@@ -1,14 +1,22 @@
+from typing import Annotated
 from typing import Any
 from typing import Final
 
 from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import Query
 from fastapi import status
 
 from museflow.application.use_cases.playback_control import ControlPlaybackUseCase
+from museflow.application.use_cases.track_duration_get import get_track_duration
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import InteractiveProviderLibraryDep
+from museflow.infrastructure.entrypoints.api.dependencies import ProviderCatalogDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
+from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.schemas.common import ProviderTrackId
+from museflow.infrastructure.entrypoints.api.v1.schemas.playback import PlaybackDurationResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.playback import PlaybackPlayRequest
 
 PROVIDER_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
@@ -76,3 +84,16 @@ async def pause_playback(
     """Pauses the user's active device, whatever it plays; already paused, it stays so."""
     use_case = ControlPlaybackUseCase(user_id=current_user.id, uow=uow, provider_library=provider_library)
     await use_case.pause()
+
+
+# The user is not read: the login only keeps the route from serving anyone the provider's catalogue
+@router.get("/duration", name="playback_duration", dependencies=[Depends(get_current_user)])
+async def get_playback_duration(
+    provider_id: Annotated[ProviderTrackId, Query(alias="id", description="The track's ID at the provider")],
+    catalog: ProviderCatalogDep,
+) -> PlaybackDurationResponse:
+    """How long a track lasts, as read from the provider: ask for it when the track starts, to draw its progress bar.
+
+    A failure is no reason to stop the sound: only leave the bar out.
+    """
+    return PlaybackDurationResponse(duration_ms=await get_track_duration(provider_id=provider_id, catalog=catalog))

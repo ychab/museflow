@@ -196,3 +196,18 @@ class TestSpotifyCatalogAdapter:
             await catalog.get_album_covers(["abc"])
 
         assert "Spotify album covers took more than 0.1s, 1 asked" in caplog.text
+
+    async def test__get_track_duration_ms__nominal(self, spotify_catalog: SpotifyCatalogAdapter) -> None:
+        duration_ms = await spotify_catalog.get_track_duration_ms("7J5pB49l9ycy9ImB6D9hu0")
+
+        assert duration_ms == 359_400
+
+    async def test__get_track_duration_ms__unexpected_shape(
+        self,
+        spotify_wiremock: WireMockContext,
+        spotify_catalog: SpotifyCatalogAdapter,
+    ) -> None:
+        spotify_wiremock.create_mapping(method="GET", url_path="/tracks/abc", status=200, json_body={})
+
+        with pytest.raises(ProviderRequestError, match="Spotify track duration in an unexpected shape"):
+            await spotify_catalog.get_track_duration_ms("abc")

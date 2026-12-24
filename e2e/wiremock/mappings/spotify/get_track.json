@@ -1,0 +1,21 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/spotify/v1/tracks/[0-9A-Za-z]+",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Bearer e2e-app-access-token"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "jsonBody": {
+      "duration_ms": 200000
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

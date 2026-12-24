@@ -8,8 +8,6 @@ from fastapi import Request
 from fastapi import Response
 from fastapi import status
 
-from pydantic import StringConstraints
-
 from museflow.application.inputs.history import ImportStreamingHistoryConfigInput
 from museflow.application.inputs.track import TrackNameFilter
 from museflow.application.use_cases.track_album_cover_list import get_album_covers
@@ -22,7 +20,6 @@ from museflow.domain.mappers.track import to_track_source
 from museflow.infrastructure.entrypoints.api.const import JOB_QUEUED_RESPONSE
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_DEFAULT
 from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
-from museflow.infrastructure.entrypoints.api.const import TRACK_COVERS_ID_MAX_LENGTH
 from museflow.infrastructure.entrypoints.api.const import TRACK_COVERS_MAX
 from museflow.infrastructure.entrypoints.api.dependencies import AlbumCoverCacheDep
 from museflow.infrastructure.entrypoints.api.dependencies import ArchiveReaderDep
@@ -40,6 +37,7 @@ from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_cursor
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_page_key
 from museflow.infrastructure.entrypoints.api.v1.mappers.tracks import to_track_response
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import CursorPageResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.common import ProviderTrackId
 from museflow.infrastructure.entrypoints.api.v1.schemas.jobs import TrackHistoryImportJobResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackBatchDeleteResponse
@@ -47,11 +45,6 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackCover
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackHistoryImportRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.tracks import TrackResponse
 from museflow.infrastructure.entrypoints.api.v1.utils import set_job_retry_after
-
-# Letters and digits only: a comma or a space would slip other IDs into the provider's request
-type ProviderTrackId = Annotated[
-    str, StringConstraints(min_length=1, max_length=TRACK_COVERS_ID_MAX_LENGTH, pattern=r"^[0-9A-Za-z]+$")
-]
 
 # Every route here needs a login, and one takes an upload
 router = APIRouter(route_class=TokenFirstRoute)

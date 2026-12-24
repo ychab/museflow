@@ -1,6 +1,16 @@
+from typing import Annotated
+
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import StringConstraints
+
+from museflow.infrastructure.entrypoints.api.const import PROVIDER_TRACK_ID_MAX_LENGTH
+
+# Letters and digits only: anything else would slip other IDs, or another path, into the provider's request
+type ProviderTrackId = Annotated[
+    str, StringConstraints(min_length=1, max_length=PROVIDER_TRACK_ID_MAX_LENGTH, pattern=r"^[0-9A-Za-z]+$")
+]
 
 
 class PageResponse[T](BaseModel):
