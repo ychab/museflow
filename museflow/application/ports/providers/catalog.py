@@ -19,3 +19,14 @@ class ProviderCatalogPort(ABC):
             ProviderRequestError: If the provider refuses or fails the call, or answers too late.
         """
         ...
+
+    @abstractmethod
+    async def get_track_duration_ms(self, provider_id: str) -> int:
+        """Returns how long the track lasts.
+
+        Raises:
+            ProviderRateLimitExceededError: If the provider's rate limit holds the call too long.
+            ProviderRequestError: If the provider refuses or fails the call, doesn't know the track, or answers too
+                late.
+        """
+        ...

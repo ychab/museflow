@@ -13,6 +13,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import HttpUrl
 from pydantic import NonNegativeInt
+from pydantic import PositiveInt
 from pydantic import StringConstraints
 from pydantic import ValidationError
 from pydantic import computed_field
@@ -116,6 +117,12 @@ class SpotifyCatalogTrack(BaseModel):
 
 class SpotifyCatalogTracks(BaseModel):
     tracks: list[SpotifyCatalogTrack | None]  # None for an unknown ID
+
+
+class SpotifyCatalogTrackDuration(BaseModel):
+    """A track of `GET /tracks/{id}`, read for its duration only."""
+
+    duration_ms: PositiveInt
 
 
 class SpotifyPage[T: SpotifyItem](BaseModel):

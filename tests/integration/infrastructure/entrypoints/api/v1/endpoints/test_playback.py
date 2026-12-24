@@ -170,3 +170,44 @@ class TestPlaybackPause:
         response = await async_client.post(url, params={"provider": "spotify"})
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
+
+
+class TestPlaybackDuration:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("playback_duration")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url, params={"provider": "spotify", "id": "7J5pB49l9ycy9ImB6D9hu0"})
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.wiremock("spotify")
+    @pytest.mark.usefixtures("spotify_settings_wiremock", "spotify_app_token_stub")
+    async def test__nominal(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url, params={"provider": "spotify", "id": "7J5pB49l9ycy9ImB6D9hu0"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"duration_ms": 359_400}
+
+    @pytest.mark.wiremock("spotify")
+    @pytest.mark.usefixtures("spotify_settings_wiremock", "spotify_app_token_stub")
+    async def test__unknown_track(
+        self,
+        spotify_wiremock: WireMockContext,
+        url: str,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        spotify_wiremock.create_mapping(method="GET", url_path="/tracks/unknown", status=404, json_body={})
+
+        response = await async_client.get(url, params={"provider": "spotify", "id": "unknown"})
+
+        assert response.status_code == status.HTTP_502_BAD_GATEWAY
+        assert response.json()["code"] == "provider_failed"
+
+    async def test__id__invalid(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        # A slash would turn the ID into another path of the provider
+        response = await async_client.get(url, params={"provider": "spotify", "id": "abc/def"})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
