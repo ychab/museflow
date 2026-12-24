@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The deterministic gates before a PR, in order, stopping at the first failure: lint, the issue numbers of the
 # comments, the API contract, the docs, then the whole test suite. Each gate logs to .git/pre-pr/<gate>.log; a failure
-# prints the end of its log. The deprecation warnings of the tests are listed without failing.
+# prints the end of its log. The deprecation warnings of the tests are listed without failing. A change of docs/ or
+# Markdown files only runs the gates that read them, the same rule as the `changes` job of ci.yml.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -36,7 +37,26 @@ openapi_fresh() {
     [[ $(git hash-object openapi.json) == "$before" ]] || { echo "openapi.json regenerated: commit it"; return 1; }
 }
 
+# Committed since the base, not committed yet, or untracked. An error answers no: every gate runs
+docs_only() {
+    local base others
+    local -a code=(. ':!docs' ':!*.md')
+    base=$(.claude/scripts/base.sh) && [[ -n $base ]] || return 1
+    git diff --quiet "$base"...HEAD -- "${code[@]}" || return 1
+    git diff --quiet HEAD -- "${code[@]}" || return 1
+    others=$(git ls-files --others --exclude-standard -- "${code[@]}") && [[ -z $others ]]
+}
+
 gate sync uv sync --all-groups --quiet
+
+if docs_only; then
+    gate refs uv run python -I .claude/skills/pre-pr/scripts/issue_refs.py
+    gate docs make docs-build
+    echo "SKIPPED containers, lint, openapi, tests: only docs/ or Markdown files changed"
+    echo "ALL GATES PASSED"
+    exit 0
+fi
+
 gate containers make up-test
 gate lint make lint
 gate refs uv run python -I .claude/skills/pre-pr/scripts/issue_refs.py
