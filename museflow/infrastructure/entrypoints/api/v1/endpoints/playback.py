@@ -8,7 +8,7 @@ from fastapi import Query
 from fastapi import status
 
 from museflow.application.use_cases.playback_control import ControlPlaybackUseCase
-from museflow.application.use_cases.track_duration_get import get_track_duration
+from museflow.application.use_cases.playback_duration_get import get_playback_duration
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import InteractiveProviderLibraryDep
 from museflow.infrastructure.entrypoints.api.dependencies import ProviderCatalogDep
@@ -90,7 +90,7 @@ async def pause_playback(
 # and the jobs: a user flooding it slows them down. A per-user limit, as on the login, would close it.
 # The user is not read: the login only keeps the route from serving anyone the provider's catalogue
 @router.get("/duration", name="playback_duration_get", dependencies=[Depends(get_current_user)])
-async def get_playback_duration(
+async def read_playback_duration(
     provider_id: Annotated[ProviderTrackId, Query(alias="id", description="The track's ID at the provider")],
     catalog: ProviderCatalogDep,
 ) -> PlaybackDurationResponse:
@@ -98,4 +98,4 @@ async def get_playback_duration(
 
     A failure is no reason to stop the sound: only leave the bar out.
     """
-    return PlaybackDurationResponse(duration_ms=await get_track_duration(provider_id=provider_id, catalog=catalog))
+    return PlaybackDurationResponse(duration_ms=await get_playback_duration(provider_id=provider_id, catalog=catalog))
