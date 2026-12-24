@@ -293,9 +293,9 @@ global to the process, as a logger is, so the class is never built nor injected.
   security, a schema change or an external API. Labels come from the repo's list. The title is a few plain words
   naming the subject ("Album covers"), not a sentence describing the solution: a milestone's list then reads at a
   glance, and the plan goes in the body.
-- Every open issue has a milestone once triaged: a release (e.g. `V4`) when it is planned, `Backlog` when it is
-  accepted but not planned. The user triages: an agent creates an issue without a milestone unless the user names
-  one, so that `no:milestone` lists exactly what is left to triage.
+- Every open issue but Renovate's dashboard has a milestone: `Backlog` by default, another one (e.g. `frontend-app`)
+  once it is planned. An agent creates an issue in `Backlog` (`gh issue create --milestone Backlog`) unless the user
+  names another one: only the user plans.
 - Issues, PRs and docs are public: never real user data (genres, artists, taste profiles, listening history), only
   counts, costs and fictional examples.
 - Run `gh` from the repo's folder. `gh issue view` fails without `--json title,body,comments`, and `gh pr edit` fails
