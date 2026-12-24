@@ -6,10 +6,9 @@ from fastapi import status
 
 from museflow.application.use_cases.playback_control import ControlPlaybackUseCase
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import InteractiveProviderLibraryDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
-from museflow.infrastructure.entrypoints.api.dependencies import WiringDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
-from museflow.infrastructure.entrypoints.api.v1.schemas.playback import PlaybackPauseRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.playback import PlaybackPlayRequest
 
 PROVIDER_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
@@ -43,18 +42,15 @@ async def play_track(
     play_in: PlaybackPlayRequest,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
-    wiring: WiringDep,
+    provider_library: InteractiveProviderLibraryDep,
 ) -> None:
     """Starts a track on the user's active device, in place of what plays.
 
     With no active device, the user starts a track in the provider's app, then the request is sent again: opening the
     app is not enough.
     """
-    async with wiring.build_provider_library(
-        play_in.provider, user=current_user, uow=uow, interactive=True
-    ) as provider_library:
-        use_case = ControlPlaybackUseCase(user_id=current_user.id, uow=uow, provider_library=provider_library)
-        await use_case.play(user_track_id=play_in.track_id)
+    use_case = ControlPlaybackUseCase(user_id=current_user.id, uow=uow, provider_library=provider_library)
+    await use_case.play(user_track_id=play_in.track_id)
 
 
 @router.post(
@@ -71,14 +67,10 @@ async def play_track(
     },
 )
 async def pause_playback(
-    pause_in: PlaybackPauseRequest,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
-    wiring: WiringDep,
+    provider_library: InteractiveProviderLibraryDep,
 ) -> None:
     """Pauses the user's active device, whatever it plays; already paused, it stays so."""
-    async with wiring.build_provider_library(
-        pause_in.provider, user=current_user, uow=uow, interactive=True
-    ) as provider_library:
-        use_case = ControlPlaybackUseCase(user_id=current_user.id, uow=uow, provider_library=provider_library)
-        await use_case.pause()
+    use_case = ControlPlaybackUseCase(user_id=current_user.id, uow=uow, provider_library=provider_library)
+    await use_case.pause()

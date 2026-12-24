@@ -307,8 +307,8 @@ flowchart LR
 ```
 
 ```
-POST /playback/play   {"provider": "spotify", "track_id": "…"}   start a track, in place of what plays
-POST /playback/pause  {"provider": "spotify"}                    pause, whatever plays
+POST /playback/play?provider=spotify   {"track_id": "…"}   start a track, in place of what plays
+POST /playback/pause?provider=spotify                      pause, whatever plays
 ```
 
 - **No sound goes through the API**, and the provider's token never leaves it: the same routes serve the web and a

@@ -2657,15 +2657,32 @@
         "summary": "Playback Play",
         "description": "Starts a track on the user's active device, in place of what plays.\n\nWith no active device, the user starts a track in the provider's app, then the request is sent again: opening the\napp is not enough.",
         "operationId": "playback_play",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MusicProvider",
+              "description": "The provider the command is sent to"
+            },
+            "description": "The provider the command is sent to"
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlaybackPlayRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "204": {
@@ -2741,12 +2758,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/playback/pause": {
@@ -2757,16 +2769,23 @@
         "summary": "Playback Pause",
         "description": "Pauses the user's active device, whatever it plays; already paused, it stays so.",
         "operationId": "playback_pause",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlaybackPauseRequest"
-              }
-            }
-          },
-          "required": true
-        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MusicProvider",
+              "description": "The provider the command is sent to"
+            },
+            "description": "The provider the command is sent to"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -2831,12 +2850,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/blacklist/artists": {
@@ -5652,25 +5666,8 @@
         ],
         "title": "PageResponse[TrackResponse]"
       },
-      "PlaybackPauseRequest": {
-        "properties": {
-          "provider": {
-            "$ref": "#/components/schemas/MusicProvider",
-            "description": "The provider whose active device is paused"
-          }
-        },
-        "type": "object",
-        "required": [
-          "provider"
-        ],
-        "title": "PlaybackPauseRequest"
-      },
       "PlaybackPlayRequest": {
         "properties": {
-          "provider": {
-            "$ref": "#/components/schemas/MusicProvider",
-            "description": "The provider whose active device plays the track"
-          },
           "track_id": {
             "type": "string",
             "format": "uuid",
@@ -5679,7 +5676,6 @@
         },
         "type": "object",
         "required": [
-          "provider",
           "track_id"
         ],
         "title": "PlaybackPlayRequest"
