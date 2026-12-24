@@ -307,9 +307,19 @@ flowchart LR
 ```
 
 ```
-POST /playback/play?provider=spotify   {"track_id": "…"}   start a track, in place of what plays
-POST /playback/pause?provider=spotify                      pause, whatever plays
+POST /playback/play?provider=spotify      {"track_id": "…", "position_ms": 0}   start a track there, in place of what plays
+POST /playback/pause?provider=spotify                                           pause, whatever plays
+GET  /playback/duration?provider=spotify&id=…                                   how long a track lasts
 ```
+
+- **One command moves in a track**: the client starts it again at another position, to jump, go back or resume after a
+  pause. A command sent twice by a retry gives the same result.
+- **The client moves the progress bar with its own clock**: no polling, which would need one more scope. It pauses
+  just before the end, as Spotify may go on with something else.
+- **The duration is read from Spotify when a track starts**, by the track's ID at the provider, and not stored: the
+  history export has none. A failure only hides the bar.
+- **Accepted risk**: the bar is an estimate. A pause or another track started in Spotify goes unseen until the next
+  command from the client.
 
 - **No sound goes through the API**, and the provider's token never leaves it: the same routes serve the web and a
   phone, and the CLI shares their use case. They know nothing of the ratings: any screen plays a track.
@@ -320,7 +330,8 @@ POST /playback/pause?provider=spotify                      pause, whatever plays
   within 3 seconds (`SPOTIFY_INTERACTIVE_MAX_RETRY_WAIT`, a `503` otherwise), and give up after 5 seconds in all,
   retries included (`SPOTIFY_INTERACTIVE_TIMEOUT`, a `502`).
 - **The active device only**: a phone left idle for a while is no longer one, and opening the app is not enough.
-  Listing the devices to choose one needs one more scope, so every user would connect again (#610).
+  Choosing the device is left to the provider's app: listing them needs one more scope, so every user would connect
+  again (dropped with #610).
 - **Accepted risk**: Spotify answers a success even for a track ID that does not exist: the client then shows a track as
   playing in silence.
 
