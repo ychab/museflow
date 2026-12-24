@@ -19,7 +19,8 @@ reviewer it lists, and none it sets aside.
 ## 1. The gates
 
 Run `.claude/skills/pre-pr/scripts/gates.sh` (about 2 minutes): the same checks in the same environment every time,
-whatever the shell, so that none is skipped and no exit code is misread. It stops at the first failure and prints the
+whatever the shell, so that none is skipped and no exit code is misread. A change of `docs/` or Markdown files only runs
+`refs` and `docs` alone: the script decides, never you. It stops at the first failure and prints the
 end of its log: fix, run it again, until `ALL GATES PASSED`. A gate that regenerates a file (`openapi.json`) fails
 until the file is committed with the change; the `refs` gate flags an issue number, in a comment or a docstring,
 that is not an open issue (see the comments rule of `AGENTS.md`). After 3 failed attempts on one failure, follow the
