@@ -10,7 +10,7 @@ flowchart LR
     ORT -->|"same prompt, ZDR endpoints only"| LLM["Model provider<br/>(Google, OpenAI, Anthropic...)"]
     LLM --> ORT
     ORT -->|"profile, suggestions, tags"| DB
-    DB -->|"search queries, playlist writes,<br/>playback control, duration"| SPO["Spotify Web API"]
+    DB -->|"search queries, playlist writes,<br/>playback control"| SPO["Spotify Web API"]
     SPO -->|"catalogue matches,<br/>playlist id"| DB
     COV["Album covers<br/>(cached in Redis)"] -->|"track IDs"| SPO
     SPO -->|"image URLs,<br/>also from the searches"| COV

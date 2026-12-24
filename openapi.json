@@ -2858,9 +2858,9 @@
         "tags": [
           "playback"
         ],
-        "summary": "Playback Duration",
+        "summary": "Playback Duration Get",
         "description": "How long a track lasts, as read from the provider: ask for it when the track starts, to draw its progress bar.\n\nA failure is no reason to stop the sound: only leave the bar out.",
-        "operationId": "playback_duration",
+        "operationId": "playback_duration_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -5785,8 +5785,10 @@
           },
           "position_ms": {
             "type": "integer",
+            "maximum": 86400000.0,
             "minimum": 0.0,
             "title": "Position Ms",
+            "description": "Where in the track the playback starts",
             "default": 0
           }
         },
