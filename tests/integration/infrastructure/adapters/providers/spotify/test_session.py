@@ -11,6 +11,7 @@ from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import User
 from museflow.domain.enums import MusicProvider
 from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
+from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.value_objects.auth import OAuthProviderTokenPayload
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOAuthSessionClient
@@ -290,3 +291,65 @@ class TestSpotifyOAuthSessionClient:
         assert (
             await auth_token_repository.get(user_id=auth_token_expired.user_id, provider=MusicProvider.SPOTIFY) is None
         )
+
+    @pytest.mark.parametrize(
+        ("status", "json_body", "message"),
+        [
+            (503, {"error": "unavailable"}, "Spotify token refresh failed: 503"),
+            (200, {"access_token": "SECRET"}, "Spotify token refresh in an unexpected shape: ValidationError"),
+        ],
+    )
+    async def test__execute__refresh__fails(
+        self,
+        user: User,
+        status: int,
+        json_body: dict[str, str],
+        message: str,
+        spotify_oauth: SpotifyOAuthAdapter,
+        spotify_session_client: SpotifyOAuthSessionClient,
+        auth_token_expired: OAuthProviderUserToken,
+        spotify_wiremock: WireMockContext,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        spotify_wiremock.create_mapping(
+            method="POST",
+            url_path=spotify_oauth.token_endpoint.path or "",
+            status=status,
+            json_body=json_body,
+        )
+        spotify_session_client.auth_token = auth_token_expired
+
+        with caplog.at_level(logging.WARNING), pytest.raises(ProviderRequestError):
+            await spotify_session_client.execute("GET", "/test")
+
+        assert caplog.messages == [message]
+        assert caplog.records[0].__dict__["user_id"] == str(user.id)
+        assert "SECRET" not in caplog.text
+
+    async def test__execute__401_after_refresh(
+        self,
+        user: User,
+        spotify_oauth: SpotifyOAuthAdapter,
+        spotify_session_client: SpotifyOAuthSessionClient,
+        token_payload: OAuthProviderTokenPayload,
+        spotify_wiremock: WireMockContext,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        spotify_wiremock.create_mapping(method="GET", url_path="/test", status=401)
+        spotify_wiremock.create_mapping(
+            method="POST",
+            url_path=spotify_oauth.token_endpoint.path or "",
+            status=200,
+            json_body={
+                "token_type": token_payload.token_type,
+                "access_token": token_payload.access_token,
+                "refresh_token": token_payload.refresh_token,
+                "expires_in": 3600,
+            },
+        )
+
+        with caplog.at_level(logging.WARNING), pytest.raises(ProviderRequestError, match="Spotify GET /test failed"):
+            await spotify_session_client.execute("GET", "/test")
+
+        assert caplog.messages == ["Spotify GET /test refused the refreshed token"]
+        assert caplog.records[0].__dict__["user_id"] == str(user.id)
