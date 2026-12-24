@@ -167,6 +167,10 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
             json_data={"uris": [f"spotify:track:{track_provider_id}"], "position_ms": position_ms},
         )
 
+        # Workaround: Spotify's Android app ignores the position of the play. To remove once it honours it (#621).
+        if position_ms > 0:
+            await self._control_player("/me/player/seek", params={"position_ms": position_ms})
+
     async def pause_playback(self) -> None:
         await self._control_player("/me/player/pause")
 
@@ -174,11 +178,17 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
     # Core Logic
     # -------------------------------------------------------------------------
 
-    async def _control_player(self, endpoint: str, json_data: dict[str, Any] | None = None) -> None:
+    async def _control_player(
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None = None,
+        json_data: dict[str, Any] | None = None,
+    ) -> None:
         try:
             await self._execute_request(
                 method="PUT",
                 endpoint=endpoint,
+                params=params,
                 json_data=json_data,
                 ignored_status_codes=frozenset({404, 403}),
             )
