@@ -113,7 +113,7 @@ class TestSpotifyLibrary:
             status_code=408,  # 4xx ≠ 429 → not retried by tenacity
         )
         with pytest.raises(ProviderRequestError):
-            await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6")
+            await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6", position_ms=0)
 
     async def test__create_playlist__empty_tracks(
         self,

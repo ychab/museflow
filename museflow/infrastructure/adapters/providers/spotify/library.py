@@ -160,9 +160,12 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
             params={"uris": f"spotify:playlist:{provider_playlist_id}"},
         )
 
-    async def play_track(self, track_provider_id: str) -> None:
+    async def play_track(self, track_provider_id: str, position_ms: int) -> None:
         # Accepted risk: Spotify answers a 204 even for an ID that does not exist, so no error tells that nothing plays
-        await self._control_player("/me/player/play", json_data={"uris": [f"spotify:track:{track_provider_id}"]})
+        await self._control_player(
+            "/me/player/play",
+            json_data={"uris": [f"spotify:track:{track_provider_id}"], "position_ms": position_ms},
+        )
 
     async def pause_playback(self) -> None:
         await self._control_player("/me/player/pause")

@@ -68,7 +68,7 @@ class ProviderLibraryPort(ABC):
         ...
 
     @abstractmethod
-    async def play_track(self, track_provider_id: str) -> None:
+    async def play_track(self, track_provider_id: str, position_ms: int) -> None:
         """Start playing a track immediately on the user's active provider device.
 
         Raises:

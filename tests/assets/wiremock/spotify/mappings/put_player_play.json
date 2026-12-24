@@ -3,7 +3,7 @@
     "method": "PUT",
     "urlPath": "/me/player/play",
     "bodyPatterns": [
-      { "equalToJson": { "uris": ["spotify:track:6rqhFgbbKwnb9MLmUQDhG6"] } }
+      { "equalToJson": { "uris": ["spotify:track:6rqhFgbbKwnb9MLmUQDhG6"], "position_ms": 0 } }
     ]
   },
   "response": {
