@@ -222,7 +222,7 @@ class TestSpotifyLibrary:
 
     @pytest.mark.parametrize("position_ms", [0, 42_000])
     async def test__play_track__nominal(self, spotify_library: SpotifyLibraryAdapter, position_ms: int) -> None:
-        # WireMock answers these two positions of this track only
+        # WireMock answers these two positions of this track only, and the seek to the second one
         await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6", position_ms=position_ms)
 
     async def test__create_playlist__nominal(

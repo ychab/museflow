@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "PUT",
+    "urlPath": "/me/player/seek",
+    "queryParameters": {
+      "position_ms": { "equalTo": "42000" }
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}
