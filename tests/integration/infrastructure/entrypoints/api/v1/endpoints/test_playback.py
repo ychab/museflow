@@ -19,7 +19,7 @@ class TestPlaybackPlay:
         return app.url_path_for("playback_play")
 
     async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
-        response = await async_client.post(url, json={"provider": "spotify", "track_id": str(uuid.uuid4())})
+        response = await async_client.post(url, params={"provider": "spotify"}, json={"track_id": str(uuid.uuid4())})
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -38,7 +38,9 @@ class TestPlaybackPlay:
             provider_links=[{"provider": "spotify", "provider_id": "6rqhFgbbKwnb9MLmUQDhG6"}],
         )
 
-        response = await async_client.post(url, json={"provider": "spotify", "track_id": str(user_track_db.id)})
+        response = await async_client.post(
+            url, params={"provider": "spotify"}, json={"track_id": str(user_track_db.id)}
+        )
 
         # WireMock answers the command for this track only: any other one gets a 404, so a 409 here
         assert response.status_code == status.HTTP_204_NO_CONTENT
@@ -73,7 +75,9 @@ class TestPlaybackPlay:
         )
         user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
 
-        response = await async_client.post(url, json={"provider": "spotify", "track_id": str(user_track_db.id)})
+        response = await async_client.post(
+            url, params={"provider": "spotify"}, json={"track_id": str(user_track_db.id)}
+        )
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["code"] == expected_code
@@ -87,7 +91,7 @@ class TestPlaybackPlay:
     ) -> None:
         other_db = await UserTrackModelFactory.create_async()
 
-        response = await async_client.post(url, json={"provider": "spotify", "track_id": str(other_db.id)})
+        response = await async_client.post(url, params={"provider": "spotify"}, json={"track_id": str(other_db.id)})
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["code"] == "track_not_found"
@@ -101,7 +105,9 @@ class TestPlaybackPlay:
     ) -> None:
         user_track_db = await UserTrackModelFactory.create_async(user_id=user.id)
 
-        response = await async_client.post(url, json={"provider": "spotify", "track_id": str(user_track_db.id)})
+        response = await async_client.post(
+            url, params={"provider": "spotify"}, json={"track_id": str(user_track_db.id)}
+        )
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["code"] == "provider_not_connected"
@@ -113,7 +119,7 @@ class TestPlaybackPause:
         return app.url_path_for("playback_pause")
 
     async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
-        response = await async_client.post(url, json={"provider": "spotify"})
+        response = await async_client.post(url, params={"provider": "spotify"})
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -127,6 +133,6 @@ class TestPlaybackPause:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        response = await async_client.post(url, json={"provider": "spotify"})
+        response = await async_client.post(url, params={"provider": "spotify"})
 
         assert response.status_code == status.HTTP_204_NO_CONTENT

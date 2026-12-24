@@ -22,6 +22,7 @@ from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.providers.catalog import ProviderCatalogPort
+from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
@@ -275,6 +276,19 @@ async def get_current_user(
     return user
 
 
+async def get_interactive_provider_library(
+    provider: Annotated[MusicProvider, Query(description="The provider the command is sent to")],
+    current_user: Annotated[User, Depends(get_current_user)],
+    uow: Annotated[UnitOfWorkPort, Depends(get_unit_of_work)],
+    wiring: Annotated[Wiring, Depends(get_wiring)],
+) -> AsyncGenerator[ProviderLibraryPort]:
+    """The user's library at the provider, for a route whose caller waits: its calls fail soon."""
+    async with wiring.build_provider_library(
+        provider, user=current_user, uow=uow, interactive=True
+    ) as provider_library:
+        yield provider_library
+
+
 # What several routes take: the dependency rides on the type.
 WiringDep = Annotated[Wiring, Depends(get_wiring)]
 UnitOfWorkDep = Annotated[UnitOfWorkPort, Depends(get_unit_of_work)]
@@ -297,3 +311,4 @@ AuthRateLimitsDep = Annotated[RateLimits, Depends(get_auth_rate_limits)]
 ClientIpDep = Annotated[str, Depends(get_client_ip)]
 AccessTokenClaimsDep = Annotated[AccessTokenClaims, Depends(get_access_token_claims)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+InteractiveProviderLibraryDep = Annotated[ProviderLibraryPort, Depends(get_interactive_provider_library)]
