@@ -47,6 +47,40 @@ class TestPlaybackPlay:
 
     @pytest.mark.wiremock("spotify")
     @pytest.mark.usefixtures("spotify_settings_wiremock")
+    async def test__position(
+        self,
+        url: str,
+        user: User,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        user_track_db = await UserTrackModelFactory.create_async(
+            user_id=user.id,
+            provider_links=[{"provider": "spotify", "provider_id": "6rqhFgbbKwnb9MLmUQDhG6"}],
+        )
+
+        response = await async_client.post(
+            url, params={"provider": "spotify"}, json={"track_id": str(user_track_db.id), "position_ms": 42_000}
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+    async def test__position__negative(
+        self,
+        url: str,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(
+            url, params={"provider": "spotify"}, json={"track_id": str(uuid.uuid4()), "position_ms": -1}
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    @pytest.mark.wiremock("spotify")
+    @pytest.mark.usefixtures("spotify_settings_wiremock")
     @pytest.mark.parametrize(
         ("spotify_status", "reason", "expected_code"),
         [

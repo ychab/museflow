@@ -14,7 +14,7 @@ class ControlPlaybackUseCase:
         self._uow = uow
         self._provider_library = provider_library
 
-    async def play(self, user_track_id: uuid.UUID) -> None:
+    async def play(self, user_track_id: uuid.UUID, position_ms: int = 0) -> None:
         """Starts the track in place of what plays.
 
         Raises:
@@ -34,7 +34,7 @@ class ControlPlaybackUseCase:
         if track_provider_id is None:
             raise TrackNotLinkedError()
 
-        await self._provider_library.play_track(track_provider_id)
+        await self._provider_library.play_track(track_provider_id, position_ms=position_ms)
 
     async def pause(self) -> None:
         """Pauses what plays, whoever started it; already paused, it stays so.

@@ -44,13 +44,15 @@ async def play_track(
     uow: UnitOfWorkDep,
     provider_library: InteractiveProviderLibraryDep,
 ) -> None:
-    """Starts a track on the user's active device, in place of what plays.
+    """Starts a track on the user's active device, at `position_ms`, in place of what plays.
+
+    To resume after a pause or to move in the track, send it again with the position.
 
     With no active device, the user starts a track in the provider's app, then the request is sent again: opening the
     app is not enough.
     """
     use_case = ControlPlaybackUseCase(user_id=current_user.id, uow=uow, provider_library=provider_library)
-    await use_case.play(user_track_id=play_in.track_id)
+    await use_case.play(user_track_id=play_in.track_id, position_ms=play_in.position_ms)
 
 
 @router.post(

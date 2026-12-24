@@ -2655,7 +2655,7 @@
           "playback"
         ],
         "summary": "Playback Play",
-        "description": "Starts a track on the user's active device, in place of what plays.\n\nWith no active device, the user starts a track in the provider's app, then the request is sent again: opening the\napp is not enough.",
+        "description": "Starts a track on the user's active device, at `position_ms`, in place of what plays.\n\nTo resume after a pause or to move in the track, send it again with the position.\n\nWith no active device, the user starts a track in the provider's app, then the request is sent again: opening the\napp is not enough.",
         "operationId": "playback_play",
         "security": [
           {
@@ -5672,6 +5672,12 @@
             "type": "string",
             "format": "uuid",
             "title": "Track Id"
+          },
+          "position_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Position Ms",
+            "default": 0
           }
         },
         "type": "object",

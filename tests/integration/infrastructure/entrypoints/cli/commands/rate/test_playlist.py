@@ -86,7 +86,7 @@ class TestRatePlaylistLogic:
 
         await rate_playlist_logic(email=user.email, playlist_id=playlist_db.id, provider=MusicProvider.SPOTIFY)
 
-        mock_play_track.assert_awaited_once_with(track_db.provider_links[0]["provider_id"])
+        mock_play_track.assert_awaited_once_with(track_db.provider_links[0]["provider_id"], position_ms=0)
         mock_pause_playback.assert_awaited_once_with()
 
         stmt = select(UserTrackModel).where(UserTrackModel.id == user_track_db.id)

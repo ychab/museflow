@@ -220,8 +220,10 @@ class TestSpotifyLibrary:
         with pytest.raises(ProviderSearchQueryInvalidError, match="Spotify rejected the search query for artist"):
             await spotify_library.search_artist_catalogue(artist="Caf\x00\x19", max_pages=1)
 
-    async def test__play_track__nominal(self, spotify_library: SpotifyLibraryAdapter) -> None:
-        await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6")
+    @pytest.mark.parametrize("position_ms", [0, 42_000])
+    async def test__play_track__nominal(self, spotify_library: SpotifyLibraryAdapter, position_ms: int) -> None:
+        # WireMock answers these two positions of this track only
+        await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6", position_ms=position_ms)
 
     async def test__create_playlist__nominal(
         self,
