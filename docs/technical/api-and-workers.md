@@ -307,7 +307,7 @@ flowchart LR
 ```
 
 ```
-POST /playback/play?provider=spotify      {"track_id": "…", "position_ms": 0}   start a track there, in place of what plays
+POST /playback/play?provider=spotify      {"track_id": "…", "position_ms": 0}   start a track at a position, in place of what plays
 POST /playback/pause?provider=spotify                                           pause, whatever plays
 GET  /playback/duration?provider=spotify&id=…                                   how long a track lasts
 ```
@@ -320,15 +320,14 @@ GET  /playback/duration?provider=spotify&id=…                                 
   history export has none. A failure only hides the bar.
 - **Accepted risk**: the bar is an estimate. A pause or another track started in Spotify goes unseen until the next
   command from the client.
-
 - **No sound goes through the API**, and the provider's token never leaves it: the same routes serve the web and a
   phone, and the CLI shares their use case. They know nothing of the ratings: any screen plays a track.
 - **A `409` says why nothing plays**, each with its own `code`, as the client reacts to each differently: the
   provider not connected (connect it), no active device (ask the user to start a track in the provider's app, then try
   again), Premium required or a refusal (show the link to the track), a track not linked to the provider.
-- **The user waits, so it fails soon**: these calls share the rate limit of the jobs, but take a slot only if it starts
-  within 3 seconds (`SPOTIFY_INTERACTIVE_MAX_RETRY_WAIT`, a `503` otherwise), and give up after 5 seconds in all,
-  retries included (`SPOTIFY_INTERACTIVE_TIMEOUT`, a `502`).
+- **The user waits, so it fails soon**: play and pause share the rate limit of the jobs, but take a slot only if it
+  starts within 3 seconds (`SPOTIFY_INTERACTIVE_MAX_RETRY_WAIT`, a `503` otherwise), and give up after 5 seconds in
+  all, retries included (`SPOTIFY_INTERACTIVE_TIMEOUT`, a `502`). The duration gives up sooner, as the album covers do.
 - **The active device only**: a phone left idle for a while is no longer one, and opening the app is not enough.
   Choosing the device is left to the provider's app: listing them needs one more scope, so every user would connect
   again (dropped with #610).

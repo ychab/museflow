@@ -64,6 +64,7 @@ class TestPlaybackPlay:
             url, params={"provider": "spotify"}, json={"track_id": str(user_track_db.id), "position_ms": 42_000}
         )
 
+        # WireMock answers this position of the track only: any other one gets a 404, so a 409 here
         assert response.status_code == status.HTTP_204_NO_CONTENT
 
     async def test__position__negative(
@@ -75,6 +76,19 @@ class TestPlaybackPlay:
     ) -> None:
         response = await async_client.post(
             url, params={"provider": "spotify"}, json={"track_id": str(uuid.uuid4()), "position_ms": -1}
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    async def test__position__too_far(
+        self,
+        url: str,
+        auth_token: OAuthProviderUserToken,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(
+            url, params={"provider": "spotify"}, json={"track_id": str(uuid.uuid4()), "position_ms": 86_400_001}
         )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -175,7 +189,7 @@ class TestPlaybackPause:
 class TestPlaybackDuration:
     @pytest.fixture
     def url(self) -> str:
-        return app.url_path_for("playback_duration")
+        return app.url_path_for("playback_duration_get")
 
     async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
         response = await async_client.get(url, params={"provider": "spotify", "id": "7J5pB49l9ycy9ImB6D9hu0"})

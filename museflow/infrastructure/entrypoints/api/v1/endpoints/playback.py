@@ -86,8 +86,10 @@ async def pause_playback(
     await use_case.pause()
 
 
+# Accepted risk: no cache nor per-user limit. Each call takes a slot of the provider's rate limit, shared by every user
+# and the jobs: a user flooding it slows them down. A per-user limit, as on the login, would close it.
 # The user is not read: the login only keeps the route from serving anyone the provider's catalogue
-@router.get("/duration", name="playback_duration", dependencies=[Depends(get_current_user)])
+@router.get("/duration", name="playback_duration_get", dependencies=[Depends(get_current_user)])
 async def get_playback_duration(
     provider_id: Annotated[ProviderTrackId, Query(alias="id", description="The track's ID at the provider")],
     catalog: ProviderCatalogDep,
