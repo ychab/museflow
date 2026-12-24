@@ -302,6 +302,8 @@ For Claude Code sessions, a `PostToolUse` hook ([`.claude/hooks/ruff.sh`](https:
 | [`ci.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/ci.yml) | Push to and pull requests on `main`, push of a `v*` tag | Install `uv` (version pinned) and Python 3.15, `make install-deps`, `make lint-check`, `make test` (starts PostgreSQL, RabbitMQ, Redis, both WireMock containers, Mailpit and Garage, runs the suite with the 100% gate), upload `coverage.xml` and `junit.xml` to Codecov |
 | [`docs.yml`](https://github.com/ychab/museflow/blob/main/.github/workflows/docs.yml) | Changes under `docs/`, `zensical.toml` or dependency files | Builds this site with `make docs-build` (strict, so broken links and references fail the build); on `main`, deploys to GitHub Pages |
 
+A pull request that changes only `docs/` or Markdown files skips the tests and the image build, as neither reads them: the `changes` job of `ci.yml` decides. A push on `main` always runs everything.
+
 A pull request builds the `Dockerfile` in the `image-build` job of `ci.yml`, with no right to publish. Once the tests pass, a push also runs the `image` job, which publishes it to `ghcr.io/ychab/museflow`. A push on `main` is tagged `main-<run number>-<short sha>`, which Flux sorts by run number to find the newest; a `v*` tag is tagged with its version (`4.1.0`). There is no `latest`: a tag that moves would hide what is deployed.
 
 A recurring maintenance cost is visible in the history: dependency bumps regularly require code adaptations (for example commit `fix: adapt codebase to bumped dependencies`), which is the price of a 100% gate on fast-moving libraries and also what makes the bumps safe to merge.
