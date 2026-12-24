@@ -11,7 +11,34 @@ on:
       - main
 
 jobs:
+  # A job, not a `paths-ignore`: `test` is a required check, which a skipped job passes, while a workflow that never
+  # starts would leave the PR waiting for it
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The merge commit of the PR and its parents: the first one is the base
+          fetch-depth: 2
+
+      - name: Look for a change outside the docs
+        id: diff
+        run: |
+          docs_only=false
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- . ':!docs' ':!*.md'; then
+            docs_only=true
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
+    # A failed `changes` runs the tests: skipped, they would pass the required check
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -45,7 +72,8 @@ jobs:
   # An update breaking the Dockerfile fails the checks of its PR. A job apart: it runs what nobody has reviewed yet,
   # so its token can't publish
   image-build:
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
