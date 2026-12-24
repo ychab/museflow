@@ -315,7 +315,8 @@ GET  /playback/duration?provider=spotify&id=…                                 
 - **One command moves in a track**: the client starts it again at another position, to jump, go back or resume after a
   pause. A command sent twice by a retry gives the same result.
 - **On Spotify, a seek follows the play** when the position is not 0: its Android app ignores the position of the play.
-  A workaround, to remove once the app honours it (#621).
+  A workaround, to remove once the app honours it (#621). **Accepted risk**: until then, such a play takes two slots of
+  the rate limit and up to twice the time below, and a seek that fails answers an error though the track plays.
 - **The client moves the progress bar with its own clock**: no polling, which would need one more scope. It pauses
   just before the end, as Spotify may go on with something else.
 - **The duration is read from Spotify when a track starts**, by the track's ID at the provider, and not stored: the

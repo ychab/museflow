@@ -168,6 +168,7 @@ class SpotifyLibraryAdapter(ProviderLibraryPort):
         )
 
         # Workaround: Spotify's Android app ignores the position of the play. To remove once it honours it (#621).
+        # Accepted risk: a seek that fails raises as a play that fails, though the track plays.
         if position_ms > 0:
             await self._control_player("/me/player/seek", params={"position_ms": position_ms})
 

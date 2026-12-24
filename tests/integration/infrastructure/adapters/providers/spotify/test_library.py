@@ -10,6 +10,7 @@ from museflow.domain.entities.track import Track
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistType
 from museflow.domain.exceptions import ProviderPageValidationError
+from museflow.domain.exceptions import ProviderPlaybackRefusedError
 from museflow.domain.exceptions import ProviderSearchQueryInvalidError
 from museflow.domain.value_objects.track import AlbumCover
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
@@ -224,6 +225,21 @@ class TestSpotifyLibrary:
     async def test__play_track__nominal(self, spotify_library: SpotifyLibraryAdapter, position_ms: int) -> None:
         # WireMock answers these two positions of this track only, and the seek to the second one
         await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6", position_ms=position_ms)
+
+    async def test__play_track__seek_refused(
+        self,
+        spotify_library: SpotifyLibraryAdapter,
+        spotify_wiremock: WireMockContext,
+    ) -> None:
+        spotify_wiremock.create_mapping(
+            method="PUT",
+            url_path="/me/player/seek",
+            status=403,
+            json_body={"error": {"status": 403, "message": "Player command failed", "reason": "UNKNOWN"}},
+        )
+
+        with pytest.raises(ProviderPlaybackRefusedError):
+            await spotify_library.play_track("6rqhFgbbKwnb9MLmUQDhG6", position_ms=42_000)
 
     async def test__create_playlist__nominal(
         self,
