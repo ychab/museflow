@@ -16,6 +16,7 @@ from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
 from museflow.domain.mappers.auth import to_token_payload
 from museflow.infrastructure.adapters.http import RateLimitRetry
+from museflow.infrastructure.adapters.http import to_error_label
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyRefreshTokenInvalidError
 from museflow.infrastructure.adapters.providers.spotify.exceptions import SpotifyTokenExpiredError
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
@@ -63,12 +64,12 @@ class SpotifyOAuthSessionClient:
             ignored_status_codes: Not logged as errors: the caller handles them.
 
         Raises:
-            SpotifyTokenExpiredError: If the token is still expired after a refresh attempt.
             ProviderAuthTokenNotFoundError: If the refresh token has expired or been revoked by
                 Spotify (`invalid_grant`). The stored token is discarded and the user must
                 reconnect via the OAuth sign-in flow.
             ProviderRateLimitExceededError: If Spotify still rate limits the call past the retries.
-            ProviderRequestError: If Spotify still refuses or fails the call past the retries.
+            ProviderRequestError: If Spotify fails the refresh, refuses the refreshed token, or still refuses or fails
+                the call past the retries.
         """
         if self.auth_token.is_expired(buffer_seconds=self.token_buffer_seconds):
             await self._refresh_token_safely()
@@ -88,7 +89,6 @@ class SpotifyOAuthSessionClient:
         except SpotifyTokenExpiredError:
             await self._refresh_token_safely(stale_access_token=current_access_token)
 
-            # A second 401 means the session is no longer valid: it propagates
             try:
                 return await self.oauth_client.make_api_call(
                     method=method,
@@ -98,6 +98,11 @@ class SpotifyOAuthSessionClient:
                     json_data=json_data,
                     ignored_status_codes=ignored_status_codes,
                 )
+            except SpotifyTokenExpiredError as e:
+                logger.warning(
+                    f"Spotify {method} {endpoint} refused the refreshed token", extra={"user_id": str(self.user.id)}
+                )
+                raise ProviderRequestError(f"Spotify {method} {endpoint} failed") from e
             except RateLimitRetry as e:
                 raise ProviderRateLimitExceededError("Spotify rate limit exceeded after max retries") from e
             except httpx.HTTPError as e:
@@ -123,6 +128,7 @@ class SpotifyOAuthSessionClient:
             ProviderAuthTokenNotFoundError: If Spotify rejects the refresh token (`invalid_grant`) and no other
                 session replaced it: the stored token is discarded so the user must reconnect via the OAuth sign-in
                 flow.
+            ProviderRequestError: If Spotify fails the refresh any other way.
         """
         if self._should_skip_refresh(stale_access_token):
             return
@@ -160,6 +166,18 @@ class SpotifyOAuthSessionClient:
                     raise ProviderAuthTokenNotFoundError(self._RECONNECT_MESSAGE) from e
                 self.auth_token = auth_token
                 return
+            except httpx.HTTPError as e:
+                logger.warning(
+                    f"Spotify token refresh failed: {to_error_label(e)}", extra={"user_id": str(self.user.id)}
+                )
+                raise ProviderRequestError("Spotify token refresh failed") from e
+            except ValueError as e:  # an answer that is no JSON, or of another shape
+                # No traceback nor chaining: a ValidationError quotes the answer, its tokens included
+                logger.warning(
+                    f"Spotify token refresh in an unexpected shape: {type(e).__name__}",
+                    extra={"user_id": str(self.user.id)},
+                )
+                raise ProviderRequestError("Spotify token refresh in an unexpected shape") from None
 
             # Committed right away: the new token must survive a later failure of the command
             async with self.uow as uow:

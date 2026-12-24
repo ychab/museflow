@@ -205,15 +205,11 @@ class TestSpotifyOAuthAdapter:
         self,
         spotify_oauth: SpotifyOAuthAdapter,
         httpx_mock: HTTPXMock,
-        caplog: pytest.LogCaptureFixture,
     ) -> None:
         httpx_mock.add_response(status_code=400, json={"detail": "Bad Request"})
 
-        with caplog.at_level(logging.ERROR), pytest.raises(httpx.HTTPStatusError, match="Bad Request"):
+        with pytest.raises(httpx.HTTPStatusError, match="Bad Request"):
             await spotify_oauth.refresh_access_token("dummy-refresh-token")
-
-        assert len(caplog.records) == 1
-        assert caplog.records[0].levelno == logging.ERROR
 
     async def test__refresh_access_token__invalid_grant(
         self,

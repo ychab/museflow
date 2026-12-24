@@ -181,17 +181,10 @@ class SpotifyOAuthAdapter(HttpClientMixin, ProviderOAuthPort):
             },
         )
 
-        if response.is_error:
-            # Spotify answers 400 + {"error": "invalid_grant"} for a revoked or expired refresh token: the end of the
-            # token's life, not an infrastructure failure, which the caller logs with the user's context.
-            if response.status_code == codes.BAD_REQUEST and response.json().get("error") == "invalid_grant":
-                raise SpotifyRefreshTokenInvalidError()
-
-            logger.error(
-                f"Spotify token refresh failed: HTTP {response.status_code}",
-                extra={"status_code": response.status_code},
-            )
-
+        # Spotify answers 400 + {"error": "invalid_grant"} for a revoked or expired refresh token: the end of the
+        # token's life, not an infrastructure failure.
+        if response.status_code == codes.BAD_REQUEST and response.json().get("error") == "invalid_grant":
+            raise SpotifyRefreshTokenInvalidError()
         response.raise_for_status()
 
         return to_domain_token_payload(SpotifyToken(**to_storable(response.json())), refresh_token)

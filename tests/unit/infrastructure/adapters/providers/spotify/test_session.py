@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import uuid
 from dataclasses import replace
 from datetime import datetime
@@ -77,19 +78,24 @@ class TestSpotifyOAuthSessionClient:
         mock_update.side_effect = update
         return mock_update
 
-    async def test__execute__retry_fails_again(
+    async def test__execute__proactive_refresh_fails(
         self,
         session_client: SpotifyOAuthSessionClient,
         mock_provider_oauth: mock.AsyncMock,
-        token_payload: OAuthProviderTokenPayload,
+        auth_token_expired: OAuthProviderUserToken,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        mock_provider_oauth.make_api_call.side_effect = SpotifyTokenExpiredError()
-        mock_provider_oauth.refresh_access_token.return_value = token_payload
+        session_client.auth_token = auth_token_expired
+        mock_provider_oauth.refresh_access_token.side_effect = httpx.ConnectError("unreachable")
 
-        with pytest.raises(SpotifyTokenExpiredError):
+        with (
+            caplog.at_level(logging.WARNING),
+            pytest.raises(ProviderRequestError, match="Spotify token refresh failed"),
+        ):
             await session_client.execute("GET", "/test")
 
-        assert mock_provider_oauth.make_api_call.call_count == 2
+        assert "Spotify token refresh failed: ConnectError" in caplog.messages
+        mock_provider_oauth.make_api_call.assert_not_called()
 
     async def test__refresh_token_safely__reactive_skip(
         self,
