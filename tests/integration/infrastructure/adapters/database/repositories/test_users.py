@@ -403,7 +403,7 @@ class TestUserPushSubscriptionSQLRepository:
         laptop_db = await UserPushSubscriptionModelFactory.create_async(session_id=laptop_session_db.id)
         await UserPushSubscriptionModelFactory.create_async()  # another user's
 
-        subscriptions = await user_push_subscription_repository.get_list(user.id)
+        subscriptions = await user_push_subscription_repository.get_list(user.id, limit=10)
 
         assert {subscription.id: subscription for subscription in subscriptions} == {
             phone_db.id: phone_db.to_entity(),
@@ -419,7 +419,24 @@ class TestUserPushSubscriptionSQLRepository:
     ) -> None:
         await UserPushSubscriptionModelFactory.create_async(session_id=user_session.id)
 
-        assert await user_push_subscription_repository.get_list(user.id) == []
+        assert await user_push_subscription_repository.get_list(user.id, limit=10) == []
+
+    async def test__get_list__limit(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        old_session_db = await UserSessionModelFactory.create_async(user_id=user.id)
+        recent_session_db = await UserSessionModelFactory.create_async(user_id=user.id)
+        old_db = await UserPushSubscriptionModelFactory.create_async(session_id=old_session_db.id)
+        recent_db = await UserPushSubscriptionModelFactory.create_async(session_id=recent_session_db.id)
+        old_db.updated_at = datetime.now(UTC) - timedelta(days=1)
+        await async_session_db.flush()
+
+        subscriptions = await user_push_subscription_repository.get_list(user.id, limit=1)
+
+        assert [subscription.id for subscription in subscriptions] == [recent_db.id]
 
     async def test__delete_by_endpoint__nominal(
         self,

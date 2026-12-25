@@ -8,6 +8,7 @@ import pytest
 from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.use_cases.job_run import RunJobUseCase
+from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import JobErrorCode
@@ -20,6 +21,20 @@ from tests.integration.utils.wiremock import WireMockContext
 
 
 class TestRunJobUseCase:
+    @pytest.fixture
+    async def running_job(self, user: User) -> Job:
+        return (await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)).to_entity()
+
+    @pytest.fixture
+    async def push_path(self, user_session: UserSession, spotify_wiremock: WireMockContext) -> str:
+        """The path of the user's device at its push service, which takes what is sent to it."""
+        path = f"/push/{uuid.uuid4()}"
+        spotify_wiremock.create_mapping(method="POST", url_path=path, status=201)
+        await UserPushSubscriptionModelFactory.create_async(
+            session_id=user_session.id, endpoint=f"{os.environ['WIREMOCK_SPOTIFY_ADMIN_URL']}{path}"
+        )
+        return path
+
     async def test__start__finish(self, async_session_db: AsyncSession, uow: UnitOfWorkPort, user: User) -> None:
         job_db = await JobModelFactory.create_async(user_id=user.id)
         use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow, push_sender=None)
@@ -67,40 +82,28 @@ class TestRunJobUseCase:
     async def test__finish__notified(
         self,
         uow: UnitOfWorkPort,
-        user: User,
-        user_session: UserSession,
         push_sender: PushNotificationSenderPort,
         spotify_wiremock: WireMockContext,
+        running_job: Job,
+        push_path: str,
     ) -> None:
-        path = f"/push/{uuid.uuid4()}"
-        spotify_wiremock.create_mapping(method="POST", url_path=path, status=201)
-        await UserPushSubscriptionModelFactory.create_async(
-            session_id=user_session.id, endpoint=f"{os.environ['WIREMOCK_SPOTIFY_ADMIN_URL']}{path}"
-        )
-        job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
-        use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow, push_sender=push_sender)
+        use_case = RunJobUseCase(user_id=running_job.user_id, job_id=running_job.id, uow=uow, push_sender=push_sender)
 
         await use_case.finish(None)
 
-        assert len(spotify_wiremock.get_requests(path)) == 1
+        assert len(spotify_wiremock.get_requests(push_path)) == 1
 
     @pytest.mark.wiremock("spotify")
     async def test__fail__notified(
         self,
         uow: UnitOfWorkPort,
-        user: User,
-        user_session: UserSession,
         push_sender: PushNotificationSenderPort,
         spotify_wiremock: WireMockContext,
+        running_job: Job,
+        push_path: str,
     ) -> None:
-        path = f"/push/{uuid.uuid4()}"
-        spotify_wiremock.create_mapping(method="POST", url_path=path, status=201)
-        await UserPushSubscriptionModelFactory.create_async(
-            session_id=user_session.id, endpoint=f"{os.environ['WIREMOCK_SPOTIFY_ADMIN_URL']}{path}"
-        )
-        job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
-        use_case = RunJobUseCase(user_id=user.id, job_id=job_db.id, uow=uow, push_sender=push_sender)
+        use_case = RunJobUseCase(user_id=running_job.user_id, job_id=running_job.id, uow=uow, push_sender=push_sender)
 
         await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))
 
-        assert len(spotify_wiremock.get_requests(path)) == 1
+        assert len(spotify_wiremock.get_requests(push_path)) == 1

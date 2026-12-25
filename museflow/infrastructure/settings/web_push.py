@@ -56,7 +56,7 @@ class WebPushSettings(BaseSettings):
     ]
 
     # The whole of one send, never tried again
-    TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
+    TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
 
     @field_validator("VAPID_PRIVATE_KEY", "VAPID_SUBJECT", mode="before")
     @classmethod

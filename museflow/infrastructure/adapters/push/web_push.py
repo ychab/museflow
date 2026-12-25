@@ -16,8 +16,6 @@ from pydantic import SecretStr
 import http_ece
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.serialization import Encoding
-from cryptography.hazmat.primitives.serialization import PublicFormat
 from opentelemetry.instrumentation.utils import suppress_http_instrumentation
 
 from museflow.application.ports.push import PushNotificationSenderPort
@@ -41,6 +39,7 @@ class WebPushNotificationSender(PushNotificationSenderPort):
         self,
         *,
         private_key: SecretStr,
+        public_key: str,
         subject: str,
         allowed_origins: Sequence[str],
         timeout: float,
@@ -48,12 +47,13 @@ class WebPushNotificationSender(PushNotificationSenderPort):
         """
         Args:
             private_key: 32 bytes in unpadded base64url.
+            public_key: Derived from the private one, in unpadded base64url: the one the browsers subscribed with.
         """
         self._private_key = ec.derive_private_key(
             int.from_bytes(self._decode(private_key.get_secret_value())), ec.SECP256R1()
         )
-        point = self._private_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
-        self._public_key = base64.urlsafe_b64encode(point).rstrip(b"=").decode()
+
+        self._public_key = public_key
         self._subject = subject
         self._allowed_origins = allowed_origins
         self._timeout = timeout
@@ -70,8 +70,18 @@ class WebPushNotificationSender(PushNotificationSenderPort):
             auth_secret=self._decode(subscription.auth),
             version="aes128gcm",
         )
+
+        # The proof, for this push service alone, that the notification comes from this server
+        url = urlsplit(subscription.endpoint)
+        claims = {
+            "aud": f"{url.scheme}://{url.netloc}",
+            "exp": datetime.now(UTC) + self._TOKEN_LIFETIME,
+            "sub": self._subject,
+        }
+        token = jwt.encode(claims, self._private_key, algorithm="ES256")
+
         headers = {
-            "Authorization": f"vapid t={self._sign_token(subscription.endpoint)}, k={self._public_key}",
+            "Authorization": f"vapid t={token}, k={self._public_key}",
             "Content-Encoding": "aes128gcm",
             "Content-Type": "application/octet-stream",
             "TTL": str(int(self._TTL.total_seconds())),
@@ -81,31 +91,21 @@ class WebPushNotificationSender(PushNotificationSenderPort):
             # Not traced: the span would record the endpoint, and the push service receive our trace context
             with suppress_http_instrumentation():
                 # httpx's timeout bounds each step of the exchange, this one the whole of it. No redirect: it would
-                # lead the server to a host never checked
+                # lead the server to a host never checked. Streamed: the body, of any size, is never read
                 async with (
                     asyncio.timeout(self._timeout),
                     httpx.AsyncClient(timeout=self._timeout, follow_redirects=False) as client,
+                    client.stream("POST", subscription.endpoint, content=content, headers=headers) as response,
                 ):
-                    response = await client.post(subscription.endpoint, content=content, headers=headers)
+                    status_code = response.status_code
         except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as e:
             # The type only, and no cause chained: the request it holds has the endpoint
             raise PushSendError(type(e).__name__) from None
 
-        if response.status_code in (codes.NOT_FOUND, codes.GONE):
-            raise PushSubscriptionGoneError(str(response.status_code))
-        if not response.is_success:
-            raise PushSendError(str(response.status_code))
-
-    def _sign_token(self, endpoint: str) -> str:
-        """The proof, for the push service of the endpoint alone, that the notification comes from this server."""
-        url = urlsplit(endpoint)
-        claims = {
-            "aud": f"{url.scheme}://{url.netloc}",
-            "exp": datetime.now(UTC) + self._TOKEN_LIFETIME,
-            "sub": self._subject,
-        }
-
-        return jwt.encode(claims, self._private_key, algorithm="ES256")
+        if status_code in (codes.NOT_FOUND, codes.GONE):
+            raise PushSubscriptionGoneError(str(status_code))
+        if not codes.is_success(status_code):
+            raise PushSendError(str(status_code))
 
     @staticmethod
     def _decode(value: str) -> bytes:

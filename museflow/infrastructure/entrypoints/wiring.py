@@ -196,12 +196,15 @@ class Wiring:
 
     def build_push_sender(self) -> PushNotificationSenderPort | None:
         """None when the push is not configured."""
-        if web_push_settings.VAPID_PRIVATE_KEY is None or web_push_settings.VAPID_SUBJECT is None:
+        private_key, public_key = web_push_settings.VAPID_PRIVATE_KEY, web_push_settings.vapid_public_key
+        subject = web_push_settings.VAPID_SUBJECT
+        if private_key is None or public_key is None or subject is None:
             return None
 
         return WebPushNotificationSender(
-            private_key=web_push_settings.VAPID_PRIVATE_KEY,
-            subject=web_push_settings.VAPID_SUBJECT,
+            private_key=private_key,
+            public_key=public_key,
+            subject=subject,
             allowed_origins=web_push_settings.ENDPOINT_ORIGINS,
             timeout=web_push_settings.TIMEOUT_SECONDS,
         )
