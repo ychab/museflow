@@ -10,6 +10,7 @@ from polyfactory.decorators import post_generated
 from museflow.domain.enums import Locale
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 from tests.integration.factories.models.base import BaseModelFactory
@@ -41,6 +42,18 @@ class UserSessionModelFactory(BaseModelFactory[UserSessionModel]):
         if "user_id" not in kwargs:
             user = await UserModelFactory.create_async()
             kwargs["user_id"] = user.id
+
+        return await super().create_async(**kwargs)
+
+
+class UserPushSubscriptionModelFactory(BaseModelFactory[UserPushSubscriptionModel]):
+    __model__ = UserPushSubscriptionModel
+
+    @classmethod
+    async def create_async(cls, **kwargs: Any) -> UserPushSubscriptionModel:
+        if "session_id" not in kwargs:
+            user_session = await UserSessionModelFactory.create_async()
+            kwargs["session_id"] = user_session.id
 
         return await super().create_async(**kwargs)
 

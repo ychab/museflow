@@ -19,6 +19,7 @@ from museflow.infrastructure.adapters.database.repositories.track import TrackSQ
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_skip import TrackSkipSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import EmailTokenSQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserPushSubscriptionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
 
@@ -42,6 +43,7 @@ class SQLUnitOfWork(UnitOfWorkPort):
 
         self.users = UserSQLRepository(session)
         self.user_sessions = UserSessionSQLRepository(session)
+        self.user_push_subscriptions = UserPushSubscriptionSQLRepository(session)
         self.email_tokens = EmailTokenSQLRepository(session)
         self.auth_states = OAuthProviderStateSQLRepository(session)
         self.auth_tokens = OAuthProviderTokenSQLRepository(session, self.token_cipher)

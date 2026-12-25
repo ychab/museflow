@@ -93,8 +93,12 @@ class TestProblems:
     def test__codes__distinct(self) -> None:
         counts = Counter(problem.code for problem in PROBLEMS.values())
 
-        # Both refuse an address an account already holds: one problem for a client
-        assert {code: count for code, count in counts.items() if count > 1} == {ProblemCode.EMAIL_TAKEN: 2}
+        # One problem for a client each: an address an account already holds, and a session that ended, before the
+        # check of the access token or just after
+        assert {code: count for code, count in counts.items() if count > 1} == {
+            ProblemCode.EMAIL_TAKEN: 2,
+            ProblemCode.USER_SESSION_ENDED: 2,
+        }
 
     def test__codes__all_answered(self) -> None:
         answered = {problem.code for problem in PROBLEMS.values()} | {

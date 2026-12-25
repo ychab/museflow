@@ -13,6 +13,8 @@ from museflow.application.use_cases.user_email_change_confirm import confirm_use
 from museflow.application.use_cases.user_password_reset import reset_user_password
 from museflow.application.use_cases.user_password_reset_confirm import confirm_user_password_reset
 from museflow.application.use_cases.user_password_verify import verify_user_password
+from museflow.application.use_cases.user_push_subscription_delete import delete_user_push_subscription
+from museflow.application.use_cases.user_push_subscription_set import set_user_push_subscription
 from museflow.application.use_cases.user_register import register_user
 from museflow.application.use_cases.user_registration_confirm import confirm_user_registration
 from museflow.application.use_cases.user_session_create import create_user_session
@@ -26,27 +28,33 @@ from museflow.infrastructure.entrypoints.api.dependencies import ClientIpDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import EmailTokenManagerDep
 from museflow.infrastructure.entrypoints.api.dependencies import PasswordHasherDep
+from museflow.infrastructure.entrypoints.api.dependencies import PushEndpointOriginsDep
 from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
 from museflow.infrastructure.entrypoints.api.dependencies import RefreshTokenManagerDep
 from museflow.infrastructure.entrypoints.api.dependencies import RegistrationAllowedEmailsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
+from museflow.infrastructure.entrypoints.api.dependencies import VapidPublicKeyDep
 from museflow.infrastructure.entrypoints.api.dependencies import check_email_rate_limit
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
+from museflow.infrastructure.entrypoints.api.dependencies import get_vapid_public_key
 from museflow.infrastructure.entrypoints.api.errors import AUTHENTICATION_RESPONSES
 from museflow.infrastructure.entrypoints.api.errors import EMAIL_TAKEN_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import EMAIL_UNAVAILABLE_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import INACTIVE_ACCOUNT_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import INVALID_LINK_RESPONSE
+from museflow.infrastructure.entrypoints.api.errors import PUSH_NOT_CONFIGURED_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import RATE_LIMITER_UNAVAILABLE_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import TOO_MANY_ATTEMPTS_RESPONSE
 from museflow.infrastructure.entrypoints.api.errors import WRONG_PASSWORD_RESPONSE
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
+from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_push_subscription_set_input
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_password_update
 from museflow.infrastructure.entrypoints.api.v1.mappers.users import to_user_update_input_from_update
 from museflow.infrastructure.entrypoints.api.v1.schemas.common import SuccessResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import CurrentUserResponse
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import PushPublicKeyResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRefreshRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenResponse
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
@@ -56,6 +64,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserLoginRe
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordUpdateRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPushSubscriptionSetRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserRegisterRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserResponse
@@ -443,6 +452,61 @@ async def update_current_user_password(
         password_hasher=password_hasher,
         notifier=notifier,
     )
+    return None
+
+
+@router.get(
+    "/me/push-subscription/public-key",
+    name="user_me_push_public_key_get",
+    dependencies=[Depends(get_current_user)],
+    responses={**AUTHENTICATION_RESPONSES, status.HTTP_409_CONFLICT: PUSH_NOT_CONFIGURED_RESPONSE},
+)
+async def get_push_public_key(public_key: VapidPublicKeyDep) -> PushPublicKeyResponse:
+    return PushPublicKeyResponse(public_key=public_key)
+
+
+@router.put(
+    "/me/push-subscription",
+    name="user_me_push_subscription_set",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_user), Depends(get_vapid_public_key)],
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_409_CONFLICT: PUSH_NOT_CONFIGURED_RESPONSE,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the endpoint is not at a push service this server knows",
+        },
+    },
+)
+async def set_current_push_subscription(
+    subscription_in: UserPushSubscriptionSetRequest,
+    claims: AccessTokenClaimsDep,
+    allowed_origins: PushEndpointOriginsDep,
+    uow: UnitOfWorkDep,
+) -> None:
+    """Pushes the user's notifications to this device, until its session ends. Replaces the session's previous
+    subscription, and takes the endpoint from any other session: send it after each login and each time the app
+    opens."""
+    await set_user_push_subscription(
+        session_id=claims.session_id,
+        subscription_in=to_user_push_subscription_set_input(subscription_in),
+        allowed_origins=allowed_origins,
+        uow=uow,
+    )
+    return None
+
+
+@router.delete(
+    "/me/push-subscription",
+    name="user_me_push_subscription_delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_user)],
+    responses=AUTHENTICATION_RESPONSES,
+)
+async def delete_current_push_subscription(claims: AccessTokenClaimsDep, uow: UnitOfWorkDep) -> None:
+    """Stops the notifications of this device; the same answer when it had none."""
+    await delete_user_push_subscription(session_id=claims.session_id, uow=uow)
     return None
 
 

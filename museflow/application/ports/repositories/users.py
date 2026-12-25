@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import EmailStr
 
 from museflow.application.inputs.user import UserCreateInput
+from museflow.application.inputs.user import UserPushSubscriptionSetInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
@@ -97,6 +98,25 @@ class UserSessionRepository(ABC):
 
     @abstractmethod
     async def delete_expired(self, user_id: uuid.UUID) -> None: ...
+
+
+class UserPushSubscriptionRepository(ABC):
+    """Where to push the notifications of the users: one device per session at most, which ends with it."""
+
+    @abstractmethod
+    async def upsert(self, session_id: uuid.UUID, subscription_in: UserPushSubscriptionSetInput) -> None:
+        """Saves the subscription of a session, replacing its previous one, and takes its endpoint from any other
+        session, another user's included: a device notifies the last account that logged in on it.
+
+        Raises:
+            UserSessionNotFoundError: If the session doesn't exist.
+        """
+        ...
+
+    @abstractmethod
+    async def delete(self, session_id: uuid.UUID) -> None:
+        """Deletes the subscription of a session, if it has one."""
+        ...
 
 
 class EmailTokenRepository(ABC):

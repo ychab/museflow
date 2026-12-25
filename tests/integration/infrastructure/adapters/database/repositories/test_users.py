@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC
 from datetime import datetime
@@ -5,11 +6,13 @@ from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import pytest
 
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import PasswordHasherPort
@@ -17,11 +20,16 @@ from museflow.domain.entities.user import User
 from museflow.domain.entities.user import UserSession
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
+from museflow.domain.exceptions import UserSessionNotFoundError
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
+from museflow.infrastructure.adapters.database.repositories.users import UserPushSubscriptionSQLRepository
 
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
+from tests.unit.factories.inputs.user import UserPushSubscriptionSetInputFactory
 
 
 class TestUserSQLRepository:
@@ -259,3 +267,97 @@ class TestUserSessionSQLRepository:
         session_ids = set((await async_session_db.execute(stmt)).scalars().all())
         assert expired_db.id not in session_ids
         assert session_ids == {user_session.id, other_user_expired_db.id}
+
+
+class TestUserPushSubscriptionSQLRepository:
+    async def test__upsert__create(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        subscription_in = UserPushSubscriptionSetInputFactory.build()
+
+        await user_push_subscription_repository.upsert(user_session.id, subscription_in)
+
+        subscription_db = (await async_session_db.execute(select(UserPushSubscriptionModel))).scalar_one()
+        assert subscription_db.session_id == user_session.id
+        assert subscription_db.endpoint == subscription_in.endpoint
+        assert subscription_db.p256dh == subscription_in.p256dh
+        assert subscription_db.auth == subscription_in.auth
+
+    async def test__upsert__replace(
+        self,
+        async_session_db: AsyncSession,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        subscription_db = await UserPushSubscriptionModelFactory.create_async()
+        subscription_id = subscription_db.id
+        subscription_in = UserPushSubscriptionSetInputFactory.build()
+
+        await user_push_subscription_repository.upsert(subscription_db.session_id, subscription_in)
+
+        await async_session_db.refresh(subscription_db)
+        assert subscription_db.id == subscription_id
+        assert subscription_db.endpoint == subscription_in.endpoint
+        assert subscription_db.p256dh == subscription_in.p256dh
+        assert subscription_db.auth == subscription_in.auth
+
+    async def test__upsert__endpoint_taken_from_another_session(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        # Of another user: a shared browser
+        other_subscription_db = await UserPushSubscriptionModelFactory.create_async()
+        kept_subscription_db = await UserPushSubscriptionModelFactory.create_async()
+        subscription_in = UserPushSubscriptionSetInputFactory.build(endpoint=other_subscription_db.endpoint)
+
+        await user_push_subscription_repository.upsert(user_session.id, subscription_in)
+
+        stmt = select(UserPushSubscriptionModel.session_id, UserPushSubscriptionModel.endpoint)
+        rows = {(session_id, endpoint) for session_id, endpoint in (await async_session_db.execute(stmt)).all()}
+        assert rows == {
+            (user_session.id, subscription_in.endpoint),
+            (kept_subscription_db.session_id, kept_subscription_db.endpoint),
+        }
+
+    async def test__upsert__session_ended(
+        self,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        with pytest.raises(UserSessionNotFoundError):
+            await user_push_subscription_repository.upsert(uuid.uuid4(), UserPushSubscriptionSetInputFactory.build())
+
+    async def test__upsert__concurrent__one_endpoint(
+        self,
+        async_session_trans: AsyncSession,
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        session_ids = [(await UserSessionModelFactory.create_async()).id for _ in range(5)]
+        await async_session_trans.commit()
+        subscription_in = UserPushSubscriptionSetInputFactory.build()
+
+        async def upsert(session_id: uuid.UUID) -> None:
+            async with async_session_factory() as session, session.begin():
+                await UserPushSubscriptionSQLRepository(session).upsert(session_id, subscription_in)
+
+        await asyncio.gather(*(upsert(session_id) for session_id in session_ids))
+
+        # The last one has it, and none failed
+        stmt = select(UserPushSubscriptionModel.session_id)
+        assert (await async_session_trans.execute(stmt)).scalar_one() in session_ids
+
+    async def test__delete__nominal(
+        self,
+        async_session_db: AsyncSession,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        subscription_db = await UserPushSubscriptionModelFactory.create_async()
+        kept_subscription_db = await UserPushSubscriptionModelFactory.create_async()
+
+        await user_push_subscription_repository.delete(subscription_db.session_id)
+
+        stmt = select(UserPushSubscriptionModel.session_id)
+        assert (await async_session_db.execute(stmt)).scalars().all() == [kept_subscription_db.session_id]

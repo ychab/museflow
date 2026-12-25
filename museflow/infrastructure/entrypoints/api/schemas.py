@@ -39,6 +39,9 @@ class ProblemCode(StrEnum):
     EMAIL_UNCHANGED = "email_unchanged"
     EMAIL_UNAVAILABLE = "email_unavailable"  # the email could not be sent
     LINK_INVALID = "link_invalid"  # a link of an email, unknown, used or expired
+    # --- Push ---
+    PUSH_NOT_CONFIGURED = "push_not_configured"  # this server sends no push: don't offer it
+    PUSH_ENDPOINT_REFUSED = "push_endpoint_refused"  # not an address of a push service the server knows
     # --- Provider ---
     REDIRECT_URI_NOT_ALLOWED = "redirect_uri_not_allowed"  # not a URI registered with the provider
     OAUTH_STATE_INVALID = "oauth_state_invalid"

@@ -28,6 +28,7 @@ from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.application.ports.repositories.track_skip import TrackSkipRepository
 from museflow.application.ports.repositories.users import EmailTokenRepository
+from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
@@ -122,6 +123,11 @@ def mock_user_session_repository() -> mock.AsyncMock:
 
 
 @pytest.fixture
+def mock_user_push_subscription_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=UserPushSubscriptionRepository)
+
+
+@pytest.fixture
 def mock_email_token_repository() -> mock.AsyncMock:
     return mock.AsyncMock(spec=EmailTokenRepository)
 
@@ -193,6 +199,7 @@ def mock_job_repository() -> mock.AsyncMock:
 def mock_uow(
     mock_user_repository: mock.AsyncMock,
     mock_user_session_repository: mock.AsyncMock,
+    mock_user_push_subscription_repository: mock.AsyncMock,
     mock_email_token_repository: mock.AsyncMock,
     mock_auth_state_repository: mock.AsyncMock,
     mock_auth_token_repository: mock.AsyncMock,
@@ -229,6 +236,7 @@ def mock_uow(
 
     uow.users = mock_user_repository
     uow.user_sessions = mock_user_session_repository
+    uow.user_push_subscriptions = mock_user_push_subscription_repository
     uow.email_tokens = mock_email_token_repository
     uow.auth_states = mock_auth_state_repository
     uow.auth_tokens = mock_auth_token_repository

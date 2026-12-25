@@ -34,6 +34,7 @@ from museflow.domain.exceptions import ProviderPlaybackRefusedError
 from museflow.domain.exceptions import ProviderPremiumRequiredError
 from museflow.domain.exceptions import ProviderRateLimitExceededError
 from museflow.domain.exceptions import ProviderRequestError
+from museflow.domain.exceptions import PushEndpointRefusedError
 from museflow.domain.exceptions import RateLimiterUnavailableError
 from museflow.domain.exceptions import RetryLaterError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
@@ -54,10 +55,12 @@ from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
 from museflow.domain.exceptions import UserPasswordInvalidError
 from museflow.domain.exceptions import UserSessionInvalidError
+from museflow.domain.exceptions import UserSessionNotFoundError
 from museflow.infrastructure.entrypoints.api.const import REQUEST_ID_HEADER
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenExpiredError
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
 from museflow.infrastructure.entrypoints.api.exceptions import ArtistFilterNotApplicableError
+from museflow.infrastructure.entrypoints.api.exceptions import PushNotConfiguredError
 from museflow.infrastructure.entrypoints.api.exceptions import RatingRangeInvalidError
 from museflow.infrastructure.entrypoints.api.exceptions import RedirectUriNotAllowedError
 from museflow.infrastructure.entrypoints.api.exceptions import TierNotApplicableError
@@ -90,6 +93,11 @@ RATE_LIMITER_UNAVAILABLE_RESPONSE: Final[dict[str, Any]] = {
 EMAIL_UNAVAILABLE_RESPONSE: Final[dict[str, Any]] = {
     "model": ProblemDetails,
     "description": "The email could not be sent, or the rate limiter is unavailable",
+}
+
+PUSH_NOT_CONFIGURED_RESPONSE: Final[dict[str, Any]] = {
+    "model": ProblemDetails,
+    "description": "Push is not configured on this server",
 }
 
 # The OpenAPI answer of every route: declared, it replaces the framework's own schema, which is not the body sent
@@ -262,6 +270,23 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         code=ProblemCode.USER_SESSION_ENDED,
         detail="Session has ended",
         headers={"WWW-Authenticate": "Bearer"},
+    ),
+    # The same answer as at the check of the access token: the logout only came a moment later
+    UserSessionNotFoundError: Problem(
+        status=status.HTTP_401_UNAUTHORIZED,
+        code=ProblemCode.USER_SESSION_ENDED,
+        detail="Session has ended",
+        headers={"WWW-Authenticate": "Bearer"},
+    ),
+    PushNotConfiguredError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.PUSH_NOT_CONFIGURED,
+        detail="Push is not configured on this server",
+    ),
+    PushEndpointRefusedError: Problem(
+        status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        code=ProblemCode.PUSH_ENDPOINT_REFUSED,
+        detail="The endpoint is not at a push service this server knows",
     ),
     RedirectUriNotAllowedError: Problem(
         status=status.HTTP_400_BAD_REQUEST,

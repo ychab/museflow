@@ -53,6 +53,7 @@ from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.application.ports.repositories.track_skip import TrackSkipRepository
+from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.application.ports.security import AccessTokenManagerPort
@@ -86,6 +87,7 @@ from museflow.infrastructure.adapters.database.repositories.taste import TastePr
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_skip import TrackSkipSQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserPushSubscriptionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
@@ -464,6 +466,11 @@ def user_repository(async_session_db: AsyncSession) -> UserRepository:
 @pytest.fixture
 def user_session_repository(async_session_db: AsyncSession) -> UserSessionRepository:
     return UserSessionSQLRepository(async_session_db)
+
+
+@pytest.fixture
+def user_push_subscription_repository(async_session_db: AsyncSession) -> UserPushSubscriptionRepository:
+    return UserPushSubscriptionSQLRepository(async_session_db)
 
 
 @pytest.fixture

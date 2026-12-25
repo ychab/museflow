@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from dataclasses import field
 from typing import Annotated
 from typing import Self
 
@@ -40,8 +42,18 @@ class UserUpdateInput(BaseInput):
             raise ValueError("At least one field must be provided for update")
 
         protected_fields = {"email", "password", "locale"}
-        for field in protected_fields:
-            if field in self.model_fields_set and getattr(self, field) is None:
-                raise ValueError(f"The field '{field}' cannot be set to None")
+        for name in protected_fields:
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"The field '{name}' cannot be set to None")
 
         return self
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserPushSubscriptionSetInput:
+    """Where a browser's push service reaches a device, and the keys that encrypt what is sent to it."""
+
+    # Out of the repr: whoever holds them can address the device
+    endpoint: str = field(repr=False)
+    p256dh: str = field(repr=False)
+    auth: str = field(repr=False)
