@@ -94,6 +94,18 @@ Two properties to be aware of. First, the listening history itself is sent (as a
 
 The listening history is **not** read from Spotify's API; it comes only from the export file. No read scope on the user profile or email is requested.
 
+### To the push services
+
+Only for a device whose user turned the notifications on, and with `WEB_PUSH_VAPID_PRIVATE_KEY` set. The push service of the browser's vendor (Google, Mozilla, Apple, Microsoft) receives, when a job ends ([how](api-and-workers.md#the-end-of-a-job-is-pushed)):
+
+| What | Content |
+|---|---|
+| The notification | The job's kind, ID and status, encrypted for the device: the push service can't read it |
+| The address of the device | Its own, which it gave the browser |
+| The server's identity | Its public VAPID key and the contact address of its owner (`WEB_PUSH_VAPID_SUBJECT`) |
+
+It learns that a device was notified, and when. The address and the keys of a device stay out of the logs and the errors, and the send is not traced: a span would record the address.
+
 ### To the bucket of the uploads
 
 Only with `MUSEFLOW_FILE_STORAGE=s3`, as in production, where the bucket is on Cloudflare R2 ([its setup](api-and-workers.md#on-a-bucket-in-production)). Off by default: the files then stay on the server's disk.

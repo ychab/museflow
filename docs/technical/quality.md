@@ -248,11 +248,11 @@ flowchart TB
     browser["Browser of the e2e tests<br/>app on 127.0.0.1:3000"]
     proxy["proxy :8010"]
     stack["API, workers, relay<br/>PostgreSQL, Redis, RabbitMQ"]
-    wiremock["WireMock :8090<br/>/spotify, /openrouter"]
+    wiremock["WireMock :8090<br/>/spotify, /openrouter, /push"]
     mailpit["Mailpit :8035"]
     browser -->|API calls| proxy --> stack
     browser -->|opens authorization_url| wiremock
-    stack -->|token, search, playlists, LLM| wiremock
+    stack -->|token, search, playlists, LLM, push| wiremock
     stack -->|emails| mailpit
     browser -->|reads the links| mailpit
 ```
@@ -266,8 +266,9 @@ sets them in the environment of `make e2e-up` (see the compose file).
 
 - **No way out.** The network of the app is `internal`: a call that no stub answers fails instead of reaching the real
   service. Nor does the developer's `.env` reach it; its settings are public values for fictional data.
-- **One WireMock for both providers.** Spotify answers under `/spotify`, OpenRouter under `/openrouter`, on WireMock's
-  HTTPS port as its setting requires. The browser opens the authorize page on the host's port, which redirects it to
+- **One WireMock for every outside service.** Spotify answers under `/spotify`, OpenRouter under `/openrouter`, on
+  WireMock's HTTPS port as its setting requires, and the push service under `/push`, the only one allowed: a real
+  browser's subscription is refused. The browser opens the authorize page on the host's port, which redirects it to
   `redirect_uri` with the code `e2e-authorization-code` and the state echoed. The API exchanges the code inside the
   network, which the two settings `SPOTIFY_AUTH_ENDPOINT` and `SPOTIFY_TOKEN_ENDPOINT` already allow.
 - **One fictional world**, under `e2e/`, apart from the integration tests' stubs: the tracks of the streaming history
@@ -278,7 +279,8 @@ sets them in the environment of `make e2e-up` (see the compose file).
   tag, so that the worker, which enriches the tracks brought in, never races with them.
 - **The journey as proof.** `make e2e-journey` runs a user's first journey through the API, as a client would
   ([`e2e/journey.py`](https://github.com/ychab/museflow/blob/main/e2e/journey.py)): register through Mailpit, connect
-  Spotify, import, tag, build a profile, create a discovery playlist, then check its tracks and their album covers. A
+  Spotify, subscribe a device, import, decrypt the notification received, tag, build a profile, create a discovery
+  playlist, then check its tracks and their album covers. A
   change of an adapter that the stubs no longer follow fails it here, before a client meets it.
 
 ## Static analysis

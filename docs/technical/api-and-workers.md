@@ -45,6 +45,7 @@ flowchart LR
     API -- "writes" --> VOL
     WK -- "reads" --> VOL
     WK --> EXT
+    WK -- "a job ended" --> PUSH["Push services<br/>of the browsers"]
 ```
 
 | Concern | Choice | Rejected, and why |
@@ -107,6 +108,72 @@ flowchart TB
 The worker writes the progress events of the use cases to the logs, at `INFO`, counts only
 ([Logging & output](logging.md)): an operator follows a job with `docker compose logs`. The client sees the status;
 tracing a request across the API, the broker and the worker comes with #269.
+
+## The end of a job is pushed
+
+A long job outlives the user's attention: when it ends, done or failed, each of their devices shows a Web Push
+notification, even with the app closed (#535). An email would go unread; SSE (#401) needs the app open.
+
+```mermaid
+flowchart LR
+    WK["Worker, or the sweep"] -- "1. ends the job" --> PG[("PostgreSQL")]
+    WK -- "2. the subscriptions of<br/>the user's live sessions" --> PG
+    WK -- "3. encrypted, signed" --> PS["Push service<br/>of each browser's vendor"]
+    PS -- "even with the app closed" --> D["The user's devices"]
+```
+
+- **The text belongs to the client**: the push carries `{kind, job_id, status}` only, and the client's service worker
+  writes it in the user's language.
+- **One subscription per session**, sent by the client with `PUT /users/me/push-subscription`: a logout ends it. An
+  expired session gets nothing.
+- **Only who ended the job announces it**: an attempt that finds it ended elsewhere stays silent, and so does an error
+  that will be retried.
+- **The push service reads nothing**: the content is encrypted for the device alone, and the server signs with its
+  VAPID key, so that nobody else can push to its users. The push service sees the device's address and the time.
+- **The server calls an address its user gave**: only the push services of an allowed list
+  (`WEB_PUSH_ENDPOINT_ORIGINS`), checked at the subscription and again before each send, with no redirect followed.
+- **`httpx`, not `pywebpush`**: its async call follows redirects with no way to refuse them. `http-ece` encrypts and
+  `pyjwt` signs.
+
+| When it fails | What happens |
+|---|---|
+| The push service answers `404` or `410` | The subscription is deleted |
+| It is down, too slow, or refuses | A warning in the logs, no second try: the job's status is already saved, and never changes |
+| The device is switched off | The push service keeps the notification for 24 hours |
+| The worker dies between the job's end and the send | **Accepted risk**: the notification is lost, the job stays right |
+
+??? example "From the subscription to the notification, step by step"
+
+    <div class="seq">
+    <script type="application/json">
+    {
+      "lanes": [
+        {"id": "device", "name": "Device", "sub": "browser, service worker", "color": "teal"},
+        {"id": "push", "name": "Push service", "sub": "of the browser's vendor", "color": "amber"},
+        {"id": "api", "name": "API", "sub": "FastAPI", "color": "green"},
+        {"id": "db", "name": "PostgreSQL", "sub": "jobs, subscriptions", "color": "indigo"},
+        {"id": "worker", "name": "Worker", "sub": "or the sweep", "color": "teal"}
+      ],
+      "steps": [
+        {"phase": "1. The device subscribes"},
+        {"note": "device", "text": "The user allows the notifications", "style": "check"},
+        {"from": "device", "to": "api", "text": "<code>GET …/push-subscription/public-key</code>"},
+        {"from": "device", "to": "push", "text": "Subscribes with the server's public key", "detail": "Gets an address; the browser makes the keys that decrypt"},
+        {"from": "device", "to": "api", "text": "<code>PUT …/push-subscription</code>: the address and the keys"},
+        {"from": "api", "to": "db", "text": "Saves them on the session, if the push service is on the allowed list"},
+        {"phase": "2. A job ends"},
+        {"from": "worker", "to": "db", "text": "Commits the end of the job", "detail": "Ended elsewhere: stops here, nothing is announced twice"},
+        {"from": "worker", "to": "db", "text": "Reads the subscriptions of the user's live sessions"},
+        {"from": "worker", "to": "push", "text": "Sends <code>{kind, job_id, status}</code> to every device at once", "detail": "Encrypted for the device, signed by the server, outside any transaction"},
+        {"from": "push", "to": "device", "text": "Delivers it, even with the app closed"},
+        {"note": "device", "text": "The service worker writes the text and shows it", "style": "done"},
+        {"phase": "3. The device is gone"},
+        {"from": "push", "to": "worker", "text": "<code>404</code> or <code>410</code>: subscription unknown", "style": "fail"},
+        {"from": "worker", "to": "db", "text": "Deletes the subscription at this address", "detail": "One the device replaced meanwhile has another address: kept"}
+      ]
+    }
+    </script>
+    </div>
 
 ## Files go through the storage port
 

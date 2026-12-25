@@ -123,6 +123,7 @@ infrastructure's ([#49](https://github.com/ychab/museflow/pull/49)). Three point
 | `ProgressPort` (report the steps of a long flow) | `RichProgressAdapter` (CLI), `LogProgressAdapter` (worker) |
 | `RateLimiterPort` | `RedisRateLimiter` |
 | `UserNotifierPort` (the message: a link, a notice), `EmailSenderPort` (its sending) | `EmailUserNotifier`, `SmtpEmailSender` |
+| `PushNotificationSenderPort` | `WebPushNotificationSender` |
 | `AdvisorPort` | `OpenRouterAdvisorAdapter` |
 | `TasteProfilerPort` | `OpenRouterTasteProfileAdapter` |
 | `TrackEnricherPort` | `OpenRouterTrackEnricherAdapter` |
