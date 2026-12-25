@@ -86,7 +86,7 @@ flowchart TB
 - **Nothing private leaves in a span.** The SQL is recorded without its parameters, in a
   [database error](../technical/logging.md#writing-a-log) too by default, the URLs of the API and of the
   providers without their query (a search names artists), and Redis, whose keys hold emails and addresses, is not
-  traced. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a task failing on
+  traced, nor are the push notifications, whose URL is the address of a device. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a task failing on
   a provider call records its exception, whose chained error names the URL with its query; the collector of
   production will scrub it.
 - **A trace starts at the proxy**, which drops the trace headers a client sends: a client would otherwise choose the
