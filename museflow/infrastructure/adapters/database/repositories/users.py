@@ -223,11 +223,13 @@ class UserPushSubscriptionSQLRepository(UserPushSubscriptionRepository):
         )
         await self.session.execute(stmt)
 
-    async def get_list(self, user_id: uuid.UUID) -> list[UserPushSubscription]:
+    async def get_list(self, user_id: uuid.UUID, limit: int) -> list[UserPushSubscription]:
         stmt = (
             select(UserPushSubscriptionModel)
             .join(UserSessionModel, UserSessionModel.id == UserPushSubscriptionModel.session_id)
             .where(UserSessionModel.user_id == user_id, UserSessionModel.expires_at > datetime.now(UTC))
+            .order_by(UserPushSubscriptionModel.updated_at.desc(), UserPushSubscriptionModel.id)
+            .limit(limit)
         )
 
         result = await self.session.execute(stmt)

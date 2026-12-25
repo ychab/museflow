@@ -24,9 +24,7 @@ class TestJobNotificationService:
         mock_user_push_subscription_repository: mock.AsyncMock,
         mock_push_sender: mock.AsyncMock,
     ) -> None:
-        job = JobFactory.build(kind=JobKind.TASTE_BUILD, status=JobStatus.FAILED)
-        subscription = UserPushSubscriptionFactory.build()
-        mock_user_push_subscription_repository.get_list.return_value = [subscription]
+        mock_user_push_subscription_repository.get_list.return_value = [UserPushSubscriptionFactory.build()]
         blocks_open: list[bool] = []
 
         async def send(subscription: UserPushSubscription, payload: dict[str, str]) -> None:
@@ -34,9 +32,22 @@ class TestJobNotificationService:
 
         mock_push_sender.send.side_effect = send
 
-        await JobNotificationService(mock_uow, mock_push_sender).notify(job)
+        await JobNotificationService(mock_uow, mock_push_sender).notify(JobFactory.build())
 
         assert blocks_open == [False]
+
+    async def test__notify__payload(
+        self,
+        mock_uow: mock.AsyncMock,
+        mock_user_push_subscription_repository: mock.AsyncMock,
+        mock_push_sender: mock.AsyncMock,
+    ) -> None:
+        job = JobFactory.build(kind=JobKind.TASTE_BUILD, status=JobStatus.FAILED)
+        subscription = UserPushSubscriptionFactory.build()
+        mock_user_push_subscription_repository.get_list.return_value = [subscription]
+
+        await JobNotificationService(mock_uow, mock_push_sender).notify(job)
+
         mock_push_sender.send.assert_awaited_once_with(
             subscription, {"kind": "taste_build", "job_id": str(job.id), "status": "failed"}
         )

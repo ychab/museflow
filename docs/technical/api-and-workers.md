@@ -111,8 +111,9 @@ tracing a request across the API, the broker and the worker comes with #269.
 
 ## The end of a job is pushed
 
-A long job outlives the user's attention: when it ends, done or failed, each of their devices shows a Web Push
-notification, even with the app closed (#535). An email would go unread; SSE (#401) needs the app open.
+A long job outlives the user's attention: when it ends, done or failed, each device where they turned the
+notifications on shows a Web Push one, even with the app closed (#535). An email would go unread; SSE (#401) needs the
+app open. Off without a VAPID key (`WEB_PUSH_VAPID_PRIVATE_KEY`).
 
 ```mermaid
 flowchart LR
@@ -125,14 +126,14 @@ flowchart LR
 - **The text belongs to the client**: the push carries `{kind, job_id, status}` only, and the client's service worker
   writes it in the user's language.
 - **One subscription per session**, sent by the client with `PUT /users/me/push-subscription`: a logout ends it. An
-  expired session gets nothing.
+  expired session gets nothing. The 20 last updated at most: nothing caps the sessions of a user.
 - **Only who ended the job announces it**: an attempt that finds it ended elsewhere stays silent, and so does an error
   that will be retried.
 - **The push service reads nothing**: the content is encrypted for the device alone, and the server signs with its
   VAPID key, so that nobody else can push to its users. The push service sees the device's address and the time.
 - **The server calls an address its user gave**: only the push services of an allowed list
   (`WEB_PUSH_ENDPOINT_ORIGINS`), checked at the subscription and again before each send, with no redirect followed.
-- **`httpx`, not `pywebpush`**: its async call follows redirects with no way to refuse them. `http-ece` encrypts and
+- **`httpx`, not `pywebpush`**, whose async call follows redirects with no way to refuse them. `http-ece` encrypts and
   `pyjwt` signs.
 
 | When it fails | What happens |
@@ -140,7 +141,7 @@ flowchart LR
 | The push service answers `404` or `410` | The subscription is deleted |
 | It is down, too slow, or refuses | A warning in the logs, no second try: the job's status is already saved, and never changes |
 | The device is switched off | The push service keeps the notification for 24 hours |
-| The worker dies between the job's end and the send | **Accepted risk**: the notification is lost, the job stays right |
+| The worker dies between the job's end and the send | **Accepted risk**, for good: the notification is lost, the job stays right |
 
 ??? example "From the subscription to the notification, step by step"
 

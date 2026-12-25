@@ -80,7 +80,9 @@ def main() -> None:
         device_key = ec.generate_private_key(ec.SECP256R1())
         device_point = device_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
         device_auth = os.urandom(16)
+
         client.get("/users/me/push-subscription/public-key").raise_for_status()
+
         client.put(
             "/users/me/push-subscription",
             json={

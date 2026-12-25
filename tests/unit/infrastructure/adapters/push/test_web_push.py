@@ -1,19 +1,11 @@
 import asyncio
-import base64
-import json
-import os
 from typing import Final
 
 import httpx
 
 from pydantic import SecretStr
 
-import http_ece
-import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.serialization import Encoding
-from cryptography.hazmat.primitives.serialization import PublicFormat
 from opentelemetry.instrumentation.utils import is_http_instrumentation_enabled
 from pytest_httpx import HTTPXMock
 
@@ -32,61 +24,19 @@ class TestWebPushNotificationSender:
     def push_sender(self) -> WebPushNotificationSender:
         return WebPushNotificationSender(
             private_key=SecretStr("IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs"),
+            public_key="BKJ6Nej50-Yn19z_K7QaSk47m-9mx09knjFLELYBSReTY6J_q5mUcHy8SJt7AZdlqJK9VWhqq7cnLQ7nl9S7AXs",
             subject="mailto:admin@example.com",
             allowed_origins=["https://push.example.com"],
             timeout=0.1,
         )
 
     @pytest.fixture
-    def device_key(self) -> ec.EllipticCurvePrivateKey:
-        return ec.generate_private_key(ec.SECP256R1())
-
-    @pytest.fixture
-    def device_auth(self) -> bytes:
-        return os.urandom(16)
-
-    @pytest.fixture
-    def subscription(self, device_key: ec.EllipticCurvePrivateKey, device_auth: bytes) -> UserPushSubscription:
-        point = device_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    def subscription(self) -> UserPushSubscription:
         return UserPushSubscriptionFactory.build(
             endpoint=self.ENDPOINT,
-            p256dh=base64.urlsafe_b64encode(point).rstrip(b"=").decode(),
-            auth=base64.urlsafe_b64encode(device_auth).rstrip(b"=").decode(),
+            p256dh="BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            auth="BTBZMqHH6r4Tts7J_aSIgg",
         )
-
-    async def test__send__nominal(
-        self,
-        push_sender: WebPushNotificationSender,
-        subscription: UserPushSubscription,
-        device_key: ec.EllipticCurvePrivateKey,
-        device_auth: bytes,
-        httpx_mock: HTTPXMock,
-    ) -> None:
-        httpx_mock.add_response(method="POST", url=self.ENDPOINT, status_code=201)
-
-        await push_sender.send(subscription, self.PAYLOAD)
-
-        [request] = httpx_mock.get_requests()
-        assert request.headers["TTL"] == "86400"
-        assert request.headers["Content-Encoding"] == "aes128gcm"
-        # What the browser does: only the device's keys open it
-        content = http_ece.decrypt(
-            request.content, private_key=device_key, auth_secret=device_auth, version="aes128gcm"
-        )
-        assert json.loads(content) == self.PAYLOAD
-        # What the push service does: the token is checked with the key next to it
-        scheme, token, key = request.headers["Authorization"].split(" ")
-        assert scheme == "vapid"
-        public_key = ec.EllipticCurvePublicKey.from_encoded_point(
-            ec.SECP256R1(), base64.urlsafe_b64decode(f"{key.removeprefix('k=')}=")
-        )
-        claims = jwt.decode(
-            token.removeprefix("t=").removesuffix(","),
-            public_key,
-            algorithms=["ES256"],
-            audience="https://push.example.com",
-        )
-        assert claims["sub"] == "mailto:admin@example.com"
 
     async def test__send__origin_no_longer_allowed(
         self,

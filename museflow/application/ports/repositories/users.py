@@ -115,8 +115,9 @@ class UserPushSubscriptionRepository(ABC):
         ...
 
     @abstractmethod
-    async def get_list(self, user_id: uuid.UUID) -> list[UserPushSubscription]:
-        """Retrieves the subscriptions of a user's live sessions: an expired one keeps its own, never notified."""
+    async def get_list(self, user_id: uuid.UUID, limit: int) -> list[UserPushSubscription]:
+        """Retrieves the subscriptions of a user's live sessions, the last updated first: an expired session keeps its
+        own, never notified."""
         ...
 
     @abstractmethod

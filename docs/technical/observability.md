@@ -31,7 +31,7 @@ only MuseFlow knows; the services of the cluster expose their own, read by the c
 |---|---|---|---|---|
 | `http.server.request.duration` | Histogram (s) | route, method, status | FastAPI instrumentation | API latency and errors |
 | `http.server.active_requests` | UpDownCounter | method | FastAPI instrumentation | Load |
-| `http.client.request.duration` | Histogram (s) | host, method, status | httpx instrumentation | Spotify and OpenRouter latency and errors, retries included. Not the push services: their URLs address a device, so nothing of these calls is recorded |
+| `http.client.request.duration` | Histogram (s) | host, method, status | httpx instrumentation | Spotify and OpenRouter latency and errors, retries included. Not the push services, [left out on purpose](../system-design/distributed-tracing.md#in-museflow) |
 | `db.client.connection.count` | UpDownCounter | pool, state (idle, used) | SQLAlchemy instrumentation | A pool running dry |
 | `flower.task.runtime.seconds` | Histogram (s) | task (the worker's host name dropped: it changes with every pod) | Celery instrumentation | Task duration, scheduled ones included |
 | `museflow.job.ended` | Counter | kind, status, error code (`error.type`, on a failure only) | Ours: the worker, and the sweep for a stalled job | **Alert**: a job failed on `unexpected`, `unavailable` or `stalled` |

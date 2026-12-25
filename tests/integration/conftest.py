@@ -862,6 +862,7 @@ def push_sender() -> PushNotificationSenderPort:
     """Sends to the Spotify WireMock, whose stubs under `/push/` stand for a push service."""
     return WebPushNotificationSender(
         private_key=SecretStr("IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs"),
+        public_key="BKJ6Nej50-Yn19z_K7QaSk47m-9mx09knjFLELYBSReTY6J_q5mUcHy8SJt7AZdlqJK9VWhqq7cnLQ7nl9S7AXs",
         subject="mailto:admin@example.com",
         allowed_origins=[os.environ["WIREMOCK_SPOTIFY_ADMIN_URL"]],
         timeout=5.0,
