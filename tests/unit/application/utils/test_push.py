@@ -4,14 +4,14 @@ import pytest
 
 from museflow.application.utils.push import is_push_endpoint_allowed
 
-ALLOWED_ORIGINS: Final[list[str]] = [
-    "https://push.example.com",
-    "https://*.push.example.org",
-    "http://wiremock:8080",
-]
-
 
 class TestIsPushEndpointAllowed:
+    ALLOWED_ORIGINS: Final[list[str]] = [
+        "https://push.example.com",
+        "https://*.push.example.org",
+        "http://wiremock:8080",
+    ]
+
     @pytest.mark.parametrize(
         "endpoint",
         [
@@ -24,7 +24,7 @@ class TestIsPushEndpointAllowed:
         ],
     )
     def test__allowed(self, endpoint: str) -> None:
-        assert is_push_endpoint_allowed(endpoint, ALLOWED_ORIGINS) is True
+        assert is_push_endpoint_allowed(endpoint, self.ALLOWED_ORIGINS) is True
 
     @pytest.mark.parametrize(
         "endpoint",
@@ -53,7 +53,8 @@ class TestIsPushEndpointAllowed:
             pytest.param("https://@push.example.com/send", id="user_info__empty"),
             pytest.param("https://push.example.com/send#", id="fragment"),
             pytest.param("https://evil.net#@push.example.com/", id="fragment__user_info"),
-            pytest.param("https://evil.net\\@push.example.com/send", id="backslash"),
+            pytest.param("https://evil.net\\@push.example.com/send", id="backslash__evil_first"),
+            pytest.param("https://push.example.com\\@evil.net/send", id="backslash__allowed_first"),
             pytest.param("https://evil.net\t.push.example.org/send", id="tab"),
             pytest.param("https://push.example.com/send\n", id="newline"),
             pytest.param("https://push.example.com/a b", id="space"),
@@ -62,4 +63,4 @@ class TestIsPushEndpointAllowed:
         ],
     )
     def test__refused(self, endpoint: str) -> None:
-        assert is_push_endpoint_allowed(endpoint, ALLOWED_ORIGINS) is False
+        assert is_push_endpoint_allowed(endpoint, self.ALLOWED_ORIGINS) is False
