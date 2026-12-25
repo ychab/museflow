@@ -2,6 +2,8 @@ import base64
 import uuid
 from datetime import datetime
 from typing import Annotated
+from typing import Any
+from typing import Final
 from typing import Self
 
 from pydantic import BaseModel
@@ -11,7 +13,6 @@ from pydantic import Field
 from pydantic import ValidationInfo
 from pydantic import field_validator
 from pydantic import model_validator
-from pydantic.json_schema import SkipJsonSchema
 
 from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -31,6 +32,10 @@ from museflow.domain.value_objects.auth import ProviderConnection
 # Typed again: an access token alone must not change what logs in to the account, nor delete it. As long as a password
 # at most, so that a huge one costs no more to hash.
 CurrentPassword = Annotated[str, Field(min_length=1, max_length=100)]
+
+# The default of a field that may be left out, never sent as null: its type stays without None, so that null is refused
+# and the contract doesn't offer it. Never read: the mapper takes only the fields sent
+LEFT_OUT: Final[Any] = None
 
 
 class UserResponse(BaseModel):
@@ -102,23 +107,15 @@ class UserRegisterRequest(BaseModel):
 class UserUpdateRequest(BaseModel):
     """The fields to change: one left out is kept."""
 
-    # None is a field left out, never a value sent: the contract doesn't offer it
-    locale: Locale | SkipJsonSchema[None] = None
-    client_settings: ClientSettingsPatch | SkipJsonSchema[None] = Field(
-        default=None,
+    locale: Locale = LEFT_OUT
+    client_settings: ClientSettingsPatch = Field(
+        default=LEFT_OUT,
         description=(
             "Merged with those of the account: a key left out is kept, `null` removes one. Never change what a key "
             "means, add another: an older client may still read it. What belongs to one device (its push permission) "
             "stays on it."
         ),
     )
-
-    @field_validator("locale", "client_settings")
-    @classmethod
-    def _check_not_null(cls, value: object) -> object:
-        if value is None:
-            raise ValueError("The field cannot be null")
-        return value
 
     @model_validator(mode="after")
     def _check_not_empty(self) -> Self:

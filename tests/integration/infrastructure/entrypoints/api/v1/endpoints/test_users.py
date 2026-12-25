@@ -1194,7 +1194,7 @@ class TestUserCurrentUpdate:
 
     @pytest.mark.parametrize(
         "user",
-        [{"client_settings": {f"setting_{i}": "on" for i in range(CLIENT_SETTINGS_MAX)}}],
+        [{"locale": Locale.EN, "client_settings": {f"setting_{i}": "on" for i in range(CLIENT_SETTINGS_MAX)}}],
         indirect=True,
     )
     async def test__client_settings__limit(
@@ -1213,12 +1213,15 @@ class TestUserCurrentUpdate:
         stmt = select(UserModel.client_settings, UserModel.locale).where(UserModel.id == user.id)
         row = (await async_session_db.execute(stmt)).one()
         assert row.client_settings == user.client_settings
-        assert row.locale == user.locale
+        assert row.locale == Locale.EN
 
         # One removed makes room for another
         response = await async_client.patch(url, json={"client_settings": {"setting_0": None, "theme": "dark"}})
         assert response.status_code == status.HTTP_200_OK
-        assert len(response.json()["client_settings"]) == CLIENT_SETTINGS_MAX
+        client_settings = response.json()["client_settings"]
+        assert len(client_settings) == CLIENT_SETTINGS_MAX
+        assert "setting_0" not in client_settings
+        assert client_settings["theme"] == "dark"
 
     @pytest.mark.parametrize(
         "payload",
@@ -1257,6 +1260,22 @@ class TestUserCurrentUpdate:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["code"] == "validation_error"
+
+    async def test__client_settings__too_many__one_error(
+        self,
+        url: str,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        # Each value is invalid too: an error for each would answer far more than what was sent
+        response = await async_client.patch(
+            url, json={"client_settings": {f"setting_{i}": 1 for i in range(CLIENT_SETTINGS_MAX + 1)}}
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        errors = response.json()["errors"]
+        assert len(errors) == 1
+        assert errors[0]["loc"] == ["body", "client_settings"]
 
 
 class TestUserCurrentEmailChange:
