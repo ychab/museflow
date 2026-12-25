@@ -29,8 +29,7 @@ async def update_user(
     changed because it leaked must log out whoever used it, and the owner of the account is told, should someone else
     have changed it. The email changes nothing to the sessions. Either ends a pending email change and reset link:
     whoever knew the former password may have asked the change, and an admin's email would be replaced once its link
-    is opened. The locale and the client settings guard nothing:
-    they end no link.
+    is opened. The locale and the client settings guard nothing: they end no link.
 
     Args:
         keep_session_id: The session asking the change, kept on a new password. None (an admin, from the CLI) ends
@@ -50,7 +49,8 @@ async def update_user(
 
     async with uow:
         updated_user = await uow.users.update(user.id, user_in, hashed_password)
-        # Once merged, as only the total is bounded: the error rolls the update back
+
+        # Once merged, as the input bounds one patch, not the total: the error rolls the update back
         if user_in.client_settings and len(updated_user.client_settings) > CLIENT_SETTINGS_MAX:
             raise UserClientSettingsLimitError()
 

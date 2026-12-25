@@ -72,7 +72,7 @@ class TestUpdateUserUseCase:
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         assert search_response.json()["messages_count"] == 0
 
-    async def test__update_locale__links_kept(
+    async def test__update_locale_and_client_settings__links_kept(
         self,
         uow: UnitOfWorkPort,
         async_session_db: AsyncSession,
@@ -91,7 +91,7 @@ class TestUpdateUserUseCase:
 
         updated_user = await update_user(
             user=user,
-            user_in=UserUpdateInput(locale=Locale.FR),
+            user_in=UserUpdateInput(locale=Locale.FR, client_settings={"theme": "dark"}),
             keep_session_id=None,
             uow=uow,
             password_hasher=password_hasher,
@@ -102,8 +102,9 @@ class TestUpdateUserUseCase:
         user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
         assert user_db is not None
         assert user_db.locale == Locale.FR
+        assert user_db.client_settings == {"theme": "dark"}
         assert user_db.email == user.email
-        # The locale guards nothing: the pending links still open
+        # Neither guards anything: the pending links still open
         email_token_ids = await async_session_db.scalars(
             select(EmailTokenModel.id).where(EmailTokenModel.id.in_([reset_token_db.id, email_change_token_db.id]))
         )

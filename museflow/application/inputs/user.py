@@ -4,10 +4,13 @@ from typing import Annotated
 from typing import Self
 
 from pydantic import AfterValidator
+from pydantic import BeforeValidator
 from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
 from pydantic import model_validator
+
+from pydantic_core import PydanticCustomError
 
 from museflow.application.inputs.base import BaseInput
 from museflow.application.types import Storable
@@ -16,6 +19,13 @@ from museflow.domain.const import CLIENT_SETTING_VALUE_MAX_LENGTH
 from museflow.domain.const import CLIENT_SETTINGS_MAX
 from museflow.domain.enums import Locale
 from museflow.domain.utils.text import normalize_email
+
+
+def _check_client_settings_count(value: object) -> object:
+    if isinstance(value, dict) and len(value) > CLIENT_SETTINGS_MAX:
+        raise PydanticCustomError("too_long", f"Client settings should be {CLIENT_SETTINGS_MAX} at most")
+    return value
+
 
 # Stored as normalized: the unique index and the lookups then ignore the case
 Email = Annotated[EmailStr, AfterValidator(normalize_email)]
@@ -26,6 +36,8 @@ ClientSettingValue = Annotated[str, Field(max_length=CLIENT_SETTING_VALUE_MAX_LE
 ClientSettingsPatch = Annotated[
     dict[ClientSettingKey, ClientSettingValue | None],
     Field(max_length=CLIENT_SETTINGS_MAX),
+    # Last, so before the entries: Pydantic checks them all first, and a huge object would get an error for each
+    BeforeValidator(_check_client_settings_count),
 ]
 
 
