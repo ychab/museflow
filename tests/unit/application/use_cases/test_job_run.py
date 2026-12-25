@@ -18,10 +18,17 @@ class TestRunJobUseCase:
         mock_uow: mock.AsyncMock,
         mock_job_repository: mock.AsyncMock,
         mock_push_sender: mock.AsyncMock,
+        mock_job_progress_cache: mock.AsyncMock,
     ) -> None:
         job_id = uuid.uuid4()
         mock_job_repository.start.return_value = None
-        use_case = RunJobUseCase(user_id=uuid.uuid4(), job_id=job_id, uow=mock_uow, push_sender=mock_push_sender)
+        use_case = RunJobUseCase(
+            user_id=uuid.uuid4(),
+            job_id=job_id,
+            uow=mock_uow,
+            push_sender=mock_push_sender,
+            job_progress_cache=mock_job_progress_cache,
+        )
 
         with caplog.at_level(logging.INFO):
             job = await use_case.start(resumed=False)
@@ -36,11 +43,18 @@ class TestRunJobUseCase:
         mock_job_repository: mock.AsyncMock,
         mock_user_push_subscription_repository: mock.AsyncMock,
         mock_push_sender: mock.AsyncMock,
+        mock_job_progress_cache: mock.AsyncMock,
     ) -> None:
         job_id = uuid.uuid4()
         mock_job_repository.finish.return_value = None
         mock_user_push_subscription_repository.get_list.return_value = [UserPushSubscriptionFactory.build()]
-        use_case = RunJobUseCase(user_id=uuid.uuid4(), job_id=job_id, uow=mock_uow, push_sender=mock_push_sender)
+        use_case = RunJobUseCase(
+            user_id=uuid.uuid4(),
+            job_id=job_id,
+            uow=mock_uow,
+            push_sender=mock_push_sender,
+            job_progress_cache=mock_job_progress_cache,
+        )
 
         with caplog.at_level(logging.INFO):
             job = await use_case.finish(None)
@@ -58,11 +72,18 @@ class TestRunJobUseCase:
         mock_job_repository: mock.AsyncMock,
         mock_user_push_subscription_repository: mock.AsyncMock,
         mock_push_sender: mock.AsyncMock,
+        mock_job_progress_cache: mock.AsyncMock,
     ) -> None:
         job_id = uuid.uuid4()
         mock_job_repository.fail.return_value = None
         mock_user_push_subscription_repository.get_list.return_value = [UserPushSubscriptionFactory.build()]
-        use_case = RunJobUseCase(user_id=uuid.uuid4(), job_id=job_id, uow=mock_uow, push_sender=mock_push_sender)
+        use_case = RunJobUseCase(
+            user_id=uuid.uuid4(),
+            job_id=job_id,
+            uow=mock_uow,
+            push_sender=mock_push_sender,
+            job_progress_cache=mock_job_progress_cache,
+        )
 
         with caplog.at_level(logging.WARNING):
             job = await use_case.fail(JobError(code=JobErrorCode.UNEXPECTED))

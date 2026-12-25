@@ -19,6 +19,7 @@ from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistHistoryOrderBy
+from museflow.domain.enums import ProgressStep
 
 # What the user can do about each failure: a client shows it, or its own text for the code
 _JOB_ERROR_MESSAGES: Final[dict[JobErrorCode, str]] = {
@@ -146,6 +147,17 @@ class JobErrorResponse(BaseModel):
         return _JOB_ERROR_MESSAGES[self.code]
 
 
+class JobProgressResponse(BaseModel):
+    """The step a running job is at, for the client to word in its own language."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    step: ProgressStep
+    attempt: int | None = Field(description="Which attempt runs the step, in a flow that may take several")
+    done: int | None = Field(description="The units of the step gone through, for a step with a count")
+    total: int | None = Field(description="The units the step goes through, for a step with a count")
+
+
 class BaseJobResponse(BaseModel):
     """What every kind of job answers; each kind adds its `kind`, `input` and `result`."""
 
@@ -154,6 +166,9 @@ class BaseJobResponse(BaseModel):
     id: uuid.UUID
     status: JobStatus
     error: JobErrorResponse | None = Field(description="Why the job failed, once failed")
+    progress: JobProgressResponse | None = Field(
+        description="The step a running job is at; null when unknown, or when its kind tells none"
+    )
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None

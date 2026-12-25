@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import AsyncGenerator
 from collections.abc import Iterator
 from concurrent.futures import Executor
@@ -19,10 +20,12 @@ from redis.asyncio import Redis
 from museflow.application.ports.advisor import AdvisorPort
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.enricher import TrackEnricherPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.profiler import TasteProfilerPort
+from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.catalog import ProviderCatalogPort
 from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
@@ -45,6 +48,7 @@ from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRout
 from museflow.infrastructure.adapters.archive.zip import ArchiveLimits
 from museflow.infrastructure.adapters.archive.zip import ZipArchiveAdapter
 from museflow.infrastructure.adapters.cache.redis import RedisAlbumCoverCache
+from museflow.infrastructure.adapters.cache.redis import RedisJobProgressCache
 from museflow.infrastructure.adapters.common.llm.client import OpenRouterClient
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
@@ -52,6 +56,9 @@ from museflow.infrastructure.adapters.email.notifier import EmailUserNotifier
 from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
+from museflow.infrastructure.adapters.progress.composite import CompositeProgressAdapter
+from museflow.infrastructure.adapters.progress.job import JobProgressAdapter
+from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.adapters.providers.spotify.catalog import SpotifyCatalogAdapter
 from museflow.infrastructure.adapters.providers.spotify.history import SpotifyStreamingHistoryAdapter
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
@@ -170,6 +177,22 @@ class Wiring:
             self._redis_client,
             key_prefix=f"{redis_settings.KEY_PREFIX}:album_cover",
             ttl=app_settings.ALBUM_COVER_CACHE_TTL,
+        )
+
+    # --- Job progress ---
+
+    def build_job_progress_cache(self) -> JobProgressCachePort:
+        return RedisJobProgressCache(
+            self._redis_client,
+            key_prefix=f"{redis_settings.KEY_PREFIX}:job_progress",
+            # As long as a running job may stay silent before it is given up
+            ttl=app_settings.WORKER_JOB_STALLED_AFTER,
+        )
+
+    def build_job_progress(self, job_id: uuid.UUID) -> ProgressPort:
+        """The progress of a job run by a worker: in the logs for the operator, on the job for its client."""
+        return CompositeProgressAdapter(
+            [LogProgressAdapter(), JobProgressAdapter(self.build_job_progress_cache(), job_id=job_id)]
         )
 
     # --- Email ---

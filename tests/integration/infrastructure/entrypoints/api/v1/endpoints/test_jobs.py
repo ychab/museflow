@@ -10,11 +10,14 @@ from httpx import AsyncClient
 import pytest
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.use_cases.track_history_import import ImportStreamingHistoryReport
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobErrorCode
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
+from museflow.domain.enums import ProgressStep
+from museflow.domain.value_objects.job import JobProgress
 from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.settings.app import app_settings
 
@@ -51,11 +54,36 @@ class TestJobList:
                 "input": {"provider": "spotify", "min_ms_played": 30_000, "purge": False},
                 "result": dataclasses.asdict(report),
                 "error": None,
+                "progress": None,
                 "created_at": job_db.created_at.isoformat().replace("+00:00", "Z"),
                 "started_at": None,
                 "finished_at": None,
             }
         ]
+
+    async def test__running__progress(
+        self,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        job_progress_cache: JobProgressCachePort,
+    ) -> None:
+        running_job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
+        # Ended: what is left of its progress is not shown
+        failed_job_db = await JobModelFactory.create_async(
+            user_id=user.id, status=JobStatus.FAILED, error_code=JobErrorCode.STALLED
+        )
+        progress = JobProgress(step=ProgressStep.HISTORY_SAVE, done=200, total=400)
+        await job_progress_cache.set(running_job_db.id, progress)
+        await job_progress_cache.set(failed_job_db.id, progress)
+
+        response = await async_client.get(app.url_path_for("job_list"))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert {item["id"]: item["progress"] for item in response.json()["items"]} == {
+            str(running_job_db.id): {"step": "history_save", "attempt": None, "done": 200, "total": 400},
+            str(failed_job_db.id): None,
+        }
 
 
 class TestJobGet:
@@ -104,6 +132,26 @@ class TestJobGet:
         assert response.json()["status"] == job_params["status"].value
         # Nothing left to poll
         assert "Retry-After" not in response.headers
+
+    async def test__running__progress(
+        self,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        job_progress_cache: JobProgressCachePort,
+    ) -> None:
+        job_db = await JobModelFactory.create_async(user_id=user.id, status=JobStatus.RUNNING)
+        await job_progress_cache.set(job_db.id, JobProgress(step=ProgressStep.DISCOVERY_PICKS, attempt=2))
+
+        response = await async_client.get(app.url_path_for("job_get", job_id=str(job_db.id)))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["progress"] == {
+            "step": "discovery_picks",
+            "attempt": 2,
+            "done": None,
+            "total": None,
+        }
 
     async def test__failed__error(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         job_db = await JobModelFactory.create_async(

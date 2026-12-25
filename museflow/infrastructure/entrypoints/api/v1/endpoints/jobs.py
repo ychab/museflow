@@ -8,6 +8,7 @@ from museflow.application.use_cases.job_get import get_job
 from museflow.application.use_cases.job_list import get_jobs
 from museflow.infrastructure.entrypoints.api.const import JOB_RETRY_AFTER_HEADER
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
+from museflow.infrastructure.entrypoints.api.dependencies import JobProgressCacheDep
 from museflow.infrastructure.entrypoints.api.dependencies import PageParamsDep
 from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.schemas import ProblemDetails
@@ -25,9 +26,16 @@ async def list_jobs(
     page_params: PageParamsDep,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
+    job_progress_cache: JobProgressCacheDep,
 ) -> PageResponse[JobResponse]:
     """The user's background jobs, the newest first."""
-    page = await get_jobs(user=current_user, uow=uow, limit=page_params.limit, offset=page_params.offset)
+    page = await get_jobs(
+        user=current_user,
+        uow=uow,
+        job_progress_cache=job_progress_cache,
+        limit=page_params.limit,
+        offset=page_params.offset,
+    )
     return PageResponse[JobResponse].model_validate(page)
 
 
@@ -44,10 +52,11 @@ async def view_job(
     response: Response,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
+    job_progress_cache: JobProgressCacheDep,
 ) -> JobResponse:
     """A background job, polled at the pace of its `Retry-After` until it is done or failed: another user's job is a
     404, as an unknown one."""
-    job = await get_job(user=current_user, job_id=job_id, uow=uow)
+    job = await get_job(user=current_user, job_id=job_id, uow=uow, job_progress_cache=job_progress_cache)
 
     set_job_retry_after(response, job)
     return JobResponseAdapter.validate_python(job, from_attributes=True)

@@ -18,7 +18,6 @@ from museflow.domain.entities.job import Job
 from museflow.domain.entities.playlist import Playlist
 from museflow.domain.enums import JobKind
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
-from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
@@ -96,7 +95,7 @@ async def playlist_discovery_create_work(job: Job) -> PlaylistCreateJobResult:
                 provider_library=provider_library,
                 cover_cache=wiring.build_album_cover_cache(),
                 advisor=advisor,
-                progress=LogProgressAdapter(),
+                progress=wiring.build_job_progress(job.id),
             )
             result = await use_case.create_playlist(user=user, config=config)
     finally:
@@ -143,7 +142,7 @@ async def playlist_exploration_create_work(job: Job) -> PlaylistCreateJobResult:
                 provider_library=provider_library,
                 cover_cache=wiring.build_album_cover_cache(),
                 advisor=advisor,
-                progress=LogProgressAdapter(),
+                progress=wiring.build_job_progress(job.id),
             )
             result = await use_case.create_playlist(user=user, config=config)
     finally:

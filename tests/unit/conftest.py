@@ -9,6 +9,7 @@ import pytest
 from museflow.application.inputs.history import StreamingHistoryFileStats
 from museflow.application.ports.advisor import AdvisorPort
 from museflow.application.ports.cache import AlbumCoverCachePort
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.enricher import TrackEnricherPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
@@ -323,6 +324,11 @@ def mock_provider_library() -> mock.AsyncMock:
 @pytest.fixture
 def mock_album_cover_cache() -> mock.AsyncMock:
     return mock.AsyncMock(spec=AlbumCoverCachePort)
+
+
+@pytest.fixture
+def mock_job_progress_cache() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=JobProgressCachePort)
 
 
 @pytest.fixture

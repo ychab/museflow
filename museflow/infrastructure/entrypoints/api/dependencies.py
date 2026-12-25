@@ -20,6 +20,7 @@ import jwt
 from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.providers.catalog import ProviderCatalogPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
@@ -246,6 +247,10 @@ async def get_provider_oauth(
         yield provider_oauth
 
 
+def get_job_progress_cache(wiring: Annotated[Wiring, Depends(get_wiring)]) -> JobProgressCachePort:
+    return wiring.build_job_progress_cache()
+
+
 def get_album_cover_cache(wiring: Annotated[Wiring, Depends(get_wiring)]) -> AlbumCoverCachePort:
     return wiring.build_album_cover_cache()
 
@@ -314,6 +319,7 @@ EmailTokenManagerDep = Annotated[EmailTokenManagerPort, Depends(get_email_token_
 UserNotifierDep = Annotated[UserNotifierPort, Depends(get_user_notifier)]
 ProviderOAuthDep = Annotated[ProviderOAuthPort, Depends(get_provider_oauth)]
 ProviderCatalogDep = Annotated[ProviderCatalogPort, Depends(get_provider_catalog)]
+JobProgressCacheDep = Annotated[JobProgressCachePort, Depends(get_job_progress_cache)]
 AlbumCoverCacheDep = Annotated[AlbumCoverCachePort, Depends(get_album_cover_cache)]
 FileStorageDep = Annotated[FileStoragePort, Depends(get_file_storage)]
 ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]

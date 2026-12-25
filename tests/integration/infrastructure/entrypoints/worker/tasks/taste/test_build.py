@@ -11,14 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import pytest
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobKind
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import LLMBudgetPeriod
+from museflow.domain.enums import ProgressStep
 from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.exceptions import LLMBudgetExceededError
 from museflow.domain.exceptions import TasteProfileBuildPausedError
+from museflow.domain.value_objects.job import JobProgress
 from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.infrastructure.adapters.database.models import LLMUsageModel
 from museflow.infrastructure.adapters.database.models import TasteProfileBuildModel
@@ -86,6 +89,7 @@ class TestTasteBuildWork:
         self,
         openrouter_wiremock: WireMockContext,
         async_session_db: AsyncSession,
+        job_progress_cache: JobProgressCachePort,
         user: User,
         job: Job,
     ) -> None:
@@ -117,6 +121,7 @@ class TestTasteBuildWork:
         assert await async_session_db.scalar(select(TasteProfileBuildModel)) is None
         # The period stays paid and saved: the same request queues a job that resumes after it
         assert set(await async_session_db.scalars(select(LLMUsageModel.step))) == {"profiler segment"}
+        assert await job_progress_cache.get_many([job.id]) == {job.id: JobProgress(step=ProgressStep.TASTE_REFLECT)}
 
     @pytest.mark.wiremock("openrouter")
     async def test__llm_budget__exceeded__paused(

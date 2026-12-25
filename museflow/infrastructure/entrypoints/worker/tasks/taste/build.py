@@ -11,7 +11,6 @@ from museflow.application.use_cases.user_get import get_user_by_id
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
-from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.worker.jobs import run_job
@@ -60,7 +59,7 @@ async def taste_build_work(job: Job) -> TasteBuildJobResult:
     try:
         async with wiring.build_profiler(meter=meter) as profiler:
             user = await get_user_by_id(job.user_id, uow=uow)
-            use_case = BuildTasteProfileUseCase(uow=uow, profiler=profiler, progress=LogProgressAdapter())
+            use_case = BuildTasteProfileUseCase(uow=uow, profiler=profiler, progress=wiring.build_job_progress(job.id))
             taste_profile = await use_case.build_profile(user=user, config=config)
     finally:
         # For the operator only: the client never sees an amount. A failed try was billed too.

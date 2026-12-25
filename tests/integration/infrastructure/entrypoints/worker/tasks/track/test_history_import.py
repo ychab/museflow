@@ -11,13 +11,16 @@ import pytest
 from kombu import Queue
 
 from museflow.application.inputs.history import ImportStreamingHistoryJobInput
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.domain.entities.job import Job
 from museflow.domain.entities.user import User
 from museflow.domain.enums import JobStatus
 from museflow.domain.enums import MusicProvider
+from museflow.domain.enums import ProgressStep
 from museflow.domain.exceptions import ArchiveTooLargeError
 from museflow.domain.exceptions import StreamingHistoryFilesNotFoundError
 from museflow.domain.exceptions import StreamingHistoryTooLargeError
+from museflow.domain.value_objects.job import JobProgress
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import UserTrackModel
 from museflow.infrastructure.adapters.storage.local import LocalFileStorage
@@ -149,6 +152,14 @@ class TestTrackHistoryImportWork:
         # Imported under their name alone: nothing written out of the scratch storage, which is deleted
         assert report.tracks_created == 4
         assert list(tmp_path.rglob("Streaming_History_Audio_*")) == []
+
+    async def test__progress(self, job: Job, job_progress_cache: JobProgressCachePort) -> None:
+        await track_history_import_work(job)
+
+        # The last step stays: every track saved
+        progress = (await job_progress_cache.get_many([job.id]))[job.id]
+        assert progress == JobProgress(step=ProgressStep.HISTORY_SAVE, done=progress.total, total=progress.total)
+        assert progress.total
 
     async def test__enrichment_queued(self, job: Job, batch_queue: Queue) -> None:
         await track_history_import_work(job)

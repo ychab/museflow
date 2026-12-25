@@ -5625,6 +5625,58 @@
         "title": "JobErrorResponse",
         "description": "Why the job failed: the code to switch on, what the user can do, and from when posting it again may succeed."
       },
+      "JobProgressResponse": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/ProgressStep"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt",
+            "description": "Which attempt runs the step, in a flow that may take several"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done",
+            "description": "The units of the step gone through, for a step with a count"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "The units the step goes through, for a step with a count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "attempt",
+          "done",
+          "total"
+        ],
+        "title": "JobProgressResponse",
+        "description": "The step a running job is at, for the client to word in its own language."
+      },
       "JobResponse": {
         "oneOf": [
           {
@@ -6087,6 +6139,17 @@
             ],
             "description": "Why the job failed, once failed"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step a running job is at; null when unknown, or when its kind tells none"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6141,6 +6204,7 @@
           "id",
           "status",
           "error",
+          "progress",
           "created_at",
           "started_at",
           "finished_at",
@@ -6212,6 +6276,17 @@
             ],
             "description": "Why the job failed, once failed"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step a running job is at; null when unknown, or when its kind tells none"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6266,6 +6341,7 @@
           "id",
           "status",
           "error",
+          "progress",
           "created_at",
           "started_at",
           "finished_at",
@@ -6451,6 +6527,17 @@
             ],
             "description": "Why the job failed, once failed"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step a running job is at; null when unknown, or when its kind tells none"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6505,6 +6592,7 @@
           "id",
           "status",
           "error",
+          "progress",
           "created_at",
           "started_at",
           "finished_at",
@@ -7010,6 +7098,21 @@
         "title": "ProblemDetails",
         "description": "An error body, as RFC 9457 describes it."
       },
+      "ProgressStep": {
+        "type": "string",
+        "enum": [
+          "discovery_artists",
+          "discovery_search",
+          "discovery_picks",
+          "playlist_create",
+          "enrich_tracks",
+          "taste_periods",
+          "taste_reflect",
+          "history_read",
+          "history_save"
+        ],
+        "title": "ProgressStep"
+      },
       "ProviderConnectCompleteRequest": {
         "properties": {
           "code": {
@@ -7223,6 +7326,17 @@
             ],
             "description": "Why the job failed, once failed"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step a running job is at; null when unknown, or when its kind tells none"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -7277,6 +7391,7 @@
           "id",
           "status",
           "error",
+          "progress",
           "created_at",
           "started_at",
           "finished_at",
@@ -7788,6 +7903,17 @@
             ],
             "description": "Why the job failed, once failed"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step a running job is at; null when unknown, or when its kind tells none"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -7842,6 +7968,7 @@
           "id",
           "status",
           "error",
+          "progress",
           "created_at",
           "started_at",
           "finished_at",

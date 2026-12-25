@@ -61,6 +61,7 @@ async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed
         job_id=job_id,
         uow=wiring.build_unit_of_work(),
         push_sender=wiring.build_push_sender(),
+        job_progress_cache=wiring.build_job_progress_cache(),
     )
 
     job = await use_case.start(resumed=resumed)
