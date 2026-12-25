@@ -13,6 +13,7 @@ from museflow.domain.exceptions import ProviderAuthTokenNotFoundError
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryAdapter
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.settings.spotify import spotify_settings
+from museflow.infrastructure.settings.web_push import web_push_settings
 
 from tests.unit.factories.entities.auth import OAuthProviderUserTokenFactory
 
@@ -100,3 +101,10 @@ class TestBuildStreamingHistory:
     def test__unknown(self, wiring: Wiring) -> None:
         with pytest.raises(ValueError, match="Unknown provider: FOO"):
             wiring.build_streaming_history(provider="FOO")  # type: ignore[arg-type]
+
+
+class TestBuildPushSender:
+    def test__not_configured(self, wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(web_push_settings, "VAPID_PRIVATE_KEY", None)
+
+        assert wiring.build_push_sender() is None

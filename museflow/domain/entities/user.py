@@ -46,6 +46,21 @@ class UserSession:
 
 
 @dataclass(frozen=True, kw_only=True)
+class UserPushSubscription:
+    """Where the notifications of a session's device are pushed: an address at its browser's push service."""
+
+    id: uuid.UUID
+    session_id: uuid.UUID
+    # Out of the repr: whoever holds them can address the device
+    endpoint: str = field(repr=False)
+    p256dh: str = field(repr=False)
+    auth: str = field(repr=False)
+
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
 class EmailToken:
     """The link of an email, which proves that the owner of the address opened it: used once, then deleted."""
 

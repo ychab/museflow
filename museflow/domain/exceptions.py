@@ -90,6 +90,14 @@ class PushEndpointRefusedError(Exception):
     can address its device."""
 
 
+class PushSendError(Exception):
+    """A push service did not take a notification. The message never holds the endpoint, as above."""
+
+
+class PushSubscriptionGoneError(PushSendError):
+    """The push service no longer knows the subscription: the device unsubscribed, no push will reach it again."""
+
+
 # --- Provider exceptions ---
 
 

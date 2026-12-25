@@ -55,7 +55,13 @@ def run_job(task: Task, job_id: str, user_id: str, work: JobWork) -> None:  # ty
 
 
 async def _run_job(job_id: uuid.UUID, user_id: uuid.UUID, work: JobWork, resumed: bool, last_try: bool) -> None:
-    use_case = RunJobUseCase(user_id=user_id, job_id=job_id, uow=get_wiring().build_unit_of_work())
+    wiring = get_wiring()
+    use_case = RunJobUseCase(
+        user_id=user_id,
+        job_id=job_id,
+        uow=wiring.build_unit_of_work(),
+        push_sender=wiring.build_push_sender(),
+    )
 
     job = await use_case.start(resumed=resumed)
     if job is None:

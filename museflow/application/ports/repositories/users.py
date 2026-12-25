@@ -10,6 +10,7 @@ from museflow.application.inputs.user import UserPushSubscriptionSetInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserPushSubscription
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import Locale
@@ -114,8 +115,19 @@ class UserPushSubscriptionRepository(ABC):
         ...
 
     @abstractmethod
+    async def get_list(self, user_id: uuid.UUID) -> list[UserPushSubscription]:
+        """Retrieves the subscriptions of a user's live sessions: an expired one keeps its own, never notified."""
+        ...
+
+    @abstractmethod
     async def delete(self, session_id: uuid.UUID) -> None:
         """Deletes the subscription of a session, if it has one."""
+        ...
+
+    @abstractmethod
+    async def delete_by_endpoint(self, endpoint: str) -> None:
+        """Deletes the subscription at this address, if there is one: a session that replaced it meanwhile keeps the
+        new one."""
         ...
 
 

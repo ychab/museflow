@@ -49,6 +49,10 @@ class UserSessionModelFactory(BaseModelFactory[UserSessionModel]):
 class UserPushSubscriptionModelFactory(BaseModelFactory[UserPushSubscriptionModel]):
     __model__ = UserPushSubscriptionModel
 
+    # Real keys, as the API checks: nothing is encrypted for a drawn text
+    p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+    auth = "BTBZMqHH6r4Tts7J_aSIgg"
+
     @classmethod
     async def create_async(cls, **kwargs: Any) -> UserPushSubscriptionModel:
         if "session_id" not in kwargs:

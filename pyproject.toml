@@ -43,6 +43,7 @@ dependencies = [
     "opentelemetry-instrumentation-httpx>=0.67b1",
     "opentelemetry-instrumentation-sqlalchemy>=0.67b1",
     "opentelemetry-instrumentation-celery>=0.67b1",
+    "http-ece>=1.2.3",
 ]
 
 [project.scripts]
@@ -191,6 +192,10 @@ python_version = "3.15"
 files = ["museflow", "tests", "e2e"]
 plugins = "pydantic.mypy"
 strict = true
+
+[[tool.mypy.overrides]]
+module = "http_ece.*"
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "ijson.*"

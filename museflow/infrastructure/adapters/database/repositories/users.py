@@ -23,6 +23,7 @@ from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
+from museflow.domain.entities.user import UserPushSubscription
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import Locale
@@ -222,8 +223,23 @@ class UserPushSubscriptionSQLRepository(UserPushSubscriptionRepository):
         )
         await self.session.execute(stmt)
 
+    async def get_list(self, user_id: uuid.UUID) -> list[UserPushSubscription]:
+        stmt = (
+            select(UserPushSubscriptionModel)
+            .join(UserSessionModel, UserSessionModel.id == UserPushSubscriptionModel.session_id)
+            .where(UserSessionModel.user_id == user_id, UserSessionModel.expires_at > datetime.now(UTC))
+        )
+
+        result = await self.session.execute(stmt)
+        return [row.to_entity() for row in result.scalars()]
+
     async def delete(self, session_id: uuid.UUID) -> None:
         stmt = delete(UserPushSubscriptionModel).where(UserPushSubscriptionModel.session_id == session_id)
+
+        await self.session.execute(stmt)
+
+    async def delete_by_endpoint(self, endpoint: str) -> None:
+        stmt = delete(UserPushSubscriptionModel).where(UserPushSubscriptionModel.endpoint == endpoint)
 
         await self.session.execute(stmt)
 

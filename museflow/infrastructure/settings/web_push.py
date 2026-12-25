@@ -55,6 +55,9 @@ class WebPushSettings(BaseSettings):
         "https://*.notify.windows.com",
     ]
 
+    # The whole of one send, never tried again
+    TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
+
     @field_validator("VAPID_PRIVATE_KEY", "VAPID_SUBJECT", mode="before")
     @classmethod
     def empty_is_none(cls, value: str | None) -> str | None:
