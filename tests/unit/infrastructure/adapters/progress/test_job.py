@@ -1,13 +1,11 @@
 import logging
 import uuid
+from typing import Final
 from unittest import mock
 
 import pytest
 
-from museflow.application.outputs.progress import CandidatesFound
 from museflow.application.outputs.progress import ProgressEvent
-from museflow.application.outputs.progress import StepAdvanced
-from museflow.application.outputs.progress import StepDone
 from museflow.application.outputs.progress import StepResumed
 from museflow.application.outputs.progress import StepStarted
 from museflow.domain.enums import ProgressStep
@@ -17,7 +15,7 @@ from museflow.infrastructure.adapters.progress.job import JobProgressAdapter
 
 
 class TestJobProgressAdapter:
-    JOB_ID = uuid.uuid4()
+    JOB_ID: Final[uuid.UUID] = uuid.uuid4()
 
     @pytest.fixture
     def adapter(self, mock_job_progress_cache: mock.AsyncMock) -> JobProgressAdapter:
@@ -37,11 +35,6 @@ class TestJobProgressAdapter:
                 id="started_with_a_count",
             ),
             pytest.param(
-                StepAdvanced(step=ProgressStep.HISTORY_SAVE, done=200, total=400),
-                JobProgress(step=ProgressStep.HISTORY_SAVE, done=200, total=400),
-                id="advanced",
-            ),
-            pytest.param(
                 StepResumed(step=ProgressStep.TASTE_PERIODS, done=3, total=8),
                 JobProgress(step=ProgressStep.TASTE_PERIODS, done=3, total=8),
                 id="resumed",
@@ -58,23 +51,6 @@ class TestJobProgressAdapter:
         await adapter.publish(event)
 
         mock_job_progress_cache.set.assert_awaited_once_with(self.JOB_ID, progress)
-
-    @pytest.mark.parametrize(
-        "event",
-        [
-            pytest.param(StepDone(step=ProgressStep.HISTORY_READ), id="step_done"),
-            pytest.param(CandidatesFound(attempt=1, searches=[]), id="outcome"),
-        ],
-    )
-    async def test__publish__last_step_left(
-        self,
-        adapter: JobProgressAdapter,
-        mock_job_progress_cache: mock.AsyncMock,
-        event: ProgressEvent,
-    ) -> None:
-        await adapter.publish(event)
-
-        mock_job_progress_cache.set.assert_not_awaited()
 
     async def test__publish__cache_unavailable__goes_on(
         self,

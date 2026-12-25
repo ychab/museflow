@@ -79,7 +79,12 @@ class TestRedisJobProgressCache:
     def unavailable_cache(self, unavailable_redis_client: Redis) -> RedisJobProgressCache:
         return RedisJobProgressCache(unavailable_redis_client, key_prefix="job_progress", ttl=timedelta(hours=1))
 
-    async def test__nominal(self, cache: RedisJobProgressCache, redis_client: Redis, redis_key_prefix: str) -> None:
+    async def test__set__get_many__nominal(
+        self,
+        cache: RedisJobProgressCache,
+        redis_client: Redis,
+        redis_key_prefix: str,
+    ) -> None:
         job_id, other_job_id, silent_job_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
         progress = JobProgress(step=ProgressStep.HISTORY_SAVE, done=200, total=400)
         other_progress = JobProgress(step=ProgressStep.DISCOVERY_PICKS, attempt=2)

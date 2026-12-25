@@ -52,7 +52,7 @@ flowchart LR
 |---|---|---|
 | Task queue | Celery | A custom queue: retries, acknowledgements and dead letters to rewrite. Lighter ones (arq, Dramatiq): Celery is the one most codebases use |
 | Broker | RabbitMQ | Redis: a dead worker's task comes back only after a visibility timeout, where RabbitMQ redelivers it at once |
-| Shared state | Redis: one [rate limiter](../system-design/rate-limiting.md#in-museflow) (#346), for the authentication routes (#264) and Spotify (#268) | PostgreSQL: a counter written on every request belongs in memory |
+| Shared state | Redis: one [rate limiter](../system-design/rate-limiting.md#in-museflow) (#346), for the authentication routes (#264) and Spotify (#268), and [the progress of the jobs](#progress-goes-to-the-logs-and-to-the-client) (#560) | PostgreSQL: a counter written on every request, or a step nothing depends on, belongs in memory |
 | Job state | A `jobs` table (#261), [polled](../system-design/api-and-long-work.md) | A Celery result backend: keyed by task, expiring, unaware of users |
 | Publishing a job | A relay reads the `jobs` table (#261), [the outbox](../system-design/transactional-outbox.md) | The API publishing after its commit: a crash in between loses the message |
 | Files | A storage port (#249): a named volume, or [a bucket](#on-a-bucket-in-production) through the S3 API (#511) | A volume only: in production, the pods would share a disk |
@@ -117,16 +117,18 @@ The operator follows a job with `docker compose logs` ([Logging & output](loggin
 of the job it polls (#560): `{step, attempt, done, total}`.
 
 - **Values, no text**: the client words the step in its language. `done` and `total` come with a step that has a count
-  (the periods of a taste build, the tracks of an import), `attempt` with a step that a discovery may run again.
+  (the periods of a taste build, the tracks of an import), `attempt` with a step that a discovery or an
+  exploration may run again.
 - **In Redis, not on the job's row**: PostgreSQL keeps what the application acts on (the status, the heartbeat, the
   checkpoint of a build). Nothing depends on the progress: lost, it only leaves the client without a step for a while.
 - **Never worth a failure**: with Redis down, the job goes on and its read answers `progress: null`.
-- **A step stays until the next one starts**, so that the client always has one to show between two.
+- **A step stays until the next one starts**, so that the client has one to show between two.
 - **`null` is a normal answer**: before the first step (an import downloads and extracts its archive first), for a
-  history playlist, which has no step, and once the job ended.
+  history playlist, which has no step, just after a job is resumed, when a step stays silent for longer than
+  `MUSEFLOW_WORKER_JOB_STALLED_AFTER`, and once the job ended.
 
-**Accepted risk: a dead worker's last step shows until its job is resumed**, which clears it. With Redis down at that
-moment, it shows until the next step.
+**Accepted risk: a dead worker's last step shows until its job is resumed**, which clears it, or given up. With Redis
+down when it is resumed, it shows until the next step. No fix is planned: the next step puts it right.
 
 ## The end of a job is pushed
 
