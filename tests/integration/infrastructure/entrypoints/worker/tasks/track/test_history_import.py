@@ -156,10 +156,10 @@ class TestTrackHistoryImportWork:
     async def test__progress(self, job: Job, job_progress_cache: JobProgressCachePort) -> None:
         await track_history_import_work(job)
 
-        # The last step stays: every track saved
-        progress = (await job_progress_cache.get_many([job.id]))[job.id]
-        assert progress == JobProgress(step=ProgressStep.HISTORY_SAVE, done=progress.total, total=progress.total)
-        assert progress.total
+        # The last step stays: every track saved, 4 played and 2 only skipped
+        assert await job_progress_cache.get_many([job.id]) == {
+            job.id: JobProgress(step=ProgressStep.HISTORY_SAVE, done=6, total=6)
+        }
 
     async def test__enrichment_queued(self, job: Job, batch_queue: Queue) -> None:
         await track_history_import_work(job)

@@ -46,6 +46,7 @@ class JobProgressAdapter(ProgressPort):
                 # An event added to the union without a case here: mypy fails
                 assert_never(event)
 
+        # Accepted risk: a Redis that hangs, rather than refuses, slows the job by its socket timeout at each event
         try:
             await self._cache.set(self._job_id, progress)
         except CacheUnavailableError as e:
