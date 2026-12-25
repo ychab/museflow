@@ -6,7 +6,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserUpdateR
 
 
 def to_user_update_input_from_update(user_in: UserUpdateRequest) -> UserUpdateInput:
-    return UserUpdateInput(locale=user_in.locale)
+    return UserUpdateInput(**user_in.model_dump(exclude_unset=True))
 
 
 def to_user_update_input_from_password_update(user_in: UserPasswordUpdateRequest) -> UserUpdateInput:

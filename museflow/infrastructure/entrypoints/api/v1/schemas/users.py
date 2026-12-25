@@ -10,9 +10,12 @@ from pydantic import EmailStr
 from pydantic import Field
 from pydantic import ValidationInfo
 from pydantic import field_validator
+from pydantic import model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from museflow.application.inputs.user import ClientSettingsPatch
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
 from museflow.application.outputs.security import UserSessionTokens
@@ -36,6 +39,9 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     email: EmailStr
     locale: Locale = Field(description="The language of the user's emails and of the prose the LLM writes for them")
+    client_settings: dict[str, str] = Field(
+        description="The clients' own settings, shared by all of them: ignore a key or a value you don't know"
+    )
     is_active: bool
 
 
@@ -94,7 +100,31 @@ class UserRegisterRequest(BaseModel):
 
 
 class UserUpdateRequest(BaseModel):
-    locale: Locale
+    """The fields to change: one left out is kept."""
+
+    # None is a field left out, never a value sent: the contract doesn't offer it
+    locale: Locale | SkipJsonSchema[None] = None
+    client_settings: ClientSettingsPatch | SkipJsonSchema[None] = Field(
+        default=None,
+        description=(
+            "Merged with those of the account: a key left out is kept, `null` removes one. Never change what a key "
+            "means, add another: an older client may still read it. What belongs to one device (its push permission) "
+            "stays on it."
+        ),
+    )
+
+    @field_validator("locale", "client_settings")
+    @classmethod
+    def _check_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("The field cannot be null")
+        return value
+
+    @model_validator(mode="after")
+    def _check_not_empty(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided for update")
+        return self
 
 
 class UserRegisterConfirmRequest(BaseModel):

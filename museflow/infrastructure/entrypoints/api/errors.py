@@ -49,6 +49,7 @@ from museflow.domain.exceptions import TrackLibraryEmptyError
 from museflow.domain.exceptions import TrackNotFoundError
 from museflow.domain.exceptions import TrackNotLinkedError
 from museflow.domain.exceptions import UserAlreadyExistsError
+from museflow.domain.exceptions import UserClientSettingsLimitError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserEmailUnchangedError
 from museflow.domain.exceptions import UserInactiveError
@@ -325,6 +326,11 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         status=status.HTTP_422_UNPROCESSABLE_CONTENT,
         code=ProblemCode.EMAIL_UNCHANGED,
         detail="This is already the email of the account",
+    ),
+    UserClientSettingsLimitError: Problem(
+        status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        code=ProblemCode.CLIENT_SETTINGS_LIMIT,
+        detail="The account keeps no more client settings: remove some first",
     ),
     EmailTokenInvalidError: Problem(
         status=status.HTTP_400_BAD_REQUEST, code=ProblemCode.LINK_INVALID, detail="Invalid or expired link"

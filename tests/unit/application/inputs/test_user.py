@@ -46,7 +46,7 @@ class TestUserUpdateInput:
         assert "1 validation error for UserUpdateInput" in str(exc_info.value)
         assert "At least one field must be provided for update" in str(exc_info.value)
 
-    @pytest.mark.parametrize("field", ["email", "password"])
+    @pytest.mark.parametrize("field", ["email", "password", "locale", "client_settings"])
     def test__model_validator__cannot_be_none(self, field: str) -> None:
         with pytest.raises(ValidationError) as exc_info:
             UserUpdateInput(**{field: None})

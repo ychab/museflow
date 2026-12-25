@@ -629,7 +629,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid",
+            "description": "The request is invalid, or the account would keep too many client settings",
             "content": {
               "application/json": {
                 "schema": {
@@ -5314,6 +5314,14 @@
             "$ref": "#/components/schemas/Locale",
             "description": "The language of the user's emails and of the prose the LLM writes for them"
           },
+          "client_settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Client Settings",
+            "description": "The clients' own settings, shared by all of them: ignore a key or a value you don't know"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -5332,6 +5340,7 @@
           "id",
           "email",
           "locale",
+          "client_settings",
           "is_active",
           "providers"
         ],
@@ -7008,6 +7017,7 @@
           "authentication_unavailable",
           "email_taken",
           "email_unchanged",
+          "client_settings_limit",
           "email_unavailable",
           "link_invalid",
           "push_not_configured",
@@ -8471,6 +8481,14 @@
             "$ref": "#/components/schemas/Locale",
             "description": "The language of the user's emails and of the prose the LLM writes for them"
           },
+          "client_settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Client Settings",
+            "description": "The clients' own settings, shared by all of them: ignore a key or a value you don't know"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -8481,6 +8499,7 @@
           "id",
           "email",
           "locale",
+          "client_settings",
           "is_active"
         ],
         "title": "UserResponse"
@@ -8489,13 +8508,32 @@
         "properties": {
           "locale": {
             "$ref": "#/components/schemas/Locale"
+          },
+          "client_settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 32,
+            "title": "Client Settings",
+            "description": "Merged with those of the account: a key left out is kept, `null` removes one. Never change what a key means, add another: an older client may still read it. What belongs to one device (its push permission) stays on it."
           }
         },
         "type": "object",
-        "required": [
-          "locale"
-        ],
-        "title": "UserUpdateRequest"
+        "title": "UserUpdateRequest",
+        "description": "The fields to change: one left out is kept."
       },
       "UserWithToken": {
         "properties": {

@@ -37,6 +37,7 @@ class ProblemCode(StrEnum):
     # --- Account ---
     EMAIL_TAKEN = "email_taken"
     EMAIL_UNCHANGED = "email_unchanged"
+    CLIENT_SETTINGS_LIMIT = "client_settings_limit"  # too many once merged: remove some first
     EMAIL_UNAVAILABLE = "email_unavailable"  # the email could not be sent
     LINK_INVALID = "link_invalid"  # a link of an email, unknown, used or expired
     # --- Push ---

@@ -22,6 +22,8 @@ class UserModelFactory(BaseModelFactory[UserModel]):
     email = Use(BaseModelFactory.__faker__.email)
     # The column's default, which polyfactory doesn't read: a test asserting a text in another language sets it
     locale = Locale.EN
+    # As above
+    client_settings: dict[str, str] = {}
 
     is_active = True
 

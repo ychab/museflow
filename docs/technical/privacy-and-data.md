@@ -37,7 +37,7 @@ MuseFlow runs on one server, its owner's, for a few users: five at most, the cap
 | Blacklist | `museflow_blacklist_*` | Artists and tracks the user excluded |
 | LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period. |
 | Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted once past its retention, 30 days by default |
-| User | `museflow_user` | Email and Argon2 password hash |
+| User | `museflow_user` | Email, Argon2 password hash, language, and the settings of the clients (the theme, the rating mode), which only they read |
 | API sessions | `museflow_user_session` | One row per login on a device: the SHA-256 of its refresh token, never the token, and its expiry |
 | Push subscriptions | `museflow_user_push_subscription` | One row per session at most: the address of the device at its browser's push service, and its two keys. In clear, an accepted risk: whoever reads an endpoint knows the address of a device, though its push service should refuse a sender without the server's VAPID key. Deleted with the session (a logout, a password change; an expired one, at the user's next login), when the device turns the notifications off, when its push service no longer knows it, or when another session sends the same address |
 | Email links | `museflow_user_email_token` | The address and the SHA-256 of the link's secret, deleted once expired |

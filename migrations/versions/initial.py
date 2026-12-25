@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 30a145c1a22f
+Revision ID: b96773c9e4bb
 Revises:
-Create Date: 2026-12-25 10:42:09.086146
+Create Date: 2026-12-25 20:33:36.795413
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '30a145c1a22f'
+revision: str = 'b96773c9e4bb'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -42,6 +42,7 @@ def upgrade() -> None:
     sa.Column('email', sa.String(length=255), nullable=False),
     sa.Column('hashed_password', sa.String(length=255), nullable=False),
     sa.Column('locale', sa.Enum('EN', 'FR', 'ES', name='locale'), server_default='EN', nullable=False),
+    sa.Column('client_settings', postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text("'{}'::jsonb"), nullable=False),
     sa.Column('is_active', sa.Boolean(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),

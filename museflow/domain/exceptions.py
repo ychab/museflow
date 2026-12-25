@@ -18,6 +18,10 @@ class UserEmailUnchangedError(Exception):
     """The new email asked for is already the account's own."""
 
 
+class UserClientSettingsLimitError(Exception):
+    """The settings sent, merged with those of the account, are more than an account keeps."""
+
+
 class UserInactiveError(Exception): ...
 
 

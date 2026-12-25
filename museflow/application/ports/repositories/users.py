@@ -34,7 +34,7 @@ class UserRepository(ABC):
 
     @abstractmethod
     async def update(self, user_id: uuid.UUID, user_in: UserUpdateInput, hashed_password: str | None = None) -> User:
-        """Updates an existing user's information.
+        """Updates an existing user's information. The client settings are merged with those stored.
 
         Raises:
             UserEmailAlreadyExistsError: If the new email is already registered by another user.
