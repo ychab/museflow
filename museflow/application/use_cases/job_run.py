@@ -2,9 +2,11 @@ import logging
 import uuid
 from typing import Any
 
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
 from museflow.application.services.job_notification import JobNotificationService
+from museflow.application.services.job_progress import JobProgressService
 from museflow.domain.entities.job import Job
 from museflow.domain.value_objects.job import JobError
 
@@ -25,11 +27,13 @@ class RunJobUseCase:
         job_id: uuid.UUID,
         uow: UnitOfWorkPort,
         push_sender: PushNotificationSenderPort | None,
+        job_progress_cache: JobProgressCachePort,
     ) -> None:
         self._user_id = user_id
         self._job_id = job_id
         self._uow = uow
         self._notification = JobNotificationService(uow, push_sender)
+        self._progress = JobProgressService(job_progress_cache)
 
     async def start(self, resumed: bool) -> Job | None:
         """Moves the job to running.
@@ -46,6 +50,11 @@ class RunJobUseCase:
 
         if job is None:
             logger.info(f"Job {self._job_id} not started: unknown, finished or running elsewhere")
+            return None
+
+        if resumed:
+            await self._progress.clear(self._job_id)
+
         return job
 
     async def heartbeat(self) -> bool:

@@ -42,6 +42,7 @@ from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
+from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
@@ -348,6 +349,11 @@ def rate_limiter(wiring: Wiring) -> RateLimiterPort:
 @pytest.fixture
 def album_cover_cache(wiring: Wiring) -> AlbumCoverCachePort:
     return wiring.build_album_cover_cache()
+
+
+@pytest.fixture
+def job_progress_cache(wiring: Wiring) -> JobProgressCachePort:
+    return wiring.build_job_progress_cache()
 
 
 @pytest.fixture

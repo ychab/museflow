@@ -12,7 +12,8 @@ from museflow import BASE_DIR
 
 
 class RedisSettings(BaseSettings):
-    """The Redis holding the state every process shares: the rate limits, the album covers kept for a while.
+    """The Redis holding the state every process shares: the rate limits, and for a while the album covers
+    and the progress of the running jobs.
 
     Either a complete URL (`REDIS_URL`, as the containers get it), or its components (host, port, password,
     database), from which the URL is built.

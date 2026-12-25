@@ -13,7 +13,6 @@ from museflow.application.use_cases.user_get import get_user_by_id
 from museflow.domain.entities.job import Job
 from museflow.domain.enums import JobKind
 from museflow.domain.exceptions import FileStorageUnavailableError
-from museflow.infrastructure.adapters.progress.log import LogProgressAdapter
 from museflow.infrastructure.entrypoints.worker.const import JOB_TASK_NAMES
 from museflow.infrastructure.entrypoints.worker.const import TRANSIENT_ERRORS
 from museflow.infrastructure.entrypoints.worker.dependencies import get_wiring
@@ -76,7 +75,7 @@ async def track_history_import_work(job: Job) -> ImportStreamingHistoryReport:
                 uow=uow,
                 streaming_history=streaming_history,
                 file_storage=scratch_storage,
-                progress=LogProgressAdapter(),
+                progress=wiring.build_job_progress(job.id),
             )
             report = await use_case.import_history(user=user, config=config)
     except TRANSIENT_ERRORS:
