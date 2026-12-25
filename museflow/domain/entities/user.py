@@ -15,6 +15,8 @@ class User:
     email: str = field(repr=False)
     hashed_password: str = field(repr=False)
     locale: Locale = Locale.EN
+    # The clients' own, shared by all of them: only they know the keys and the values
+    client_settings: dict[str, str] = field(default_factory=dict)
 
     is_active: bool = True
 

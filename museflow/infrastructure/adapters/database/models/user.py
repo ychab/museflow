@@ -7,6 +7,7 @@ from sqlalchemy import ForeignKey
 from sqlalchemy import Index
 from sqlalchemy import String
 from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
@@ -34,6 +35,10 @@ class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     locale: Mapped[Locale] = mapped_column(
         Enum(Locale), nullable=False, default=Locale.EN, server_default=Locale.EN.name
     )
+    # Bounded by `ClientSettingsPatch`, and their total by `update_user`
+    client_settings: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default_factory=dict, server_default=text("'{}'::jsonb")
+    )
 
     is_active: Mapped[bool] = mapped_column(default=True)
 
@@ -43,6 +48,7 @@ class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             email=self.email,
             hashed_password=self.hashed_password,
             locale=self.locale,
+            client_settings=self.client_settings,
             is_active=self.is_active,
             created_at=self.created_at,
             updated_at=self.updated_at,

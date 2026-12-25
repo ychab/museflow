@@ -309,7 +309,17 @@ async def get_current_user_info(current_user: CurrentUserDep, uow: UnitOfWorkDep
     return CurrentUserResponse.from_user(current_user, connections)
 
 
-@router.patch("/me", name="user_me_update", responses=AUTHENTICATION_RESPONSES)
+@router.patch(
+    "/me",
+    name="user_me_update",
+    responses={
+        **AUTHENTICATION_RESPONSES,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ProblemDetails,
+            "description": "The request is invalid, or the account would keep too many client settings",
+        },
+    },
+)
 async def update_current_user(
     update_in: UserUpdateRequest,
     current_user: CurrentUserDep,

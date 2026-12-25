@@ -6,10 +6,14 @@ from typing import Final
 
 from pydantic import EmailStr
 
+from sqlalchemy import Text
+from sqlalchemy import cast
 from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,6 +81,14 @@ class UserSQLRepository(UserRepository):
 
         if hashed_password:
             update_data["hashed_password"] = hashed_password
+
+        if user_in.client_settings is not None:
+            settings = {key: value for key, value in user_in.client_settings.items() if value is not None}
+            removed_keys = [key for key, value in user_in.client_settings.items() if value is None]
+            # Merged by the database: two devices writing at once lose nothing. The removal first, as PostgreSQL binds
+            # `-` tighter than `||`
+            kept_settings = UserModel.client_settings.op("-", return_type=JSONB())(cast(removed_keys, ARRAY(Text)))
+            update_data["client_settings"] = kept_settings.op("||")(cast(settings, JSONB))
 
         stmt = update(UserModel).where(UserModel.id == user_id).values(**update_data).returning(UserModel)
         try:

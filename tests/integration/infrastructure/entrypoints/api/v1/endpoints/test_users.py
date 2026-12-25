@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import re
 import uuid
@@ -27,6 +28,9 @@ from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import EmailTokenManagerPort
 from museflow.application.ports.security import PasswordHasherPort
 from museflow.application.ports.security import RefreshTokenManagerPort
+from museflow.domain.const import CLIENT_SETTING_KEY_MAX_LENGTH
+from museflow.domain.const import CLIENT_SETTING_VALUE_MAX_LENGTH
+from museflow.domain.const import CLIENT_SETTINGS_MAX
 from museflow.domain.entities.auth import OAuthProviderUserToken
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User
@@ -1162,6 +1166,97 @@ class TestUserCurrentUpdate:
         user_db = await async_session_db.scalar(select(UserModel).where(UserModel.id == user.id))
         assert user_db is not None
         assert user_db.locale == Locale.FR
+
+    @pytest.mark.parametrize(
+        "user",
+        [{"locale": Locale.FR, "client_settings": {"theme": "dark", "rating_mode": "swipe", "density": "compact"}}],
+        indirect=True,
+    )
+    async def test__client_settings__merged(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.patch(
+            url,
+            json={"client_settings": {"theme": "light", "rating_mode": None, "unknown": None, "font": "large"}},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["client_settings"] == {"theme": "light", "density": "compact", "font": "large"}
+        assert response.json()["locale"] == Locale.FR
+
+        # As another device reads them
+        response = await async_client.get(app.url_path_for("user_me_get"))
+        assert response.json()["client_settings"] == {"theme": "light", "density": "compact", "font": "large"}
+
+    @pytest.mark.parametrize(
+        "user",
+        [{"client_settings": {f"setting_{i}": "on" for i in range(CLIENT_SETTINGS_MAX)}}],
+        indirect=True,
+    )
+    async def test__client_settings__limit(
+        self,
+        url: str,
+        user: User,
+        access_token: str,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.patch(url, json={"locale": "es", "client_settings": {"theme": "dark"}})
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["code"] == "client_settings_limit"
+        # Nothing is updated, the locale sent along included
+        stmt = select(UserModel.client_settings, UserModel.locale).where(UserModel.id == user.id)
+        row = (await async_session_db.execute(stmt)).one()
+        assert row.client_settings == user.client_settings
+        assert row.locale == user.locale
+
+        # One removed makes room for another
+        response = await async_client.patch(url, json={"client_settings": {"setting_0": None, "theme": "dark"}})
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.json()["client_settings"]) == CLIENT_SETTINGS_MAX
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            pytest.param({}, id="empty"),
+            pytest.param({"locale": None}, id="locale_null"),
+            pytest.param({"client_settings": None}, id="client_settings_null"),
+            pytest.param({"client_settings": {"": "dark"}}, id="key_empty"),
+            pytest.param({"client_settings": {"k" * (CLIENT_SETTING_KEY_MAX_LENGTH + 1): "dark"}}, id="key_too_long"),
+            pytest.param({"client_settings": {"the\x00me": "dark"}}, id="key_nul"),
+            pytest.param({"client_settings": {"the\ud800me": "dark"}}, id="key_surrogate"),
+            pytest.param(
+                {"client_settings": {"theme": "v" * (CLIENT_SETTING_VALUE_MAX_LENGTH + 1)}}, id="value_too_long"
+            ),
+            pytest.param({"client_settings": {"theme": "da\x00rk"}}, id="value_nul"),
+            pytest.param({"client_settings": {"theme": "da\ud800rk"}}, id="value_surrogate"),
+            pytest.param({"client_settings": {"theme": {"name": "dark"}}}, id="value_nested"),
+            pytest.param(
+                {"client_settings": {f"setting_{i}": "on" for i in range(CLIENT_SETTINGS_MAX + 1)}}, id="too_many"
+            ),
+        ],
+    )
+    async def test__invalid(
+        self,
+        url: str,
+        payload: dict[str, Any],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.patch(
+            url,
+            # Escaped, as a client may send it: httpx can't encode a lone surrogate
+            content=json.dumps(payload),
+            headers={"Content-Type": "application/json"},
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["code"] == "validation_error"
 
 
 class TestUserCurrentEmailChange:

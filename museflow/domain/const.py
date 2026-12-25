@@ -13,6 +13,11 @@ PUSH_ENDPOINT_MAX_LENGTH: Final[int] = 2_048
 PUSH_P256DH_LENGTH: Final[int] = 87
 PUSH_AUTH_LENGTH: Final[int] = 22
 
+# The settings a client keeps on an account: far above the few it has, low enough to be read with every request
+CLIENT_SETTINGS_MAX: Final[int] = 32
+CLIENT_SETTING_KEY_MAX_LENGTH: Final[int] = 64
+CLIENT_SETTING_VALUE_MAX_LENGTH: Final[int] = 100
+
 # A cover shown at 44 CSS pixels in a list takes three times as many on most phones: a smaller image looks blurred
 ALBUM_COVER_SMALL_MIN_WIDTH: Final[int] = 132
 

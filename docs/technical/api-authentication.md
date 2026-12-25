@@ -169,7 +169,8 @@ flowchart TB
 `PUT /api/v1/users/me/password` and `POST /api/v1/users/me/email` ask for the current password: an access token
 alone, stolen from a device, must not change what logs in to the account. A new password ends the user's other
 sessions in the same transaction; the one asking stays logged in. `PATCH /api/v1/users/me` changes the locale
-without the current password: it guards no access, so it ends no session and no pending link.
+and the client settings without the current password: they guard no access, so they end no session and no pending
+link.
 
 <div class="seq">
 <script type="application/json">
