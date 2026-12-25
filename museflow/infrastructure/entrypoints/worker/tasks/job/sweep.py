@@ -34,7 +34,11 @@ async def job_sweep_work() -> None:
     wiring = get_wiring()
     uow = wiring.build_unit_of_work()
 
-    failed = await fail_stalled_jobs(app_settings.WORKER_JOB_STALLED_AFTER, uow=uow)
+    failed = await fail_stalled_jobs(
+        app_settings.WORKER_JOB_STALLED_AFTER,
+        uow=uow,
+        push_sender=wiring.build_push_sender(),
+    )
 
     for job in failed:
         JobMetrics.record_ended(job)

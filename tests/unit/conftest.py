@@ -14,6 +14,7 @@ from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
+from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
@@ -102,6 +103,11 @@ def mock_email_token_manager() -> mock.Mock:
 @pytest.fixture
 def mock_user_notifier() -> mock.AsyncMock:
     return mock.AsyncMock(spec=UserNotifierPort)
+
+
+@pytest.fixture
+def mock_push_sender() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=PushNotificationSenderPort)
 
 
 @pytest.fixture

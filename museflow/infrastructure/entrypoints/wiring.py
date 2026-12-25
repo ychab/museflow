@@ -27,6 +27,7 @@ from museflow.application.ports.providers.catalog import ProviderCatalogPort
 from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
 from museflow.application.ports.providers.oauth import ProviderOAuthPort
+from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import EmailTokenManagerPort
@@ -56,6 +57,7 @@ from museflow.infrastructure.adapters.providers.spotify.history import SpotifySt
 from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLibraryFactory
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.providers.spotify.token import SpotifyAppToken
+from museflow.infrastructure.adapters.push.web_push import WebPushNotificationSender
 from museflow.infrastructure.adapters.rate_limiter.redis import RedisRateLimiter
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
@@ -74,6 +76,7 @@ from museflow.infrastructure.settings.openrouter import openrouter_settings
 from museflow.infrastructure.settings.redis import redis_settings
 from museflow.infrastructure.settings.smtp import smtp_settings
 from museflow.infrastructure.settings.spotify import spotify_settings
+from museflow.infrastructure.settings.web_push import web_push_settings
 
 
 class Wiring:
@@ -187,6 +190,20 @@ class Wiring:
             self.build_email_sender(),
             web_base_url=app_settings.WEB_BASE_URL,
             decoy_recipient=smtp_settings.DECOY_RECIPIENT or smtp_settings.FROM.email,
+        )
+
+    # --- Push ---
+
+    def build_push_sender(self) -> PushNotificationSenderPort | None:
+        """None when the push is not configured."""
+        if web_push_settings.VAPID_PRIVATE_KEY is None or web_push_settings.VAPID_SUBJECT is None:
+            return None
+
+        return WebPushNotificationSender(
+            private_key=web_push_settings.VAPID_PRIVATE_KEY,
+            subject=web_push_settings.VAPID_SUBJECT,
+            allowed_origins=web_push_settings.ENDPOINT_ORIGINS,
+            timeout=web_push_settings.TIMEOUT_SECONDS,
         )
 
     # --- Files ---

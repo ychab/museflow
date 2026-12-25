@@ -30,6 +30,14 @@ class WireMockContext:
             httpx.post(f"{self.admin_url}/scenarios/reset")
             self._has_scenarios = False
 
+    def get_requests(self, url_path: str) -> list[dict[str, Any]]:
+        """The requests received on a path, which the test makes its own: no other test's are among them."""
+        response = httpx.post(f"{self.admin_url}/requests/find", json={"urlPath": url_path})
+        response.raise_for_status()
+
+        requests: list[dict[str, Any]] = response.json()["requests"]
+        return requests
+
     def create_mapping(
         self,
         method: str,

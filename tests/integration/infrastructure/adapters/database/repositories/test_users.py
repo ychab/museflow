@@ -391,3 +391,45 @@ class TestUserPushSubscriptionSQLRepository:
 
         stmt = select(UserPushSubscriptionModel.session_id)
         assert (await async_session_db.execute(stmt)).scalars().all() == [kept_subscription_db.session_id]
+
+    async def test__get_list__nominal(
+        self,
+        user: User,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        phone_session_db = await UserSessionModelFactory.create_async(user_id=user.id)
+        laptop_session_db = await UserSessionModelFactory.create_async(user_id=user.id)
+        phone_db = await UserPushSubscriptionModelFactory.create_async(session_id=phone_session_db.id)
+        laptop_db = await UserPushSubscriptionModelFactory.create_async(session_id=laptop_session_db.id)
+        await UserPushSubscriptionModelFactory.create_async()  # another user's
+
+        subscriptions = await user_push_subscription_repository.get_list(user.id)
+
+        assert {subscription.id: subscription for subscription in subscriptions} == {
+            phone_db.id: phone_db.to_entity(),
+            laptop_db.id: laptop_db.to_entity(),
+        }
+
+    @pytest.mark.parametrize("user_session", [{"expires_at": datetime.now(UTC) - timedelta(seconds=1)}], indirect=True)
+    async def test__get_list__session_expired(
+        self,
+        user: User,
+        user_session: UserSession,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        await UserPushSubscriptionModelFactory.create_async(session_id=user_session.id)
+
+        assert await user_push_subscription_repository.get_list(user.id) == []
+
+    async def test__delete_by_endpoint__nominal(
+        self,
+        async_session_db: AsyncSession,
+        user_push_subscription_repository: UserPushSubscriptionRepository,
+    ) -> None:
+        gone_db = await UserPushSubscriptionModelFactory.create_async()
+        kept_db = await UserPushSubscriptionModelFactory.create_async()
+
+        await user_push_subscription_repository.delete_by_endpoint(gone_db.endpoint)
+
+        subscription_ids = await async_session_db.scalars(select(UserPushSubscriptionModel.id))
+        assert set(subscription_ids) == {kept_db.id}

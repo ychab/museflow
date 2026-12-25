@@ -2,7 +2,9 @@ import logging
 import uuid
 from typing import Any
 
+from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.unit_of_work import UnitOfWorkPort
+from museflow.application.services.job_notification import JobNotificationService
 from museflow.domain.entities.job import Job
 from museflow.domain.value_objects.job import JobError
 
@@ -14,13 +16,20 @@ class RunJobUseCase:
 
     The task runs the use case of its kind between `start` and `finish`, each step in its own transaction: the work
     commits its own checkpoints, and a worker dying in between leaves the job running, for its redelivered message to
-    resume.
+    resume. The user is notified of the end this attempt gave the job, never of one given elsewhere.
     """
 
-    def __init__(self, user_id: uuid.UUID, job_id: uuid.UUID, uow: UnitOfWorkPort) -> None:
+    def __init__(
+        self,
+        user_id: uuid.UUID,
+        job_id: uuid.UUID,
+        uow: UnitOfWorkPort,
+        push_sender: PushNotificationSenderPort | None,
+    ) -> None:
         self._user_id = user_id
         self._job_id = job_id
         self._uow = uow
+        self._notification = JobNotificationService(uow, push_sender)
 
     async def start(self, resumed: bool) -> Job | None:
         """Moves the job to running.
@@ -64,6 +73,7 @@ class RunJobUseCase:
             return None
 
         logger.info(f"Job {self._job_id} done", extra={"job_id": str(self._job_id)})
+        await self._notification.notify(job)
         return job
 
     async def fail(self, error: JobError) -> Job | None:
@@ -77,6 +87,9 @@ class RunJobUseCase:
 
         if job is None:
             self._warn_not_running("failed")
+            return None
+
+        await self._notification.notify(job)
         return job
 
     def _warn_not_running(self, outcome: str) -> None:

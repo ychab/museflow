@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from pydantic import HttpUrl
+from pydantic import SecretStr
 
 from sqlalchemy import URL
 from sqlalchemy import event
@@ -42,6 +43,7 @@ from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.notifier import UserNotifierPort
+from museflow.application.ports.push import PushNotificationSenderPort
 from museflow.application.ports.rate_limiter import RateLimiterPort
 from museflow.application.ports.repositories.auth import OAuthProviderStateRepository
 from museflow.application.ports.repositories.auth import OAuthProviderTokenRepository
@@ -100,6 +102,7 @@ from museflow.infrastructure.adapters.providers.spotify.library import SpotifyLi
 from museflow.infrastructure.adapters.providers.spotify.oauth import SpotifyOAuthAdapter
 from museflow.infrastructure.adapters.providers.spotify.session import SpotifyOAuthSessionClient
 from museflow.infrastructure.adapters.providers.spotify.token import SpotifyAppToken
+from museflow.infrastructure.adapters.push.web_push import WebPushNotificationSender
 from museflow.infrastructure.adapters.security import AesSivTokenCipher
 from museflow.infrastructure.adapters.security import Argon2PasswordHasher
 from museflow.infrastructure.adapters.security import JwtAccessTokenManager
@@ -852,6 +855,17 @@ def spotify_app_token_stub(spotify_wiremock: WireMockContext) -> None:
 def openrouter_wiremock() -> Iterable[WireMockContext]:
     with WireMockContext(base_url=os.environ["WIREMOCK_OPENROUTER_ADMIN_URL"]) as wiremock_context:
         yield wiremock_context
+
+
+@pytest.fixture
+def push_sender() -> PushNotificationSenderPort:
+    """Sends to the Spotify WireMock, whose stubs under `/push/` stand for a push service."""
+    return WebPushNotificationSender(
+        private_key=SecretStr("IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs"),
+        subject="mailto:admin@example.com",
+        allowed_origins=[os.environ["WIREMOCK_SPOTIFY_ADMIN_URL"]],
+        timeout=5.0,
+    )
 
 
 @pytest.fixture

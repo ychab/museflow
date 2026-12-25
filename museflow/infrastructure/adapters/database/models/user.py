@@ -15,6 +15,7 @@ from museflow.domain.const import PUSH_ENDPOINT_MAX_LENGTH
 from museflow.domain.const import PUSH_P256DH_LENGTH
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User as UserEntity
+from museflow.domain.entities.user import UserPushSubscription
 from museflow.domain.entities.user import UserSession
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import Locale
@@ -88,6 +89,17 @@ class UserPushSubscriptionModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=T
     endpoint: Mapped[str] = mapped_column(String(PUSH_ENDPOINT_MAX_LENGTH), unique=True, nullable=False, repr=False)
     p256dh: Mapped[str] = mapped_column(String(PUSH_P256DH_LENGTH), nullable=False, repr=False)
     auth: Mapped[str] = mapped_column(String(PUSH_AUTH_LENGTH), nullable=False, repr=False)
+
+    def to_entity(self) -> UserPushSubscription:
+        return UserPushSubscription(
+            id=self.id,
+            session_id=self.session_id,
+            endpoint=self.endpoint,
+            p256dh=self.p256dh,
+            auth=self.auth,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
+        )
 
 
 class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
