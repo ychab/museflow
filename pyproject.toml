@@ -381,6 +381,10 @@ env = [
     'SMTP_PASSWORD=',
     'SMTP_FROM=MuseFlow <noreply@example.com>',
     'MAILPIT_API_URL=http://localhost:8025',
+    # The push on, with a public test key and a push service of the tests, whatever a local .env says
+    'WEB_PUSH_VAPID_PRIVATE_KEY=IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs',
+    'WEB_PUSH_VAPID_SUBJECT=mailto:admin@example.com',
+    'WEB_PUSH_ENDPOINT_ORIGINS=["https://push.example.com"]',
     # The storage of the uploaded files: on the disk, unless a test asks for S3
     'MUSEFLOW_FILE_STORAGE=local',
     # Garage, whatever bucket a local .env names: unset, its keys would be read here, and a test could write to a real

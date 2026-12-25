@@ -38,16 +38,24 @@ from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
 from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.smtp import smtp_settings
+from museflow.infrastructure.settings.web_push import web_push_settings
 
 from tests.conftest import MetricsCollector
 from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
+from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
+
+
+@pytest.fixture
+def push_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(web_push_settings, "VAPID_PRIVATE_KEY", None)
 
 
 @pytest.fixture
@@ -1782,6 +1790,174 @@ class TestUserCurrentPasswordUpdate:
         assert response.json()["errors"][0]["loc"] == ["body", "new_password"]
         assert "Zq7!x" not in response.text
         assert "Kw3#current" not in response.text
+
+
+class TestUserCurrentPushPublicKey:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_push_public_key_get")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url)
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(self, url: str, access_token: str, async_client: AsyncClient) -> None:
+        response = await async_client.get(url)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {
+            "public_key": "BKJ6Nej50-Yn19z_K7QaSk47m-9mx09knjFLELYBSReTY6J_q5mUcHy8SJt7AZdlqJK9VWhqq7cnLQ7nl9S7AXs"
+        }
+
+    async def test__not_configured(
+        self,
+        push_not_configured: None,
+        url: str,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.get(url)
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "push_not_configured"
+
+
+class TestUserCurrentPushSubscriptionSet:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_push_subscription_set")
+
+    @pytest.fixture
+    def payload(self) -> dict[str, Any]:
+        """The JSON of a browser's `PushSubscription`."""
+        return {
+            "endpoint": "https://push.example.com/send/device-1",
+            "expirationTime": None,
+            "keys": {
+                "p256dh": "BHDIYowqFPYYVAfc8CnrycNXSlI7yJPh1754oDTVdxLgD9AcYllC4GZbygYs0FwOQpMVFiekmVCa4zDpVLkUIxU",
+                "auth": "xJ5pyFBvhBQJ3htGJY_dAg",
+            },
+        }
+
+    async def test__not_authenticated(self, url: str, payload: dict[str, Any], async_client: AsyncClient) -> None:
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(
+        self,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        url: str,
+        payload: dict[str, Any],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+        # As the client does each time it opens
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+        subscription_db = (await async_session_db.execute(select(UserPushSubscriptionModel))).scalar_one()
+        assert subscription_db.session_id == user_session.id
+        assert subscription_db.endpoint == payload["endpoint"]
+        assert subscription_db.p256dh == payload["keys"]["p256dh"]
+        assert subscription_db.auth == payload["keys"]["auth"]
+
+    async def test__logout(
+        self,
+        async_session_db: AsyncSession,
+        url: str,
+        payload: dict[str, Any],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+        response = await async_client.post(app.url_path_for("user_logout"))
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+        assert (await async_session_db.execute(select(UserPushSubscriptionModel.id))).all() == []
+
+    async def test__endpoint_refused(
+        self,
+        url: str,
+        payload: dict[str, Any],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        payload["endpoint"] = "http://127.0.0.1:5432/secret-path"
+
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["code"] == "push_endpoint_refused"
+        assert "secret-path" not in response.text
+
+    @pytest.mark.parametrize(
+        ("name", "value"),
+        [
+            pytest.param("p256dh", "B" + "A" * 86, id="p256dh__off_the_curve"),
+            pytest.param("p256dh", "BHDIYowq", id="p256dh__too_short"),
+            pytest.param("auth", "xJ5pyFBvhBQJ3htGJY_dAg==", id="auth__padded"),
+        ],
+    )
+    async def test__keys__invalid(
+        self,
+        name: str,
+        value: str,
+        url: str,
+        payload: dict[str, Any],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        payload["keys"][name] = value
+
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["code"] == "validation_error"
+        assert [error["loc"] for error in response.json()["errors"]] == [["body", "keys", name]]
+        assert value not in response.text
+
+    async def test__not_configured(
+        self,
+        push_not_configured: None,
+        url: str,
+        payload: dict[str, Any],
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.put(url, json=payload)
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "push_not_configured"
+
+
+class TestUserCurrentPushSubscriptionDelete:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_me_push_subscription_delete")
+
+    async def test__not_authenticated(self, url: str, async_client: AsyncClient) -> None:
+        response = await async_client.delete(url)
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    async def test__nominal(
+        self,
+        push_not_configured: None,
+        async_session_db: AsyncSession,
+        user_session: UserSession,
+        url: str,
+        access_token: str,
+        async_client: AsyncClient,
+    ) -> None:
+        # Also once the operator turned push off
+        await UserPushSubscriptionModelFactory.create_async(session_id=user_session.id)
+
+        response = await async_client.delete(url)
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert (await async_session_db.execute(select(UserPushSubscriptionModel.id))).all() == []
+
+        response = await async_client.delete(url)
+        assert response.status_code == status.HTTP_204_NO_CONTENT
 
 
 class TestUserCurrentDelete:

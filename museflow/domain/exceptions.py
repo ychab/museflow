@@ -31,6 +31,11 @@ class UserPasswordInvalidError(Exception):
 class UserSessionInvalidError(Exception): ...
 
 
+class UserSessionNotFoundError(Exception):
+    """The session ended meanwhile: a logout, or a password change, passed between the check of the access token and
+    the write."""
+
+
 class EmailTokenInvalidError(Exception):
     """The link of an email is unknown, already used or expired: one answer for all, which tells nothing."""
 
@@ -75,6 +80,14 @@ class TokenDecryptionError(Exception): ...
 
 class EmailSendError(Exception):
     """The email server did not take the email: the user asks for it again."""
+
+
+# --- Push exceptions ---
+
+
+class PushEndpointRefusedError(Exception):
+    """The endpoint is not at a push service the server may call. The message never holds it: whoever has an endpoint
+    can address its device."""
 
 
 # --- Provider exceptions ---

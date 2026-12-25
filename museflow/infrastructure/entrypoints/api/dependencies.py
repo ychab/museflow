@@ -45,12 +45,14 @@ from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.const import STATS_CONFIDENCE_MAX
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenExpiredError
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
+from museflow.infrastructure.entrypoints.api.exceptions import PushNotConfiguredError
 from museflow.infrastructure.entrypoints.api.exceptions import RedirectUriNotAllowedError
 from museflow.infrastructure.entrypoints.api.exceptions import UserSessionEndedError
 from museflow.infrastructure.entrypoints.api.schemas import PageParams
 from museflow.infrastructure.entrypoints.wiring import Wiring
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.spotify import spotify_settings
+from museflow.infrastructure.settings.web_push import web_push_settings
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +112,17 @@ def get_default_llm_budgets() -> LLMBudgetAmounts:
 
 def get_registration_allowed_emails() -> frozenset[str] | None:
     return app_settings.REGISTRATION_ALLOWED_EMAILS
+
+
+def get_vapid_public_key() -> str:
+    if web_push_settings.vapid_public_key is None:
+        raise PushNotConfiguredError()
+
+    return web_push_settings.vapid_public_key
+
+
+def get_push_endpoint_origins() -> list[str]:
+    return web_push_settings.ENDPOINT_ORIGINS
 
 
 def get_stats_confidence(
@@ -305,6 +318,8 @@ ArchiveReaderDep = Annotated[ArchivePort, Depends(get_archive_reader)]
 PageParamsDep = Annotated[PageParams, Depends(get_page_params)]
 DefaultLLMBudgetsDep = Annotated[LLMBudgetAmounts, Depends(get_default_llm_budgets)]
 RegistrationAllowedEmailsDep = Annotated[frozenset[str] | None, Depends(get_registration_allowed_emails)]
+VapidPublicKeyDep = Annotated[str, Depends(get_vapid_public_key)]
+PushEndpointOriginsDep = Annotated[list[str], Depends(get_push_endpoint_origins)]
 StatsConfidenceDep = Annotated[int, Depends(get_stats_confidence)]
 RateLimiterDep = Annotated[RateLimiterPort, Depends(get_rate_limiter)]
 AuthRateLimitsDep = Annotated[RateLimits, Depends(get_auth_rate_limits)]

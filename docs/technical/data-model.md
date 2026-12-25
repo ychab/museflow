@@ -13,6 +13,7 @@ erDiagram
     USER ||--o{ AUTH_TOKEN : owns
     USER ||--o{ AUTH_STATE : owns
     USER ||--o{ USER_SESSION : logs_in
+    USER_SESSION ||--o| USER_PUSH_SUBSCRIPTION : notified_on
     USER |o--o{ LLM_USAGE : spent
     USER ||--o{ LLM_BUDGET : capped_by
     USER ||--o{ JOB : queues
@@ -44,6 +45,13 @@ erDiagram
         string refresh_token_hash
         string previous_refresh_token_hash
         timestamp expires_at
+    }
+    USER_PUSH_SUBSCRIPTION {
+        uuid id PK
+        uuid session_id FK, UK
+        string endpoint UK
+        string p256dh
+        string auth
     }
     TRACK {
         uuid id PK
@@ -407,6 +415,7 @@ Every row has its user, the enrichment's included, whose tags serve everyone
 - **Blacklist.** Two tables, `museflow_blacklist_artist` and `museflow_blacklist_track`, each unique on `(user_id, fingerprint)`. An artist fingerprint is just the normalised name; a track fingerprint is the same `name|artist` form as `museflow_track`. They are enforced twice at discovery time: sent to the advisor as "never suggest", and applied to the catalogue tracks before the advisor picks among them, so it never sees a blacklisted one.
 - **Users.** `email` (unique, stored lowercased: another case is the same account), an Argon2 password hash, and a `locale` (`en` by default), the language of the user's emails and of the prose the LLM writes for them. The API issues JWT access tokens (HS256, 15 minutes by default); the CLI identifies a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL` and does not authenticate.
 - **Sessions.** `museflow_user_session` holds one row per login on a device: the SHA-256 of its current refresh token, of the one it replaced, and when it ends unless refreshed. Each access token names its session, checked at every request: deleting the row is a logout (see [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow)). An index on `user_id` serves the cleanup of a user's expired sessions at their next login.
+- **Push subscriptions.** `museflow_user_push_subscription` holds where to push the notifications of a session's device, one row per session at most. It names the session, not the user: whatever ends the session stops the notifications of that device, with no code of its own. `endpoint` is unique too: a browser two accounts share notifies the last one that sent it. Two unique columns are more than one `ON CONFLICT` settles, so an advisory lock lets one write in at a time.
 - **Email links.** `museflow_user_email_token` holds the links sent by email (a registration, a password reset, an email change): the SHA-256 of a random secret, the address, the purpose and the expiry. One live link per address and purpose, or per account and purpose for an email change, so a new link replaces the previous one; an index on `expires_at` serves the sweep, which deletes the expired ones. Only an email change's row names its user: a registration's address has no account yet, so its row keeps the `locale` of the account it creates instead.
 - **Provider tokens.** `museflow_provider_auth_token` stores the Spotify access and refresh token per `(user, provider)`, and `museflow_provider_auth_state` stores the single-use OAuth `state`. Both tokens are stored encrypted, as `BYTEA` (see [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250)). `connected_at` dates the last OAuth flow, which `GET /users/me` shows: a token refresh rewrites the row but leaves `connected_at` alone.
 

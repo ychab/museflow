@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 33f96961755d
+Revision ID: 30a145c1a22f
 Revises:
-Create Date: 2026-12-19 19:56:30.779199
+Create Date: 2026-12-25 10:42:09.086146
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '33f96961755d'
+revision: str = '30a145c1a22f'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -252,6 +252,19 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_track_id', 'played_at', name='uq_museflow_track_play_user_track_played_at')
     )
+    op.create_table('museflow_user_push_subscription',
+    sa.Column('id', sa.UUID(), nullable=False),
+    sa.Column('session_id', sa.UUID(), nullable=False),
+    sa.Column('endpoint', sa.String(length=2048), nullable=False),
+    sa.Column('p256dh', sa.String(length=87), nullable=False),
+    sa.Column('auth', sa.String(length=22), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['session_id'], ['museflow_user_session.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('endpoint'),
+    sa.UniqueConstraint('session_id')
+    )
     op.create_table('museflow_llm_usage',
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -325,6 +338,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_museflow_llm_usage_profile_id'), table_name='museflow_llm_usage')
     op.drop_index(op.f('ix_museflow_llm_usage_playlist_id'), table_name='museflow_llm_usage')
     op.drop_table('museflow_llm_usage')
+    op.drop_table('museflow_user_push_subscription')
     op.drop_table('museflow_track_play')
     op.drop_index(op.f('ix_museflow_taste_profile_build_job_id'), table_name='museflow_taste_profile_build')
     op.drop_table('museflow_taste_profile_build')

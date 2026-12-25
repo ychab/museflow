@@ -10,6 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from museflow.domain.const import PUSH_AUTH_LENGTH
+from museflow.domain.const import PUSH_ENDPOINT_MAX_LENGTH
+from museflow.domain.const import PUSH_P256DH_LENGTH
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User as UserEntity
 from museflow.domain.entities.user import UserSession
@@ -69,6 +72,22 @@ class UserSessionModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             created_at=self.created_at,
             updated_at=self.updated_at,
         )
+
+
+class UserPushSubscriptionModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
+    __tablename__ = "museflow_user_push_subscription"
+
+    # The session, which gives the user too: whatever ends it (a logout, a password change) stops its notifications
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("museflow_user_session.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+
+    # Out of the repr: whoever holds them can address the device
+    endpoint: Mapped[str] = mapped_column(String(PUSH_ENDPOINT_MAX_LENGTH), unique=True, nullable=False, repr=False)
+    p256dh: Mapped[str] = mapped_column(String(PUSH_P256DH_LENGTH), nullable=False, repr=False)
+    auth: Mapped[str] = mapped_column(String(PUSH_AUTH_LENGTH), nullable=False, repr=False)
 
 
 class EmailTokenModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):

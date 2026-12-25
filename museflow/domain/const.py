@@ -7,6 +7,12 @@ OAUTH_STATE_TTL_SECONDS: Final[int] = 60 * 10
 # Where an uploaded streaming history waits for its import: one prefix per job (`history/<job_id>`)
 HISTORY_UPLOAD_PREFIX: Final[str] = "history"
 
+# A device's push subscription. The endpoint, in ASCII, one byte a character, fits in the unique key's entry (~2.7 kB)
+PUSH_ENDPOINT_MAX_LENGTH: Final[int] = 2_048
+# Its keys, in unpadded base64url: an uncompressed point of the P-256 curve (65 bytes), and 16 bytes
+PUSH_P256DH_LENGTH: Final[int] = 87
+PUSH_AUTH_LENGTH: Final[int] = 22
+
 # A cover shown at 44 CSS pixels in a list takes three times as many on most phones: a smaller image looks blurred
 ALBUM_COVER_SMALL_MIN_WIDTH: Final[int] = 132
 

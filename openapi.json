@@ -914,6 +914,190 @@
         ]
       }
     },
+    "/api/v1/users/me/push-subscription/public-key": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Me Push Public Key Get",
+        "operationId": "user_me_push_public_key_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushPublicKeyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Push is not configured on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/push-subscription": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Me Push Subscription Set",
+        "description": "Pushes the user's notifications to this device, until its session ends. Replaces the session's previous\nsubscription, and takes the endpoint from any other session: send it after each login and each time the app\nopens.",
+        "operationId": "user_me_push_subscription_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPushSubscriptionSetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid, or the endpoint is not at a push service this server knows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Push is not configured on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Me Push Subscription Delete",
+        "description": "Stops the notifications of this device; the same answer when it had none.",
+        "operationId": "user_me_push_subscription_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/playlists": {
       "get": {
         "tags": [
@@ -6738,6 +6922,8 @@
           "email_unchanged",
           "email_unavailable",
           "link_invalid",
+          "push_not_configured",
+          "push_endpoint_refused",
           "redirect_uri_not_allowed",
           "oauth_state_invalid",
           "oauth_code_exchange_failed",
@@ -6881,6 +7067,20 @@
         "maxLength": 64,
         "minLength": 1,
         "pattern": "^[0-9A-Za-z]+$"
+      },
+      "PushPublicKeyResponse": {
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "title": "Public Key",
+            "description": "The VAPID public key a browser subscribes with (`applicationServerKey`), in base64url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_key"
+        ],
+        "title": "PushPublicKeyResponse"
       },
       "RankingSortBy": {
         "type": "string",
@@ -8042,6 +8242,49 @@
           "new_password"
         ],
         "title": "UserPasswordUpdateRequest"
+      },
+      "UserPushSubscriptionKeysRequest": {
+        "properties": {
+          "p256dh": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{87}$",
+            "title": "P256Dh",
+            "description": "The device's public key: an uncompressed point of the P-256 curve, in unpadded base64url"
+          },
+          "auth": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$",
+            "title": "Auth",
+            "description": "The device's secret: 16 bytes, in unpadded base64url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "UserPushSubscriptionKeysRequest"
+      },
+      "UserPushSubscriptionSetRequest": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "description": "The address of the device at its browser's push service"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/UserPushSubscriptionKeysRequest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "UserPushSubscriptionSetRequest",
+        "description": "What the browser gives: the JSON of its `PushSubscription`, whose other fields are ignored."
       },
       "UserRegisterConfirmRequest": {
         "properties": {

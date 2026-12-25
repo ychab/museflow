@@ -2,10 +2,12 @@ import uuid
 from datetime import UTC
 from datetime import datetime
 from typing import Any
+from typing import Final
 
 from pydantic import EmailStr
 
 from sqlalchemy import delete
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -13,8 +15,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museflow.application.inputs.user import UserCreateInput
+from museflow.application.inputs.user import UserPushSubscriptionSetInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.repositories.users import EmailTokenRepository
+from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
 from museflow.domain.entities.user import EmailToken
@@ -24,8 +28,10 @@ from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
+from museflow.domain.exceptions import UserSessionNotFoundError
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import UserModel
+from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 
@@ -170,6 +176,48 @@ class UserSessionSQLRepository(UserSessionRepository):
             UserSessionModel.user_id == user_id,
             UserSessionModel.expires_at <= datetime.now(UTC),
         )
+
+        await self.session.execute(stmt)
+
+
+class UserPushSubscriptionSQLRepository(UserPushSubscriptionRepository):
+    # Any number, the same for every process: it names the lock, and no other advisory lock of the database takes it
+    _UPSERT_LOCK_KEY: Final[int] = 623
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def upsert(self, session_id: uuid.UUID, subscription_in: UserPushSubscriptionSetInput) -> None:
+        # One at a time, until the commit: ON CONFLICT settles a race on one unique column, and the table has two. Two
+        # sessions sending one endpoint at once would each find none to take, then the second would break its
+        # constraint. One lock for all rather than one per endpoint: two sessions swapping theirs would deadlock.
+        await self.session.execute(select(func.pg_advisory_xact_lock(self._UPSERT_LOCK_KEY)))
+
+        await self.session.execute(
+            delete(UserPushSubscriptionModel).where(
+                UserPushSubscriptionModel.endpoint == subscription_in.endpoint,
+                UserPushSubscriptionModel.session_id != session_id,
+            )
+        )
+
+        values = {
+            "endpoint": subscription_in.endpoint,
+            "p256dh": subscription_in.p256dh,
+            "auth": subscription_in.auth,
+        }
+        stmt = (
+            pg_insert(UserPushSubscriptionModel)
+            .values(id=uuid.uuid4(), session_id=session_id, **values)
+            .on_conflict_do_update(index_elements=["session_id"], set_={**values, "updated_at": datetime.now(UTC)})
+        )
+        # The lock leaves one constraint to break, the foreign key: a logout passed since the access token was checked
+        try:
+            await self.session.execute(stmt)
+        except IntegrityError as e:
+            raise UserSessionNotFoundError() from e
+
+    async def delete(self, session_id: uuid.UUID) -> None:
+        stmt = delete(UserPushSubscriptionModel).where(UserPushSubscriptionModel.session_id == session_id)
 
         await self.session.execute(stmt)
 

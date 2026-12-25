@@ -1,3 +1,4 @@
+import base64
 import uuid
 from datetime import datetime
 from typing import Annotated
@@ -10,10 +11,15 @@ from pydantic import Field
 from pydantic import ValidationInfo
 from pydantic import field_validator
 
+from cryptography.hazmat.primitives.asymmetric import ec
+
 from museflow.application.inputs.user import Email
 from museflow.application.inputs.user import Password
 from museflow.application.outputs.security import UserSessionTokens
 from museflow.application.types import Storable
+from museflow.domain.const import PUSH_AUTH_LENGTH
+from museflow.domain.const import PUSH_ENDPOINT_MAX_LENGTH
+from museflow.domain.const import PUSH_P256DH_LENGTH
 from museflow.domain.entities.user import User
 from museflow.domain.enums import Locale
 from museflow.domain.enums import MusicProvider
@@ -147,3 +153,45 @@ class UserPasswordResetConfirmRequest(BaseModel):
 
 class UserDeleteRequest(BaseModel):
     current_password: CurrentPassword
+
+
+class PushPublicKeyResponse(BaseModel):
+    public_key: str = Field(
+        description="The VAPID public key a browser subscribes with (`applicationServerKey`), in base64url"
+    )
+
+
+class UserPushSubscriptionKeysRequest(BaseModel):
+    # Out of the repr, as the endpoint: whoever holds them can address the device
+    p256dh: str = Field(
+        pattern=rf"^[A-Za-z0-9_-]{{{PUSH_P256DH_LENGTH}}}$",
+        repr=False,
+        description="The device's public key: an uncompressed point of the P-256 curve, in unpadded base64url",
+    )
+    auth: str = Field(
+        pattern=rf"^[A-Za-z0-9_-]{{{PUSH_AUTH_LENGTH}}}$",
+        repr=False,
+        description="The device's secret: 16 bytes, in unpadded base64url",
+    )
+
+    @field_validator("p256dh")
+    @classmethod
+    def _check_on_curve(cls, value: str) -> str:
+        # Now rather than at the first push, which would fail in the worker, where no client reads the error
+        try:
+            ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), base64.urlsafe_b64decode(f"{value}="))
+        except ValueError as e:
+            raise ValueError("Not a point of the P-256 curve") from e
+        return value
+
+
+class UserPushSubscriptionSetRequest(BaseModel):
+    """What the browser gives: the JSON of its `PushSubscription`, whose other fields are ignored."""
+
+    endpoint: str = Field(
+        min_length=1,
+        max_length=PUSH_ENDPOINT_MAX_LENGTH,
+        repr=False,
+        description="The address of the device at its browser's push service",
+    )
+    keys: UserPushSubscriptionKeysRequest
