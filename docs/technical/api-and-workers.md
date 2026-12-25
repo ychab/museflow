@@ -27,7 +27,7 @@ flowchart LR
         BT["Celery beat<br/>sends the sweep"]
         WK["workers<br/>Celery, prefork<br/>batch, interactive"]
         PG[("PostgreSQL<br/>jobs table")]
-        RD[("Redis<br/>rate limits, locks")]
+        RD[("Redis<br/>rate limits,<br/>job progress")]
         VOL[["file storage<br/>volume, or an external<br/>S3 bucket"]]
     end
     EXT["Spotify<br/>OpenRouter"]
@@ -40,8 +40,8 @@ flowchart LR
     MQ -- "delivers" --> WK
     BT -- "job.sweep, every 5 min" --> MQ
     WK -- "status, result" --> PG
-    API -- "rate limits" --> RD
-    WK -- "Spotify limiter" --> RD
+    API -- "rate limits,<br/>reads the progress" --> RD
+    WK -- "Spotify limiter,<br/>writes the progress" --> RD
     API -- "writes" --> VOL
     WK -- "reads" --> VOL
     WK --> EXT
@@ -103,11 +103,30 @@ flowchart TB
 - **The same use cases as the CLI**, with the same rule: no transaction open during an LLM or Spotify call
   ([Unit of work](../system-design/unit-of-work.md)).
 
-## Progress goes to the logs
+## Progress goes to the logs and to the client
 
-The worker writes the progress events of the use cases to the logs, at `INFO`, counts only
-([Logging & output](logging.md)): an operator follows a job with `docker compose logs`. The client sees the status;
-tracing a request across the API, the broker and the worker comes with #269.
+```mermaid
+flowchart LR
+    UC["Use case<br/>in the worker"] -- "progress events" --> C{{"composite"}}
+    C -- "a line per step" --> LOG["Logs<br/>for the operator"]
+    C -- "the current step" --> RD[("Redis")]
+    RD -- "running jobs only" --> API["GET /jobs<br/>GET /jobs/{id}"]
+```
+
+The operator follows a job with `docker compose logs` ([Logging & output](logging.md)), the client with the `progress`
+of the job it polls (#560): `{step, attempt, done, total}`.
+
+- **Values, no text**: the client words the step in its language. `done` and `total` come with a step that has a count
+  (the periods of a taste build, the tracks of an import), `attempt` with a step that a discovery may run again.
+- **In Redis, not on the job's row**: PostgreSQL keeps what the application acts on (the status, the heartbeat, the
+  checkpoint of a build). Nothing depends on the progress: lost, it only leaves the client without a step for a while.
+- **Never worth a failure**: with Redis down, the job goes on and its read answers `progress: null`.
+- **A step stays until the next one starts**, so that the client always has one to show between two.
+- **`null` is a normal answer**: before the first step (an import downloads and extracts its archive first), for a
+  history playlist, which has no step, and once the job ended.
+
+**Accepted risk: a dead worker's last step shows until its job is resumed**, which clears it. With Redis down at that
+moment, it shows until the next step.
 
 ## The end of a job is pushed
 
@@ -521,7 +540,7 @@ cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-
 ## What stays out
 
 - **Microservices**: one application, three entrypoints. The ports are where it would split.
-- **A Celery result backend, SSE, progress percentages**: the jobs table and polling cover the need, until a web
-  client wants the progress live (#401).
+- **A Celery result backend, SSE**: the jobs table and polling cover the need, until a web client wants the progress
+  live (#401).
 - **Migrations in production**: the single `initial` migration is still regenerated during development
   ([Data model](data-model.md)); a handful of family users can re-import.

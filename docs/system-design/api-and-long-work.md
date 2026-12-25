@@ -87,8 +87,9 @@ stateDiagram-v2
   which queues nothing, relies on those checks.
 - **A task message carries IDs only** (`job_id`, `user_id`): the task reloads what it needs, never stale data nor a
   token.
-- **No result backend, no SSE, no percentage**: the table holds the status and the result or the error, and a job is
-  short enough to poll. A stream to a web client waits for one (#401).
+- **No result backend, no SSE**: the table holds the status and the result or the error, Redis
+  [the current step](../technical/api-and-workers.md#progress-goes-to-the-logs-and-to-the-client), and a job is short
+  enough to poll. A stream to a web client waits for one (#401).
 
 ### One job, end to end
 
