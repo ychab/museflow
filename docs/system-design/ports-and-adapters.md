@@ -117,10 +117,11 @@ infrastructure's ([#49](https://github.com/ychab/museflow/pull/49)). Three point
 | `ProviderStreamingHistoryPort` (parse an export file) | `SpotifyStreamingHistoryAdapter` |
 | `ProviderCatalogPort` (album covers and a track's duration, read with the application's own credentials) | `SpotifyCatalogAdapter` |
 | `AlbumCoverCachePort` (the covers, kept for a while) | `RedisAlbumCoverCache` |
+| `JobProgressCachePort` (the current step of a running job) | `RedisJobProgressCache` |
 | `FileStoragePort` (a user's files between their upload and their processing, keyed per user) | `LocalFileStorage`, a directory per user on a disk or a shared volume; `S3FileStorage`, the same keys in a bucket, at any service speaking the S3 API |
 | `ArchivePort` (check, then extract, an archive a user gives) | `ZipArchiveAdapter` |
 | `JobPublisherPort` (send a job to its task queue) | `CeleryJobPublisher` |
-| `ProgressPort` (report the steps of a long flow) | `RichProgressAdapter` (CLI), `LogProgressAdapter` (worker) |
+| `ProgressPort` (report the steps of a long flow) | `RichProgressAdapter` (CLI), `LogProgressAdapter` (worker); for a job, `CompositeProgressAdapter` hands each event to it and to `JobProgressAdapter`, which keeps the step for the client |
 | `RateLimiterPort` | `RedisRateLimiter` |
 | `UserNotifierPort` (the message: a link, a notice), `EmailSenderPort` (its sending) | `EmailUserNotifier`, `SmtpEmailSender` |
 | `PushNotificationSenderPort` | `WebPushNotificationSender` |
