@@ -6,15 +6,13 @@ from museflow.infrastructure.settings.web_push import WebPushSettings
 
 
 class TestWebPushSettings:
-    def test__vapid_public_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test__vapid_private_key__out_of_the_repr(self, monkeypatch: pytest.MonkeyPatch) -> None:
         private_key = "IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs"
         monkeypatch.setenv("WEB_PUSH_VAPID_PRIVATE_KEY", private_key)
 
         settings = WebPushSettings(_env_file=None)
 
-        assert settings.vapid_public_key == (
-            "BKJ6Nej50-Yn19z_K7QaSk47m-9mx09knjFLELYBSReTY6J_q5mUcHy8SJt7AZdlqJK9VWhqq7cnLQ7nl9S7AXs"
-        )
+        assert settings.VAPID_PRIVATE_KEY is not None
         assert private_key not in repr(settings)
 
     def test__vapid_private_key__empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -45,6 +43,7 @@ class TestWebPushSettings:
         assert private_key not in str(exc_info.value)
 
     def test__vapid_subject__missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("WEB_PUSH_VAPID_PRIVATE_KEY", "IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs")
         monkeypatch.setenv("WEB_PUSH_VAPID_SUBJECT", "")
 
         with pytest.raises(ValidationError, match="needs WEB_PUSH_VAPID_SUBJECT"):

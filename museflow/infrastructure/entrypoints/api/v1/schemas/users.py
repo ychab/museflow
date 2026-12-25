@@ -177,7 +177,7 @@ class UserPushSubscriptionKeysRequest(BaseModel):
     @field_validator("p256dh")
     @classmethod
     def _check_on_curve(cls, value: str) -> str:
-        # Now rather than at the first push, which would fail in the worker, where no client reads the error
+        # Now rather than at the first push, when no client is there to read the error
         try:
             ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), base64.urlsafe_b64decode(f"{value}="))
         except ValueError as e:
@@ -188,10 +188,14 @@ class UserPushSubscriptionKeysRequest(BaseModel):
 class UserPushSubscriptionSetRequest(BaseModel):
     """What the browser gives: the JSON of its `PushSubscription`, whose other fields are ignored."""
 
-    endpoint: str = Field(
-        min_length=1,
-        max_length=PUSH_ENDPOINT_MAX_LENGTH,
-        repr=False,
-        description="The address of the device at its browser's push service",
-    )
+    endpoint: Annotated[
+        str,
+        Field(
+            min_length=1,
+            max_length=PUSH_ENDPOINT_MAX_LENGTH,
+            repr=False,
+            description="The address of the device at its browser's push service",
+        ),
+        Storable,
+    ]
     keys: UserPushSubscriptionKeysRequest

@@ -115,10 +115,12 @@ def get_registration_allowed_emails() -> frozenset[str] | None:
 
 
 def get_vapid_public_key() -> str:
-    if web_push_settings.vapid_public_key is None:
+    # Derived at each read
+    public_key = web_push_settings.vapid_public_key
+    if public_key is None:
         raise PushNotConfiguredError()
 
-    return web_push_settings.vapid_public_key
+    return public_key
 
 
 def get_push_endpoint_origins() -> list[str]:

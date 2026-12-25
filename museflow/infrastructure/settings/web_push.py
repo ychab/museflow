@@ -21,7 +21,9 @@ from museflow import BASE_DIR
 _VAPID_PRIVATE_KEY_PATTERN: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9_-]{43}")
 
 # A scheme and a host, `*.` allowing its subdomains; a port only when it is not the scheme's own
-PushOrigin = Annotated[str, Field(pattern=r"^https?://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]{1,5})?$")]
+PushOrigin = Annotated[
+    str, Field(max_length=255, pattern=r"^https?://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]{1,5})?$")
+]
 
 
 class WebPushSettings(BaseSettings):
@@ -42,11 +44,11 @@ class WebPushSettings(BaseSettings):
     # derived from this one. Changing it ends every subscription, until each client subscribes again.
     VAPID_PRIVATE_KEY: SecretStr | None = None
     # Whom a push service writes to when our requests go wrong: "mailto:admin@example.com"
-    VAPID_SUBJECT: Annotated[str, Field(pattern=r"^mailto:[^@\s]+@[^@\s]+$")] | None = None
+    VAPID_SUBJECT: Annotated[str, Field(max_length=255, pattern=r"^mailto:[^@\s]+@[^@\s]+$")] | None = None
 
     # The push services the server may call, at an address each client gives: any other is refused, or a user would
     # have the server call the hosts of its own network. HTTPS, but for a local test server.
-    ENDPOINT_ORIGINS: list[PushOrigin] = [
+    ENDPOINT_ORIGINS: Annotated[list[PushOrigin], Field(max_length=50)] = [
         "https://fcm.googleapis.com",
         "https://updates.push.services.mozilla.com",
         "https://*.push.apple.com",

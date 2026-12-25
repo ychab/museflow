@@ -25,6 +25,7 @@ from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 from museflow.infrastructure.adapters.database.repositories.users import UserPushSubscriptionSQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
@@ -293,6 +294,9 @@ class TestUserPushSubscriptionSQLRepository:
     ) -> None:
         subscription_db = await UserPushSubscriptionModelFactory.create_async()
         subscription_id = subscription_db.id
+        before = datetime.now(UTC) - timedelta(days=1)
+        subscription_db.updated_at = before
+        await async_session_db.flush()
         subscription_in = UserPushSubscriptionSetInputFactory.build()
 
         await user_push_subscription_repository.upsert(subscription_db.session_id, subscription_in)
@@ -302,6 +306,7 @@ class TestUserPushSubscriptionSQLRepository:
         assert subscription_db.endpoint == subscription_in.endpoint
         assert subscription_db.p256dh == subscription_in.p256dh
         assert subscription_db.auth == subscription_in.auth
+        assert subscription_db.updated_at > before
 
     async def test__upsert__endpoint_taken_from_another_session(
         self,
@@ -348,6 +353,31 @@ class TestUserPushSubscriptionSQLRepository:
         # The last one has it, and none failed
         stmt = select(UserPushSubscriptionModel.session_id)
         assert (await async_session_trans.execute(stmt)).scalar_one() in session_ids
+
+    async def test__upsert__concurrent__sessions_purged(
+        self,
+        async_session_trans: AsyncSession,
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        # The endpoint moves from a session to another, while a password reset ends both
+        subscription_db = await UserPushSubscriptionModelFactory.create_async()
+        user_session_db = await UserSessionModelFactory.create_async()
+        await async_session_trans.commit()
+        subscription_in = UserPushSubscriptionSetInputFactory.build(endpoint=subscription_db.endpoint)
+
+        async def upsert() -> None:
+            async with async_session_factory() as session, session.begin():
+                await UserPushSubscriptionSQLRepository(session).upsert(user_session_db.id, subscription_in)
+
+        async with async_session_factory() as session, session.begin():
+            await UserSessionSQLRepository(session).delete(user_session_db.id)
+            upsert_task = asyncio.create_task(upsert())
+            # Long enough for the upsert to wait on the session being deleted
+            await asyncio.wait({upsert_task}, timeout=0.5)
+            await UserSessionSQLRepository(session).delete(subscription_db.session_id)
+
+        with pytest.raises(UserSessionNotFoundError):
+            await upsert_task
 
     async def test__delete__nominal(
         self,

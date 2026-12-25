@@ -193,6 +193,16 @@ class UserPushSubscriptionSQLRepository(UserPushSubscriptionRepository):
         # constraint. One lock for all rather than one per endpoint: two sessions swapping theirs would deadlock.
         await self.session.execute(select(func.pg_advisory_xact_lock(self._UPSERT_LOCK_KEY)))
 
+        # The session before any subscription, the order of the cascade that ends it: the other way round, a purge of
+        # the user's sessions and this would each wait on the other. Locked, it can't end before the insert naming it
+        session_stmt = (
+            select(UserSessionModel.id)
+            .where(UserSessionModel.id == session_id)
+            .with_for_update(read=True, key_share=True)
+        )
+        if (await self.session.execute(session_stmt)).scalar_one_or_none() is None:
+            raise UserSessionNotFoundError()
+
         await self.session.execute(
             delete(UserPushSubscriptionModel).where(
                 UserPushSubscriptionModel.endpoint == subscription_in.endpoint,
@@ -210,11 +220,7 @@ class UserPushSubscriptionSQLRepository(UserPushSubscriptionRepository):
             .values(id=uuid.uuid4(), session_id=session_id, **values)
             .on_conflict_do_update(index_elements=["session_id"], set_={**values, "updated_at": datetime.now(UTC)})
         )
-        # The lock leaves one constraint to break, the foreign key: a logout passed since the access token was checked
-        try:
-            await self.session.execute(stmt)
-        except IntegrityError as e:
-            raise UserSessionNotFoundError() from e
+        await self.session.execute(stmt)
 
     async def delete(self, session_id: uuid.UUID) -> None:
         stmt = delete(UserPushSubscriptionModel).where(UserPushSubscriptionModel.session_id == session_id)
