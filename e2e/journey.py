@@ -1,9 +1,13 @@
 """The first journey of a user against the offline stack (`make e2e-up`), as a web client runs it: `make e2e-journey`.
 
-Register through Mailpit, connect Spotify, import a streaming history, tag its tracks, build a taste profile,
-create a discovery playlist, whose tracks the stubs decide, then show its album covers.
+Register through Mailpit, connect Spotify, subscribe a device to the push notifications, import a streaming history,
+which notifies the device, tag its tracks, build a taste profile, create a discovery playlist, whose tracks the stubs
+decide, then show its album covers.
 """
 
+import base64
+import json
+import os
 import re
 import subprocess
 import time
@@ -16,8 +20,16 @@ from urllib.parse import urlsplit
 
 import httpx
 
+import http_ece
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding
+from cryptography.hazmat.primitives.serialization import PublicFormat
+
 API_URL: Final[str] = "http://127.0.0.1:8010/api/v1"
 MAILPIT_URL: Final[str] = "http://127.0.0.1:8035/api/v1"
+WIREMOCK_ADMIN_URL: Final[str] = "http://127.0.0.1:8090/__admin"
+# As the workers reach WireMock, inside the network of the stack
+PUSH_ORIGIN: Final[str] = "http://wiremock:8080"
 REDIRECT_URI: Final[str] = "http://127.0.0.1:3000/spotify/callback"
 ARCHIVE: Final[Path] = Path(__file__).parent / "assets" / "streaming-history.zip"
 TIMEOUT_SECONDS: Final[int] = 120
@@ -62,12 +74,44 @@ def main() -> None:
             json={"code": callback["code"][0], "state": callback["state"][0]},
         ).raise_for_status()
 
+        _step("Subscribe a device to the push notifications")
+        # The browser's part: its push service gives the address, itself the keys
+        push_path = f"/push/{uuid.uuid4()}"
+        device_key = ec.generate_private_key(ec.SECP256R1())
+        device_point = device_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+        device_auth = os.urandom(16)
+        client.get("/users/me/push-subscription/public-key").raise_for_status()
+        client.put(
+            "/users/me/push-subscription",
+            json={
+                "endpoint": f"{PUSH_ORIGIN}{push_path}",
+                "keys": {"p256dh": _to_base64url(device_point), "auth": _to_base64url(device_auth)},
+            },
+        ).raise_for_status()
+
         _step("Import the streaming history")
         with ARCHIVE.open("rb") as archive:
             response = client.post("/tracks/streaming-history", files={"archive": (ARCHIVE.name, archive)})
 
         job = _wait_for_job(client, response)
         print(f"  {job['result']['tracks_created']} tracks, {job['result']['plays_created']} plays")
+
+        _step("Receive the notification of its end")
+        push = _wait_for_push(push_path)
+        headers = {name.lower(): value for name, value in push["headers"].items()}
+        if not headers["authorization"].startswith("vapid ") or headers["content-encoding"] != "aes128gcm":
+            raise SystemExit("The push is not signed or not encrypted")
+
+        content = http_ece.decrypt(
+            base64.b64decode(push["bodyAsBase64"]),
+            private_key=device_key,
+            auth_secret=device_auth,
+            version="aes128gcm",
+        )
+        notification = json.loads(content)
+        if notification != {"kind": job["kind"], "job_id": job["id"], "status": "done"}:
+            raise SystemExit(f"Unexpected notification: {notification}")
+        print(f"  {notification['kind']}: {notification['status']}")
 
         _step("Tag the tracks")
         subprocess.run(["make", "--no-print-directory", "e2e-enrich"], check=True)
@@ -117,6 +161,25 @@ def _read_link_token(email: str) -> str:
         time.sleep(1)
 
     raise SystemExit(f"No email with a link reached {email}")
+
+
+def _to_base64url(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
+
+
+def _wait_for_push(path: str) -> dict[str, Any]:
+    """Returns the one push WireMock received on a device's path, waiting for it: it leaves once the job has ended."""
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        response = httpx.post(f"{WIREMOCK_ADMIN_URL}/requests/find", json={"urlPath": path}).raise_for_status()
+        pushes: list[dict[str, Any]] = response.json()["requests"]
+        if len(pushes) > 1:
+            raise SystemExit(f"{len(pushes)} pushes for one job")
+        if pushes:
+            return pushes[0]
+        time.sleep(1)
+
+    raise SystemExit("No push reached the device")
 
 
 def _wait_for_job(client: httpx.Client, response: httpx.Response) -> dict[str, Any]:

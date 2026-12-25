@@ -1,6 +1,7 @@
 # The offline stack a web client runs its e2e tests against: `make e2e-up`, never alone. A compose project of its own
 # (`-p museflow-e2e`): its containers, volumes and network sit next to the development stack's, never on its database,
-# and `make down` or the backend's tests leave it running. Spotify and OpenRouter are WireMock, the emails Mailpit.
+# and `make down` or the backend's tests leave it running. Spotify, OpenRouter and the push service are WireMock, the
+# emails Mailpit.
 
 # The settings of every process of the app. Public values, for this stack only: it holds fictional data.
 x-e2e-env: &e2e-env
@@ -29,6 +30,10 @@ x-e2e-env: &e2e-env
   SMTP_USERNAME: ""
   SMTP_PASSWORD: ""
   SMTP_FROM: MuseFlow <noreply@example.com>
+  # The key of the backend's tests, public. Only WireMock may be pushed to: a real browser's subscription is refused
+  WEB_PUSH_VAPID_PRIVATE_KEY: IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs
+  WEB_PUSH_VAPID_SUBJECT: mailto:admin@example.com
+  WEB_PUSH_ENDPOINT_ORIGINS: '["http://wiremock:8080"]'
 
 services:
   # No published port, no fixed name: the development stack keeps both
@@ -104,7 +109,7 @@ services:
       - e2e-edge
 
   wiremock:
-    # Spotify under /spotify, OpenRouter under /openrouter: the stubs of e2e/wiremock
+    # Spotify under /spotify, OpenRouter under /openrouter, the push service under /push: the stubs of e2e/wiremock
     image: wiremock/wiremock:3.13.3
     # Only the HTTP port: the browser opens the authorize page there
     ports:
