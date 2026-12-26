@@ -80,7 +80,8 @@ ProblemDetailsHandler(PROBLEMS).register(app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[str(origin) for origin in app_settings.BACKEND_CORS_ALLOW_ORIGINS],
+    # HttpUrl adds the root path, which the Origin header of a browser never has
+    allow_origins=[str(origin).rstrip("/") for origin in app_settings.BACKEND_CORS_ALLOW_ORIGINS],
     allow_methods=app_settings.BACKEND_CORS_ALLOW_METHODS,
     allow_headers=app_settings.BACKEND_CORS_ALLOW_HEADERS,
     allow_credentials=app_settings.BACKEND_CORS_ALLOW_CREDENTIALS,

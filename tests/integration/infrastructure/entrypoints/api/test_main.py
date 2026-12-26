@@ -77,10 +77,21 @@ async def test__cors__preflight(async_client: AsyncClient) -> None:
     )
 
     assert response.status_code == status.HTTP_200_OK
+    assert response.headers["Access-Control-Allow-Origin"] == "http://127.0.0.1:3000"
     assert "PATCH" in response.headers["Access-Control-Allow-Methods"]
     assert "X-Request-ID" in response.headers["Access-Control-Allow-Headers"]
     # The request ID middleware sits outside the CORS one
     assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
+
+
+async def test__cors__preflight__origin_not_listed(async_client: AsyncClient) -> None:
+    response = await async_client.options(
+        app.url_path_for("user_me_update"),
+        headers={"Origin": "http://127.0.0.1:4000", "Access-Control-Request-Method": "PATCH"},
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Access-Control-Allow-Origin" not in response.headers
 
 
 async def test__cors__exposed(async_client: AsyncClient) -> None:
