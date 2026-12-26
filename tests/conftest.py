@@ -47,6 +47,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="Run live OpenRouter API tests (requires OPENROUTER_API_KEY).",
     )
+    parser.addoption(
+        "--openrouter-eval",
+        action="store_true",
+        default=False,
+        help="Score the answers of the configured models (requires OPENROUTER_API_KEY).",
+    )
+    parser.addoption(
+        "--eval-runs",
+        type=int,
+        default=5,
+        help="How many times an eval calls the model, each a paid call: the scores of a single run prove little.",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -54,6 +66,7 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "spotify_live: mark test as requiring live Spotify API access")
     config.addinivalue_line("markers", "s3_live: mark test as requiring the real bucket of .env")
     config.addinivalue_line("markers", "openrouter_live: mark test as requiring live OpenRouter API access")
+    config.addinivalue_line("markers", "openrouter_eval: mark test as scoring the answers of a real model")
     config.addinivalue_line(
         "markers",
         "wiremock(*servers): test uses one or more WireMock servers ('spotify', 'openrouter') — "
@@ -83,6 +96,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
         if item.get_closest_marker("openrouter_live") and not config.getoption("--openrouter-live"):
             item.add_marker(pytest.mark.skip(reason="need --openrouter-live option to run"))
+
+        if item.get_closest_marker("openrouter_eval") and not config.getoption("--openrouter-eval"):
+            item.add_marker(pytest.mark.skip(reason="need --openrouter-eval option to run"))
 
         if group_name := get_wiremock_group_name(item, wiremock_server_groups):
             item.add_marker(pytest.mark.xdist_group(group_name))

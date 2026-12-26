@@ -149,6 +149,9 @@ Coverage measures those processes too (`patch` in `[tool.coverage.run]`), except
 - `@pytest.mark.slow`: skipped by default, run with `--slow`.
 - `@pytest.mark.spotify_live`: requires `--spotify-refresh-token`, hits real Spotify.
 - `@pytest.mark.s3_live`: requires `--s3-live`, hits the real bucket of `.env`.
+- `@pytest.mark.openrouter_eval`: requires `--openrouter-eval`, pays for real calls. An eval (`tests/evals/`) scores
+  the answers of a model and prints a table, it never fails on a score; its scoring code is tested in
+  `tests/unit/evals/`. Its reference tracks are public and well known, never from a real library.
 - `@pytest.mark.wiremock`: required on any integration test using WireMock, on its class when all of them do (prevents
   xdist flakiness): a marked test runs in the serial group, so a test that never calls WireMock goes unmarked.
 
