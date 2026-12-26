@@ -1,0 +1,837 @@
+# Well-known public tracks, chosen from public knowledge, never from a real library.
+#
+# mesos: every acceptable subgenre, any of them is right.
+# locales: the languages sung, empty for an instrumental.
+# moods: 1 to 3, proposed by Claude, corrected as doubts come up: a Claude model scored on them may be favoured.
+#   energetic      high energy, driving tempo        chill       relaxed, low-key
+#   melancholic    sad, bittersweet, nostalgic       upbeat      positive, feel-good
+#   aggressive     intense, confrontational          romantic    love, tenderness
+#   focus          concentration, few distractions   party       dancefloor, social
+#   introspective  reflective, inward                euphoric    elation, peak emotion
+#   peaceful       calm, serene                      dark        moody, ominous, heavy
+
+# --- hip-hop ---
+
+- title: "Lose Yourself"
+  artist: "Eminem"
+  macro: hip-hop
+  mesos: [rap]
+  locales: [en]
+  moods: [energetic, aggressive]
+  source: "https://en.wikipedia.org/wiki/Lose_Yourself"
+
+- title: "N.Y. State of Mind"
+  artist: "Nas"
+  macro: hip-hop
+  mesos: [boom-bap, rap]
+  locales: [en]
+  moods: [dark, introspective]
+  source: "https://en.wikipedia.org/wiki/N.Y._State_of_Mind"
+
+- title: "HUMBLE."
+  artist: "Kendrick Lamar"
+  macro: hip-hop
+  mesos: [trap, rap]
+  locales: [en]
+  moods: [aggressive, energetic]
+  source: "https://en.wikipedia.org/wiki/Humble_(song)"
+
+- title: "SICKO MODE"
+  artist: "Travis Scott"
+  macro: hip-hop
+  mesos: [trap, rap]
+  locales: [en]
+  moods: [energetic, dark, party]
+  source: "https://en.wikipedia.org/wiki/Sicko_Mode"
+
+- title: "Dior"
+  artist: "Pop Smoke"
+  macro: hip-hop
+  mesos: [drill]
+  locales: [en]
+  moods: [energetic, party, dark]
+  source: "https://en.wikipedia.org/wiki/Dior_(Pop_Smoke_song)"
+
+- title: "Love Sosa"
+  artist: "Chief Keef"
+  macro: hip-hop
+  mesos: [drill]
+  locales: [en]
+  moods: [aggressive, energetic, dark]
+  source: "https://en.wikipedia.org/wiki/Love_Sosa"
+
+- title: "Feather"
+  artist: "Nujabes"
+  macro: hip-hop
+  mesos: [lo-fi hip-hop, boom-bap]
+  locales: [en]
+  moods: [chill, introspective]
+  source: "https://en.wikipedia.org/wiki/Modal_Soul"
+
+- title: "Nuthin' but a \"G\" Thang"
+  artist: "Dr. Dre"
+  macro: hip-hop
+  mesos: [rap]
+  locales: [en]
+  moods: [chill, party]
+  source: "https://en.wikipedia.org/wiki/Nuthin'_but_a_'G'_Thang"
+
+- title: "Demain, c'est loin"
+  artist: "IAM"
+  macro: hip-hop
+  mesos: [rap, boom-bap]
+  locales: [fr]
+  moods: [dark, introspective]
+  source: "https://fr.wikipedia.org/wiki/Demain,_c'est_loin"
+
+- title: "Bouge de là"
+  artist: "MC Solaar"
+  macro: hip-hop
+  mesos: [rap, boom-bap]
+  locales: [fr]
+  moods: [upbeat, party]
+  source: "https://en.wikipedia.org/wiki/Bouge_de_l%C3%A0"
+
+# --- electronic ---
+
+- title: "One More Time"
+  artist: "Daft Punk"
+  macro: electronic
+  mesos: [house]
+  locales: [en]
+  moods: [euphoric, party, upbeat]
+  source: "https://en.wikipedia.org/wiki/One_More_Time_(Daft_Punk_song)"
+
+- title: "Strobe"
+  artist: "deadmau5"
+  macro: electronic
+  mesos: [house, trance]
+  locales: []
+  moods: [euphoric, introspective]
+  source: "https://en.wikipedia.org/wiki/Strobe_(instrumental)"
+
+- title: "Show Me Love"
+  artist: "Robin S."
+  macro: electronic
+  mesos: [house]
+  locales: [en]
+  moods: [party, energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Show_Me_Love_(Robin_S._song)"
+
+- title: "Strings of Life"
+  artist: "Rhythim Is Rhythim"
+  macro: electronic
+  mesos: [techno, house]
+  locales: []
+  moods: [euphoric, energetic]
+  source: "https://en.wikipedia.org/wiki/Strings_of_Life"
+
+- title: "The Bells"
+  artist: "Jeff Mills"
+  macro: electronic
+  mesos: [techno]
+  locales: []
+  moods: [energetic, dark]
+  source: "https://en.wikipedia.org/wiki/Jeff_Mills"
+
+- title: "Inner City Life"
+  artist: "Goldie"
+  macro: electronic
+  mesos: [drum-and-bass]
+  locales: [en]
+  moods: [melancholic, energetic]
+  source: "https://en.wikipedia.org/wiki/Inner_City_Life"
+
+- title: "An Ending (Ascent)"
+  artist: "Brian Eno"
+  macro: electronic
+  mesos: [ambient-electronic]
+  locales: []
+  moods: [peaceful, introspective]
+  source: "https://en.wikipedia.org/wiki/Apollo:_Atmospheres_and_Soundtracks"
+
+- title: "Adagio for Strings"
+  artist: "Tiësto"
+  macro: electronic
+  mesos: [trance]
+  locales: []
+  moods: [euphoric, energetic, melancholic]
+  source: "https://en.wikipedia.org/wiki/Adagio_for_Strings_(Ti%C3%ABsto_song)"
+
+- title: "Sandstorm"
+  artist: "Darude"
+  macro: electronic
+  mesos: [trance]
+  locales: []
+  moods: [energetic, party, euphoric]
+  source: "https://en.wikipedia.org/wiki/Sandstorm_(instrumental)"
+
+- title: "Midnight Request Line"
+  artist: "Skream"
+  macro: electronic
+  mesos: [dubstep]
+  locales: []
+  moods: [dark]
+  source: "https://en.wikipedia.org/wiki/Skream"
+
+# --- rock ---
+
+- title: "Do I Wanna Know?"
+  artist: "Arctic Monkeys"
+  macro: rock
+  mesos: [indie-rock, alternative-rock, psychedelic-rock]
+  locales: [en]
+  moods: [dark, romantic]
+  source: "https://en.wikipedia.org/wiki/Do_I_Wanna_Know%3F"
+
+- title: "Losing My Religion"
+  artist: "R.E.M."
+  macro: rock
+  mesos: [alternative-rock]
+  locales: [en]
+  moods: [melancholic, introspective]
+  source: "https://en.wikipedia.org/wiki/Losing_My_Religion"
+
+- title: "Blitzkrieg Bop"
+  artist: "Ramones"
+  macro: rock
+  mesos: [punk]
+  locales: [en]
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Blitzkrieg_Bop"
+
+- title: "Back in Black"
+  artist: "AC/DC"
+  macro: rock
+  mesos: [hard-rock]
+  locales: [en]
+  moods: [energetic, aggressive]
+  source: "https://en.wikipedia.org/wiki/Back_in_Black_(song)"
+
+- title: "Smells Like Teen Spirit"
+  artist: "Nirvana"
+  macro: rock
+  mesos: [grunge, alternative-rock]
+  locales: [en]
+  moods: [aggressive, energetic]
+  source: "https://en.wikipedia.org/wiki/Smells_Like_Teen_Spirit"
+
+- title: "Your Hand in Mine"
+  artist: "Explosions in the Sky"
+  macro: rock
+  mesos: [post-rock]
+  locales: []
+  moods: [peaceful, melancholic, introspective]
+  source: "https://en.wikipedia.org/wiki/The_Earth_Is_Not_a_Cold_Dead_Place"
+
+- title: "Svefn-g-englar"
+  artist: "Sigur Rós"
+  macro: rock
+  mesos: [post-rock]
+  locales: [is]
+  moods: [peaceful, introspective, melancholic]
+  source: "https://en.wikipedia.org/wiki/Svefn-g-englar"
+
+- title: "Roundabout"
+  artist: "Yes"
+  macro: rock
+  mesos: [progressive-rock]
+  locales: [en]
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Roundabout_(Yes_song)"
+
+- title: "Bohemian Rhapsody"
+  artist: "Queen"
+  macro: rock
+  mesos: [progressive-rock, hard-rock]
+  locales: [en]
+  moods: [melancholic, energetic]
+  source: "https://en.wikipedia.org/wiki/Bohemian_Rhapsody"
+
+- title: "White Rabbit"
+  artist: "Jefferson Airplane"
+  macro: rock
+  mesos: [psychedelic-rock]
+  locales: [en]
+  moods: [dark]
+  source: "https://en.wikipedia.org/wiki/White_Rabbit_(song)"
+
+- title: "Zitti e buoni"
+  artist: "Måneskin"
+  macro: rock
+  mesos: [hard-rock, punk, alternative-rock]
+  locales: [it]
+  moods: [energetic, aggressive]
+  source: "https://en.wikipedia.org/wiki/Zitti_e_buoni"
+
+- title: "Группа крови"
+  artist: "Кино"
+  macro: rock
+  mesos: [alternative-rock, indie-rock, punk]
+  locales: [ru]
+  moods: [melancholic, energetic]
+  source: "https://en.wikipedia.org/wiki/Gruppa_krovi"
+
+# --- pop ---
+
+- title: "Sweet Dreams (Are Made of This)"
+  artist: "Eurythmics"
+  macro: pop
+  mesos: [synth-pop]
+  locales: [en]
+  moods: [dark, energetic]
+  source: "https://en.wikipedia.org/wiki/Sweet_Dreams_(Are_Made_of_This)"
+
+- title: "Poker Face"
+  artist: "Lady Gaga"
+  macro: pop
+  mesos: [electro-pop, dance-pop, synth-pop]
+  locales: [en]
+  moods: [party, energetic]
+  source: "https://en.wikipedia.org/wiki/Poker_Face_(song)"
+
+- title: "Dancing On My Own"
+  artist: "Robyn"
+  macro: pop
+  mesos: [electro-pop, synth-pop, dance-pop]
+  locales: [en]
+  moods: [melancholic, party]
+  source: "https://en.wikipedia.org/wiki/Dancing_On_My_Own"
+
+- title: "Toxic"
+  artist: "Britney Spears"
+  macro: pop
+  mesos: [dance-pop, electro-pop]
+  locales: [en]
+  moods: [party, energetic]
+  source: "https://en.wikipedia.org/wiki/Toxic_(song)"
+
+- title: "Can't Get You Out of My Head"
+  artist: "Kylie Minogue"
+  macro: pop
+  mesos: [dance-pop, electro-pop]
+  locales: [en]
+  moods: [party, romantic]
+  source: "https://en.wikipedia.org/wiki/Can't_Get_You_Out_of_My_Head"
+
+- title: "Dynamite"
+  artist: "BTS"
+  macro: pop
+  mesos: [k-pop, dance-pop]
+  locales: [en]
+  moods: [upbeat, party, energetic]
+  source: "https://en.wikipedia.org/wiki/Dynamite_(BTS_song)"
+
+- title: "Good Day"
+  artist: "IU"
+  macro: pop
+  mesos: [k-pop]
+  locales: [ko]
+  moods: [romantic, melancholic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Good_Day_(IU_song)"
+
+- title: "Midnight City"
+  artist: "M83"
+  macro: pop
+  mesos: [synth-pop, indie-pop, electro-pop]
+  locales: [en]
+  moods: [euphoric, energetic]
+  source: "https://en.wikipedia.org/wiki/Midnight_City"
+
+- title: "Young Folks"
+  artist: "Peter Bjorn and John"
+  macro: pop
+  mesos: [indie-pop]
+  locales: [en]
+  moods: [upbeat, chill]
+  source: "https://en.wikipedia.org/wiki/Young_Folks_(song)"
+
+- title: "Moi... Lolita"
+  artist: "Alizée"
+  macro: pop
+  mesos: [dance-pop, electro-pop, synth-pop]
+  locales: [fr]
+  moods: [upbeat, party]
+  source: "https://en.wikipedia.org/wiki/Moi..._Lolita"
+
+- title: "99 Luftballons"
+  artist: "Nena"
+  macro: pop
+  mesos: [synth-pop]
+  locales: [de]
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/99_Luftballons"
+
+- title: "Polyrhythm"
+  artist: "Perfume"
+  macro: pop
+  mesos: [electro-pop, synth-pop, dance-pop]
+  locales: [ja]
+  moods: [upbeat, energetic]
+  source: "https://en.wikipedia.org/wiki/Polyrhythm_(song)"
+
+# --- r-n-b ---
+
+- title: "No Scrubs"
+  artist: "TLC"
+  macro: r-n-b
+  mesos: [contemporary-r-n-b]
+  locales: [en]
+  moods: [chill, upbeat]
+  source: "https://en.wikipedia.org/wiki/No_Scrubs"
+
+- title: "Untitled (How Does It Feel)"
+  artist: "D'Angelo"
+  macro: r-n-b
+  mesos: [neo-soul]
+  locales: [en]
+  moods: [romantic, chill]
+  source: "https://en.wikipedia.org/wiki/Untitled_(How_Does_It_Feel)"
+
+- title: "On & On"
+  artist: "Erykah Badu"
+  macro: r-n-b
+  mesos: [neo-soul]
+  locales: [en]
+  moods: [chill, introspective]
+  source: "https://en.wikipedia.org/wiki/On_&_On_(Erykah_Badu_song)"
+
+- title: "Superstition"
+  artist: "Stevie Wonder"
+  macro: r-n-b
+  mesos: [funk]
+  locales: [en]
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Superstition_(song)"
+
+- title: "Don't"
+  artist: "Bryson Tiller"
+  macro: r-n-b
+  mesos: [trap-soul, contemporary-r-n-b]
+  locales: [en]
+  moods: [romantic, melancholic, chill]
+  source: "https://en.wikipedia.org/wiki/Trapsoul"
+
+# --- jazz ---
+
+- title: "Spain"
+  artist: "Chick Corea"
+  macro: jazz
+  mesos: [jazz-fusion]
+  locales: []
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Spain_(instrumental)"
+
+- title: "Birdland"
+  artist: "Weather Report"
+  macro: jazz
+  mesos: [jazz-fusion]
+  locales: []
+  moods: [upbeat, energetic]
+  source: "https://en.wikipedia.org/wiki/Birdland_(composition)"
+
+- title: "Songbird"
+  artist: "Kenny G"
+  macro: jazz
+  mesos: [smooth-jazz]
+  locales: []
+  moods: [romantic, peaceful, chill]
+  source: "https://en.wikipedia.org/wiki/Songbird_(Kenny_G_composition)"
+
+- title: "Ko-Ko"
+  artist: "Charlie Parker"
+  macro: jazz
+  mesos: [bebop]
+  locales: []
+  moods: [energetic]
+  source: "https://en.wikipedia.org/wiki/Ko-Ko"
+
+- title: "A Night in Tunisia"
+  artist: "Dizzy Gillespie"
+  macro: jazz
+  mesos: [bebop]
+  locales: []
+  moods: [energetic]
+  source: "https://en.wikipedia.org/wiki/A_Night_in_Tunisia"
+
+- title: "Man with the Movie Camera"
+  artist: "The Cinematic Orchestra"
+  macro: jazz
+  mesos: [nu-jazz]
+  locales: []
+  moods: [dark, energetic]
+  source: "https://en.wikipedia.org/wiki/Man_with_a_Movie_Camera_(The_Cinematic_Orchestra_album)"
+
+# --- classical ---
+
+- title: "Toccata and Fugue in D Minor, BWV 565"
+  artist: "Johann Sebastian Bach"
+  macro: classical
+  mesos: [baroque]
+  locales: []
+  moods: [dark]
+  source: "https://en.wikipedia.org/wiki/Toccata_and_Fugue_in_D_minor,_BWV_565"
+
+- title: "The Four Seasons: Spring"
+  artist: "Antonio Vivaldi"
+  macro: classical
+  mesos: [baroque]
+  locales: []
+  moods: [upbeat, energetic]
+  source: "https://en.wikipedia.org/wiki/The_Four_Seasons_(Vivaldi)"
+
+- title: "Nocturne No. 2 in E-Flat Major, Op. 9"
+  artist: "Frédéric Chopin"
+  macro: classical
+  mesos: [romantic-era]
+  locales: []
+  moods: [peaceful, romantic, melancholic]
+  source: "https://en.wikipedia.org/wiki/Nocturnes,_Op._9_(Chopin)"
+
+- title: "Liebestraum No. 3"
+  artist: "Franz Liszt"
+  macro: classical
+  mesos: [romantic-era]
+  locales: []
+  moods: [romantic, peaceful]
+  source: "https://en.wikipedia.org/wiki/Liebestr%C3%A4ume"
+
+- title: "Experience"
+  artist: "Ludovico Einaudi"
+  macro: classical
+  mesos: [contemporary-classical]
+  locales: []
+  moods: [introspective, melancholic, euphoric]
+  source: "https://en.wikipedia.org/wiki/In_a_Time_Lapse"
+
+- title: "Spiegel im Spiegel"
+  artist: "Arvo Pärt"
+  macro: classical
+  mesos: [contemporary-classical]
+  locales: []
+  moods: [peaceful, melancholic, introspective]
+  source: "https://en.wikipedia.org/wiki/Spiegel_im_Spiegel"
+
+# --- reggae ---
+
+- title: "Get Up, Stand Up"
+  artist: "Bob Marley & The Wailers"
+  macro: reggae
+  mesos: [roots-reggae]
+  locales: [en]
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Get_Up,_Stand_Up"
+
+- title: "Marcus Garvey"
+  artist: "Burning Spear"
+  macro: reggae
+  mesos: [roots-reggae]
+  locales: [en]
+  moods: [introspective, energetic]
+  source: "https://en.wikipedia.org/wiki/Marcus_Garvey_(album)"
+
+- title: "Get Busy"
+  artist: "Sean Paul"
+  macro: reggae
+  mesos: [dancehall]
+  locales: [en]
+  moods: [party, energetic]
+  source: "https://en.wikipedia.org/wiki/Get_Busy"
+
+- title: "Murder She Wrote"
+  artist: "Chaka Demus & Pliers"
+  macro: reggae
+  mesos: [dancehall]
+  locales: [en]
+  moods: [party, energetic]
+  source: "https://en.wikipedia.org/wiki/Murder_She_Wrote_(song)"
+
+- title: "East of the River Nile"
+  artist: "Augustus Pablo"
+  macro: reggae
+  mesos: [dub, roots-reggae]
+  locales: []
+  moods: [chill, peaceful]
+  source: "https://en.wikipedia.org/wiki/East_of_the_River_Nile"
+
+# --- country ---
+
+- title: "Mammas Don't Let Your Babies Grow Up to Be Cowboys"
+  artist: "Waylon Jennings"
+  macro: country
+  mesos: [outlaw-country]
+  locales: [en]
+  moods: [melancholic, chill]
+  source: "https://en.wikipedia.org/wiki/Mammas_Don't_Let_Your_Babies_Grow_Up_to_Be_Cowboys"
+
+- title: "Take Me Home, Country Roads"
+  artist: "John Denver"
+  macro: country
+  mesos: [folk-country]
+  locales: [en]
+  moods: [upbeat, melancholic]
+  source: "https://en.wikipedia.org/wiki/Take_Me_Home,_Country_Roads"
+
+- title: "Coat of Many Colors"
+  artist: "Dolly Parton"
+  macro: country
+  mesos: [folk-country]
+  locales: [en]
+  moods: [melancholic, introspective]
+  source: "https://en.wikipedia.org/wiki/Coat_of_Many_Colors_(song)"
+
+- title: "Foggy Mountain Breakdown"
+  artist: "Flatt & Scruggs"
+  macro: country
+  mesos: [bluegrass]
+  locales: []
+  moods: [energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Foggy_Mountain_Breakdown"
+
+- title: "Blue Moon of Kentucky"
+  artist: "Bill Monroe"
+  macro: country
+  mesos: [bluegrass]
+  locales: [en]
+  moods: [melancholic, romantic]
+  source: "https://en.wikipedia.org/wiki/Blue_Moon_of_Kentucky"
+
+# --- latin ---
+
+- title: "Gasolina"
+  artist: "Daddy Yankee"
+  macro: latin
+  mesos: [reggaeton]
+  locales: [es]
+  moods: [party, energetic]
+  source: "https://en.wikipedia.org/wiki/Gasolina"
+
+- title: "Vivir Mi Vida"
+  artist: "Marc Anthony"
+  macro: latin
+  mesos: [salsa]
+  locales: [es]
+  moods: [upbeat, party, euphoric]
+  source: "https://en.wikipedia.org/wiki/Vivir_Mi_Vida"
+
+- title: "Pedro Navaja"
+  artist: "Rubén Blades"
+  macro: latin
+  mesos: [salsa]
+  locales: [es]
+  moods: [dark, party]
+  source: "https://en.wikipedia.org/wiki/Pedro_Navaja"
+
+- title: "Cómo Te Voy a Olvidar"
+  artist: "Los Ángeles Azules"
+  macro: latin
+  mesos: [cumbia]
+  locales: [es]
+  moods: [romantic, melancholic, party]
+  source: "https://en.wikipedia.org/wiki/Los_%C3%81ngeles_Azules"
+
+- title: "Chega de Saudade"
+  artist: "João Gilberto"
+  macro: latin
+  mesos: [bossa-nova]
+  locales: [pt]
+  moods: [romantic, melancholic, chill]
+  source: "https://en.wikipedia.org/wiki/Chega_de_Saudade"
+
+- title: "Despacito"
+  artist: "Luis Fonsi"
+  macro: latin
+  mesos: [latin-pop, reggaeton]
+  locales: [es]
+  moods: [romantic, party]
+  source: "https://en.wikipedia.org/wiki/Despacito"
+
+- title: "Entre dos aguas"
+  artist: "Paco de Lucía"
+  macro: latin
+  mesos: [flamenco]
+  locales: []
+  moods: [chill, energetic]
+  source: "https://es.wikipedia.org/wiki/Entre_dos_aguas"
+
+- title: "Bamboléo"
+  artist: "Gipsy Kings"
+  macro: latin
+  mesos: [flamenco, latin-pop]
+  locales: [es]
+  moods: [party, energetic, upbeat]
+  source: "https://en.wikipedia.org/wiki/Bambol%C3%A9o"
+
+# --- metal ---
+
+- title: "Paranoid"
+  artist: "Black Sabbath"
+  macro: metal
+  mesos: [heavy-metal]
+  locales: [en]
+  moods: [energetic, dark]
+  source: "https://en.wikipedia.org/wiki/Paranoid_(Black_Sabbath_song)"
+
+- title: "Freezing Moon"
+  artist: "Mayhem"
+  macro: metal
+  mesos: [black-metal]
+  locales: [en]
+  moods: [dark, aggressive]
+  source: "https://en.wikipedia.org/wiki/De_Mysteriis_Dom_Sathanas"
+
+- title: "Hammer Smashed Face"
+  artist: "Cannibal Corpse"
+  macro: metal
+  mesos: [death-metal]
+  locales: [en]
+  moods: [aggressive, dark]
+  source: "https://en.wikipedia.org/wiki/Hammer_Smashed_Face"
+
+- title: "Freak on a Leash"
+  artist: "Korn"
+  macro: metal
+  mesos: [nu-metal]
+  locales: [en]
+  moods: [aggressive, dark]
+  source: "https://en.wikipedia.org/wiki/Freak_on_a_Leash"
+
+- title: "Chop Suey!"
+  artist: "System of a Down"
+  macro: metal
+  mesos: [nu-metal]
+  locales: [en]
+  moods: [aggressive, energetic, melancholic]
+  source: "https://en.wikipedia.org/wiki/Chop_Suey!_(song)"
+
+- title: "Raining Blood"
+  artist: "Slayer"
+  macro: metal
+  mesos: [thrash-metal]
+  locales: [en]
+  moods: [aggressive, dark, energetic]
+  source: "https://en.wikipedia.org/wiki/Raining_Blood"
+
+- title: "Master of Puppets"
+  artist: "Metallica"
+  macro: metal
+  mesos: [thrash-metal]
+  locales: [en]
+  moods: [aggressive, energetic, dark]
+  source: "https://en.wikipedia.org/wiki/Master_of_Puppets_(song)"
+
+- title: "Solitude"
+  artist: "Candlemass"
+  macro: metal
+  mesos: [doom-metal]
+  locales: [en]
+  moods: [dark, melancholic]
+  source: "https://en.wikipedia.org/wiki/Epicus_Doomicus_Metallicus"
+
+# --- folk ---
+
+- title: "Skinny Love"
+  artist: "Bon Iver"
+  macro: folk
+  mesos: [indie-folk]
+  locales: [en]
+  moods: [melancholic, introspective]
+  source: "https://en.wikipedia.org/wiki/Skinny_Love"
+
+- title: "White Winter Hymnal"
+  artist: "Fleet Foxes"
+  macro: folk
+  mesos: [indie-folk]
+  locales: [en]
+  moods: [peaceful, chill]
+  source: "https://en.wikipedia.org/wiki/White_Winter_Hymnal"
+
+- title: "Blowin' in the Wind"
+  artist: "Bob Dylan"
+  macro: folk
+  mesos: [acoustic-folk, singer-songwriter]
+  locales: [en]
+  moods: [introspective, peaceful]
+  source: "https://en.wikipedia.org/wiki/Blowin'_in_the_Wind"
+
+- title: "Where Have All the Flowers Gone?"
+  artist: "Pete Seeger"
+  macro: folk
+  mesos: [acoustic-folk, singer-songwriter]
+  locales: [en]
+  moods: [melancholic, introspective]
+  source: "https://en.wikipedia.org/wiki/Where_Have_All_the_Flowers_Gone%3F"
+
+- title: "Pink Moon"
+  artist: "Nick Drake"
+  macro: folk
+  mesos: [singer-songwriter, acoustic-folk]
+  locales: [en]
+  moods: [introspective, melancholic, peaceful]
+  source: "https://en.wikipedia.org/wiki/Pink_Moon"
+
+- title: "Suzanne"
+  artist: "Leonard Cohen"
+  macro: folk
+  mesos: [singer-songwriter, acoustic-folk]
+  locales: [en]
+  moods: [introspective, melancholic, romantic]
+  source: "https://en.wikipedia.org/wiki/Suzanne_(Leonard_Cohen_song)"
+
+# --- world ---
+
+- title: "Essence"
+  artist: "Wizkid"
+  macro: world
+  mesos: [afrobeats]
+  locales: [en]
+  moods: [romantic, chill]
+  source: "https://en.wikipedia.org/wiki/Essence_(Wizkid_song)"
+
+- title: "Calm Down"
+  artist: "Rema"
+  macro: world
+  mesos: [afrobeats]
+  locales: [en]
+  moods: [romantic, chill, upbeat]
+  source: "https://en.wikipedia.org/wiki/Calm_Down_(Rema_song)"
+
+- title: "Enta Omri"
+  artist: "Umm Kulthum"
+  macro: world
+  mesos: [arabic]
+  locales: [ar]
+  moods: [romantic, melancholic]
+  source: "https://en.wikipedia.org/wiki/Enta_Omri"
+
+- title: "Nassam Alayna El Hawa"
+  artist: "Fairuz"
+  macro: world
+  mesos: [arabic]
+  locales: [ar]
+  moods: [melancholic, romantic]
+  source: "https://en.wikipedia.org/wiki/Fairuz"
+
+- title: "Mesečina"
+  artist: "Goran Bregović"
+  macro: world
+  mesos: [balkan]
+  locales: [sr]
+  moods: [party, energetic]
+  source: "https://en.wikipedia.org/wiki/Underground_(soundtrack)"
+
+- title: "Theme from Harry's Game"
+  artist: "Clannad"
+  macro: world
+  mesos: [celtic]
+  locales: [ga]
+  moods: [melancholic, peaceful, dark]
+  source: "https://en.wikipedia.org/wiki/Theme_from_Harry's_Game"
+
+- title: "Tri Martolod"
+  artist: "Alan Stivell"
+  macro: world
+  mesos: [celtic]
+  locales: [br]
+  moods: [upbeat, energetic]
+  source: "https://en.wikipedia.org/wiki/Tri_Martolod"

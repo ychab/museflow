@@ -190,6 +190,55 @@ The match is a pure function, deterministic and cheap to test with table-driven 
 
 Given title and primary artist (nothing else), the enricher returns 2 to 3 genres ordered macro to micro, 2 to 3 moods (1 when a single mood clearly dominates), and the list of 2-letter language codes of the *lyrics* (`locales`, several when the lyrics mix languages, empty for an instrumental or when no signal is reliable) (the prompt explicitly separates lyrics language from artist nationality and lists script and title-vocabulary signals). The prompt lists the allowed values for each field, and the response schema constrains genres and moods to those values with enums. Genres come back as one field per tier (`genre_macro`, `genre_meso`, and `genre_micro`, which may be null), recombined into the track's ordered list, because a single enum of all 166 genres is larger than some providers accept; the response is validated and then **unknown values are dropped** rather than rejected: genres and moods not in `GenreTag` / `MoodTag` are filtered out, and a locale code that is not two letters is dropped from `locales` (duplicates are removed); if every returned code is invalid, `locales` stays `NULL` so the track remains eligible. A track is never written with an empty genres or moods list: the use case skips that field and logs a warning, so the track stays eligible, after a day ([Scheduled enrichment](#scheduled-enrichment)). Dropping keeps a batch usable when the model invents one tag, at the cost of occasionally storing a shorter list. The field set is selectable (`genre`, `mood`, `locale`; the last one fills `locales`) and `--force` re-enriches already-tagged tracks, which is how a taxonomy change is rolled out. The profiler applies the same restriction to the profile: identity keys outside the vocabulary are removed during validation, and mood values are filtered per era.
 
+## Measuring the enricher
+
+```mermaid
+flowchart LR
+    REF["tracks.yaml"] -- "title, artist" --> LLM["real enricher"] -- "tags" --> SCORE["scores of the run"]
+    REF -- "reference tags" --> SCORE
+    SCORE --> TABLE["table and cost"]
+    SCORE -- "next run" --> LLM
+```
+
+An eval gives a score where a test gives a pass or a fail: it says how good the answers of a model are.
+`make eval-enricher` sends 100 well-known public tracks to the configured enricher, five times, and scores each run
+against reference tags
+([`tracks.yaml`](https://github.com/ychab/museflow/blob/main/tests/evals/enricher/tracks.yaml)). It costs money (about
+$0.01 a run on the default model), so it never runs in `make test` nor in the CI, and it touches no database.
+
+**When**: before and after a change of the enricher's prompt, model, effort or vocabulary.
+
+```bash
+make eval-enricher                                                # the current default
+OPENROUTER_ENRICHER__MODEL=openai/gpt-5-nano make eval-enricher   # a candidate
+```
+
+**What it scores**, a track without an answer being wrong everywhere but in the mood precision, which only counts the
+moods given:
+
+- **Macro and meso**: the share of tracks with the right genre. A track may accept several mesos: a title and an artist
+  don't settle rap against trap, for one.
+- **Locales**: the share of tracks with exactly the right languages.
+- **Moods**: the precision (of the moods given, how many are right) and the recall (of the right moods, how many are
+  given). Asking for more moods raises the recall, often at the cost of the precision: read them together.
+- **Calls**: more than one in a run means that the reply had to be [self-healed](#self-healing-structured-output).
+
+**Read `Answered` first**: a run that left many tracks out says that the model is unreliable, not that its tags are
+wrong, and it skews the mean and the range. Run again until there are five complete runs, and take the range over those.
+A `failed` run gave no usable reply: it is billed, left out of the mean and the range, and makes the command exit in
+error once the table is printed.
+
+**How to read a gap**: two runs of one model differ about as much as two models do (#164), so a mean alone proves
+nothing. Compare the `Min-max` rows: a score moved when its two ranges do not overlap. With five runs on each side,
+chance alone separates them less than once in a hundred for a given score. When they overlap, the change made no
+difference that this set can show.
+
+Accepted limits: the tracks are famous, so a model knows them better than those of a real library. The default model
+gets nearly all their genres and languages right: on those, the set shows a regression, not an improvement, and only
+the moods have room for both. The reference tags
+were proposed by Claude, the genres then compared with Wikipedia, and are corrected as doubts come up: the moods, which
+no source settles, may favour a Claude model. The gap between two runs means something, the score itself does not.
+
 ## Scheduled enrichment
 
 ```mermaid

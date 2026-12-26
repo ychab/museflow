@@ -226,7 +226,7 @@ backup-import: db-upgrade  ## Migrate, import the streaming history (HISTORY_DIR
 # Testing
 ################
 
-.PHONY: test test-unit test-integration
+.PHONY: test test-unit test-integration eval-enricher
 
 test: up-test ## Run all the testsuite
 	uv run pytest ./tests -n auto --dist=loadgroup || ($(MAKE) down && exit 1)
@@ -238,6 +238,9 @@ test-unit: ## Run unit tests
 test-integration: up-test ## Run integration tests
 	uv run pytest ./tests/integration -n auto --dist=loadgroup -v || ($(MAKE) down && exit 1)
 	@$(MAKE) down
+
+eval-enricher: ## Score the enricher's model on public tracks, a paid call per run (make eval-enricher runs=1)
+	uv run pytest ./tests/evals/enricher --openrouter-eval $(if $(runs),--eval-runs $(runs)) --no-cov
 
 
 #####
