@@ -2,7 +2,9 @@ import os
 import signal
 import subprocess
 import sys
+import time
 import uuid
+from contextlib import suppress
 from pathlib import Path
 from types import TracebackType
 from typing import Final
@@ -14,17 +16,20 @@ from tenacity import stop_after_delay
 
 from museflow.infrastructure.entrypoints.worker.main import celery_app
 
+from tests.integration.infrastructure.entrypoints.worker.stack_dumps import STACKS_SIGNAL
+
 
 class CeleryWorker:
     """A real Celery worker, prefork, run in a process of its own like `celery worker`, with the test tasks loaded.
 
     Started as a context manager, ready once it answers a ping; stopped on exit. `kill` ends it at once, its processes
     with it, as a crash would: nothing gets acknowledged. Its logs print at the end, which pytest shows for a failed
-    test only.
+    test only; a worker that does not stop adds the stacks of its processes to them.
     """
 
     _READY_TIMEOUT_SECONDS: Final[float] = 30.0
     _STOP_TIMEOUT_SECONDS: Final[float] = 10.0
+    _DUMP_WAIT_SECONDS: Final[float] = 0.5
 
     _process: subprocess.Popen[bytes]
 
@@ -91,7 +96,8 @@ class CeleryWorker:
             "museflow.infrastructure.entrypoints.worker.main",
             "worker",
             "--include",
-            "tests.integration.infrastructure.entrypoints.worker.stub_tasks",
+            "tests.integration.infrastructure.entrypoints.worker.stub_tasks,"
+            "tests.integration.infrastructure.entrypoints.worker.stack_dumps",
             "--hostname",
             self.name,
             "--concurrency",
@@ -127,7 +133,18 @@ class CeleryWorker:
         try:
             self._process.wait(timeout=self._STOP_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
-            self.kill()
+            pid = self._process.pid
+            try:
+                # Where each process is stuck, written to the logs
+                children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+                for process_id in (*map(int, children), pid):
+                    # A child may have ended since the list was read
+                    with suppress(ProcessLookupError):
+                        os.kill(process_id, STACKS_SIGNAL)
+                        # One process at a time: they share the log file, and their stacks would interleave
+                        time.sleep(self._DUMP_WAIT_SECONDS)
+            finally:
+                self.kill()
             raise
         finally:
             print(self.logs)

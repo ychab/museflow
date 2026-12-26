@@ -121,6 +121,7 @@ host keeps each xdist process apart, as the test database does: the worker tests
 in `tests/integration/infrastructure/entrypoints/worker/`:
 - `celery_worker.py`: `CeleryWorker`, the harness that runs the worker (`celery worker`, prefork), kills it, reads
   its logs;
+- `stack_dumps.py`: loaded by the test workers too, so that one that does not stop writes its stacks to its logs;
 - `stub_tasks.py`: stub tasks, loaded by the test workers only (`--include`), that prove the Celery setup itself
   (retries, dead letters, a lost worker, routing): a real task is tested on what it does, never bent to fail on
   demand;
