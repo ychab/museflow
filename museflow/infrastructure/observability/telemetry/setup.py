@@ -78,7 +78,7 @@ def configure_telemetry(service_name: str) -> None:
 
     metrics.set_meter_provider(meter_provider)
 
-    HTTPXClientInstrumentor().instrument(async_request_hook=drop_client_url_query)  # type: ignore[no-untyped-call]
+    HTTPXClientInstrumentor().instrument(async_request_hook=drop_client_url_query)
     # Accepted risk: a task failing on a provider call records its exception, whose chained httpx error names the URL
     # with its query. Scrubbed by the collector of production (museflow-infra#9); telemetry is off by default until
     # then.
