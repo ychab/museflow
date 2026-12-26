@@ -20,8 +20,6 @@ class TasteEraFactory(TypedDictFactory[TasteEra]):
     __model__ = TasteEra
     __set_as_default_factory_for_type__ = True
 
-    # Use() is intentional here: auto-resolution alone is insufficient for nested TypedDicts.
-    technical_fingerprint = Use(TechnicalFingerprintFactory.build)
     periods = 1  # a segment's era: a drawn count would cross the cap on the periods an era absorbs
 
 

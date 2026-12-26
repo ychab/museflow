@@ -171,20 +171,19 @@ class TestMergeTasteProfiles:
             TasteEraFactory.build(
                 era_label="Jazz Nights",
                 time_range="2019-01-01 to 2019-06-30",
+                technical_fingerprint=TechnicalFingerprintFactory.build(energy=0.2),
                 dominant_moods=["calm", "melancholic"],
                 periods=2,
             ),
             TasteEraFactory.build(
                 era_label="Soul Mornings",
                 time_range="2019-07-01 to 2019-12-31",
+                technical_fingerprint=TechnicalFingerprintFactory.build(energy=0.6),
                 dominant_moods=["melancholic", "upbeat"],
                 periods=1,
             ),
         ] + [TasteEraFactory.build() for _ in range(TASTE_TIMELINE_MAX_ERAS - 2)]
         foundation = TasteProfileDataFactory.build(taste_timeline=eras)
-        # Set after the build: the factories regenerate a nested fingerprint passed as a keyword
-        foundation["taste_timeline"][0]["technical_fingerprint"] = TechnicalFingerprintFactory.build(energy=0.2)
-        foundation["taste_timeline"][1]["technical_fingerprint"] = TechnicalFingerprintFactory.build(energy=0.6)
         segment = TasteProfileDataFactory.build(taste_timeline=[TasteEraFactory.build()])
 
         merged = merge_taste_profiles(foundation, segment, segment_weight=0.3, absorb=False, oldest_label=None)

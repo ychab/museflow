@@ -99,8 +99,9 @@ with no branch of its own gets no unit `TestXLogic`: the integration one covers 
   (`_wait_for_user`): it hides a loop, never a value. A missing factory is added to `tests/unit/factories/`.
 - `__set_relationships__ = False` on SQLAlchemy factories; `__use_defaults__ = True` on `DataclassFactory` subclasses
   (entity defaults such as `fingerprint = ""` are kept); `__set_as_default_factory_for_type__ = True` on
-  `TypedDictFactory` subclasses, chained with `Use(ChildFactory.build)`; `__allow_none_optionals__ = False` on *Update*
-  input factories.
+  `TypedDictFactory` subclasses, never `Use(ChildFactory.build)` on a nested `TypedDict` field or a list of them:
+  polyfactory turns a `dict` given for it into build parameters, which `Use` drops; `__allow_none_optionals__ = False`
+  on *Update* input factories.
 - Don't override what polyfactory generates (UUIDs, fields with defaults); set only realistic values (names, emails)
   or values the test depends on.
 - Polyfactory applies only the constraints of the class it builds: a Pydantic `Field` (`ge`, `max_length`), a column's
