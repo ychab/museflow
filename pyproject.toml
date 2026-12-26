@@ -325,7 +325,8 @@ env = [
     'MUSEFLOW_JWT_SIGNING_KEY=Vp8W9UnJLtCrOPnLiUrPeAs2y10PwYPv',
     'MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY=q3Fh8LxZt0RmW5cJ2yNvB7kPd4sGaE9U',
     # App backend cors
-    'MUSEFLOW_BACKEND_CORS_ALLOW_ORIGINS=["*"]',
+    # A listed origin, not "*", which would accept whatever the middleware is given
+    'MUSEFLOW_BACKEND_CORS_ALLOW_ORIGINS=["http://127.0.0.1:3000"]',
     'MUSEFLOW_BACKEND_CORS_ALLOW_CREDENTIALS=False',
     # App settings optional but just in case (fixture override)
     'MUSEFLOW_LOG_LEVEL_API=DEBUG',
