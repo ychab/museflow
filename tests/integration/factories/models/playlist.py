@@ -21,6 +21,8 @@ class PlaylistModelFactory(BaseModelFactory[PlaylistModel]):
 
     # A playlist made by hand, as the CLI does: a random job would break the foreign key
     job_id = None
+    # Never empty: the import refuses an empty title (`PlaylistTitle`)
+    title = Use(BaseModelFactory.__faker__.sentence, nb_words=3)
     # A macro genre, the only kind a playlist stores: the column, a bare String, gives polyfactory no choice of values
     dominant_genre = Use(BaseModelFactory.__faker__.random_element, [genre.value for genre in GENRE_MACRO_TAGS])
     # A Spotify ID (base62, 22 characters): String(512) gives polyfactory no min length nor alphabet, and a random
