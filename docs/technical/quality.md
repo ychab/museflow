@@ -120,7 +120,7 @@ its `*_work` coroutine in the test, through the `worker_wiring` fixture, on the 
       "from": "py",
       "to": "main",
       "text": "Starts <code>python -m celery --app …worker.main worker</code> in a process of its own, as Docker Compose does, on the virtual host and the test database",
-      "detail": "<code>CeleryWorker.start()</code>: <code>--include stub_tasks</code>, <code>--concurrency 1</code>, logs to a file of <code>tmp_path</code>"
+      "detail": "<code>CeleryWorker.start()</code>: <code>--include stub_tasks,stack_dumps</code>, <code>--concurrency 1</code>, logs to a file of <code>tmp_path</code>"
     },
     {
       "from": "main",
@@ -226,6 +226,9 @@ The other tests change the middle only:
 | `worker_killed__redelivered` | The test kills the whole worker (`killpg`, SIGKILL) mid-task, then starts a second one | The unacknowledged message is redelivered to the second worker |
 | `process_killed__retried` | The test kills the child process only, as the out-of-memory killer would | The worker forks another child and retries the task (`WorkerLostError`) |
 | `default__batch_queue`, `playlist__interactive_queue` | A worker of one queue only (`--queues`) | The task is routed to its queue |
+
+A worker that does not stop in time fails its test: it writes the stacks of its processes to its logs, then is killed,
+as the cause of these rare hangs is still unknown ([#618](https://github.com/ychab/museflow/issues/618)).
 
 **Markers for what must not run by default.**
 

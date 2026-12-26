@@ -76,7 +76,10 @@ class TestCeleryWorker:
             celery_worker.stop()
 
         self._assert_no_process_left(celery_worker)
-        assert "The logs of the worker" in capsys.readouterr().out
+        output = capsys.readouterr().out
+        assert "The logs of the worker" in output
+        # The stack of the child: the frozen main process writes none
+        assert "(most recent call first)" in output
 
     @staticmethod
     def _assert_no_process_left(worker: CeleryWorker) -> None:
