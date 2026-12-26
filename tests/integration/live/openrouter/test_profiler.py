@@ -20,7 +20,6 @@ class TestOpenRouterProfilerLive:
         async with wiring.build_profiler() as client:
             yield client
 
-    # Typed literals, not factories: those draw the nested dicts again, over the values given
     @pytest.fixture
     def foundation(self) -> TasteProfileData:
         """A full timeline: the merge then always calls the model, and asks it to name the two oldest eras as one."""
