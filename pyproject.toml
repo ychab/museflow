@@ -30,7 +30,6 @@ dependencies = [
     "tenacity>=9.2.1",
     "unidecode>=1.4.0",
     "ijson>=3.6.0",
-    "pyyaml>=6.0.5",
     "cryptography>=51.0.1",
     "celery>=5.7",
     "kombu>=5.7",
@@ -53,6 +52,7 @@ museflow-relay = "museflow.infrastructure.entrypoints.worker.relay:main"
 [dependency-groups]
 test = [
     "pytest>=9.2.0",
+    "pyyaml>=6.0.5",
     "pytest-cov>=7.1.0",
     "pytest-env>=1.11.2",
     "pytest-httpx[httpx]>=1.0.0",

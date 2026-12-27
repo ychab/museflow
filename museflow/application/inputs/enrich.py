@@ -2,23 +2,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from datetime import timedelta
 
-from pydantic import BaseModel
-from pydantic import Field
-from pydantic import field_validator
-
-from museflow.domain.const import TRACK_FINGERPRINT_MAX_LENGTH
 from museflow.domain.enums import EnrichField
-from museflow.domain.enums import GenreTag
-from museflow.domain.enums import MoodTag
 from museflow.domain.types import LLMBudgetAmounts
-from museflow.domain.types import LocaleCode
-from museflow.domain.utils.text import validate_locales
 
 
 @dataclass(frozen=True, kw_only=True)
 class EnrichTracksConfigInput:
     fields: frozenset[EnrichField] = frozenset(EnrichField)
-    # Only these tracks, e.g. a fixed sample to compare models on; the user's whole library when None
+    # Only these tracks; the user's whole library when None
     fingerprints: list[str] | None = None
     force: bool = False
     batch_size: int = 200
@@ -31,31 +22,3 @@ class EnrichTracksConfigInput:
     deadline: datetime | None = None
     # How long a batch holds its tracks: far longer than a batch, and as long a wait for a track left without an answer
     retry_after: timedelta = timedelta(days=1)
-
-
-class EnrichmentEntryInput(BaseModel):
-    fingerprint: str = Field(max_length=TRACK_FINGERPRINT_MAX_LENGTH)
-
-    genres: list[GenreTag] = []
-    moods: list[MoodTag] = []
-    locales: list[LocaleCode] | None = None
-
-    @field_validator("locales", mode="before")
-    @classmethod
-    def _filter_locales(cls, value: object) -> list[str] | None:
-        return validate_locales(value)
-
-    @field_validator("genres", mode="before")
-    @classmethod
-    def _filter_genres(cls, value: object) -> list[str]:
-        if not isinstance(value, list):
-            return []
-        # Deduplicated, as the locales: a list no longer than the vocabulary
-        return list(dict.fromkeys(g for g in value if isinstance(g, str) and g in GenreTag))
-
-    @field_validator("moods", mode="before")
-    @classmethod
-    def _filter_moods(cls, value: object) -> list[str]:
-        if not isinstance(value, list):
-            return []
-        return list(dict.fromkeys(m for m in value if isinstance(m, str) and m in MoodTag))

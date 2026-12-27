@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 class EnrichTracksReport:
     enriched_count: int
     error_count: int
-    not_found_count: int = 0  # fingerprints asked for that match no track of the user
     stop_reason: EnrichStopReason | None = None  # None: the run went through every batch
 
 
@@ -83,7 +82,6 @@ class EnrichTracksUseCase:
         run_id: uuid.UUID,
     ) -> EnrichTracksReport:
         missing_fields = None if config.force else config.fields
-        not_found_count = 0
 
         async with self._uow as uow:
             track_ids = await uow.tracks.rank_for_enrichment(
@@ -92,12 +90,9 @@ class EnrichTracksUseCase:
                 fingerprints=config.fingerprints,
                 limit=config.limit,
             )
-            if config.fingerprints is not None:
-                known = await uow.tracks.get_known_identifiers(user_id, config.fingerprints)
-                not_found_count = len(set(config.fingerprints)) - len(known.fingerprints)
 
         if not track_ids:
-            return EnrichTracksReport(enriched_count=0, error_count=0, not_found_count=not_found_count)
+            return EnrichTracksReport(enriched_count=0, error_count=0)
 
         chunks = [track_ids[i : i + config.batch_size] for i in range(0, len(track_ids), config.batch_size)]
         total_batches = len(chunks)
@@ -206,7 +201,6 @@ class EnrichTracksUseCase:
         return EnrichTracksReport(
             enriched_count=enriched_count,
             error_count=error_count,
-            not_found_count=not_found_count,
             stop_reason=stop_reason,
         )
 
