@@ -27,7 +27,8 @@ class TestOpenRouterProfilerLive:
             taste_timeline=[
                 TasteEra(
                     era_label="Hazy Downtempo",
-                    time_range=f"{year}-01-01 to {year}-12-31",
+                    started_on=f"{year}-01-01",
+                    ended_on=f"{year}-12-31",
                     technical_fingerprint=TechnicalFingerprint(
                         energy=0.3, acousticness=0.2, rhythmic_complexity=0.4, atmospheric=0.8, instrumentalness=0.6
                     ),
@@ -51,7 +52,8 @@ class TestOpenRouterProfilerLive:
             taste_timeline=[
                 TasteEra(
                     era_label="Peak-Time House",
-                    time_range="2015-01-01 to 2015-12-31",
+                    started_on="2015-01-01",
+                    ended_on="2015-12-31",
                     technical_fingerprint=TechnicalFingerprint(
                         energy=0.8, acousticness=0.1, rhythmic_complexity=0.3, atmospheric=0.3, instrumentalness=0.5
                     ),
@@ -75,7 +77,8 @@ class TestOpenRouterProfilerLive:
             taste_timeline=[
                 TasteEra(
                     era_label="Guitar Melancholy",
-                    time_range="2018-01-01 to 2019-12-31",
+                    started_on="2018-01-01",
+                    ended_on="2019-12-31",
                     technical_fingerprint=TechnicalFingerprint(
                         energy=0.5, acousticness=0.5, rhythmic_complexity=0.4, atmospheric=0.6, instrumentalness=0.2
                     ),
@@ -84,7 +87,8 @@ class TestOpenRouterProfilerLive:
                 ),
                 TasteEra(
                     era_label="Hazy Downtempo",
-                    time_range="2020-01-01 to 2021-12-31",
+                    started_on="2020-01-01",
+                    ended_on="2021-12-31",
                     technical_fingerprint=TechnicalFingerprint(
                         energy=0.3, acousticness=0.2, rhythmic_complexity=0.4, atmospheric=0.8, instrumentalness=0.6
                     ),
@@ -93,7 +97,8 @@ class TestOpenRouterProfilerLive:
                 ),
                 TasteEra(
                     era_label="Peak-Time House",
-                    time_range="2022-01-01 to 2023-12-31",
+                    started_on="2022-01-01",
+                    ended_on="2023-12-31",
                     technical_fingerprint=TechnicalFingerprint(
                         energy=0.8, acousticness=0.1, rhythmic_complexity=0.3, atmospheric=0.3, instrumentalness=0.5
                     ),

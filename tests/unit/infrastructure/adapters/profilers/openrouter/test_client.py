@@ -94,12 +94,14 @@ class TestOpenRouterTasteProfileAdapter:
     ) -> None:
         foundation = TasteProfileDataFactory.build(
             taste_timeline=[
-                TasteEraFactory.build(era_label="Early Days"),
-                TasteEraFactory.build(era_label="Late-Night Indie", time_range="2021-01-01 to 2021-06-30"),
+                TasteEraFactory.build(era_label="Early Days", started_on="2020-01-01", ended_on="2020-12-31"),
+                TasteEraFactory.build(era_label="Late-Night Indie", started_on="2021-01-01", ended_on="2021-06-30"),
             ]
         )
         segment = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(era_label="More Indie", time_range="2021-07-01 to 2021-12-31")]
+            taste_timeline=[
+                TasteEraFactory.build(era_label="More Indie", started_on="2021-07-01", ended_on="2021-12-31")
+            ]
         )
         httpx_mock.add_response(
             url=URL,
@@ -118,9 +120,9 @@ class TestOpenRouterTasteProfileAdapter:
         assert "Early Days" not in prompt  # only the last era is compared while the timeline has room
         assert '- "oldest_label": null' in prompt
         assert "free text value of the JSON in French" in prompt
-        assert [(era["era_label"], era["time_range"]) for era in profile["taste_timeline"]] == [
-            ("Early Days", foundation["taste_timeline"][0]["time_range"]),
-            ("Late-Night Indie", "2021-01-01 to 2021-12-31"),
+        assert [(era["era_label"], era["started_on"], era["ended_on"]) for era in profile["taste_timeline"]] == [
+            ("Early Days", "2020-01-01", "2020-12-31"),
+            ("Late-Night Indie", "2021-01-01", "2021-12-31"),
         ]
 
     async def test__merge_profiles__timeline_full(

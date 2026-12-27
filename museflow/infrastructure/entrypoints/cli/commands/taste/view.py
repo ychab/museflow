@@ -174,7 +174,7 @@ def generate_profile_html_content(taste_profile: TasteProfile) -> str:
                         <div class="timeline-dot">
                             <div class="flex flex-col md:flex-row md:justify-between mb-2">
                                 <h3 class="text-lg font-bold text-white">{era['era_label']}</h3>
-                                <span class="text-xs font-mono text-slate-500">{era['time_range']}</span>
+                                <span class="text-xs font-mono text-slate-500">{era['started_on']} to {era['ended_on']}</span>
                             </div>
                             <div class="flex flex-wrap gap-2 mb-4">
                                 {"".join(f'<span class="text-[10px] bg-slate-800 px-2 py-0.5 rounded text-slate-400 border border-slate-700">{mood}</span>' for mood in era['dominant_moods'])}

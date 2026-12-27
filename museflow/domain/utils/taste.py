@@ -1,14 +1,9 @@
-import re
-from typing import Final
-
 from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.const import TASTE_WEIGHT_DECIMALS
 from museflow.domain.value_objects.taste import TasteEra
 from museflow.domain.value_objects.taste import TasteProfileData
 from museflow.domain.value_objects.taste import TechnicalFingerprint
-
-_DATE_PATTERN: Final[re.Pattern[str]] = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def blend_weights(
@@ -50,7 +45,7 @@ def merge_taste_profiles(
 
     if absorb and timeline and segment_eras and timeline[-1]["periods"] < TASTE_ERA_MAX_PERIODS:
         last_era = timeline[-1].copy()
-        last_era["time_range"] = _span_time_range(last_era["time_range"], segment_eras[-1]["time_range"])
+        last_era["ended_on"] = segment_eras[-1]["ended_on"]
         last_era["periods"] += sum(era["periods"] for era in segment_eras)
         timeline[-1] = last_era
     else:
@@ -70,16 +65,6 @@ def merge_taste_profiles(
         "discovery_style": None,
     }
     return merged
-
-
-def era_sort_key(era: TasteEra) -> str:
-    time_range = era["time_range"]
-    if "Contemporary" in time_range:
-        return "9999-99-99"
-    if "Undated" in time_range or "unknown" in time_range:
-        return "0000-00-00"
-    match = _DATE_PATTERN.search(time_range)
-    return match.group(0) if match else "0000-00-00"
 
 
 def timeline_summary(profile: TasteProfileData) -> str:
@@ -118,13 +103,6 @@ def current_vibe_summary(profile: TasteProfileData, top_n: int = 5) -> str:
     return ", ".join(f"{k} ({v:.2f})" for k, v in top) or "unknown"
 
 
-def _span_time_range(first: str, last: str) -> str:
-    """From the start of `first` to the end of `last`; a range without dates is kept as written."""
-    starts = _DATE_PATTERN.findall(first)
-    ends = _DATE_PATTERN.findall(last)
-    return f"{starts[0] if starts else first} to {ends[-1] if ends else last}"
-
-
 def _mean(first: float, second: float) -> float:
     return round((first + second) / 2, TASTE_WEIGHT_DECIMALS)
 
@@ -141,7 +119,8 @@ def _combine_eras(older: TasteEra, newer: TasteEra, label: str | None) -> TasteE
     }
     return {
         "era_label": label or older["era_label"],
-        "time_range": _span_time_range(older["time_range"], newer["time_range"]),
+        "started_on": older["started_on"],
+        "ended_on": newer["ended_on"],
         "technical_fingerprint": fingerprint,
         "dominant_moods": list(dict.fromkeys(older["dominant_moods"] + newer["dominant_moods"])),
         "periods": older["periods"] + newer["periods"],

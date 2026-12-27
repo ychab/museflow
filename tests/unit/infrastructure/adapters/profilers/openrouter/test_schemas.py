@@ -21,7 +21,6 @@ _BASE_FINGERPRINT: dict[str, float] = {
 
 _BASE_ERA: dict[str, Any] = {
     "era_label": "Test Era",
-    "time_range": "2020-2021",
     "technical_fingerprint": _BASE_FINGERPRINT,
     "dominant_moods": [],
 }

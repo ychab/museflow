@@ -65,7 +65,6 @@ class TechnicalFingerprint(BaseModel):
 
 class TasteEra(BaseModel):
     era_label: str
-    time_range: str
     technical_fingerprint: TechnicalFingerprint
     dominant_moods: list[str]
 
@@ -119,7 +118,6 @@ TASTE_PROFILE_SCHEMA: Final[JsonSchemaProperty] = JsonSchemaProperty.object(
             JsonSchemaProperty.object(
                 {
                     "era_label": JsonSchemaProperty.string(),
-                    "time_range": JsonSchemaProperty.string(),
                     "technical_fingerprint": JsonSchemaProperty.object(
                         {
                             "energy": JsonSchemaProperty.number(),

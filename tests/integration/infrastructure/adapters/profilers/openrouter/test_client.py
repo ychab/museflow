@@ -1,3 +1,6 @@
+from datetime import UTC
+from datetime import datetime
+
 import pytest
 
 from museflow.domain.enums import Locale
@@ -22,13 +25,18 @@ class TestOpenRouterTasteProfileAdapter:
         self,
         openrouter_profiler: OpenRouterTasteProfileAdapter,
     ) -> None:
-        profile = await openrouter_profiler.build_profile_segment(ListeningPeriodFactory.build(), Locale.EN)
+        period = ListeningPeriodFactory.build(
+            start=datetime(2021, 3, 1, 8, tzinfo=UTC), end=datetime(2021, 8, 31, 22, tzinfo=UTC)
+        )
+
+        profile = await openrouter_profiler.build_profile_segment(period, Locale.EN)
 
         assert profile == TasteProfileData(
             taste_timeline=[
                 {
                     "era_label": "Indie Exploration",
-                    "time_range": "2021-2023",
+                    "started_on": "2021-03-01",
+                    "ended_on": "2021-08-31",
                     "technical_fingerprint": {
                         "energy": 0.7,
                         "acousticness": 0.6,
@@ -51,12 +59,12 @@ class TestOpenRouterTasteProfileAdapter:
 
     async def test__merge_profiles__nominal(self, openrouter_profiler: OpenRouterTasteProfileAdapter) -> None:
         foundation = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(time_range="2021-01-01 to 2021-06-30")],
+            taste_timeline=[TasteEraFactory.build(started_on="2021-01-01", ended_on="2021-06-30")],
             core_identity={"indie-rock": 0.8, "melancholic": 0.5},
             current_vibe={"indie-rock": 0.9},
         )
         segment = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(time_range="2021-07-01 to 2021-12-31")],
+            taste_timeline=[TasteEraFactory.build(started_on="2021-07-01", ended_on="2021-12-31")],
             core_identity={"indie-rock": 0.2, "electronic": 0.6},
             current_vibe={"electronic": 0.8},
         )

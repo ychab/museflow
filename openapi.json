@@ -7437,9 +7437,15 @@
             "type": "string",
             "title": "Era Label"
           },
-          "time_range": {
+          "started_on": {
             "type": "string",
-            "title": "Time Range"
+            "format": "date",
+            "title": "Started On"
+          },
+          "ended_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Ended On"
           },
           "technical_fingerprint": {
             "$ref": "#/components/schemas/TechnicalFingerprintResponse"
@@ -7455,7 +7461,8 @@
         "type": "object",
         "required": [
           "era_label",
-          "time_range",
+          "started_on",
+          "ended_on",
           "technical_fingerprint",
           "dominant_moods"
         ],

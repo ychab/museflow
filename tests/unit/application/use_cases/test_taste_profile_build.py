@@ -2,6 +2,8 @@ import asyncio
 import json
 import logging
 from collections.abc import Iterator
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 from unittest import mock
 
@@ -56,7 +58,8 @@ class TestBuildTasteProfileUseCase:
             taste_timeline=[
                 {
                     "era_label": "Test Era",
-                    "time_range": "2020-2021",
+                    "started_on": "2020-01-01",
+                    "ended_on": "2021-12-31",
                     "technical_fingerprint": {
                         "energy": 0.7,
                         "acousticness": 0.6,
@@ -100,7 +103,10 @@ class TestBuildTasteProfileUseCase:
         self, request: pytest.FixtureRequest, mock_track_play_repository: mock.AsyncMock
     ) -> list[ListeningPeriod]:
         """`request.param` listening periods of 3 tracks each, as the plays repository returns them."""
-        periods = ListeningPeriodFactory.batch(request.param)
+        # The dates of the era in `profile_data`, which the code takes from its period
+        periods = ListeningPeriodFactory.batch(
+            request.param, start=datetime(2020, 1, 1, tzinfo=UTC), end=datetime(2021, 12, 31, tzinfo=UTC)
+        )
         mock_track_play_repository.count_played_tracks.return_value = 3 * request.param
         mock_track_play_repository.get_periods.return_value = periods
         return periods

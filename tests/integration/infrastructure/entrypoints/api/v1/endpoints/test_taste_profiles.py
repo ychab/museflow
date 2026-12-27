@@ -19,8 +19,10 @@ from museflow.infrastructure.settings.app import app_settings
 
 from tests.integration.factories.models.llm import LLMUsageModelFactory
 from tests.integration.factories.models.taste import TasteProfileBuildModelFactory
+from tests.integration.factories.models.taste import TasteProfileDataFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
+from tests.unit.factories.entities.taste import TasteEraFactory
 
 
 class TestTasteProfileBuild:
@@ -139,7 +141,10 @@ class TestTasteProfileList:
 
 class TestTasteProfileGet:
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="main")
+        era = TasteEraFactory.build(started_on="2021-03-01", ended_on="2021-08-31")
+        profile_db = await TasteProfileModelFactory.create_async(
+            user_id=user.id, name="main", profile=TasteProfileDataFactory.build(taste_timeline=[era])
+        )
 
         response = await async_client.get(app.url_path_for("taste_profile_get", name="main"))
 
@@ -147,7 +152,9 @@ class TestTasteProfileGet:
         response_data = response.json()
         assert response_data["id"] == str(profile_db.id)
         assert response_data["profile"]["core_identity"] == profile_db.profile["core_identity"]
-        assert len(response_data["profile"]["taste_timeline"]) == len(profile_db.profile["taste_timeline"])
+        assert [(era["started_on"], era["ended_on"]) for era in response_data["profile"]["taste_timeline"]] == [
+            ("2021-03-01", "2021-08-31")
+        ]
         assert "profiler_metadata" not in response_data
 
     async def test__building(self, user: User, access_token: str, async_client: AsyncClient) -> None:

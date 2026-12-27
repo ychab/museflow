@@ -191,7 +191,9 @@ def _print_profile(profile: TasteProfile) -> None:
 
     if eras:
         lines.append(Text())
-        lines.extend(Text.assemble((f"{era['time_range']:<9}", "dim"), "  ", era["era_label"]) for era in eras)
+        lines.extend(
+            Text.assemble((f"{era['started_on']} to {era['ended_on']}", "dim"), "  ", era["era_label"]) for era in eras
+        )
 
     if data["life_phase_insights"]:
         lines.append(Text())
