@@ -97,7 +97,7 @@ class TestEnrichTracksUseCase:
         self,
         use_case: EnrichTracksUseCase,
         user: User,
-        uow: UnitOfWorkPort,
+        async_session_db: AsyncSession,
     ) -> None:
         sample_db, other_db, foreign_db = [await TrackModelFactory.create_async() for _ in range(3)]
         await UserTrackModelFactory.create_async(user_id=user.id, track_id=sample_db.id)
@@ -111,9 +111,8 @@ class TestEnrichTracksUseCase:
         )
 
         assert (result.enriched_count, result.not_found_count) == (1, 2)
-        async with uow:
-            tracks = await uow.tracks.get_catalog()
-        assert [track.id for track in tracks if track.genres] == [sample_db.id]
+        rows = (await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all()
+        assert [track_id for track_id, genres in rows if genres] == [sample_db.id]
 
     async def test__unenriched_only__skips_already_enriched(
         self,
@@ -143,7 +142,8 @@ class TestEnrichTracksUseCase:
 
         assert result.enriched_count == 1
         async with uow:
-            [track] = await uow.tracks.get_catalog()
+            [user_track] = await uow.tracks.get_list(user_id=user.id)
+        track = user_track.track
         assert track.genres == [GenreTag.HIP_HOP]
         assert track.locales == ["fr"]
 
@@ -161,6 +161,7 @@ class TestEnrichTracksUseCase:
 
         assert result.enriched_count == 1
         async with uow:
-            [track] = await uow.tracks.get_catalog()
+            [user_track] = await uow.tracks.get_list(user_id=user.id)
+        track = user_track.track
         assert track.genres == [GenreTag.FOLK, GenreTag.INDIE_FOLK]
         assert track.locales is None

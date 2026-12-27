@@ -88,7 +88,6 @@ class TrackSQLRepository(TrackRepository):
         source: TrackSource | None = None,
         unrated_only: bool = False,
         exclude_rating_skipped: bool = False,
-        rating_skipped_only: bool = False,
         artist_name: str | None = None,
         played_first_min: date | None = None,
         played_first_max: date | None = None,
@@ -136,8 +135,6 @@ class TrackSQLRepository(TrackRepository):
             stmt = stmt.where(UserTrackModel.score.is_(None))
         if exclude_rating_skipped:
             stmt = stmt.where(UserTrackModel.rating_skipped.is_(False))
-        if rating_skipped_only:
-            stmt = stmt.where(UserTrackModel.rating_skipped.is_(True))
 
         # Play filters
         if played_first_min is not None:
@@ -195,21 +192,6 @@ class TrackSQLRepository(TrackRepository):
             user_track_db.to_entity(track_db, played_count=played_count, played_at_first=first, played_at_last=last)
             for user_track_db, track_db, played_count, first, last in rows
         ]
-
-    async def get_catalog(
-        self,
-        fingerprints: list[str] | None = None,
-        missing_fields: frozenset[EnrichField] | None = None,
-        limit: int | None = None,
-    ) -> list[Track]:
-        stmt = (
-            select(TrackModel)
-            .where(*self._catalog_conditions(fingerprints, missing_fields))
-            .order_by(TrackModel.created_at, TrackModel.id)
-            .limit(limit)
-        )
-
-        return [track_db.to_entity() for track_db in (await self.session.execute(stmt)).scalars()]
 
     async def count(
         self,
@@ -690,7 +672,7 @@ class TrackSQLRepository(TrackRepository):
         conditions = []
 
         if fingerprints is not None:
-            # One array, not one parameter each: the file of a whole catalog goes past what a statement takes
+            # One array, not one parameter each: a long list of fingerprints goes past what a statement takes
             conditions.append(
                 TrackModel.fingerprint == any_(bindparam("fingerprints", fingerprints, type_=ARRAY(String)))
             )

@@ -1,4 +1,3 @@
-import itertools
 import uuid
 from dataclasses import dataclass
 from datetime import UTC
@@ -8,7 +7,6 @@ from datetime import time
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
-from typing import Final
 
 from sqlalchemy import Row
 from sqlalchemy import Select
@@ -38,37 +36,8 @@ from museflow.infrastructure.adapters.database.models.taste import TasteProfileM
 
 
 class LLMUsageSQLRepository(LLMUsageRepository):
-    # 17 columns a row: 1000 rows stay far below the 32767 bind parameters of a PostgreSQL statement.
-    _CHUNK_SIZE: Final[int] = 1000
-
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
-
-    async def get_list(self, user_id: uuid.UUID) -> list[LLMUsageRecord]:
-        stmt = (
-            select(LLMUsageModel)
-            .where(LLMUsageModel.user_id == user_id)
-            .order_by(LLMUsageModel.created_at, LLMUsageModel.run_id, LLMUsageModel.step, LLMUsageModel.model)
-        )
-        return [row.to_entity() for row in (await self.session.execute(stmt)).scalars()]
-
-    async def bulk_create(self, records: list[LLMUsageRecord]) -> int:
-        created = 0
-
-        # The unique key decides, in the statement itself: two imports of one file at once can't both add a row.
-        columns = LLMUsageModel.__table__.columns
-        rows = [LLMUsageModel.from_entity(record) for record in records]
-
-        for chunk in itertools.batched(rows, self._CHUNK_SIZE, strict=False):
-            stmt = (
-                pg_insert(LLMUsageModel)
-                .values([{column.key: getattr(row, column.key) for column in columns} for row in chunk])
-                .on_conflict_do_nothing(index_elements=["user_id", "run_id", "step", "model"])
-                .returning(LLMUsageModel.id)
-            )
-            created += len((await self.session.execute(stmt)).all())
-
-        return created
 
     async def bulk_accumulate(self, records: list[LLMUsageRecord]) -> None:
         # A pop holds one row per step and model: the statement never meets one key twice, which PostgreSQL rejects.

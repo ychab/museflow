@@ -4,9 +4,11 @@ from typing import Annotated
 from typing import Any
 
 from pydantic import EmailStr
+from pydantic import TypeAdapter
 
 import typer
 
+from museflow.application.inputs.enrich import EnrichmentEntryInput
 from museflow.application.inputs.enrich import EnrichTracksConfigInput
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.use_cases.track_enrich import EnrichTracksReport
@@ -18,7 +20,6 @@ from museflow.domain.exceptions import UserNotFoundError
 from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.adapters.progress.rich import RichProgressAdapter
 from museflow.infrastructure.entrypoints.cli.commands.enrich import app
-from museflow.infrastructure.entrypoints.cli.commands.enrich.import_ import EnrichmentEntryInputsAdapter
 from museflow.infrastructure.entrypoints.cli.dependencies import get_wiring
 from museflow.infrastructure.entrypoints.cli.dependencies import run_logic
 from museflow.infrastructure.entrypoints.cli.options import EmailOption
@@ -27,6 +28,8 @@ from museflow.infrastructure.entrypoints.cli.utils.display import has_rich_log_h
 from museflow.infrastructure.entrypoints.cli.utils.display import print_llm_usage
 from museflow.infrastructure.entrypoints.cli.utils.files import read_yaml
 from museflow.infrastructure.observability.loggers.setup import console_stderr
+
+EnrichmentEntryInputsAdapter = TypeAdapter(list[EnrichmentEntryInput])
 
 
 @app.command(

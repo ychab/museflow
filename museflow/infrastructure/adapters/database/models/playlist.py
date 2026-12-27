@@ -83,7 +83,7 @@ class PlaylistModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             focus=entity.focus,
             job_id=entity.job_id,
         )
-        # Not an init field: set it so that an imported playlist keeps its date.
+        # Not an init field: set it so that the row keeps the date of the playlist.
         playlist_db.created_at = entity.created_at
         return playlist_db
 

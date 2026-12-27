@@ -37,7 +37,9 @@ class TestLLMUsageServiceSave:
         rows = list(
             (await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))).scalars()
         )
-        assert {row.to_entity().usage for row in rows} == set(usages)
+        assert {(row.step, row.model, row.calls, row.cost) for row in rows} == {
+            (usage.step, usage.model, usage.calls, usage.cost) for usage in usages
+        }
         assert {(row.operation, row.profile_id, row.playlist_id) for row in rows} == {
             (LLMOperation.DISCOVER, profile_db.id, playlist_db.id)
         }

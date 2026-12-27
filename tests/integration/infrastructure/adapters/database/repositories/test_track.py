@@ -132,43 +132,6 @@ class TestTrackSQLRepository:
         unrated_list = await track_repository.get_list(user.id, unrated_only=True)
         assert [t.id for t in unrated_list] == [unrated_db.id]
 
-    async def test__get_catalog__whoever_listens(self, track_repository: TrackRepository) -> None:
-        shared_db = await TrackModelFactory.create_async()
-        await UserTrackModelFactory.create_async(track_id=shared_db.id)
-        await UserTrackModelFactory.create_async(track_id=shared_db.id)
-        orphan_db = await TrackModelFactory.create_async()
-
-        result = await track_repository.get_catalog()
-
-        assert {track.id for track in result} == {shared_db.id, orphan_db.id}
-        assert len(result) == 2
-
-    async def test__get_catalog__fingerprints(self, track_repository: TrackRepository) -> None:
-        track_db = await TrackModelFactory.create_async()
-        await TrackModelFactory.create_async()
-
-        assert await track_repository.get_catalog(fingerprints=[track_db.fingerprint, "unknown"]) == [
-            track_db.to_entity()
-        ]
-        assert await track_repository.get_catalog(fingerprints=[]) == []
-
-    async def test__get_catalog__limit(self, track_repository: TrackRepository) -> None:
-        for _ in range(2):
-            await TrackModelFactory.create_async()
-
-        assert len(await track_repository.get_catalog(limit=1)) == 1
-
-    async def test__get_catalog__missing_fields__locale__null_eligible_empty_list_not(
-        self,
-        track_repository: TrackRepository,
-    ) -> None:
-        never_enriched_db = await TrackModelFactory.create_async(locales=None)
-        await TrackModelFactory.create_async(locales=[])
-        await TrackModelFactory.create_async(locales=["fr"])
-
-        result = await track_repository.get_catalog(missing_fields=frozenset({EnrichField.LOCALE}))
-        assert [track.id for track in result] == [never_enriched_db.id]
-
     async def test__rank_for_enrichment__most_played_first(
         self,
         track_repository: TrackRepository,
@@ -204,16 +167,28 @@ class TestTrackSQLRepository:
         assert result == [free_db.id, expired_db.id]
 
     async def test__rank_for_enrichment__filters(self, track_repository: TrackRepository, user: User) -> None:
-        missing_db, missing_later_db, tagged_db, not_asked_db = [
-            await TrackModelFactory.create_async(locales=locales) for locales in (None, None, ["fr"], None)
+        # An empty list is an answer (instrumental): nothing is missing
+        missing_db, missing_later_db, tagged_db, instrumental_db, not_asked_db = [
+            await TrackModelFactory.create_async(locales=locales) for locales in (None, None, ["fr"], [], None)
         ]
-        for track_db, played_count in ((missing_db, 2), (missing_later_db, 1), (tagged_db, 3), (not_asked_db, 4)):
+        for track_db, played_count in (
+            (missing_db, 2),
+            (missing_later_db, 1),
+            (tagged_db, 3),
+            (instrumental_db, 5),
+            (not_asked_db, 4),
+        ):
             await UserTrackModelFactory.create_async(user_id=user.id, track_id=track_db.id, played_count=played_count)
 
         result = await track_repository.rank_for_enrichment(
             user.id,
             missing_fields=frozenset({EnrichField.LOCALE}),
-            fingerprints=[missing_db.fingerprint, missing_later_db.fingerprint, tagged_db.fingerprint],
+            fingerprints=[
+                missing_db.fingerprint,
+                missing_later_db.fingerprint,
+                tagged_db.fingerprint,
+                instrumental_db.fingerprint,
+            ],
             limit=1,
         )
 
@@ -392,18 +367,6 @@ class TestTrackSQLRepository:
         result = await track_repository.get_list(user.id, exclude_rating_skipped=True)
 
         assert [t.id for t in result] == [not_rating_skipped_db.id]
-
-    async def test__get_list__rating_skipped_only(
-        self,
-        user: User,
-        track_repository: TrackRepository,
-    ) -> None:
-        await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=False)
-        rating_skipped_db = await UserTrackModelFactory.create_async(user_id=user.id, score=None, rating_skipped=True)
-
-        result = await track_repository.get_list(user.id, rating_skipped_only=True)
-
-        assert [t.id for t in result] == [rating_skipped_db.id]
 
     @pytest.mark.parametrize("order_by", [o for o in TrackOrderBy if o != TrackOrderBy.RANDOM and not o.nullable])
     @pytest.mark.parametrize("sort_order", list(SortOrder))

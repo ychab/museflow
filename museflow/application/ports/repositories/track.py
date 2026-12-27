@@ -32,7 +32,6 @@ class TrackRepository(ABC):
         source: TrackSource | None = None,
         unrated_only: bool = False,
         exclude_rating_skipped: bool = False,
-        rating_skipped_only: bool = False,
         artist_name: str | None = None,
         played_first_min: date | None = None,
         played_first_max: date | None = None,
@@ -55,21 +54,6 @@ class TrackRepository(ABC):
             artist_name: The primary artist, case ignored.
             titles: Normalized titles, whatever the artists; an empty list matches no track.
             genres: Tracks with any of them; `moods` and `locales` likewise.
-        """
-        ...
-
-    @abstractmethod
-    async def get_catalog(
-        self,
-        fingerprints: list[str] | None = None,
-        missing_fields: frozenset[EnrichField] | None = None,
-        limit: int | None = None,
-    ) -> list[Track]:
-        """Returns the tracks of the catalog, whoever listens to them, oldest created first.
-
-        Args:
-            fingerprints: When set, only those tracks; an empty list matches none.
-            missing_fields: When set, only the tracks missing at least one of them.
         """
         ...
 
