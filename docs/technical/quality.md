@@ -272,10 +272,10 @@ sets them in the environment of `make e2e-up` (see the compose file).
   `redirect_uri` with the code `e2e-authorization-code` and the state echoed. The API exchanges the code inside the
   network, which the two settings `SPOTIFY_AUTH_ENDPOINT` and `SPOTIFY_TOKEN_ENDPOINT` already allow.
 - **One fictional world**, under `e2e/`, apart from the integration tests' stubs: the tracks of the streaming history
-  archive (`assets/streaming-history.zip`) are the ones `assets/enrichment.yaml` tags, and the advisor's artists are
+  archive (`assets/streaming-history.zip`) are the ones `assets/enrichment.sql` tags, and the advisor's artists are
   the ones the search stubs find, so the discovery playlist is always the same ten tracks.
-- **The tags without an LLM.** `make e2e-enrich` loads them with `museflow enrich import`, once the history is
-  imported: the import tags only the tracks already in the database. The enricher's stub answers with no
+- **The tags without an LLM.** `make e2e-enrich` writes them in SQL, straight into the database of the stack, once
+  the history is imported: it tags only the tracks already there. The enricher's stub answers with no
   tag, so that the worker, which enriches the tracks brought in, never races with them.
 - **The journey as proof.** `make e2e-journey` runs a user's first journey through the API, as a client would
   ([`e2e/journey.py`](https://github.com/ychab/museflow/blob/main/e2e/journey.py)): register through Mailpit, connect
