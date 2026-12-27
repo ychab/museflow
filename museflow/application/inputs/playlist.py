@@ -5,30 +5,23 @@ from datetime import date
 from typing import Annotated
 from typing import Self
 
-from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
-from pydantic import field_validator
 from pydantic import model_validator
 
-from museflow.application.inputs.track import TrackEntryInput
 from museflow.application.inputs.track import TrackNameFilter
 from museflow.application.types import Cleaned
 from museflow.domain.const import DISCOVERY_PROMPT_MAX_LENGTH
-from museflow.domain.const import GENRE_MACRO_TAGS
 from museflow.domain.const import HISTORY_PLAYLIST_LIMIT_MAX
 from museflow.domain.const import HISTORY_PLAYLIST_LOCALES_MAX
 from museflow.domain.const import PLAYLIST_TITLE_MAX_LENGTH
-from museflow.domain.const import PROVIDER_ID_MAX_LENGTH
 from museflow.domain.const import TRACK_SCORE_MAX
 from museflow.domain.const import TRACK_SCORE_MIN
-from museflow.domain.enums import DiscoveryFocus
 from museflow.domain.enums import GenreTag
 from museflow.domain.enums import MoodTag
 from museflow.domain.enums import MusicProvider
 from museflow.domain.enums import PlaylistHistoryOrderBy
-from museflow.domain.enums import PlaylistType
 from museflow.domain.types import LocaleCode
 
 PlaylistTitle = Annotated[str, Field(min_length=1, max_length=PLAYLIST_TITLE_MAX_LENGTH), Cleaned]
@@ -107,32 +100,3 @@ class CreateHistoryPlaylistJobInput(BaseModel):
             if low is not None and high is not None and low > high:  # type: ignore[operator]
                 raise ValueError(f"{name}_min cannot be after {name}_max")
         return self
-
-
-class PlaylistEntryInput(BaseModel):
-    """One exported playlist, its tracks in order.
-
-    The provider's ID identifies it, and the profile travels by name, as our own IDs change across databases. The job
-    link is dropped, as jobs are not exported.
-    """
-
-    provider: MusicProvider
-    provider_id: str = Field(max_length=PROVIDER_ID_MAX_LENGTH)
-    snapshot_id: str | None = Field(default=None, max_length=PROVIDER_ID_MAX_LENGTH)
-    type: PlaylistType
-    title: PlaylistTitle
-    dominant_genre: GenreTag | None = None
-    profile_name: str | None = None
-    # Unbounded, as in the database: the advisor wrote it, at any length, and its export must read back
-    reasoning: str | None = None
-    prompt: PlaylistPrompt | None = None
-    focus: DiscoveryFocus | None = None
-    created_at: AwareDatetime
-    tracks: list[TrackEntryInput]
-
-    @field_validator("dominant_genre")
-    @classmethod
-    def _check_macro(cls, genre: GenreTag | None) -> GenreTag | None:
-        if genre is not None and genre not in GENRE_MACRO_TAGS:
-            raise ValueError(f"Not a macro genre: {genre}")
-        return genre

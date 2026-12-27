@@ -17,20 +17,6 @@ class LLMUsageRepository(ABC):
     """The history of what the LLM calls cost."""
 
     @abstractmethod
-    async def get_list(self, user_id: uuid.UUID) -> list[LLMUsageRecord]:
-        """Every usage row of the user, oldest first."""
-        ...
-
-    @abstractmethod
-    async def bulk_create(self, records: list[LLMUsageRecord]) -> int:
-        """Saves the usage rows, skipping each one whose user, run, step and model already have a row.
-
-        Returns:
-            The number of rows created.
-        """
-        ...
-
-    @abstractmethod
     async def bulk_accumulate(self, records: list[LLMUsageRecord]) -> None:
         """Adds the usage rows to those of their run: a row whose user, run, step and model already exist sums both.
 

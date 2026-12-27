@@ -18,7 +18,6 @@ from museflow.domain.entities.llm import LLMUsageRecord
 from museflow.domain.enums import LLMBudgetPeriod
 from museflow.domain.enums import LLMOperation
 from museflow.domain.enums import ReasoningEffort
-from museflow.domain.value_objects.llm import LLMUsage
 from museflow.infrastructure.adapters.database.models.base import Base
 from museflow.infrastructure.adapters.database.models.base import DatetimeTrackMixin
 from museflow.infrastructure.adapters.database.models.base import UUIDIdMixin
@@ -94,31 +93,9 @@ class LLMUsageModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             cost=entity.usage.cost,
             duration=entity.usage.duration,
         )
-        # Not an init field: set it so that an imported row keeps the date of its run.
+        # Not an init field: set it so that the row keeps the date of its usage.
         usage_db.created_at = entity.created_at
         return usage_db
-
-    def to_entity(self) -> LLMUsageRecord:
-        return LLMUsageRecord(
-            id=self.id,
-            user_id=self.user_id,
-            run_id=self.run_id,
-            operation=self.operation,
-            usage=LLMUsage(
-                step=self.step,
-                model=self.model,
-                reasoning_effort=self.reasoning_effort,
-                calls=self.calls,
-                prompt_tokens=self.prompt_tokens,
-                completion_tokens=self.completion_tokens,
-                reasoning_tokens=self.reasoning_tokens,
-                cost=self.cost,
-                duration=self.duration,
-            ),
-            profile_id=self.profile_id,
-            playlist_id=self.playlist_id,
-            created_at=self.created_at,
-        )
 
 
 class LLMBudgetModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):

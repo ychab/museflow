@@ -35,58 +35,6 @@ from tests.unit.factories.entities.llm import LLMUsageRecordFactory
 
 
 class TestLLMUsageSQLRepository:
-    async def test__bulk_create__nominal(
-        self,
-        async_session_db: AsyncSession,
-        user: User,
-        llm_usage_repository: LLMUsageRepository,
-    ) -> None:
-        # A record keeps its date: an imported row is dated by its run, not by the import.
-        records = [
-            LLMUsageRecordFactory.build(user_id=user.id, created_at=datetime(2026, 1, 15, 10, 30, tzinfo=UTC)),
-            LLMUsageRecordFactory.build(user_id=user.id),
-        ]
-
-        created = await llm_usage_repository.bulk_create(records)
-
-        assert created == 2
-        rows = (
-            await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))
-        ).scalars()
-        saved = sorted((row.to_entity() for row in rows), key=lambda record: record.id)
-        assert saved == sorted(records, key=lambda record: record.id)
-
-    async def test__bulk_create__already_there__skipped(
-        self,
-        user: User,
-        llm_usage_repository: LLMUsageRepository,
-    ) -> None:
-        record = LLMUsageRecordFactory.build(user_id=user.id)
-        await llm_usage_repository.bulk_create([record])
-        # Same user, run, step and model: another row of the same usage, as a second import of one file builds it.
-        record_again = replace(record, id=uuid.uuid4(), usage=replace(record.usage, cost=record.usage.cost + 1))
-
-        created = await llm_usage_repository.bulk_create([record_again, record_again])
-
-        assert created == 0
-        assert await llm_usage_repository.get_list(user_id=user.id) == [record]
-
-    async def test__bulk_create__other_user__created(
-        self,
-        user: User,
-        llm_usage_repository: LLMUsageRepository,
-    ) -> None:
-        other_user_db = await UserModelFactory.create_async()
-        record = LLMUsageRecordFactory.build(user_id=user.id)
-        await llm_usage_repository.bulk_create([record])
-        # The key is per user: another user's import of the same run is not a duplicate.
-        record_other = replace(record, id=uuid.uuid4(), user_id=other_user_db.id)
-
-        created = await llm_usage_repository.bulk_create([record_other])
-
-        assert created == 1
-        assert await llm_usage_repository.get_list(user_id=other_user_db.id) == [record_other]
-
     async def test__bulk_accumulate__same_run__summed(
         self,
         async_session_db: AsyncSession,
@@ -109,22 +57,26 @@ class TestLLMUsageSQLRepository:
         rows = (
             await async_session_db.execute(select(LLMUsageModel).where(LLMUsageModel.user_id == user.id))
         ).scalars()
-        saved = {row.id: row.to_entity() for row in rows}
+        saved = {row.id: row for row in rows}
         assert set(saved) == {unlinked.id, linked.id}
         for record in (unlinked, linked):
             usage = record.usage
-            assert saved[record.id] == replace(
-                record,
-                profile_id=profile_db.id,
-                usage=replace(
-                    usage,
-                    calls=2 * usage.calls,
-                    prompt_tokens=2 * usage.prompt_tokens,
-                    completion_tokens=2 * usage.completion_tokens,
-                    reasoning_tokens=2 * usage.reasoning_tokens,
-                    cost=2 * usage.cost,
-                    duration=2 * usage.duration,
-                ),
+            row = saved[record.id]
+            assert (row.profile_id, row.created_at) == (profile_db.id, record.created_at), f"Record {record.id}"
+            assert (
+                row.calls,
+                row.prompt_tokens,
+                row.completion_tokens,
+                row.reasoning_tokens,
+                row.cost,
+                row.duration,
+            ) == (
+                2 * usage.calls,
+                2 * usage.prompt_tokens,
+                2 * usage.completion_tokens,
+                2 * usage.reasoning_tokens,
+                2 * usage.cost,
+                2 * usage.duration,
             ), f"Record {record.id} not summed"
 
     async def test__link_playlist__run_only(
@@ -148,17 +100,6 @@ class TestLLMUsageSQLRepository:
             other_user_db.id: None,
         }
 
-    async def test__get_list__nominal(self, user: User, llm_usage_repository: LLMUsageRepository) -> None:
-        other_user_db = await UserModelFactory.create_async()
-        newer = LLMUsageRecordFactory.build(user_id=user.id, created_at=datetime(2026, 2, 1, tzinfo=UTC))
-        older = LLMUsageRecordFactory.build(user_id=user.id, created_at=datetime(2026, 1, 1, tzinfo=UTC))
-        foreign = LLMUsageRecordFactory.build(user_id=other_user_db.id)
-        await llm_usage_repository.bulk_create([newer, older, foreign])
-
-        records = await llm_usage_repository.get_list(user_id=user.id)
-
-        assert records == [older, newer]
-
     async def test__profile_deleted__history_kept(
         self,
         async_session_db: AsyncSession,
@@ -167,7 +108,7 @@ class TestLLMUsageSQLRepository:
     ) -> None:
         profile_db = await TasteProfileModelFactory.create_async(user_id=user.id)
         record = LLMUsageRecordFactory.build(user_id=user.id, profile_id=profile_db.id)
-        await llm_usage_repository.bulk_create([record])
+        await llm_usage_repository.bulk_accumulate([record])
 
         await async_session_db.execute(delete(TasteProfileModel).where(TasteProfileModel.id == profile_db.id))
 
@@ -184,7 +125,7 @@ class TestLLMUsageSQLRepository:
     ) -> None:
         playlist_db = await PlaylistModelFactory.create_async(user_id=user.id)
         record = LLMUsageRecordFactory.build(user_id=user.id, playlist_id=playlist_db.id)
-        await llm_usage_repository.bulk_create([record])
+        await llm_usage_repository.bulk_accumulate([record])
 
         await async_session_db.execute(delete(PlaylistModel).where(PlaylistModel.id == playlist_db.id))
 
