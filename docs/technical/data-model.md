@@ -339,10 +339,10 @@ A track's `genres` list is ordered `[macro, meso, micro?]`, so the first element
 
 `museflow_playlist` stores both kinds of playlists in one table with a `type` column (`PlaylistType`): `DISCOVERY` and `EXPLORE` (picked by the advisor, among new artists or among the favourite ones) and `HISTORY` (a persisted "best of" from the user's own library). They were once two separate concepts (an ephemeral playlist and a persisted discovery playlist) and were merged (commit `467a4ce`) so a new type does not need a new table. Columns specific to the advisor playlists (`profile_id`, `reasoning`, `prompt`, `focus`) are nullable and set only for those types, recording *why* the playlist exists. Membership and order live in `museflow_playlist_track` (`position`).
 
-`profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational: every read of a playlist joins the profile for its name. The API answers that name, and the export carries the link by it.
+`profile_id` references the taste profile with `ON DELETE SET NULL`: deleting a taste profile keeps the discovery playlists it guided (they can still be listed and rated) and only drops the link. The column is informational: every read of a playlist joins the profile for its name. The API answers that name.
 
 `job_id` references the job that created the playlist through the API (#267), `UNIQUE` and `ON DELETE SET NULL`: a
-retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created or imported.
+retry of the job finds the playlist it saved instead of creating another. It is empty for a playlist the CLI created.
 
 `dominant_genre` is computed once, at the creation, and stored: the list of playlists shows it without reading their
 tracks, and it stays the colour the user first saw. It is the most frequent macro genre, a tie broken by the order of
@@ -429,4 +429,4 @@ Every row has its user, the enrichment's included, whose tags serve everyone
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). A schema change ships the SQL that upgrades a database, and `make db-dump` keeps the whole of it.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), regenerated at each schema change during development, rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). A schema change ships the SQL that upgrades a database, and `make db-dump` dumps the whole database.

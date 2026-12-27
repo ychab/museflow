@@ -62,7 +62,12 @@ class TestLLMUsageSQLRepository:
         for record in (unlinked, linked):
             usage = record.usage
             row = saved[record.id]
-            assert (row.profile_id, row.created_at) == (profile_db.id, record.created_at), f"Record {record.id}"
+            assert (row.run_id, row.reasoning_effort, row.profile_id, row.created_at) == (
+                run_id,
+                usage.reasoning_effort,
+                profile_db.id,
+                record.created_at,
+            ), f"Record {record.id}"
             assert (
                 row.calls,
                 row.prompt_tokens,

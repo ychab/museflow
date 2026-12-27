@@ -29,7 +29,7 @@ class LLMUsageModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_llm_usage"
     __table_args__ = (
         Index("ix_museflow_llm_usage_user_id_created_at", "user_id", "created_at"),
-        # A run saves one row per step and model: an import skips the rows already there on this key.
+        # A run saves one row per step and model.
         UniqueConstraint(
             "user_id",
             "run_id",

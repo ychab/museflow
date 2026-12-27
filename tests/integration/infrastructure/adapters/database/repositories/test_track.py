@@ -194,6 +194,16 @@ class TestTrackSQLRepository:
 
         assert result == [missing_db.id]
 
+    async def test__rank_for_enrichment__no_fingerprint__none(
+        self,
+        track_repository: TrackRepository,
+        user: User,
+    ) -> None:
+        # A playlist with no track to enrich: never the whole library instead
+        await UserTrackModelFactory.create_async(user_id=user.id)
+
+        assert await track_repository.rank_for_enrichment(user.id, fingerprints=[]) == []
+
     async def test__get_user_ids_to_enrich__nominal(self, track_repository: TrackRepository, user: User) -> None:
         await UserTrackModelFactory.create_batch_async(2, user_id=user.id, locales=None)
         # Nothing to enrich for them: no track, every tag there, a track a run holds, an inactive account

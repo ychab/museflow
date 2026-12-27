@@ -50,7 +50,7 @@ Run `make help` for the full list.
 - [ ] `make test` passes with **100% branch coverage**; every new branch is covered, error paths by unit tests with `AsyncMock`, flows by integration tests.
 - [ ] New code follows the layering rule: nothing in `domain/` imports a framework; use cases receive ports, never build repositories or clients.
 - [ ] A test file mirrors its source file under `tests/unit` and `tests/integration`, never consolidated; test code is fully typed and uses factories, not helper functions.
-- [ ] Schema changes follow [`migrations/AGENTS.md`](https://github.com/ychab/museflow/blob/main/migrations/AGENTS.md) while in development: `initial.py` is regenerated, never a new revision, and the PR names the data a reset loses.
+- [ ] Schema changes follow [`migrations/AGENTS.md`](https://github.com/ychab/museflow/blob/main/migrations/AGENTS.md) while in development: `initial.py` is regenerated, never a new revision, and the PR ships the upgrade SQL, naming any data it can't keep.
 - [ ] Logs carry no secrets; user-facing output stays in the CLI callback, not in the `*_logic` function, except what an interactive prompt shows.
 - [ ] `/pre-pr` has run: the gates, then the reviewers the diff calls for (conventions, tests, docs, security, performance).
 - [ ] User-visible behaviour changes update the [user guide](../user-guide/index.md); structural changes update these technical pages.
