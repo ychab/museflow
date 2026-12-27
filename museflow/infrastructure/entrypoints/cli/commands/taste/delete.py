@@ -24,8 +24,8 @@ def taste_delete_command(
     if not yes:
         typer.confirm(
             typer.style(
-                f"About to delete the taste profile '{name}' of {email}. Rebuilding it takes a full LLM build: "
-                "export it first with `taste export`. Continue?",
+                f"About to delete the taste profile '{name}' of {email}. Rebuilding it takes a full LLM build. "
+                "Continue?",
                 fg=typer.colors.YELLOW,
             ),
             abort=True,

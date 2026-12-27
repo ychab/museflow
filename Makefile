@@ -154,14 +154,12 @@ worker-inspect: ## Show the tasks the workers of `make up` run, hold in their pr
 # Database
 ##########
 
-# A backup is a dated directory holding the full SQL dump (db-dump) and the YAML exports (backup-export).
+# A backup is a dated directory holding the full SQL dump (db-dump).
 # Each value can be overridden on the command line or by an environment variable.
 BACKUPS_ROOT ?= external_data/backups
 BACKUP_DIR ?=
-HISTORY_DIR ?= external_data/spotify_history
-# Computed once per make call: the dump and the exports of one backup-export share the directory.
+# Computed once per make call: the recipe names the directory several times.
 NEW_BACKUP_DIR := $(or $(BACKUP_DIR),$(BACKUPS_ROOT)/$(shell date +%Y%m%d-%H%M%S))
-LATEST_BACKUP_DIR = $(or $(BACKUP_DIR),$(patsubst %/,%,$(firstword $(shell ls -td $(BACKUPS_ROOT)/*/ 2>/dev/null))))
 
 .PHONY: db-upgrade db-downgrade db-revision db-shell db-dump db-restore
 
@@ -189,37 +187,6 @@ db-restore: down up-db  ## Restore the latest dump, same schema only (or FILE=pa
 	docker compose exec -T db sh -c 'psql -q -U "$$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS $$POSTGRES_DB" > /dev/null' && \
 	docker compose exec -T db sh -c 'psql -q -U "$$POSTGRES_USER" -d postgres -c "CREATE DATABASE $$POSTGRES_DB" > /dev/null' && \
 	docker compose exec -T db sh -c 'psql -q -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" > /dev/null' < "$$FILE"
-
-
-#########
-# Backups
-#########
-
-# A schema change resets the database: export with the current code, reset, then import with the new one.
-
-.PHONY: backup-export backup-import
-
-backup-export: db-dump  ## Dump the database, then export ratings, blacklist, taste profiles, playlists, enrichment and LLM usage next to it
-	@uv run museflow rate export --output "$(NEW_BACKUP_DIR)/ratings.yaml"
-	@uv run museflow blacklist export --output "$(NEW_BACKUP_DIR)/blacklist.yaml"
-	@uv run museflow taste export --output "$(NEW_BACKUP_DIR)/taste.yaml"
-	@uv run museflow playlist export --output "$(NEW_BACKUP_DIR)/playlists.yaml"
-	@uv run museflow enrich export --output "$(NEW_BACKUP_DIR)/enrichment.yaml"
-	@uv run museflow llm export --output "$(NEW_BACKUP_DIR)/llm-usage.yaml"
-	@echo "Backup written to $(NEW_BACKUP_DIR)"
-
-# The order matters: a playlist finds its profile by name, the enrichment only tags the tracks there, those the playlists
-# recreate included, and the LLM usage finds its profile and its playlist.
-backup-import: db-upgrade  ## Migrate, import the streaming history (HISTORY_DIR), then the latest backup (or BACKUP_DIR)
-	@test -n "$(LATEST_BACKUP_DIR)" || (echo "No backup found in $(BACKUPS_ROOT)/" && exit 1)
-	@echo "Importing $(LATEST_BACKUP_DIR)"
-	uv run museflow tracks history --directory "$(HISTORY_DIR)"
-	uv run museflow rate import --input "$(LATEST_BACKUP_DIR)/ratings.yaml"
-	uv run museflow blacklist import --input "$(LATEST_BACKUP_DIR)/blacklist.yaml"
-	uv run museflow taste import --input "$(LATEST_BACKUP_DIR)/taste.yaml"
-	uv run museflow playlist import --input "$(LATEST_BACKUP_DIR)/playlists.yaml"
-	uv run museflow enrich import --input "$(LATEST_BACKUP_DIR)/enrichment.yaml"
-	uv run museflow llm import --input "$(LATEST_BACKUP_DIR)/llm-usage.yaml"
 
 
 ################

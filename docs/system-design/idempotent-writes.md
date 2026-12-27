@@ -62,14 +62,9 @@ protects something:
 | Plays of an import | `(user_track_id, played_at)` | nothing | The same files sent again add no play, nor any to the user track's `played_count`, which grows by the rows inserted alone |
 | Tracks of an import, in the shared catalog (#473) | `fingerprint` | keep the first write, add the provider links | No user changes a track for the others |
 | The user's tracks (`museflow_user_track`) | `(user_id, track_id)` | merge, column by column (below) | A re-import never overwrites a rating |
-| LLM usage, `llm import` (#245) | `(user_id, run_id, step, model)` | nothing | Two imports of one file at once count it once |
 | LLM usage, a batch's cost | `(user_id, run_id, step, model)` | **add** | Each batch was paid: summing is the point, so it is saved once, with its batch ([Cost tracking](../technical/llm-pipeline.md#cost-tracking)) |
 | Provider token, OAuth callback (#244) | `(user_id, provider)` | overwrite | Two callbacks at once leave one token, the latest |
 | A job (#261) | `(user_id, kind)`, only while pending or running: a *partial* unique index | refused, `409` | A second click queues nothing: two taste builds would pay twice ([Splitting the API from long work](api-and-long-work.md#the-jobs-table-298)) |
-
-One exception, an accepted risk: `playlist import` reads the playlists already there, then creates the others, with no
-unique key on their provider ID. Importing twice adds nothing, but two imports at once could duplicate a playlist: only
-the owner runs them, from the CLI.
 
 An import writes its tracks in two statements, the catalog first, whose IDs the user's tracks need
 (`TrackRepository.bulk_upsert`,
@@ -84,10 +79,8 @@ An import writes its tracks in two statements, the catalog first, whose IDs the 
 | User | `score` | keep existing unless null (`COALESCE`) |
 | User | `rating_skipped` | **never updated** |
 
-The restore path for ratings and enrichment is the `rate` and `enrich` export / import commands, not the importer.
-
-The enrichment and its import write the tags by track ID: run twice, the `UPDATE` gives the same tags, with no key
-needed. A missing tag keeps the one there (`COALESCE`), so that an incomplete file or an old read never empties tags
+The enrichment writes the tags by track ID: run twice, the `UPDATE` gives the same tags, with no key
+needed. A missing tag keeps the one there (`COALESCE`), so that an old read never empties tags
 paid for (#474).
 
 An upsert also tells whether it created the row: `RETURNING (xmax = 0)`, true for a row this statement inserted, as

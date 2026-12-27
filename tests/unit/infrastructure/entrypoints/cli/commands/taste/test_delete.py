@@ -52,7 +52,7 @@ class TestTasteDeleteCommand:
         )
         assert result.exit_code == 0
         assert "About to delete the taste profile 'my-profile' of test@example.com." in result.output
-        assert "export it first with `taste export`" in result.output
+        assert "Rebuilding it takes a full LLM build." in result.output
         mock_taste_delete_logic.assert_awaited_once()
 
     def test__confirmation_declined(self, runner: CliRunner, mock_taste_delete_logic: mock.AsyncMock) -> None:

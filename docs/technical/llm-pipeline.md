@@ -277,7 +277,7 @@ those an outage, a spent budget or an unusable reply left behind (#453).
 
 - **500 tracks at most per user and round**, about 0.05 USD: the rounds go through the whole library in the end, without
   using up the budget the playlists need.
-- **Off by default**: a `make up` or a `backup-import` never starts paid calls.
+- **Off by default**: a `make up` never starts paid calls.
 
 **Every run:**
 

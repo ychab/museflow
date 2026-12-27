@@ -76,58 +76,17 @@ See [`blacklist`](commands/blacklist.md).
 
 ## Back up and restore your data
 
-Ratings, the blacklist, playlists, LLM results and their cost history cannot be recomputed from the Spotify export for free.
-Ratings and the blacklist are your own work, and the taste profile is the most expensive export: recreating it means a
-full paid build. Export them to YAML:
+Ratings, the blacklist, playlists, LLM results and their cost history cannot be recomputed from the Spotify export for
+free. From a clone of the repository, a full SQL dump keeps them all:
 
 ```bash
-museflow rate export      --output backup/ratings.yaml
-museflow blacklist export --output backup/blacklist.yaml
-museflow taste export     --output backup/taste.yaml
-museflow playlist export  --output backup/playlists.yaml
-museflow enrich export    --output backup/enrichment.yaml
-museflow llm export       --output backup/llm-usage.yaml
+make db-dump       # db.sql in a new dated directory under external_data/backups/ (or BACKUP_DIR=path)
+make db-restore    # the latest db.sql (or FILE=path)
 ```
 
-After a database reset, re-import the history first, then restore in this order (no LLM call, no cost):
-
-```bash
-museflow tracks history   --archive ~/Downloads/my_spotify_data.zip
-museflow rate import      --input backup/ratings.yaml
-museflow blacklist import --input backup/blacklist.yaml
-museflow taste import     --input backup/taste.yaml
-museflow playlist import  --input backup/playlists.yaml
-museflow enrich import    --input backup/enrichment.yaml
-museflow llm import       --input backup/llm-usage.yaml
-```
-
-The enrichment is that of the whole instance, the rest is one user's.
-
-Tracks are matched by fingerprint. Ratings and playlists recreate the ones missing from the library; the enrichment
-reports those missing from the catalog as "not found" and skips them, so it comes after. The profiles come before the playlists, and both before
-the LLM usage, which links to them. The blacklist needs no track in the library: it is stored by name.
-
-!!! warning "Export before upgrading"
-    A new MuseFlow version may require a database reset. Run the exports with the version you have installed,
-    *before* upgrading, then import them with the new one. As a safety net, `make db-dump` also writes a full SQL
-    dump and prints its path.
-
-From a clone of the repository, the Make targets chain this:
-
-1. `make backup-export`, with the code you have installed: a full SQL dump (`db.sql`) and the six exports above,
-   in a new dated directory under `external_data/backups/` (or `BACKUP_DIR=path`).
-2. Switch to the new code, then `make reset` and `make up`, which recreate an empty database and start the API.
-3. `museflow users create --email <email>`.
-4. `make backup-import`: runs the migrations, re-imports the history from `external_data/spotify_history` (or
-   `HISTORY_DIR=path`), then the latest backup directory (or `BACKUP_DIR=path`).
-5. `museflow provider connect`, needed by `playlist discover` and `rate --play` only.
-
-If an import fails, go back to the previous code and run `make db-restore`: it restores the latest `db.sql` (or
-`FILE=path`), user and provider token included. A dump only fits the schema it was taken from, so it is the way
-back, never the way forward.
-
-Two things are not backed up: the LLM budgets, to set again with [`llm budget set`](commands/llm.md#llm-budget-set), and
-a discovered track in no saved playlist and never rated, which a later discovery can suggest again.
+A dump only fits the schema it was taken from: it is the way back, never the way forward. While MuseFlow is in
+development, a new version that changes the schema comes with the SQL that upgrades a database, in its pull request
+under `Schema`: run `make db-dump`, then apply it.
 
 ### Upgrade PostgreSQL to a new major version
 

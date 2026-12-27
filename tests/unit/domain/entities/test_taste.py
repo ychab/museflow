@@ -52,5 +52,5 @@ class TestTasteProfileName:
             TasteProfileFactory.build(name=name)
 
     def test__title__defaults_to_name(self) -> None:
-        # A profile exported before the title: it shows its name
+        # A profile stored before the title: it shows its name
         assert TasteProfileFactory.build(name="main", title="").title == "main"
