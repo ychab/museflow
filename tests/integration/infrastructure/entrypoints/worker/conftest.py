@@ -79,10 +79,7 @@ def wait_for_job(async_session_trans: AsyncSession) -> JobWaiter:
 
 @pytest.fixture
 def wait_for_enrichment(worker: CeleryWorker) -> EnrichmentWaiter:
-    """Polls the logs of the worker until the enrichment its job queued ended.
-
-    A worker stopped in the middle of a task loses the coverage of its process, the job's included.
-    """
+    """Polls the logs of the worker until the enrichment its job queued ended."""
 
     async def wait() -> None:
         with anyio.fail_after(WAIT_TIMEOUT_SECONDS):

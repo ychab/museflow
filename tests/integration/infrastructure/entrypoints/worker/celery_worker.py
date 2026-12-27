@@ -24,9 +24,7 @@ class CeleryWorker:
     """
 
     _READY_TIMEOUT_SECONDS: Final[float] = 30.0
-    # A cold shutdown landing while the parent reads a result leaves it uncounted: billiard then has the child wait
-    # 30 s for that count before it exits
-    _STOP_TIMEOUT_SECONDS: Final[float] = 45.0
+    _STOP_TIMEOUT_SECONDS: Final[float] = 10.0
 
     _process: subprocess.Popen[bytes]
 
@@ -119,12 +117,13 @@ class CeleryWorker:
             raise
 
     def stop(self) -> None:
-        """A cold shutdown: the test is over, no task left to finish; nothing left to do once killed.
+        """A warm shutdown, as `docker compose stop` asks; nothing left to do once killed.
 
-        The warm one, which `docker compose stop` asks, takes over a second longer on an idle worker: billiard pauses a
-        second in each child before it exits, and its threads wake once a second to see the pool stopped.
+        Never a cold one, though a second faster: the test may see its job ended before Celery is done with the task,
+        and a cold shutdown then terminates the child while it writes its result. When the pipe can't hold it whole (a
+        traceback), the parent waits forever for the end of a message cut short.
         """
-        self._process.send_signal(signal.SIGQUIT)
+        self._process.send_signal(signal.SIGTERM)
 
         try:
             self._process.wait(timeout=self._STOP_TIMEOUT_SECONDS)

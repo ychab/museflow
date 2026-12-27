@@ -191,7 +191,7 @@ its `*_work` coroutine in the test, through the `worker_wiring` fixture, on the 
     {
       "from": "py",
       "to": "main",
-      "text": "SIGQUIT: a cold shutdown, the test being over (the warm one waits on billiard's pauses)",
+      "text": "SIGTERM: a warm shutdown, as <code>docker compose stop</code> asks (a cold one may hang on a task still ending)",
       "detail": "<code>CeleryWorker.stop()</code>"
     },
     {
