@@ -57,9 +57,6 @@ services:
     # Not the developer's .env: its keys, models and schedules would reach this stack
     env_file: !reset []
     environment: *e2e-env
-    volumes:
-      # What `make e2e-enrich` imports
-      - ./e2e/assets:/app/e2e/assets:ro
 
   proxy:
     container_name: !reset null

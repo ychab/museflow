@@ -268,7 +268,7 @@ e2e-logs: ## Follow the e2e stack's logs: all, or some services (make e2e-logs s
 	$(E2E_COMPOSE) logs -f $(s)
 
 e2e-enrich: ## Tag the tracks of the e2e streaming history, once it is imported
-	$(E2E_COMPOSE) exec app museflow enrich import --input e2e/assets/enrichment.yaml
+	$(E2E_COMPOSE) exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < e2e/assets/enrichment.sql
 
 e2e-journey: ## Run a user's first journey against the e2e stack, from the registration to a discovery playlist
 	uv run python e2e/journey.py
