@@ -20,8 +20,7 @@ repository. Run `museflow --help` or `museflow <group> <command> --help` at any 
 
 Commands act on the user set by `MUSEFLOW_CLI_DEFAULT_EMAIL`, in the environment or in `.env`; the examples below
 assume it is set. `--email` overrides it, and a command fails if neither is given. Some never use
-the setting: the `users` commands, `enrich export` and `enrich import`, which work on the catalog all the users
-share, and `llm usage`, which sums all the users without `--email`.
+the setting: the `users` commands, and `llm usage`, which sums all the users without `--email`.
 
 ## The flow
 
@@ -138,16 +137,10 @@ This needs only steps 1 to 3 (a connected Spotify account is required to create 
 | `taste build` | Yes | The most expensive step: one request per listening period, 20 at most, over the whole history. Use `--resume` after an interruption. |
 | `playlist discover` | Yes | A few small advisor calls (`DISCOVERY_MAX_ATTEMPTS`, 3 by default). Use `--dry-run` to avoid creating a playlist. |
 | `playlist explore` | Yes | One advisor call per round, usually one round. Use `--dry-run` to avoid creating a playlist. |
-| everything else | No | `playlist history`, `rate`, `stats`, `blacklist`, `llm usage`, exports and imports run locally. |
+| everything else | No | `playlist history`, `rate`, `stats`, `blacklist`, `llm usage` run locally. |
 
 Each of them prints what it spent at the end; [`llm usage`](commands/llm.md) sums it over time.
 
 !!! tip
-    The `export` commands save LLM results, ratings, the blacklist and the playlists to YAML, so a database reset does
-    not mean paying again. See [Back up and restore](recipes.md#back-up-and-restore-your-data).
-
-## Imported files
-
-An imported YAML file is read whole before anything is written, and refused whole: over 50 MB, holding YAML aliases
-(`&` and `*`, which a file of ours never writes), or a value over its bound. A name takes 512 characters, a track
-20 artists and 100 provider links: [Bounds](../../technical/data-model.md#bounds-one-per-word-of-the-domain).
+    [`make db-dump`](recipes.md#back-up-and-restore-your-data) keeps the LLM results, the ratings and the blacklist, so
+    that they are never paid for or typed again.

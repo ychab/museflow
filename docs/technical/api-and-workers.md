@@ -545,4 +545,4 @@ cannot cost more than a few cents: see [the LLM pipeline](llm-pipeline.md#model-
 - **A Celery result backend, SSE**: the jobs table and polling cover the need, until a web client wants the progress
   live (#401).
 - **Migrations in production**: the single `initial` migration is still regenerated during development
-  ([Data model](data-model.md)); a handful of family users can re-import.
+  ([Data model](data-model.md)); each change ships its upgrade SQL.

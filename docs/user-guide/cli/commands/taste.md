@@ -119,37 +119,4 @@ museflow taste delete [--email <email>] --name <name> [--yes]
 the profile are kept; they only lose their link to it. A paused build is deleted with its checkpoint.
 
 !!! warning
-    Recreating a profile takes a full LLM build. Run [`taste export`](#taste-export) first if you may need it again.
-
-## `taste export`
-
-Exports taste profiles to a YAML file, for backup or transfer: every profile of the user, or one with `--name`.
-
-```bash
-museflow taste export [--email <email>] [--name <name>] --output <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--name` | every profile | Profile name (unique per user). |
-| `--output` | required | Path to the output YAML file. |
-
-**Output.** `Exported <n> taste profile(s) to <path>: '<name>', ...`. The file is a list of profiles, even for one.
-
-## `taste import`
-
-Imports the profiles of a YAML file produced by `taste export`, in one transaction: all of them or none. A profile with
-the same name is overwritten.
-
-```bash
-museflow taste import [--email <email>] --input <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--input` | required | Path to the input YAML file. |
-
-**Output.** `Imported <n> taste profile(s): '<name>', ...`. A missing file, invalid YAML or an invalid profile (a title over
-255 characters) ends with an error.
+    Recreating a deleted profile takes a full LLM build.

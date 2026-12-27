@@ -101,8 +101,8 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   only the application handles it. A `*Result` / `*Report` stays in its use case module; `outputs/` holds what
   several use cases or a port share, in the module of its theme (`outputs/stats.py`).
 - **Inputs** are named as in [Naming](#naming). Pydantic `BaseModel` when the application gets raw data to validate:
-  the entries of an imported file (`RatingEntryInput`), an entity write with validators (`UserCreateInput`), a job
-  input read back from its JSON (`ImportStreamingHistoryJobInput`). `@dataclass(frozen=True, kw_only=True)` when code
+  an entity write with validators (`UserCreateInput`), a job input read back from its JSON
+  (`ImportStreamingHistoryJobInput`). `@dataclass(frozen=True, kw_only=True)` when code
   builds it from values already typed: a flow config (`EnrichTracksConfigInput`), an entry an adapter maps from its
   validated DTO (`StreamingHistoryEntryInput`). Pydantic is the one outside library the application uses: a
   validation library with no I/O, kept out of the domain.
@@ -110,7 +110,7 @@ The layering is enforced by import-linter: the contracts live in `pyproject.toml
   that reaches it, one no pattern already constrains, has a maximum and ends with `Cleaned` or `Storable`
   (`application/types.py`): `Cleaned` for a text to be read (a title, a prompt), `Storable`, which refuses, for one
   that finds something (a name, a filter). The API and the CLI share the type (`PlaylistPrompt`). A whole document is
-  covered where it is decoded: `read_yaml` refuses it, `to_storable` cleans a JSON answer (Spotify, the LLM). The
+  covered where it is decoded: `to_storable` cleans a JSON answer (Spotify, the LLM). The
   streaming history, read as a stream, is cleaned per name (`SpotifyHistoryName`).
 - **Use cases** are standalone async functions by default (`use_cases/user_create.py`). Use a class with a named method
   when it holds injected dependencies and is called with user-specific args (`use_cases/track_history_import.py`), and a
@@ -168,14 +168,14 @@ another object gets its own use case, so its own module.
 
 | What | Pattern | Example |
 |------|---------|---------|
-| Use case module | `<theme>[_<object>]_<verb>.py`: the object when it is not the theme, the verb of the function; `list` for a collection read | `track_ratings_import.py`, `playlist_get.py`, `playlist_list.py` |
-| Use case function / class | `<verb>_<object>` / `<Verb><Object>UseCase` | `import_ratings`, `EnrichTracksUseCase` |
+| Use case module | `<theme>[_<object>]_<verb>.py`: the object when it is not the theme, the verb of the function; `list` for a collection read | `track_history_import.py`, `playlist_get.py`, `playlist_list.py` |
+| Use case function / class | `<verb>_<object>` / `<Verb><Object>UseCase` | `create_user`, `EnrichTracksUseCase` |
 | Read use case | `get_`, the plural says a collection; `count_` a number | `get_taste_profile`, `get_taste_profiles` |
-| Use case outcome | `<Verb><Object>Report` for a batch run, `<Verb><Object>Result` otherwise; a read names the object alone, its verb only says how the data is fetched | `ImportRatingsResult`, `TopTagsResult` |
+| Use case outcome | `<Verb><Object>Report` for a batch run, `<Verb><Object>Result` otherwise; a read names the object alone, its verb only says how the data is fetched | `ImportStreamingHistoryReport`, `TopTagsResult` |
 | Entity write input | `<Entity><Action>Input` | `UserCreateInput` |
 | Flow config input | `<Verb><Object>ConfigInput` | `EnrichTracksConfigInput` |
 | Job input, kept as the job's JSON | `<Verb><Object>JobInput` | `ImportStreamingHistoryJobInput` |
-| Imported file entry | `<Noun>EntryInput` | `RatingEntryInput` |
+| Imported file entry | `<Noun>EntryInput` | `StreamingHistoryEntryInput` |
 | Repository method | The repository names the object: `get` / `get_by_<field>` one, `get_list` a filterable collection, `get_<other>s` another object; `create`, `update`, `delete`, `bulk_<verb>` for a batch, `purge` all of a user's rows; a domain verb when it fits better | `tracks.get_list`, `get_user_track_ids`, `bulk_upsert`, `consume` |
 
 Never name a method after a builtin type (`list`, `dict`, `set`, `type`): in its class body it hides the builtin, and

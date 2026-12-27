@@ -30,8 +30,8 @@ The traps PostgreSQL sets: a value added to an enum (`ALTER TYPE … ADD VALUE`)
 adds it; a `NOT NULL` column on a filled table needs a default or a value for the existing rows; a unique constraint
 and a unique index are two objects, dropped each its own way; the name of an enum type is its class name in lowercase.
 
-When no SQL can keep the data (a value only a computation or an import gives back), say so: the user then resets, as
-`migrations/AGENTS.md` says, and the PR names what the reset loses.
+When SQL alone can't carry the data (a value only a computation gives back), write a throwaway Python script next to
+it, as `migrations/AGENTS.md` says: the user runs it after a `make db-dump`, and it is never committed.
 
 ## 3. The check
 
@@ -44,6 +44,3 @@ base, applies the SQL, and compares its `pg_dump -s` with a fresh database built
 Run the tests (`/pre-pr` runs them), then give the user the SQL: in the conversation, and in the PR body under
 `## Schema`, with what the check left (`MATCH`, or the column positions). Never run it on their database: they
 apply it themselves, e.g. `docker exec -i museflow-db psql -U museflow -d museflow -v ON_ERROR_STOP=1 < upgrade.sql`.
-
-When the PR merges an integration branch into `main`, remind the user of the full reset `migrations/AGENTS.md` asks
-for before it: the upgrade SQL is the way along the branch, the reset the proof at its end.

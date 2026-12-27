@@ -35,7 +35,7 @@ The three profiles below are entirely fictional. They exist to show what the out
 
 </div>
 
-The YAML files are in the exact format written by `museflow taste export`, so they can be loaded with `museflow taste import`.
+The YAML files hold the same profiles as raw data.
 
 The HTML pages are the output of `museflow taste view --format html`. They load Tailwind CSS and a web font from public CDNs, so they need an internet connection to be styled.
 

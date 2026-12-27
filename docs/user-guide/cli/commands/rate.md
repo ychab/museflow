@@ -84,38 +84,3 @@ museflow rate playlist 3f2b8c1e-0000-4000-8000-000000000000
 
 **Output.** Same prompts and summary as `rate history`, or `No unrated discovery tracks.`. With `--reset`, a
 confirmation is asked first and the number of tracks cleared is printed.
-
-## `rate export`
-
-Exports ratings (and permanent skips) to a YAML file. Tracks are identified by fingerprint, so the file can be
-restored after a database reset. Each entry also holds what recreates its track (name, artists, album, source,
-provider links): a discovered track never played comes back on import, even though the streaming history lacks it.
-
-```bash
-museflow rate export [--email <email>] --output <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--output` | required | Path to the output YAML file. |
-
-**Output.** `Exported N rated track(s) and M permanently skipped track(s) to <path>`.
-
-## `rate import`
-
-Restores ratings from a YAML file produced by `rate export`.
-
-```bash
-museflow rate import [--email <email>] --input <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--input` | required | Path to the input YAML file. |
-
-A track missing from the library is recreated from its entry, so import the history first: a track it brings back
-keeps its plays. A file holding a value over its bound is refused whole: [Imported files](../index.md#imported-files).
-
-**Output.** `Imported N score(s) and M permanent skip(s), recreated C missing track(s).`.

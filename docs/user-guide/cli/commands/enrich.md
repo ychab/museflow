@@ -1,6 +1,6 @@
 # `enrich` commands
 
-Add genre, mood and language metadata to tracks with an LLM, and back it up. Enrichment powers the `--genre`,
+Add genre, mood and language metadata to tracks with an LLM. Enrichment powers the `--genre`,
 `--mood` and `--locale` filters of [`playlist history`](playlist.md#playlist-history).
 
 The tags belong to the [shared catalog](../../../technical/data-model.md): the user who enriches a track pays for it, and
@@ -20,7 +20,6 @@ museflow enrich tracks [OPTIONS]
 | `--only-genre` | off | Enrich genre tags only. |
 | `--only-mood` | off | Enrich mood labels only. |
 | `--only-locale` | off | Enrich locales (sung languages) only. |
-| `--input` | none | YAML file listing the tracks to enrich by `fingerprint`, in the [`enrich export`](#enrich-export) format (the other fields are ignored). Only these tracks are processed. |
 | `--force` | off | Re-enrich tracks that already have the requested fields. |
 | `--batch-size` | `200` | Number of tracks per LLM request. |
 | `--model` | `OPENROUTER_ENRICHER__MODEL` | OpenRouter model id for this run (e.g. `google/gemini-3.1-flash-lite`). It must support structured outputs: the command checks the model against the OpenRouter catalog before any call, and stops with a suggestion on a typo. |
@@ -37,10 +36,6 @@ Each batch holds its tracks before the call, so that a run of the worker going o
 A track left without an answer (a failed batch, a track the model left out) stays held for a day: a re-run skips it
 until then, even with `--force`.
 
-With `--input` and `--force`, the same tracks are enriched again on every run, apart from those held: a fixed sample to compare models or
-reasoning efforts on, before reading the cost with `llm usage --by model --by effort`. Cut the sample from an
-`enrich export` file. Each run overwrites the sample's tags: export them between runs to keep each result.
-
 **Prerequisites.** Imported tracks and an OpenRouter API key (`OPENROUTER_API_KEY`). This command calls the LLM: use `--limit` to try it
 on a small sample first.
 
@@ -54,15 +49,14 @@ labels, and the locales are the ISO 639-1 codes of every language sung in the tr
 museflow enrich tracks --limit 200
 museflow enrich tracks --only-mood --force
 museflow enrich tracks --limit 20 --model openai/gpt-5-mini
-museflow enrich tracks --input sample.yaml --force --model openai/gpt-5-mini
 ```
 
 **Output.** While it runs, a progress bar on stderr counts the tracks gone through, with the time left; a failed or
 partial batch prints its warning above it, and a `✓ Tracks enriched` line ends it. Then `Enriched N track(s).`, plus a
-warning when some batches failed (a re-run processes their tracks after a day), or `No tracks to enrich.`. With `--input`, a
-warning counts the fingerprints that match none of the user's tracks. When every batch failed, it prints
-`No track enriched: N batch(es) failed` and exits with code 1. Last, one line gives the LLM calls, their cost and the
-elapsed time, whatever the outcome; with `--verbose`, an `LLM usage` table details the calls, tokens, cost and time.
+warning when some batches failed (a re-run processes their tracks after a day), or `No tracks to enrich.`. When every
+batch failed, it prints `No track enriched: N batch(es) failed` and exits with code 1. Last, one line gives the LLM
+calls, their cost and the elapsed time, whatever the outcome; with `--verbose`, an `LLM usage` table details the calls,
+tokens, cost and time.
 
 **When it stops early.** The command stops instead of running on, so it does not keep paying for calls that cannot
 succeed:
@@ -90,36 +84,3 @@ MUSEFLOW_ENRICH_SCHEDULE_INTERVAL=P1D   # ISO 8601, or seconds
 
 A run stops when the user's budget is spent, or after an hour: the next scheduled one goes on. Its outcome goes to the logs of
 the batch worker. How it works: [Scheduled enrichment](../../../technical/llm-pipeline.md#scheduled-enrichment).
-
-## `enrich export`
-
-Exports the genres, moods and locales of all the enriched tracks of the catalog to a YAML file, keyed by track
-fingerprint.
-
-```bash
-museflow enrich export --output <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--output` | required | Path to the output YAML file. |
-
-**Output.** `Exported enrichment for N track(s) to <path>`.
-
-## `enrich import`
-
-Restores genres, moods and locales from a YAML file produced by `enrich export`, without calling the LLM.
-
-```bash
-museflow enrich import --input <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--input` | required | Path to the input YAML file. |
-
-Tracks must already exist in the catalog. Their tags are replaced, for every listener; a tag missing from the file
-leaves the one there. Empty `locales` are an answer (no sung language), so they replace those there. A file holding a value over its bound is refused whole:
-[Imported files](../index.md#imported-files).
-
-**Output.** `Imported enrichment for N track(s) (K fingerprints not found in DB).`.

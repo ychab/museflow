@@ -294,8 +294,7 @@ A name has no natural length, but a row has one: each word of the domain gets it
 hold with another storage. Every entry checks it, as an outside value is never trusted. The columns of the names and
 the fingerprint reuse it, so the database keeps its integrity whatever entry a bug lets through; the artists and the
 provider IDs, stored as JSON, which no column bounds, have the checks of the entries as their only guard. The
-provider links also grow from import to import, for every listener: the upsert stops adding at their bound. The bound
-of a playlist's title guards the imported YAML files, and its column.
+provider links also grow from import to import, for every listener: the upsert stops adding at their bound.
 
 | Word | Bound |
 |---|---|
@@ -309,7 +308,6 @@ of a playlist's title guards the imported YAML files, and its column.
 | Entry | A value over its bound |
 |---|---|
 | API | `422` |
-| CLI import of a YAML file | The file refused whole, nothing written |
 | Spotify (history, searches) | The track left out, with a warning, when its name or primary artist is too long, as they make its fingerprint; otherwise a featuring too long is dropped, an album emptied, the artists cut at 20 |
 
 ### Source, score and rating skip flags
@@ -431,4 +429,4 @@ Every row has its user, the enrichment's included, whose tags serve everyone
 
 ## Migrations
 
-The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, consistent with a reset-and-re-import workflow rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). The exports to YAML (ratings, blacklist, taste profiles, playlists, enrichment, LLM usage) carry the paid and hand-made data across a reset. Three things are not kept: the LLM budgets, to set again, the verdicts on the playlists, and a discovery track in no playlist and never rated, which a later discovery can suggest again.
+The project keeps a single squashed Alembic migration (`migrations/versions/initial.py`), edited in place during development, rather than data-backfill migrations (commit `2fdd158` squashed the earlier ones). A schema change ships the SQL that upgrades a database, and `make db-dump` keeps the whole of it.

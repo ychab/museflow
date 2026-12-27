@@ -99,6 +99,5 @@ prompt `About to delete N track(s) of <email>. Continue?` must be confirmed. The
 `No tracks found matching the filters.`.
 
 !!! warning
-    Deleting a track also deletes its rating, its plays and its place in the playlists. Use
-    [`rate export`](rate.md#rate-export) first if the ratings should be kept. The tags stay, in the catalog the users
-    share: they are back if the track is imported again.
+    Deleting a track also deletes its rating, its plays and its place in the playlists. The tags stay, in the catalog
+    the users share: they are back if the track is imported again.

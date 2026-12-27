@@ -52,43 +52,6 @@ grand total, without subtotals. A run that spans several groups (a build calls s
 With `--by run`, each row is one run: the runs column is left out and the total reads `Total (<n> runs)`.
 `No LLM usage recorded.` when nothing matches.
 
-!!! note
-    The history lives in the database: a database reset wipes it. Export it first with [`llm export`](#llm-export).
-
-## `llm export`
-
-Exports the LLM usage history of the user to a YAML file, one entry per row: run, operation, step, model, reasoning effort,
-tokens, cost, time and date. The profile travels by name, the playlist by its provider ID.
-
-```bash
-museflow llm export [--email <email>] --output <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--output` | required | Path to the output YAML file. |
-
-**Output.** `Exported <n> LLM usage row(s) to <path>`.
-
-## `llm import`
-
-Imports a file produced by `llm export`, in one transaction. A row already there (same run, step and model) is
-skipped, so importing twice adds nothing. Each row keeps its date, so `--by month` and `--since` give the same
-figures as before the export. Each link, to the profile or to the playlist, is restored when its target exists:
-import them first ([`taste import`](taste.md#taste-import), [`playlist import`](playlist.md#playlist-import)).
-
-```bash
-museflow llm import [--email <email>] --input <path>
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
-| `--input` | required | Path to the input YAML file. |
-
-**Output.** `Imported <n> LLM usage row(s) (<m> already there).`. A missing file or invalid YAML ends with an error.
-
 ## `llm budget`
 
 Caps what a user may spend on LLM calls through the API, per calendar period in UTC: the `day`, and the ISO `week`
@@ -139,6 +102,3 @@ museflow llm budget reset [--email <email>] --period day|week
 
 **Output.** `LLM budget of <email> per <period>: back to the default.`, or `already the default.` when the user had
 no budget of their own.
-
-!!! note
-    The budgets live in the database and have no export: after a database reset, set them again.
