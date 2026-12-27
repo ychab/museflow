@@ -76,7 +76,7 @@ flowchart TD
     K --> L{"More periods?"}
     L -- yes --> M["Optional throttle sleep"] --> G
     L -- no --> N["Reflect: add archetype and traits (pro model)"]
-    N --> O["Sort timeline, upsert, status FINISHED, clear checkpoint"]
+    N --> O["Upsert, status FINISHED, clear checkpoint"]
     G -. rate limit or invalid reply .-> P["Raise TasteProfileBuildPaused, run again with --resume"]
     J -. rate limit or invalid reply .-> P
     N -. rate limit or invalid reply .-> P
@@ -99,7 +99,7 @@ Design decisions:
 - **Checkpoint and pause.** A checkpoint after every period, and a pause on a rate limit or an unusable reply, the reflection included: [Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322). `TASTE_PROFILE_BUILD_THROTTLING_SLEEP_SECONDS` can space out periods to stay under a quota.
 - **One build per profile.** A lease with a fencing token ([Leases and fencing tokens](../system-design/leases-and-fencing-tokens.md)). `TASTE_PROFILE_BUILD_LEASE_MINUTES` (15 by default) must outlast the slowest period, retries and throttling sleep included.
 - **Written in the user's language.** The era labels, the archetypes, the insights and the summary come in the user's `locale` (English, French or Spanish), the names of artists and tracks and the tags untranslated. A change of locale leaves the profiles built before it in their language until rebuilt: the language is a parameter of the build, not of its logic, so it changes no `logic_version` (#504).
-- **Reproducibility metadata.** `logic_version` (currently `v2.6`, the code dating the eras) and, in `profiler_metadata`, the gateway and the settings of each step (model, fallbacks, reasoning effort, max tokens, temperature) are stored with the profile.
+- **Reproducibility metadata.** `logic_version` (currently `v2.7`, the eras stored the oldest first) and, in `profiler_metadata`, the gateway and the settings of each step (model, fallbacks, reasoning effort, max tokens, temperature) are stored with the profile.
 
 ## Advisor: guided discovery
 

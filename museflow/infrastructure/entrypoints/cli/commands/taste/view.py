@@ -71,7 +71,8 @@ async def taste_view_logic(email: EmailStr, name: str) -> TasteProfile:
 
     user = await get_user(email=email, uow=uow)
 
-    return await get_taste_profile(user_id=user.id, name=name, uow=uow)
+    taste_profile = await get_taste_profile(user_id=user.id, name=name, uow=uow)
+    return taste_profile.with_latest_era_first()
 
 
 def generate_profile_html_content(taste_profile: TasteProfile) -> str:

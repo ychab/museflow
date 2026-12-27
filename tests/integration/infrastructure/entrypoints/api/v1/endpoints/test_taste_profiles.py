@@ -141,9 +141,12 @@ class TestTasteProfileList:
 
 class TestTasteProfileGet:
     async def test__nominal(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        era = TasteEraFactory.build(started_on="2021-03-01", ended_on="2021-08-31")
+        eras = [
+            TasteEraFactory.build(started_on="2021-03-01", ended_on="2021-08-31"),
+            TasteEraFactory.build(started_on="2021-09-01", ended_on="2022-02-28"),
+        ]
         profile_db = await TasteProfileModelFactory.create_async(
-            user_id=user.id, name="main", profile=TasteProfileDataFactory.build(taste_timeline=[era])
+            user_id=user.id, name="main", profile=TasteProfileDataFactory.build(taste_timeline=eras)
         )
 
         response = await async_client.get(app.url_path_for("taste_profile_get", name="main"))
@@ -153,17 +156,29 @@ class TestTasteProfileGet:
         assert response_data["id"] == str(profile_db.id)
         assert response_data["profile"]["core_identity"] == profile_db.profile["core_identity"]
         assert [(era["started_on"], era["ended_on"]) for era in response_data["profile"]["taste_timeline"]] == [
-            ("2021-03-01", "2021-08-31")
+            ("2021-09-01", "2022-02-28"),
+            ("2021-03-01", "2021-08-31"),
         ]
         assert "profiler_metadata" not in response_data
 
     async def test__building(self, user: User, access_token: str, async_client: AsyncClient) -> None:
-        await TasteProfileModelFactory.create_async(user_id=user.id, name="main", status=TasteProfileStatus.BUILDING)
+        eras = [TasteEraFactory.build(started_on="2021-03-01"), TasteEraFactory.build(started_on="2021-09-01")]
+        await TasteProfileModelFactory.create_async(
+            user_id=user.id,
+            name="main",
+            status=TasteProfileStatus.BUILDING,
+            profile=TasteProfileDataFactory.build(taste_timeline=eras),
+        )
 
         response = await async_client.get(app.url_path_for("taste_profile_get", name="main"))
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.json()["status"] == "building"
+        response_data = response.json()
+        assert response_data["status"] == "building"
+        assert [era["started_on"] for era in response_data["profile"]["taste_timeline"]] == [
+            "2021-09-01",
+            "2021-03-01",
+        ]
 
     async def test__other_user__not_found(self, user: User, access_token: str, async_client: AsyncClient) -> None:
         await TasteProfileModelFactory.create_async(name="main")

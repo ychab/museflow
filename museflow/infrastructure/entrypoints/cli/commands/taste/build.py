@@ -173,7 +173,7 @@ async def taste_build_logic(
 
 def _print_profile(profile: TasteProfile) -> None:
     """Prints the built profile: its archetype, eras and insights in a panel, then the model of each step."""
-    data = profile.profile
+    data = profile.with_latest_era_first().profile
     eras = data["taste_timeline"]
     # Text, not markup: an AI-written label may hold brackets
     lines: list[Text] = []

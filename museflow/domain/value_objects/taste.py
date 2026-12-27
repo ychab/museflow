@@ -26,7 +26,7 @@ class TasteEra(TypedDict):
 
 
 class TasteProfileData(TypedDict):
-    taste_timeline: list[TasteEra]  # chronological map of taste eras
+    taste_timeline: list[TasteEra]  # chronological, the oldest era first
     core_identity: dict[str, float]  # stable DNA, e.g. {"progressive metal": 0.8}
     current_vibe: dict[str, float]  # the latest period's tags
 

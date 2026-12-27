@@ -251,7 +251,7 @@ class BuildTasteProfileUseCase:
             rated_only=config.rated_only,
             created_at=datetime.now(UTC),
             updated_at=datetime.now(UTC),
-        ).sort_timeline()
+        )
 
         # The reflection's cost commits with the profile, as a period's with its checkpoint.
         usages = self._profiler.pop_usages()
