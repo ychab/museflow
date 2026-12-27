@@ -965,6 +965,25 @@ class TestTrackSQLRepository:
         track_db = (await async_session_db.execute(stmt)).scalar_one()
         assert (track_db.name, track_db.album_name) == (name, name)
 
+    async def test__bulk_upsert__does_not_overwrite_score(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        track_repository: TrackRepository,
+    ) -> None:
+        user_track = UserTrackFactory.build(user_id=user.id, source=TrackSource.HISTORY, score=None)
+        await track_repository.bulk_upsert([user_track], batch_size=1)
+        await track_repository.rate(user_id=user.id, user_track_id=user_track.id, score=9)
+
+        # An import and a discovery know no rating
+        track_not_rated = dataclasses.replace(user_track, source=TrackSource.DISCOVERY, score=None)
+        await track_repository.bulk_upsert([track_not_rated], batch_size=1)
+
+        stmt = select(UserTrackModel.score, UserTrackModel.source).where(UserTrackModel.id == user_track.id)
+        score, source = (await async_session_db.execute(stmt)).one()
+        assert score == 9
+        assert source == TrackSource.HISTORY | TrackSource.DISCOVERY
+
     async def test__bulk_upsert__does_not_overwrite_rating_skipped(
         self,
         async_session_db: AsyncSession,
