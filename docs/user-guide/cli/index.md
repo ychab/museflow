@@ -142,5 +142,5 @@ This needs only steps 1 to 3 (a connected Spotify account is required to create 
 Each of them prints what it spent at the end; [`llm usage`](commands/llm.md) sums it over time.
 
 !!! tip
-    [`make db-dump`](recipes.md#back-up-and-restore-your-data) keeps the LLM results, the ratings and the blacklist, so
-    that they are never paid for or typed again.
+    [`make db-dump`](recipes.md#back-up-and-restore-your-data) keeps the whole database, LLM results and ratings
+    included, so that nothing is paid for or typed again.

@@ -86,7 +86,12 @@ make db-restore    # the latest db.sql (or FILE=path)
 
 A dump only fits the schema it was taken from: it is the way back, never the way forward. While MuseFlow is in
 development, a new version that changes the schema comes with the SQL that upgrades a database, in its pull request
-under `Schema`: run `make db-dump`, then apply it.
+under `Schema`. Save it as `upgrade.sql`, then:
+
+```bash
+make db-dump
+docker exec -i museflow-db psql -U museflow -d museflow -v ON_ERROR_STOP=1 < upgrade.sql
+```
 
 ### Upgrade PostgreSQL to a new major version
 
