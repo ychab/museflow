@@ -380,7 +380,7 @@ The operator reads them with [`playlist quality`](../user-guide/cli/commands/pla
 
 | Section | Content | Produced by |
 |---|---|---|
-| `taste_timeline` | List of eras: label, start and end dates, a five-value technical fingerprint (energy, acousticness, rhythmic complexity, atmosphere, instrumentalness), dominant moods | segment + merge |
+| `taste_timeline` | List of eras, the oldest first (displayed the latest first): label, start and end dates, a five-value technical fingerprint (energy, acousticness, rhythmic complexity, atmosphere, instrumentalness), dominant moods | segment + merge |
 | `core_identity` | Long-term affinities, tag to weight in `[0, 1]` | segment + merge |
 | `current_vibe` | What the latest batch reveals right now | segment + merge (replaced each time) |
 | `personality_archetype`, `life_phase_insights`, `musical_identity_summary`, `behavioral_traits`, `discovery_style` | Narrative and numeric traits | final reflection |

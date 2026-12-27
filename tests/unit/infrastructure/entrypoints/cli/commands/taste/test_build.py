@@ -1,4 +1,5 @@
 import dataclasses
+import re
 from collections.abc import Iterable
 from typing import Any
 from typing import Final
@@ -335,7 +336,8 @@ class TestTasteBuildCommand:
                 "personality_archetype": "Dark Metal Wanderer",
                 "life_phase_insights": ["You explore melancholy soundscapes"],
                 "taste_timeline": [
-                    TasteEraFactory.build(era_label="Night Drive", started_on="2021-03-01", ended_on="2021-08-31")
+                    TasteEraFactory.build(era_label="Night Drive", started_on="2021-03-01", ended_on="2021-08-31"),
+                    TasteEraFactory.build(era_label="Slow Dawn", started_on="2021-09-01", ended_on="2022-02-28"),
                 ],
             }
         ],
@@ -364,7 +366,8 @@ class TestTasteBuildCommand:
         output = clean_typer_text(result.stdout)
         assert f"✓ Taste profile '{taste_profile.title}' ({taste_profile.name})" in output
         assert "Dark Metal Wanderer" in output
-        assert "2021-03-01 to 2021-08-31 Night Drive" in output
+        # The latest era first
+        assert re.search(r"2021-09-01 to 2022-02-28 Slow Dawn\W+2021-03-01 to 2021-08-31 Night Drive", output)
         assert "• You explore melancholy soundscapes" in output
         # In the pipeline's order
         models = " · ".join(f"{step} {steps[step]['model']}" for step in ("segment", "merge", "reflect"))

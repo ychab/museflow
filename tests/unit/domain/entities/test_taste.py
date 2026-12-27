@@ -5,8 +5,8 @@ from tests.unit.factories.entities.taste import TasteProfileDataFactory
 from tests.unit.factories.entities.taste import TasteProfileFactory
 
 
-class TestTasteProfileSortTimeline:
-    def test__sort_timeline__latest_first(self) -> None:
+class TestTasteProfileWithLatestEraFirst:
+    def test__nominal(self) -> None:
         eras = [
             TasteEraFactory.build(started_on="2017-01-15"),
             TasteEraFactory.build(started_on="2025-10-02"),
@@ -14,21 +14,21 @@ class TestTasteProfileSortTimeline:
         ]
         profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
 
-        timeline = profile.sort_timeline().profile["taste_timeline"]
+        timeline = profile.with_latest_era_first().profile["taste_timeline"]
 
         assert [era["started_on"] for era in timeline] == ["2025-10-02", "2020-06-01", "2017-01-15"]
 
-    def test__sort_timeline__returns_new_instance(self) -> None:
+    def test__returns_new_instance(self) -> None:
         eras = [TasteEraFactory.build()]
         profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
-        sorted_profile = profile.sort_timeline()
+        sorted_profile = profile.with_latest_era_first()
 
         assert sorted_profile is not profile
         assert sorted_profile.id == profile.id
         assert sorted_profile.user_id == profile.user_id
         assert sorted_profile.name == profile.name
 
-    def test__sort_timeline__does_not_mutate_original(self) -> None:
+    def test__does_not_mutate_original(self) -> None:
         eras = [
             TasteEraFactory.build(started_on="2024-01-01"),
             TasteEraFactory.build(started_on="2025-01-01"),
@@ -36,7 +36,7 @@ class TestTasteProfileSortTimeline:
         profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
         original_first = profile.profile["taste_timeline"][0]["started_on"]
 
-        profile.sort_timeline()
+        profile.with_latest_era_first()
 
         assert profile.profile["taste_timeline"][0]["started_on"] == original_first
 

@@ -16,6 +16,7 @@ from museflow.domain.exceptions import AdvisorRateLimitExceededError
 from museflow.domain.exceptions import DiscoveryTasteStrategyError
 from museflow.infrastructure.adapters.advisors.openrouter.client import OpenRouterAdvisorAdapter
 
+from tests.unit.factories.entities.taste import TasteEraFactory
 from tests.unit.factories.entities.taste import TasteProfileDataFactory
 from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.factories.entities.track import TrackFactory
@@ -114,6 +115,39 @@ class TestOpenRouterAdvisorAdapter:
         assert ("### USER REQUEST VS TASTE PROFILE" in system_message["content"]) is (prompt is not None)
         assert ("### ARTISTS NAMED IN THE REQUEST" in system_message["content"]) is (prompt is not None)
         assert user_message["content"] == expected_message
+
+    @pytest.mark.parametrize(
+        ("focus", "expected_focus"),
+        [
+            (DiscoveryFocus.ROOTS_REVIVAL, "technical fingerprint of the oldest era (First Era)."),
+            (DiscoveryFocus.CULTURAL_BRIDGE, "at the intersection of First Era and Last Era."),
+        ],
+    )
+    async def test__get_discovery_artists__eras(
+        self,
+        openrouter_advisor: OpenRouterAdvisorAdapter,
+        completion: dict[str, Any],
+        httpx_mock: HTTPXMock,
+        focus: DiscoveryFocus,
+        expected_focus: str,
+    ) -> None:
+        eras = [
+            TasteEraFactory.build(era_label="First Era", started_on="2017-01-15"),
+            TasteEraFactory.build(era_label="Last Era", started_on="2025-10-02"),
+        ]
+        profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
+        httpx_mock.add_response(url=URL, method="POST", json=completion)
+
+        await openrouter_advisor.get_discovery_artists(
+            profile=profile,
+            artists_limit=5,
+            locale=Locale.EN,
+            focus=focus,
+        )
+
+        system_message = json.loads(httpx_mock.get_requests()[0].content)["messages"][0]
+        assert "- Taste Timeline (oldest → newest): First Era → Last Era\n" in system_message["content"]
+        assert expected_focus in system_message["content"]
 
     async def test__get_discovery_artists__with_excluded_artists_builds_exclusion_block(
         self,

@@ -43,7 +43,7 @@ class TasteProfile:
         if not self.title:
             object.__setattr__(self, "title", self.name)
 
-    def sort_timeline(self) -> Self:
+    def with_latest_era_first(self) -> Self:
         sorted_timeline = sorted(self.profile["taste_timeline"], key=lambda era: era["started_on"], reverse=True)
         sorted_profile: TasteProfileData = {**self.profile, "taste_timeline": sorted_timeline}
         return replace(self, profile=sorted_profile)

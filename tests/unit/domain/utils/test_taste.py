@@ -18,9 +18,9 @@ from tests.unit.factories.entities.taste import TechnicalFingerprintFactory
 class TestTimelineSummary:
     def test__nominal(self) -> None:
         eras = [
-            TasteEraFactory.build(era_label="The Early Days"),
-            TasteEraFactory.build(era_label="The Discovery Phase"),
-            TasteEraFactory.build(era_label="Now"),
+            TasteEraFactory.build(era_label="The Early Days", started_on="2017-01-15"),
+            TasteEraFactory.build(era_label="The Discovery Phase", started_on="2020-06-01"),
+            TasteEraFactory.build(era_label="Now", started_on="2025-10-02"),
         ]
         profile = TasteProfileDataFactory.build(taste_timeline=eras)
         assert timeline_summary(profile) == "The Early Days → The Discovery Phase → Now"
@@ -85,8 +85,8 @@ class TestPersonalityArchetype:
 class TestOldestEraLabel:
     def test__nominal(self) -> None:
         eras = [
-            TasteEraFactory.build(era_label="First Era"),
-            TasteEraFactory.build(era_label="Second Era"),
+            TasteEraFactory.build(era_label="First Era", started_on="2017-01-15"),
+            TasteEraFactory.build(era_label="Second Era", started_on="2025-10-02"),
         ]
         profile = TasteProfileDataFactory.build(taste_timeline=eras)
         assert oldest_era_label(profile) == "First Era"
@@ -99,8 +99,8 @@ class TestOldestEraLabel:
 class TestCurrentEraLabel:
     def test__nominal(self) -> None:
         eras = [
-            TasteEraFactory.build(era_label="First Era"),
-            TasteEraFactory.build(era_label="Last Era"),
+            TasteEraFactory.build(era_label="First Era", started_on="2017-01-15"),
+            TasteEraFactory.build(era_label="Last Era", started_on="2025-10-02"),
         ]
         profile = TasteProfileDataFactory.build(taste_timeline=eras)
         assert current_era_label(profile) == "Last Era"

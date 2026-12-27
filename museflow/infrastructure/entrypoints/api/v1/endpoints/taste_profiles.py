@@ -97,7 +97,7 @@ async def view_taste_profile(
 ) -> TasteProfileResponse:
     """A taste profile with its data: partial while its status is `building`."""
     taste_profile = await get_taste_profile(user_id=current_user.id, name=name, uow=uow)
-    return TasteProfileResponse.model_validate(taste_profile)
+    return TasteProfileResponse.model_validate(taste_profile.with_latest_era_first())
 
 
 @router.delete(
