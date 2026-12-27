@@ -1150,7 +1150,6 @@ dependencies = [
     { name = "pydantic-core" },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
-    { name = "pyyaml" },
     { name = "redis" },
     { name = "rich" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -1182,6 +1181,7 @@ test = [
     { name = "pytest-httpx", extra = ["httpx"] },
     { name = "pytest-reverse" },
     { name = "pytest-xdist", extra = ["psutil"] },
+    { name = "pyyaml" },
     { name = "time-machine" },
 ]
 
@@ -1209,7 +1209,6 @@ requires-dist = [
     { name = "pydantic-core", specifier = ">=2.50.5" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "pyjwt", specifier = ">=2.15.1" },
-    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "redis", specifier = ">=8.2.1" },
     { name = "rich", specifier = ">=15.0.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
@@ -1239,6 +1238,7 @@ test = [
     { name = "pytest-httpx", extras = ["httpx"], specifier = ">=1.0.0" },
     { name = "pytest-reverse", specifier = ">=1.9.0" },
     { name = "pytest-xdist", extras = ["psutil"], specifier = ">=3.9.0" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "time-machine", specifier = ">=3.6.0" },
 ]
 

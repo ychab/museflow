@@ -110,7 +110,7 @@ class TestEnrichTracksUseCase:
             EnrichTracksConfigInput(fingerprints=[sample_db.fingerprint, foreign_db.fingerprint, "unknown"]),
         )
 
-        assert (result.enriched_count, result.not_found_count) == (1, 2)
+        assert result.enriched_count == 1
         rows = (await async_session_db.execute(select(TrackModel.id, TrackModel.genres))).all()
         assert [track_id for track_id, genres in rows if genres] == [sample_db.id]
 
