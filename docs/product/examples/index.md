@@ -47,7 +47,7 @@ The HTML pages are the output of `museflow taste view --format html`. They load 
 | `musical_identity_summary` | A short narrative of the listener's evolution from the earliest to the latest era. |
 | `core_identity` | The stable "DNA": long-term genre and mood affinities, weighted from 0 to 1. |
 | `current_vibe` | What the most recent listening reveals right now; replaced at each merge. |
-| `taste_timeline` | Chronological eras, each with a label, a date range, dominant moods and a technical fingerprint (energy, acousticness, rhythmic complexity, atmosphere, instrumentalness). |
+| `taste_timeline` | Chronological eras, each with a label, start and end dates, dominant moods and a technical fingerprint (energy, acousticness, rhythmic complexity, atmosphere, instrumentalness). |
 | `behavioral_traits` | Scores from 0 to 1 for openness, adventurousness, nostalgia bias and rhythmic dependency. |
 | `discovery_style` | A short label describing how the listener finds new music. |
 | `life_phase_insights` | Observed shifts in listening that hint at life transitions. |

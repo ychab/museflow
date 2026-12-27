@@ -9,7 +9,6 @@ from typing import Self
 
 from museflow.domain.const import TASTE_PROFILE_NAME_PATTERN
 from museflow.domain.enums import TasteProfileStatus
-from museflow.domain.utils.taste import era_sort_key
 from museflow.domain.value_objects.taste import TasteProfileData
 
 
@@ -45,6 +44,6 @@ class TasteProfile:
             object.__setattr__(self, "title", self.name)
 
     def sort_timeline(self) -> Self:
-        sorted_timeline = sorted(self.profile["taste_timeline"], key=era_sort_key, reverse=True)
+        sorted_timeline = sorted(self.profile["taste_timeline"], key=lambda era: era["started_on"], reverse=True)
         sorted_profile: TasteProfileData = {**self.profile, "taste_timeline": sorted_timeline}
         return replace(self, profile=sorted_profile)

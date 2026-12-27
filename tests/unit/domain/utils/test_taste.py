@@ -1,5 +1,3 @@
-import pytest
-
 from museflow.domain.const import TASTE_ERA_MAX_PERIODS
 from museflow.domain.const import TASTE_TIMELINE_MAX_ERAS
 from museflow.domain.utils.taste import behavioral_traits_summary
@@ -7,7 +5,6 @@ from museflow.domain.utils.taste import blend_weights
 from museflow.domain.utils.taste import core_identity_summary
 from museflow.domain.utils.taste import current_era_label
 from museflow.domain.utils.taste import current_vibe_summary
-from museflow.domain.utils.taste import era_sort_key
 from museflow.domain.utils.taste import merge_taste_profiles
 from museflow.domain.utils.taste import oldest_era_label
 from museflow.domain.utils.taste import personality_archetype
@@ -16,23 +13,6 @@ from museflow.domain.utils.taste import timeline_summary
 from tests.unit.factories.entities.taste import TasteEraFactory
 from tests.unit.factories.entities.taste import TasteProfileDataFactory
 from tests.unit.factories.entities.taste import TechnicalFingerprintFactory
-
-
-class TestEraSortKey:
-    @pytest.mark.parametrize(
-        ("time_range", "expected"),
-        [
-            pytest.param("Contemporary", "9999-99-99", id="contemporary"),
-            pytest.param("Contemporary French Rap", "9999-99-99", id="contemporary_with_label"),
-            pytest.param("Undated", "0000-00-00", id="undated"),
-            pytest.param("unknown to Undated", "0000-00-00", id="unknown_in_range"),
-            pytest.param("2021-03-15 to 2022-01-01", "2021-03-15", id="date_extracted"),
-            pytest.param("no date here", "0000-00-00", id="no_match_fallback"),
-        ],
-    )
-    def test__nominal(self, time_range: str, expected: str) -> None:
-        era = TasteEraFactory.build(time_range=time_range)
-        assert era_sort_key(era) == expected
 
 
 class TestTimelineSummary:
@@ -137,20 +117,6 @@ class TestBlendWeights:
 
 
 class TestMergeTasteProfiles:
-    def test__absorb__undated_range_kept(self) -> None:
-        foundation = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(era_label="Jazz Nights", time_range="unknown period", periods=1)]
-        )
-        segment = TasteProfileDataFactory.build(
-            taste_timeline=[TasteEraFactory.build(time_range="2021-01-01 to 2021-03-31", periods=1)]
-        )
-
-        merged = merge_taste_profiles(foundation, segment, segment_weight=0.3, absorb=True, oldest_label=None)
-
-        assert [(era["era_label"], era["time_range"], era["periods"]) for era in merged["taste_timeline"]] == [
-            ("Jazz Nights", "unknown period to 2021-03-31", 2)
-        ]
-
     def test__absorb__era_full__appended(self) -> None:
         foundation = TasteProfileDataFactory.build(
             taste_timeline=[TasteEraFactory.build(era_label="Jazz Nights", periods=TASTE_ERA_MAX_PERIODS)]
@@ -170,14 +136,16 @@ class TestMergeTasteProfiles:
         eras = [
             TasteEraFactory.build(
                 era_label="Jazz Nights",
-                time_range="2019-01-01 to 2019-06-30",
+                started_on="2019-01-01",
+                ended_on="2019-06-30",
                 technical_fingerprint=TechnicalFingerprintFactory.build(energy=0.2),
                 dominant_moods=["calm", "melancholic"],
                 periods=2,
             ),
             TasteEraFactory.build(
                 era_label="Soul Mornings",
-                time_range="2019-07-01 to 2019-12-31",
+                started_on="2019-07-01",
+                ended_on="2019-12-31",
                 technical_fingerprint=TechnicalFingerprintFactory.build(energy=0.6),
                 dominant_moods=["melancholic", "upbeat"],
                 periods=1,
@@ -191,7 +159,7 @@ class TestMergeTasteProfiles:
         oldest = merged["taste_timeline"][0]
         assert len(merged["taste_timeline"]) == TASTE_TIMELINE_MAX_ERAS
         assert oldest["era_label"] == "Jazz Nights"
-        assert oldest["time_range"] == "2019-01-01 to 2019-12-31"
+        assert (oldest["started_on"], oldest["ended_on"]) == ("2019-01-01", "2019-12-31")
         assert oldest["technical_fingerprint"]["energy"] == 0.4
         assert oldest["dominant_moods"] == ["calm", "melancholic", "upbeat"]
         assert oldest["periods"] == 3

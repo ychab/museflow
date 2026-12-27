@@ -6,34 +6,20 @@ from tests.unit.factories.entities.taste import TasteProfileFactory
 
 
 class TestTasteProfileSortTimeline:
-    @pytest.mark.parametrize(
-        ("eras_time_ranges", "expected_order"),
-        [
-            pytest.param(
-                ["unknown to Undated", "2017-01-15 to 2017-01-17", "Contemporary", "2025-10-02 to 2026-01-28"],
-                ["Contemporary", "2025-10-02 to 2026-01-28", "2017-01-15 to 2017-01-17", "unknown to Undated"],
-                id="mixed_all_cases",
-            ),
-            pytest.param(
-                ["2017-01-15 to 2017-01-17", "Contemporary French Rap", "no date here"],
-                ["Contemporary French Rap", "2017-01-15 to 2017-01-17", "no date here"],
-                id="contemporary_in_label_and_fallback",
-            ),
-            pytest.param(
-                ["Undated", "unknown", "2020-06-01 to 2021-01-01"],
-                ["2020-06-01 to 2021-01-01", "Undated", "unknown"],
-                id="undated_and_unknown_variants",
-            ),
-        ],
-    )
-    def test__sort_timeline__orders_correctly(self, eras_time_ranges: list[str], expected_order: list[str]) -> None:
-        eras = [TasteEraFactory.build(time_range=tr) for tr in eras_time_ranges]
+    def test__sort_timeline__latest_first(self) -> None:
+        eras = [
+            TasteEraFactory.build(started_on="2017-01-15"),
+            TasteEraFactory.build(started_on="2025-10-02"),
+            TasteEraFactory.build(started_on="2020-06-01"),
+        ]
         profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
+
         timeline = profile.sort_timeline().profile["taste_timeline"]
-        assert [e["time_range"] for e in timeline] == expected_order
+
+        assert [era["started_on"] for era in timeline] == ["2025-10-02", "2020-06-01", "2017-01-15"]
 
     def test__sort_timeline__returns_new_instance(self) -> None:
-        eras = [TasteEraFactory.build(time_range="Contemporary")]
+        eras = [TasteEraFactory.build()]
         profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
         sorted_profile = profile.sort_timeline()
 
@@ -44,15 +30,15 @@ class TestTasteProfileSortTimeline:
 
     def test__sort_timeline__does_not_mutate_original(self) -> None:
         eras = [
-            TasteEraFactory.build(time_range="2025-01-01 to 2025-06-01"),
-            TasteEraFactory.build(time_range="Contemporary"),
+            TasteEraFactory.build(started_on="2024-01-01"),
+            TasteEraFactory.build(started_on="2025-01-01"),
         ]
         profile = TasteProfileFactory.build(profile=TasteProfileDataFactory.build(taste_timeline=eras))
-        original_first = profile.profile["taste_timeline"][0]["time_range"]
+        original_first = profile.profile["taste_timeline"][0]["started_on"]
 
         profile.sort_timeline()
 
-        assert profile.profile["taste_timeline"][0]["time_range"] == original_first
+        assert profile.profile["taste_timeline"][0]["started_on"] == original_first
 
 
 class TestTasteProfileName:

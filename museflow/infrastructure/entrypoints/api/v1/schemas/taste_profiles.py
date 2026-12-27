@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from datetime import datetime
 
 from pydantic import BaseModel
@@ -18,7 +19,8 @@ class TechnicalFingerprintResponse(BaseModel):
 
 class TasteEraResponse(BaseModel):
     era_label: str
-    time_range: str
+    started_on: date
+    ended_on: date
     technical_fingerprint: TechnicalFingerprintResponse
     dominant_moods: list[str]
 

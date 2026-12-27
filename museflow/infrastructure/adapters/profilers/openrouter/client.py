@@ -44,8 +44,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
     # Without it, labels leak the processing ("2025 Current Batch") or keep dates a later merge makes stale
     _ERA_LABEL_RULE: Final[str] = (
         'era_label names the music of the era (e.g. "Late-Night French Rap"): never dates, years, or words about the '
-        "data or its processing (batch, segment, current, period). Dates belong in time_range only, as "
-        '"YYYY-MM-DD to YYYY-MM-DD".'
+        "data or its processing (batch, segment, current, period)."
     )
 
     def __init__(
@@ -66,7 +65,7 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
 
     @property
     def logic_version(self) -> str:
-        return "v2.5"
+        return "v2.6"
 
     @property
     def profiler_metadata(self) -> dict[str, Any]:
@@ -80,12 +79,14 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
         }
 
     async def build_profile_segment(self, period: ListeningPeriod, locale: Locale) -> TasteProfileData:
-        date_range = f"{period.start.date()} to {period.end.date()}"
+        started_on = period.start.date().isoformat()
+        ended_on = period.end.date().isoformat()
+
         prompt = (
-            f"Analyze these {len(period.tracks)} tracks, the most played from [{date_range}] "
+            f"Analyze these {len(period.tracks)} tracks, the most played from [{started_on} to {ended_on}] "
             f"({period.plays} plays in this period). Build a musical taste profile segment.\n"
             "Return JSON with exactly these keys:\n"
-            f'- "taste_timeline": one TasteEra covering these tracks, with time_range "{date_range}". '
+            '- "taste_timeline": one TasteEra covering these tracks. '
             f"{self._ERA_LABEL_RULE}\n"
             '- "core_identity": long-term affinity signals, as {"genre_macro": [{"key": tag, "value": weight 0-1}], '
             '"genre_meso": [...], "genre_micro": [...], "mood": [...]}, each tag in the list of its tier\n'
@@ -115,8 +116,11 @@ class OpenRouterTasteProfileAdapter(OpenRouterAdapterMixin, TasteProfilerPort):
             f"{_format_tracks(period.tracks)}"
         )
         segment = await self._complete_profile(prompt, self._segment_llm, "segment")
-        # The code counts the periods of an era, never the model: a segment's era spans its one period
-        segment["taste_timeline"] = [{**era, "periods": 1} for era in segment["taste_timeline"]]
+        # The code dates an era and counts its periods, never the model: a segment's era spans its one period
+        segment["taste_timeline"] = [
+            {**era, "started_on": started_on, "ended_on": ended_on, "periods": 1} for era in segment["taste_timeline"]
+        ]
+
         return segment
 
     async def merge_profiles(

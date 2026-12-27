@@ -18,7 +18,8 @@ class TechnicalFingerprint(TypedDict):
 
 class TasteEra(TypedDict):
     era_label: str  # AI-generated name, e.g. "The Post-Rock Exploration"
-    time_range: str  # e.g. "2021-2023"
+    started_on: str  # ISO date, as the profile is stored as JSON
+    ended_on: str  # same
     technical_fingerprint: TechnicalFingerprint
     dominant_moods: list[str]
     periods: int  # the listening periods the era spans, counted by the code

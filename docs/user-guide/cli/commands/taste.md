@@ -51,7 +51,7 @@ museflow taste build --title test --reflect-model anthropic/claude-sonnet-4.5
 **Output.** While it runs, a progress bar on stderr counts the listening periods, then a live line follows the
 reflection; each ends with a `✓` line giving its duration and cost. With `--resume`, a `↻ Resumed at 2/4 period(s), from
 the checkpoint` line says where the build picks up. Then a panel shows the profile: its name, the personality archetype,
-the tracks, the share of the plays they cover, the eras and logic version, the eras with their time range, and the
+the tracks, the share of the plays they cover, the eras and logic version, the eras with their start and end dates, and the
 life-phase insights; a line below gives the model of each step (segment, merge, reflect). Last, one line gives the LLM
 calls, their cost and the elapsed time; with `--verbose`, an `LLM usage` table details the calls, tokens, cost and time
 per step and model. It is printed after a pause too, since those calls were paid.

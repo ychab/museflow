@@ -20,6 +20,9 @@ class TasteEraFactory(TypedDictFactory[TasteEra]):
     __model__ = TasteEra
     __set_as_default_factory_for_type__ = True
 
+    # ISO dates, which the TypedDict's plain strings don't say
+    started_on = "2021-01-01"
+    ended_on = "2021-12-31"
     periods = 1  # a segment's era: a drawn count would cross the cap on the periods an era absorbs
 
 

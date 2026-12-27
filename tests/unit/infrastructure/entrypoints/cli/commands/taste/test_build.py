@@ -16,6 +16,7 @@ from museflow.infrastructure.adapters.common.llm.usage import LLMUsageMeter
 from museflow.infrastructure.entrypoints.cli.commands.taste.build import taste_build_logic
 from museflow.infrastructure.entrypoints.cli.main import app
 
+from tests.unit.factories.entities.taste import TasteEraFactory
 from tests.unit.factories.entities.taste import TasteProfileDataFactory
 from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.infrastructure.entrypoints.cli.conftest import TextCleaner
@@ -333,6 +334,9 @@ class TestTasteBuildCommand:
             {
                 "personality_archetype": "Dark Metal Wanderer",
                 "life_phase_insights": ["You explore melancholy soundscapes"],
+                "taste_timeline": [
+                    TasteEraFactory.build(era_label="Night Drive", started_on="2021-03-01", ended_on="2021-08-31")
+                ],
             }
         ],
         indirect=True,
@@ -360,8 +364,7 @@ class TestTasteBuildCommand:
         output = clean_typer_text(result.stdout)
         assert f"✓ Taste profile '{taste_profile.title}' ({taste_profile.name})" in output
         assert "Dark Metal Wanderer" in output
-        era = taste_profile.profile["taste_timeline"][0]
-        assert f"{era['time_range']} {era['era_label']}" in output
+        assert "2021-03-01 to 2021-08-31 Night Drive" in output
         assert "• You explore melancholy soundscapes" in output
         # In the pipeline's order
         models = " · ".join(f"{step} {steps[step]['model']}" for step in ("segment", "merge", "reflect"))
