@@ -7,7 +7,7 @@ flowchart LR
     EXP["Spotify export<br/>(uploaded, or on the server's disk)"] -->|"parse: keep 5 fields"| IMP["Import"]
     IMP --> DB[("PostgreSQL<br/>tracks, plays, ratings, profiles,<br/>playlists, jobs, OAuth tokens (encrypted)")]
     DB -->|"artist - title, dates, play counts,<br/>ratings, tags, profile, blacklist"| ORT["OpenRouter gateway"]
-    ORT -->|"same prompt, ZDR endpoints only"| LLM["Model provider<br/>(Google, OpenAI, Anthropic...)"]
+    ORT -->|"same prompt, ZDR routing"| LLM["Model provider<br/>(Google, OpenAI, Anthropic...)"]
     LLM --> ORT
     ORT -->|"profile, suggestions, tags"| DB
     DB -->|"search queries, playlist writes,<br/>playback control"| SPO["Spotify Web API"]
@@ -19,9 +19,10 @@ flowchart LR
     DB -->|"end of a job, encrypted"| PUSH["Push services of the browsers<br/>(if enabled)"]
     EXP -->|"upload, as is,<br/>until its import ends"| S3["S3 bucket<br/>(if enabled)"]
     S3 --> IMP
+    DB -->|"daily dump<br/>(production)"| BAK["Backups on Cloudflare R2"]
 ```
 
-MuseFlow runs on one server, its owner's, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, to the SMTP relay that sends the emails (the address and a link), to [the push services of the browsers](#to-the-push-services) when the notifications are configured, and, when the uploads are kept [in a bucket](#to-the-bucket-of-the-uploads), to the service hosting it. Nothing phones home. The [traces and metrics](observability.md), off by default, go where the operator points them (the stack's Grafana in development). The metrics carry counts and durations only, their attributes from closed lists (a route, a status, a job kind), never a user. The [traces](../system-design/distributed-tracing.md#in-museflow) carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
+MuseFlow runs on one server, rented by its owner from Hetzner, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, to the SMTP relay that sends the emails (the address and a link), to [the push services of the browsers](#to-the-push-services) when the notifications are configured, and, when the uploads are kept [in a bucket](#to-the-bucket-of-the-uploads), to the service hosting it; in production, [the backups](#to-the-host-and-the-backups) also go to Cloudflare. Nothing phones home. The [traces and metrics](observability.md), off by default, go where the operator points them (the stack's Grafana in development). The metrics carry counts and durations only, their attributes from closed lists (a route, a status, a job kind), never a user. The [traces](../system-design/distributed-tracing.md#in-museflow) carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
 
 ## What is stored
 
@@ -69,10 +70,12 @@ IP address, country, device platform and the rest of the playback behaviour are 
 
 Requests go to OpenRouter, authenticated with an API key sent in the `Authorization: Bearer` header. OpenRouter forwards each prompt to one provider endpoint serving the requested model, so two parties see it: the gateway and the provider. Every request asks for:
 
-- `zdr: true` (`OPENROUTER_ZDR`, on by default): only route to endpoints with a Zero Data Retention policy, which neither store prompts and completions nor train on them;
+- `zdr: true` (`OPENROUTER_ZDR`, on by default): only route to endpoints OpenRouter lists as Zero Data Retention, which do not train on the prompts. It is not the same as never stored, see below;
 - `data_collection: deny`, always: never route to an endpoint whose provider declares collecting user data (for instance to train on it), even with ZDR turned off.
 
-A model with no compliant endpoint is refused rather than routed to a retaining one: each command checks the public ZDR endpoint list before its first paid call, and OpenRouter answers 404 if a request gets through anyway. No user id, email, IP address or Spotify identifier appears in any prompt builder (`advisors`, `profilers` and `enrichers` under `museflow/infrastructure/adapters/`).
+**What ZDR does not promise.** That list includes *Safety Retention* endpoints, which may keep any prompt, flagged or not, to detect abuse, unless the OpenRouter account is set to "ZDR only" ([its doc](https://openrouter.ai/docs/guides/features/zdr)). Every endpoint of the Google models MuseFlow uses by default is one (public list read on 2026-12-30). Google's rule is narrower: it may keep a flagged prompt up to 90 days, never to train. "ZDR only" would leave four of the five steps with no endpoint, so the risk is accepted.
+
+A model with no ZDR endpoint is refused: each command checks the public ZDR endpoint list before its first paid call, and OpenRouter answers 404 if a request gets through anyway. No user id, email, IP address or Spotify identifier appears in any prompt builder (`advisors`, `profilers` and `enrichers` under `museflow/infrastructure/adapters/`).
 
 | Call | Content sent |
 |---|---|
@@ -123,6 +126,36 @@ The history files extracted from it never go there: they stay on the worker's di
 - **Who can read it**: the bucket is private, its key limited to it, and the transfers use `https`.
 - **Accepted risk**: the host can read the archives. R2 encrypts them at rest with keys of its own, and MuseFlow adds no encryption. The European Union jurisdiction of the bucket says where the files are stored, not which law its host answers to: Cloudflare is an American company, which a court of its country may order to hand data over. A European host is a change of settings, as any service speaking the S3 API will do.
 
+### To the host and the backups
+
+Production is planned, not deployed yet: this section, and the mentions of Hetzner and R2 backups on this page, describe it.
+
+| Who | What it can read |
+|---|---|
+| Hetzner, which hosts the server | The disk: the database, the logs, the uploads kept on it. Only the provider tokens are encrypted by MuseFlow |
+| Cloudflare, which hosts the backups ([museflow-infra](https://github.com/ychab/museflow-infra/blob/main/docs/backup.md)) | A daily dump of the whole database, encrypted at rest with its own keys only, in the European Union jurisdiction |
+
+Three dumps are kept, so the data goes back three days, as long as the daily job succeeds: a failing job leaves the last good ones in place.
+
+The logs are rotated by size, not by age: a quiet server keeps them long.
+
+## Deleting an account
+
+`DELETE /users/me` and `users delete` erase every row tied to the user, the pending email links included. What remains:
+
+| What remains | Where | How long | Who can read it |
+|---|---|---|---|
+| The tracks listened to, with no link to the user (gap 7) | Shared catalog | No limit | The owner, the host, and the users who import the same track |
+| Everything the database held | Backups | 3 days, while the daily job succeeds | The owner, Cloudflare |
+| IDs of the user and of their jobs, tied to nobody. In the logs, at times a taste profile's name, a playlist's title, an artist or a search query too | Logs; dead letters of the queue | Until rotated by size; until the owner purges the queue | The owner, Hetzner |
+| A value PostgreSQL refused, possibly an email ([museflow-infra#41](https://github.com/ychab/museflow-infra/issues/41)) | PostgreSQL's log | Until rotated by size | The owner, Hetzner |
+| The traces, only if enabled: IDs, client's address and user agent | Where the operator sends them | The retention of that backend | The owner, that host |
+| An upload whose import had not ended | Disk or bucket | About an hour; 3 days at most in the bucket | The owner, the host of the files |
+| Rate limit counters, keyed by a hash | Redis | Their window | The owner, Hetzner |
+| The emails sent | SMTP relay, the user's mailbox | The relay's own policy | The relay, the user |
+| Prompts a safety classifier flagged | Google | Up to 90 days | Google |
+| The playlists, and the access given to the app | Spotify | Until the user removes them in their Spotify account | The user, Spotify |
+
 ## Secrets handling
 
 - Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `S3_*`, `WEB_PUSH_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`, `S3_SECRET_ACCESS_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, as are the passwords and the connection URLs of the database, the broker and Redis (`DATABASE_URI`, `BROKER_URL`, `REDIS_URL`: a `Secret` of a URL type, which still checks the scheme at startup), and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history; `S3_ENDPOINT` does too, except on localhost.
@@ -131,19 +164,33 @@ The history files extracted from it never go there: they stay on the worker's di
 - Logging policy forbids secrets (tokens, passwords, API keys); logs carry user ids, not emails. A grep of the logging calls finds no token or key being logged. This is enforced by convention and review, not by a redaction layer. The domain objects and the application's inputs and outputs keep the tokens, secrets, passwords, hashes, emails and push subscriptions out of their `repr`, which a log or an f-string falls back to. By default, a database error, a migration's included, hides the values of its statement, in the logs as in the traces; development shows them ([Writing a log](logging.md#writing-a-log)). Two accepted risks: asyncpg quotes the start of a value it can't encode, which only a bug passes; and PostgreSQL writes the refused values to its own log until [museflow-infra#41](https://github.com/ychab/museflow-infra/issues/41). A validation error still quotes the input it refuses, except those of the users, of the provider tokens, of an entry of the streaming history, of a Spotify token response and of the settings. When an LLM reply is unusable, the warning carries the failure kind only; the start of the reply, which may quote the user's taste, is logged at DEBUG.
 - The tests use dummy credentials set in `pyproject.toml`; WireMock stands in for both APIs and a local Garage for the bucket, so the test suite never sends real data anywhere.
 
+## Left out on purpose
+
+MuseFlow serves a family. The GDPR's household exemption may apply to that, but it is read strictly, and it falls if the app opens to anyone else.
+
+| Left out | Why |
+|---|---|
+| A command exporting all of a user's data | A handful of relatives: a request is answered by hand. The right stays, only the tool is missing |
+| Erasing a user from the backups | They expire in 3 days; rewriting them could break the only way back |
+| Encrypting the backups ourselves | One more key, whose loss makes them useless |
+| Cleaning the logs line by line | They rotate, and only the owner and the host read them. They name the user by a UUID, tied to nobody once the account is gone |
+| Deleting the user's Spotify playlists with the account | They are theirs, in their own account |
+| Purging inactive accounts | Expected of a public service; here the owner knows every user, who can delete their account at any time |
+| Encrypting the history in the database | SQL has to read it, and the key would sit next to it |
+| A record of processing, a DPO, an impact assessment, a cookie banner | Out of proportion for a family; the web client has no tracker |
+
 ## Known gaps
 
 !!! warning "Stated plainly"
     These are real limitations of the current implementation. None is hidden by the design; each is a conscious scope decision for a showcase serving a few users, and each would need work before a public service.
 
 1. **Email is the user identifier.** The operator's CLI selects a user by `--email` or `MUSEFLOW_CLI_DEFAULT_EMAIL`, and email is stored in clear in `museflow_user`. It is never sent to OpenRouter or Spotify, but it is the key people type into shell history unless they use the setting. A random handle or the internal UUID would be a better key.
-2. **Data retention rests on declared policies.** ZDR and `data_collection: deny` are routing filters applied by OpenRouter to the policies providers declare; MuseFlow cannot verify them. OpenRouter's own prompt logging is an account setting, outside the code, and nothing in MuseFlow detects or warns about it. Setting `OPENROUTER_ZDR=false` widens the routing to endpoints without a ZDR policy; `data_collection: deny` still excludes those that declare collecting user data.
+2. **Data retention rests on declared policies.** ZDR and `data_collection: deny` are routing filters applied by OpenRouter to the policies providers declare; MuseFlow cannot verify them. The gap is real: in November 2026, OpenRouter removed 125 endpoints from ZDR after researchers reported providers not upholding their data policies, a prompt leak among them ([its post](https://openrouter.ai/blog/announcements/data-processing-incidents-on-inference-providers/)). OpenRouter's own prompt logging is an account setting, outside the code, and nothing in MuseFlow detects or warns about it. Setting `OPENROUTER_ZDR=false` widens the routing to endpoints without a ZDR policy; `data_collection: deny` still excludes those that declare collecting user data.
 3. **OAuth tokens are encrypted, the key rotated by hand.** `museflow_provider_auth_token` holds the access and refresh tokens encrypted with AES-SIV (#250), decrypted only when read; the rest of the database has no application-level encryption. The key sits in the environment next to the database credentials, so the encryption protects against a leaked dump or backup, not against a compromised host. The key rotates without a reconnect (#286): the former key stays a fallback that still decrypts until `provider reencrypt-tokens` encrypts every token again with the new one; nothing checks that the command ran before the fallback is dropped. The `provider info` command masks the tokens unless `--show-tokens` is passed, which asks for a confirmation first. Details: [Hash, sign, encrypt](../system-design/hash-sign-encrypt.md#encrypt-the-provider-tokens-250).
-4. **No retention policy for the music data.** Tracks, plays, ratings, profiles and playlists stay until deleted by hand, through the API or the CLI; deleting the account (`DELETE /users/me`, `users delete`) erases everything about a user in the database, as foreign keys cascade from the user row; the tracks they listened to stay in the shared catalog, with no link to them (gap 8). The verdict on a deleted playlist stays until the account is deleted, as no route reaches it any more. Only the technical records expire: the jobs, the uploads and the email links, deleted by [the sweep](../system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299), and the expired sessions, with their push subscription, at their user's next login.
+4. **No retention policy for the music data.** Tracks, plays, ratings, profiles and playlists stay until deleted by hand, through the API or the CLI; deleting the account erases the rest ([what remains](#deleting-an-account)). The verdict on a deleted playlist stays until the account is deleted, as no route reaches it any more. Only the technical records expire: the jobs, the uploads and the email links, deleted by [the sweep](../system-design/api-and-long-work.md#the-sweep-what-no-attempt-is-left-to-do-299), and the expired sessions, with their push subscription, at their user's next login.
 5. **Flows commit step by step, not as one transaction.** Use cases open one short transaction (a unit of work block) per step, deliberately: most flows (profile build, enrichment, history import) produce a partial state that is incomplete but valid, and keeping that progress (often paid LLM work) beats rolling it back; a re-run completes it. Remote side effects run first: `playlist discover` creates the Spotify playlist before writing anything locally, so a provider failure leaves no trace. Where a partial state would be wrong, the local writes share one transaction: `discover` saves its tracks and its playlist together, or neither. What remains: a database failure right after a remote call leaves an orphan remote playlist (or, for `playlist delete --remote`, a local row whose remote playlist is gone). A purge of orphans is a possible follow-up.
-6. **Fixtures should be synthetic.** Sample export files under `tests/assets/history/` mirror the real export layout, including `ip_addr`. Some values in them are not obvious placeholders; test data in a public repository should be fully synthetic.
-7. **No route tells which emails have an account, within two accepted risks.** `/users/login` answers the same way, in the same time, for an unknown email and a wrong password; `/users/register`, `/users/password/reset` and `/users/me/email` answer `202` whatever the address, as one email is sent either way (#391, #392, #393, see [API authentication](api-authentication.md#email-change-through-a-link-393)). What remains: the free branch writes its link too, about a millisecond the time of an email send hides; and anyone can fill the `email:recipient` limit of an address, which then gets none of these emails for an hour. Rate limits bound the guessing (#264); see [the authentication routes](../system-design/rate-limiting.md#the-authentication-routes-264).
-8. **The track catalog is shared, and outlives the accounts (#473).** A track stays once its last listener is gone, as its tags were paid for. Three accepted risks, with a handful of users who know each other:
+6. **No route tells which emails have an account, within two accepted risks.** `/users/login` answers the same way, in the same time, for an unknown email and a wrong password; `/users/register`, `/users/password/reset` and `/users/me/email` answer `202` whatever the address, as one email is sent either way (#391, #392, #393, see [API authentication](api-authentication.md#email-change-through-a-link-393)). What remains: the free branch writes its link too, about a millisecond the time of an email send hides; and anyone can fill the `email:recipient` limit of an address, which then gets none of these emails for an hour. Rate limits bound the guessing (#264); see [the authentication routes](../system-design/rate-limiting.md#the-authentication-routes-264).
+7. **The track catalog is shared, and outlives the accounts (#473).** A track stays once its last listener is gone, as its tags were paid for. Three accepted risks, with a handful of users who know each other:
     - whoever reads the database can guess whose tracks were left by a deleted account;
     - tags present right after an import tell a user that someone had the track before them;
     - the first import of a track gives its name and its Spotify ID to everyone, unchecked, as checking each one would exhaust Spotify's rate limit: a forged export could make a track play another one for the others, or put instructions in its name, which goes into the prompts of its other listeners.

@@ -78,10 +78,10 @@ What I would instrument first:
 ## Current limits, stated plainly
 
 - **Privacy is POC-grade.** The import minimises personal data and no user identifier is sent to the LLM — only
-  artist/title pairs, ratings and the profile. Prompts are only routed to Zero Data Retention endpoints, but that
-  rests on the policies the providers declare. And users are identified by email in the database. A real product
-  would need contractual guarantees or a self-hosted model, and data retention rules. Details in
-  [privacy & data](../technical/privacy-and-data.md).
+  artist/title pairs, ratings and the profile. Prompts are only routed to endpoints listed as Zero Data Retention,
+  some of which may still keep a prompt to detect abuse. The list rests on the policies the providers declare. And
+  users are identified by email in the database. A real product would need contractual guarantees or a self-hosted
+  model, and data retention rules. Details in [privacy & data](../technical/privacy-and-data.md).
 - **One LLM gateway.** The pivot reduced the dependency on the music provider and created one on the LLM provider.
   OpenRouter removed the lock-in on a model vendor and moved it to a gateway; the ports would let a direct vendor
   adapter come back if the gateway had to go.
