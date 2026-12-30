@@ -22,16 +22,6 @@
           }
         ]
       }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/scripts/usage.py"
-          }
-        ]
-      }
     ]
   }
 }
