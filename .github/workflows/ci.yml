@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      docs_only: ${{ steps.diff.outputs.docs_only }}
+      skip_tests: ${{ steps.diff.outputs.skip_tests }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -26,19 +26,19 @@ jobs:
           # The merge commit of the PR and its parents: the first one is the base
           fetch-depth: 2
 
-      - name: Look for a change outside the docs
+      - name: Look for a change the tests cover
         id: diff
         run: |
-          docs_only=false
-          if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- . ':!docs' ':!*.md'; then
-            docs_only=true
+          skip_tests=false
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- . ':!docs' ':!.claude' ':!*.md'; then
+            skip_tests=true
           fi
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "skip_tests=$skip_tests" >> "$GITHUB_OUTPUT"
 
   test:
     needs: changes
     # A failed `changes` runs the tests: skipped, they would pass the required check
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -73,7 +73,7 @@ jobs:
   # so its token can't publish
   image-build:
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
