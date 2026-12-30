@@ -42,13 +42,13 @@ class TestImportStreamingHistorySpotifyUseCase:
     @pytest.fixture
     def sample_fingerprints(self) -> dict[str, str]:
         # Fingerprints computed via generate_fingerprint(name, [artist]):
-        # Streaming_History_Audio_2017_2018.json: "No Type"/"Rae Sremmurd", "This Could Be Us"/"Rae Sremmurd"
-        # Streaming_History_Audio_2023_2024.json: "M.I.A"/"Kombo the X Writer", "No le hables de amor"/"BENGOCHEA"
+        # Streaming_History_Audio_2017_2018.json: "Fake Anthem"/"The Placeholders", "Fake Ballad"/"The Placeholders"
+        # Streaming_History_Audio_2023_2024.json: "F.A.K.E"/"DJ Example", "Cancion de prueba"/"EJEMPLO"
         return {
-            "6wb6zxkNTBtcYVkXcvNyJp": "no type|rae sremmurd",
-            "76v0OHTbZGeOZYmaLtEDhQ": "this could be us|rae sremmurd",
-            "5BuWeANxxuVOZdTCgnaOnp": "mia|kombo the x writer",
-            "4BqYFb5LHhRmmTDsPyUmQg": "no le hables de amor|bengochea",
+            "fake000000000000000002": "fake anthem|the placeholders",
+            "fake000000000000000003": "fake ballad|the placeholders",
+            "fake000000000000000004": "fake|dj example",
+            "fake000000000000000005": "cancion de prueba|ejemplo",
         }
 
     @pytest.fixture
@@ -220,10 +220,10 @@ class TestImportStreamingHistorySpotifyUseCase:
         upload: HistoryUploader,
     ) -> None:
         expected_played_at = {
-            track_ids[0]: datetime(2017, 1, 10, 12, 34, 10, tzinfo=UTC),
-            track_ids[1]: datetime(2017, 1, 10, 12, 36, 36, tzinfo=UTC),
-            track_ids[2]: datetime(2023, 4, 15, 10, 50, 44, tzinfo=UTC),
-            track_ids[3]: datetime(2023, 4, 15, 10, 53, 18, tzinfo=UTC),
+            track_ids[0]: datetime(2017, 1, 1, 0, 2, 0, tzinfo=UTC),
+            track_ids[1]: datetime(2017, 1, 1, 0, 4, 0, tzinfo=UTC),
+            track_ids[2]: datetime(2023, 1, 1, 0, 0, 0, tzinfo=UTC),
+            track_ids[3]: datetime(2023, 1, 1, 0, 3, 0, tzinfo=UTC),
         }
         old_played_at = datetime(2000, 1, 1, tzinfo=UTC)
 
@@ -277,8 +277,8 @@ class TestImportStreamingHistorySpotifyUseCase:
         upload: HistoryUploader,
     ) -> None:
         other = await UserTrackModelFactory.create_entity_async(
-            fingerprint="no type|rae sremmurd",
-            name="No Type (Remastered)",
+            fingerprint="fake anthem|the placeholders",
+            name="Fake Anthem (Remastered)",
             genres=["hip-hop"],
             score=9,
             played_count=3,
@@ -294,10 +294,10 @@ class TestImportStreamingHistorySpotifyUseCase:
         # New to the user, though already in the catalog
         assert (report.tracks_created, report.tracks_already_known) == (4, 0)
         async with uow:
-            [shared] = await uow.tracks.get_list(user_id=user.id, titles=["no type"])
+            [shared] = await uow.tracks.get_list(user_id=user.id, titles=["fake anthem"])
             [other_after] = await uow.tracks.get_list(user_id=other.user_id)
         assert shared.track.id == other.track.id
-        assert (shared.track.name, shared.track.genres) == ("No Type (Remastered)", [GenreTag.HIP_HOP])
+        assert (shared.track.name, shared.track.genres) == ("Fake Anthem (Remastered)", [GenreTag.HIP_HOP])
         # Each listener keeps their own plays and rating
         assert (shared.played_count, shared.score) == (1, None)
         assert (other_after.played_count, other_after.score) == (3, 9)
@@ -352,10 +352,10 @@ class TestImportStreamingHistorySpotifyUseCase:
         # The skipped tracks join the catalog, never the library
         library = await track_repository.get_list(user_id=user.id)
         assert {user_track.track.fingerprint for user_track in library} == {
-            "no type|rae sremmurd",
-            "this could be us|rae sremmurd",
-            "mia|kombo the x writer",
-            "no le hables de amor|bengochea",
+            "fake anthem|the placeholders",
+            "fake ballad|the placeholders",
+            "fake|dj example",
+            "cancion de prueba|ejemplo",
         }
         stmt = (
             select(TrackModel.fingerprint, TrackSkipModel.skipped_at)
@@ -364,8 +364,8 @@ class TestImportStreamingHistorySpotifyUseCase:
             .order_by(TrackSkipModel.skipped_at)
         )
         assert (await async_session_db.execute(stmt)).all() == [
-            ("come get her|rae sremmurd", datetime(2017, 1, 10, 12, 32, 36, tzinfo=UTC)),
-            ("alone|mxndxz", datetime(2023, 4, 15, 10, 53, 23, tzinfo=UTC)),
+            ("fake intro|the placeholders", datetime(2017, 1, 1, 0, 0, 0, tzinfo=UTC)),
+            ("dummy|nobody", datetime(2023, 1, 1, 0, 3, 5, tzinfo=UTC)),
         ]
 
     async def test__skips__played_track__same_track(
