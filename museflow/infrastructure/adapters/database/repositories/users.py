@@ -317,7 +317,12 @@ class EmailTokenSQLRepository(EmailTokenRepository):
         return email_token_db.to_entity() if email_token_db else None
 
     async def delete(self, purpose: EmailTokenPurpose, email: str) -> None:
-        stmt = delete(EmailTokenModel).where(EmailTokenModel.purpose == purpose, EmailTokenModel.email == email)
+        stmt = delete(EmailTokenModel).where(
+            EmailTokenModel.purpose == purpose,
+            EmailTokenModel.email == email,
+            # The links found by their address have no user, and the partial unique index covers them only
+            EmailTokenModel.user_id.is_(None),
+        )
         await self.session.execute(stmt)
 
     async def purge(self, user_id: uuid.UUID) -> None:
