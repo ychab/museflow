@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +11,7 @@ from museflow.application.use_cases.user_delete import delete_user
 from museflow.domain.entities.user import User
 from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import PlaylistType
+from museflow.infrastructure.adapters.database.models import EmailTokenModel
 from museflow.infrastructure.adapters.database.models import TrackModel
 from museflow.infrastructure.adapters.database.models import TrackPlayModel
 from museflow.infrastructure.adapters.database.models import UserModel
@@ -107,6 +110,33 @@ class TestDeleteUserUseCase:
             PlaylistTrackModel.playlist_id == PlaylistModel.id,
         )
         assert (await async_session_db.execute(stmt_playlist_track)).scalars().all() == [other_user_db.id]
+
+    async def test__links_holding_the_address__deleted(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        uow: UnitOfWorkPort,
+    ) -> None:
+        for purpose in (EmailTokenPurpose.PASSWORD_RESET, EmailTokenPurpose.REGISTRATION):
+            await EmailTokenModelFactory.create_async(purpose=purpose, email=user.email, user_id=None)
+        other_link_db = await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.PASSWORD_RESET, user_id=None
+        )
+
+        await delete_user(user_id=user.id, uow=uow)
+
+        stmt = select(EmailTokenModel.email)
+        assert (await async_session_db.execute(stmt)).scalars().all() == [other_link_db.email]
+
+    async def test__unknown_user__user_kept(
+        self,
+        async_session_db: AsyncSession,
+        user: User,
+        uow: UnitOfWorkPort,
+    ) -> None:
+        await delete_user(user_id=uuid.uuid4(), uow=uow)
+
+        assert (await async_session_db.execute(select(UserModel.id))).scalars().all() == [user.id]
 
     async def test__usage_deleted(
         self,
