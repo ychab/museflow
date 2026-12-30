@@ -86,9 +86,9 @@ class OpenRouterSettings(BaseSettings):
         MAX_TOKENS=12_288,
     )
 
-    # Zero Data Retention: only route to provider endpoints that neither store prompts and completions nor train on
-    # them, since our prompts carry the user's listening history. Narrows the models available; `data_collection:
-    # deny` is sent either way.
+    # Zero Data Retention: our prompts carry the user's listening history. Accepted risk: unless the OpenRouter
+    # account is set to "ZDR only", it also allows endpoints that may keep a prompt to detect abuse, never to train.
+    # Narrows the models available; `data_collection: deny` is sent either way.
     ZDR: bool = True
 
     HTTP_TIMEOUT: float = 180.0
