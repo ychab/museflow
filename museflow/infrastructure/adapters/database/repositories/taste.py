@@ -65,6 +65,8 @@ class TasteProfileSQLRepository(TasteProfileRepository):
         unset_stmt = (
             update(TasteProfileModel)
             .where(TasteProfileModel.user_id == user_id, TasteProfileModel.is_default)
+            # The date is kept, against the column's `onupdate`: the default says nothing of the profile's content, and
+            # the lists are sorted by it
             .values(is_default=False, updated_at=TasteProfileModel.updated_at)
         )
         await self.session.execute(unset_stmt)
@@ -215,7 +217,7 @@ class TasteProfileSQLRepository(TasteProfileRepository):
         stmt = (
             update(TasteProfileModel)
             .where(*filters)
-            # Kept: the default says nothing of the profile's content, and the lists are sorted by this date
+            # The date is kept, as in `set_default`
             .values(is_default=True, updated_at=TasteProfileModel.updated_at)
             .returning(TasteProfileModel.id)
         )

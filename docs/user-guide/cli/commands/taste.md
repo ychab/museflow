@@ -92,7 +92,11 @@ museflow taste set-default [--email <email>] --name <name>
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--name` | required | Profile name (unique per user). |
 
-The first profile built is the default until another one is chosen: building or rebuilding a profile never changes it.
+The first profile built is the default until another one is chosen or it is [deleted](#taste-delete): building or
+rebuilding a profile never changes it.
+
+A profile still building can be the default: `playlist discover` is refused until its build completes, unless `--name`
+gives another one.
 
 **Output.** `Taste profile '<name>' is now the default of <email>.`, or an error if no profile has that name.
 
