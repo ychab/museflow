@@ -28,7 +28,7 @@ class TasteProfile:
     rated_only: bool = False  # seeded with the tracks the user rated only
 
     status: TasteProfileStatus = TasteProfileStatus.FINISHED
-    is_default: bool = False  # guides a discovery that names none; only read, a save leaves it to the repository
+    is_default: bool = False  # guides a discovery that names none
 
     created_at: datetime
     updated_at: datetime

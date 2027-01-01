@@ -29,7 +29,7 @@ class TasteProfileModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     __tablename__ = "museflow_taste_profile"
     __table_args__ = (
         UniqueConstraint("user_id", "name", name="uq_museflow_taste_profile_user_name"),
-        # One default per user at most; the repository keeps it at one as long as the user has a profile
+        # At most one: an index can't require one
         Index("uq_museflow_taste_profile_user_default", "user_id", unique=True, postgresql_where=text("is_default")),
     )
 

@@ -87,7 +87,7 @@ next page. `GET /api/v1/tracks/unrated` needs the `source` (`history` or `discov
 then ask the first page again, as a rated track leaves the list.
 
 `PUT /api/v1/taste-profiles/{name}/default` chooses the taste profile that guides a discovery naming none; until then, it
-is the first one built.
+is the user's first one. Deleting the default gives its place to the most recently created profile left.
 
 `PUT /api/v1/playlists/{playlist_id}/verdict` says whether a discovery or an exploration is any good as a whole, `up`
 or `down`, with an optional reason when it is down; `DELETE` takes it back.
