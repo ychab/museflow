@@ -23,7 +23,6 @@ from opentelemetry.sdk.metrics.export import NumberDataPoint
 from redis.asyncio import Redis
 
 from museflow.application.outputs.security import AccessTokenClaims
-from museflow.application.ports.repositories.users import UserIdentityRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import EmailTokenManagerPort
@@ -55,6 +54,7 @@ from museflow.infrastructure.settings.web_push import web_push_settings
 
 from tests.conftest import MetricsCollector
 from tests.integration.factories.models.user import EmailTokenModelFactory
+from tests.integration.factories.models.user import UserIdentityModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
@@ -1084,11 +1084,10 @@ class TestUserLoginGoogle:
         url: str,
         payload: dict[str, str],
         user: User,
-        user_identity_repository: UserIdentityRepository,
         google_token_stub: None,
         async_client: AsyncClient,
     ) -> None:
-        await user_identity_repository.upsert(user.id, issuer="https://accounts.google.com", subject="known-subject")
+        await UserIdentityModelFactory.create_async(user_id=user.id, subject="known-subject")
 
         response = await async_client.post(url, json=payload)
 
@@ -1174,20 +1173,6 @@ class TestUserLoginGoogle:
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert response.json()["code"] == "identity_provider_unavailable"
 
-    async def test__not_configured(
-        self,
-        url: str,
-        payload: dict[str, str],
-        async_client: AsyncClient,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(google_settings, "CLIENT_ID", None)
-
-        response = await async_client.post(url, json=payload)
-
-        assert response.status_code == status.HTTP_409_CONFLICT
-        assert response.json()["code"] == "google_login_not_configured"
-
     async def test__rate_limited__successes_too(
         self,
         url: str,
@@ -1207,6 +1192,25 @@ class TestUserLoginGoogle:
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert "Retry-After" in response.headers
         assert len(spotify_wiremock.get_requests(google_token_path)) == 2
+
+
+class TestUserLoginGoogleNotConfigured:
+    async def test__refused(self, async_client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(google_settings, "CLIENT_ID", None)
+
+        response = await async_client.post(
+            app.url_path_for("user_login_google"),
+            json={
+                "code": "4/dummy-code",
+                "code_verifier": "dummy-verifier-of-the-browser-43-characters-long",
+                "nonce": "dummy-nonce-of-the-browser",
+                "redirect_uri": "https://app.example.com/login/google",
+                "locale": "fr",
+            },
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "google_login_not_configured"
 
 
 class TestUserTokenRefresh:
@@ -1941,6 +1945,7 @@ class TestUserCurrentEmailChangeConfirm:
             purpose=EmailTokenPurpose.PASSWORD_RESET,
             email=user.email,
         )
+        await UserIdentityModelFactory.create_async(user_id=user.id)
 
         # No access token: the link often opens on another device
         response = await async_client.post(url, json={"token": self.TOKEN})
@@ -1955,6 +1960,9 @@ class TestUserCurrentEmailChangeConfirm:
             select(UserSessionModel.id).where(UserSessionModel.user_id == user.id)
         )
         assert set(session_ids) == {user_session.id}
+        # The Google account of the former address no longer logs in
+        identity_stmt = select(UserIdentityModel).where(UserIdentityModel.user_id == user.id)
+        assert await async_session_db.scalar(identity_stmt) is None
         # The link opens once, and a reset link sent to the former address no longer opens
         email_token_ids = await async_session_db.scalars(
             select(EmailTokenModel.id).where(EmailTokenModel.id.in_([email_token.id, reset_token_db.id]))

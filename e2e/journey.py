@@ -152,6 +152,7 @@ def main() -> None:
         _step("Log in with Google")
         # The browser's part: it draws the secrets of the login, and Google's page sends it back with the code
         state, nonce, code_verifier = secrets.token_urlsafe(), secrets.token_urlsafe(), secrets.token_urlsafe(48)
+
         response = httpx.get(
             GOOGLE_AUTH_URL,
             params={

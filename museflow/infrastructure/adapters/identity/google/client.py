@@ -78,6 +78,7 @@ class GoogleIdentityProvider(IdentityProviderPort):
                     "require": ["exp", "aud", "iss"],
                 },
             )
+
             claims_dto = GoogleIdTokenClaims.model_validate(to_storable(claims))
         except (ValidationError, jwt.InvalidTokenError) as e:
             logger.warning(f"Google login refused, its ID token is invalid: {type(e).__name__}")

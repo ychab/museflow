@@ -30,7 +30,6 @@ class GoogleSettings(BaseSettings):
     CLIENT_ID: str | None = None
     CLIENT_SECRET: SecretStr | None = None
 
-    # HTTPS but for a local test server: the answer is trusted for where it comes from, its signature is not checked
     TOKEN_ENDPOINT: HttpUrl = HttpUrl("https://oauth2.googleapis.com/token")
 
     # The user waits for the answer, never asked again
@@ -40,6 +39,15 @@ class GoogleSettings(BaseSettings):
     @classmethod
     def empty_is_none(cls, value: str | None) -> str | None:
         return value or None
+
+    @field_validator("TOKEN_ENDPOINT")
+    @classmethod
+    def token_endpoint_https(cls, value: HttpUrl) -> HttpUrl:
+        # The answer is trusted for where it comes from, its signature is not checked. A name without a dot is a
+        # container's, on a private network
+        if value.scheme != "https" and value.host != "127.0.0.1" and "." in (value.host or ""):
+            raise ValueError("GOOGLE_TOKEN_ENDPOINT must use https, except on localhost or between containers")
+        return value
 
     @model_validator(mode="after")
     def check_client_secret(self) -> Self:

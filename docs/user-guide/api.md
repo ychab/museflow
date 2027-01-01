@@ -44,8 +44,9 @@ a refresh token. In Swagger, **Authorize** does the same with the email and the 
 with every request. It logs in on its own session: a logout from Swagger ends that one, not the session of tokens
 copied from a manual login. The refresh and the logout: [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow).
 
-`POST /api/v1/users/login/google` logs in with a Google account instead, and creates the account the first time. It
-needs a web client, whose page starts the login, and the `GOOGLE_*` settings:
+`POST /api/v1/users/login/google` logs in with a Google account instead. The first time, it links the account of the same
+address or creates one, only for an address Google hosts (Gmail, Google Workspace). It needs a web client, whose page
+starts the login, and the `GOOGLE_*` settings:
 [Login with Google](../technical/api-authentication.md#login-with-google-653).
 
 ## Connect Spotify

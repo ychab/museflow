@@ -29,7 +29,8 @@ async def update_user(
     changed because it leaked must log out whoever used it, and the owner of the account is told, should someone else
     have changed it. The email changes nothing to the sessions. Either ends a pending email change and reset link:
     whoever knew the former password may have asked the change, and an admin's email would be replaced once its link
-    is opened. The locale and the client settings guard nothing: they end no link.
+    is opened. A new email also unlinks the accounts of the identity providers. The locale and the client settings
+    guard nothing: they end no link.
 
     Args:
         keep_session_id: The session asking the change, kept on a new password. None (an admin, from the CLI) ends
@@ -39,7 +40,9 @@ async def update_user(
         UserEmailAlreadyExistsError: If the new email is already registered by another user.
         UserClientSettingsLimitError: If the client settings, once merged, are too many: nothing is updated.
     """
-    if user_in.email and user_in.email != user.email:
+    is_email_changed = user_in.email is not None and user_in.email != user.email
+
+    if user_in.email and is_email_changed:
         async with uow:
             existing = await uow.users.get_by_email(user_in.email)
         if existing:
@@ -59,6 +62,9 @@ async def update_user(
             # A reset link read by someone else would take the account back from the new password, or, sent to the
             # former address, open the account of whoever registers it next
             await uow.email_tokens.delete(EmailTokenPurpose.PASSWORD_RESET, user.email)
+        if is_email_changed:
+            # Linked for the former address, whose owner may be someone else: they would still log in
+            await uow.user_identities.purge(user.id)
         if hashed_password:
             await uow.user_sessions.purge(user.id, keep_session_id=keep_session_id)
 

@@ -117,6 +117,11 @@ class UserIdentityRepository(ABC):
         """Links an identity to a user, replacing the one they had at this issuer: it no longer logs them in."""
         ...
 
+    @abstractmethod
+    async def purge(self, user_id: uuid.UUID) -> None:
+        """Unlinks every identity of a user: none logs them in any more."""
+        ...
+
 
 class UserPushSubscriptionRepository(ABC):
     """Where to push the notifications of the users: one device per session at most, which ends with it."""

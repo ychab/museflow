@@ -90,10 +90,10 @@ flowchart TB
     W -- no --> N["403"]
 ```
 
-- **The key is Google's `sub`**, never the email, which can change: once linked, Google logs in to the account whatever
-  the email of either has become.
-- **Google must host the address** (`@gmail.com`, or a Google Workspace: `email_verified` with `hd`) to link an account
-  or to open one. Google checked any other address once, and its owner may have changed since
+- **The key is Google's `sub`**, never the email, which can change: once linked, the Google account logs in whatever its
+  own email has become.
+- **Google must host the address** (`email_verified`, with `@gmail.com` or the `hd` of a Google Workspace) to link an
+  account or to open one. Google checked any other address once, and its owner may have changed since
   ([its guide](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)): the former one would
   enter the account, and stay linked to it after the real owner took it back with a password reset.
 - **The client holds the login in progress**, the API nothing: the page draws a `state`, a `nonce` and a PKCE
@@ -107,9 +107,9 @@ flowchart TB
 - **No password yet**: the login by email answers as for an unknown address, in the same time. Changing the email or
   the password and deleting the account ask for the current password, so the user sets one first through the
   [reset link](#password-change-and-reset-392). `GET /users/me` tells it (`has_password`).
-- **Accepted risk: changing the email keeps the Google account linked**, as no route unlinks it. Whoever leaves a
-  Gmail address still enters with it, until a login with the Google account of the new address replaces it.
-- **Off without `GOOGLE_CLIENT_ID`**: the route answers `409`.
+- **Changing the email unlinks the Google account**, linked for the former address. A thief who moved the account to
+  their own Gmail would otherwise still enter after its owner took it back, and so would the administrator of a
+  Workspace its user left. The next login with the Google account of the new address links it.
 
 ??? example "The login, step by step"
 
@@ -146,6 +146,7 @@ flowchart TB
 | Google does not host the address | `403`: register or log in by email |
 | The address is off the list, or the account inactive | `403`, which only the owner of the Google account sees |
 | The account was opened by another request meanwhile | `409`: a new try logs in |
+| The server has no `GOOGLE_CLIENT_ID` | `409`, with a code of its own: no try will work, the client hides the button |
 | The client tried too many times | `429` + `Retry-After` |
 | Google can't be reached, or refuses our own settings | `503`, the reason in the logs |
 
@@ -226,11 +227,11 @@ flowchart TB
   is sent at best: a failed send is logged, the change stands.
 - **A new password ends a pending change**, from the route, a reset or the CLI: whoever knew the former password may
   have asked it. The confirmation deletes a pending reset link of the former address too, which would otherwise open
-  the account of whoever registers that address next.
+  the account of whoever registers that address next, and [unlinks the Google account](#login-with-google-653).
 - **An inactive account changes nothing**: its request is refused as any other, and an account deactivated since its
   link was sent gets a `403` at the confirmation.
 - **The CLI changes the email straight away** (`users update --email`): the admin vouches for the address. It ends a
-  pending change and the reset link of the former address too.
+  pending change and the reset link of the former address, and unlinks the Google account too.
 
 | Failure | Answer |
 |---|---|

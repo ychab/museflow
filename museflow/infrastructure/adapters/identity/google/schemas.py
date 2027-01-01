@@ -13,7 +13,7 @@ class GoogleToken(BaseModel):
 
     model_config = ConfigDict(hide_input_in_errors=True)
 
-    id_token: str = Field(repr=False)
+    id_token: str = Field(max_length=16_384, repr=False)
 
 
 class GoogleIdTokenClaims(BaseModel):
@@ -23,5 +23,5 @@ class GoogleIdTokenClaims(BaseModel):
     email: Email = Field(repr=False)
     email_verified: bool = False
     # The organization whose Google Workspace hosts the account: absent for any other one
-    hd: str | None = None
+    hd: Annotated[str, Field(max_length=255)] | None = None
     nonce: str = Field(repr=False)

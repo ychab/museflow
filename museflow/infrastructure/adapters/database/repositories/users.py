@@ -125,6 +125,10 @@ class UserIdentitySQLRepository(UserIdentityRepository):
         return user_db.to_entity() if user_db else None
 
     async def upsert(self, user_id: uuid.UUID, issuer: str, subject: str) -> None:
+        # One at a time per user: ON CONFLICT settles a race on one unique constraint, and the table has two. Two first
+        # logins at once would break the other
+        await self.session.execute(select(UserModel.id).where(UserModel.id == user_id).with_for_update(key_share=True))
+
         stmt = (
             pg_insert(UserIdentityModel)
             .values(id=uuid.uuid4(), user_id=user_id, issuer=issuer, subject=subject)
@@ -133,8 +137,10 @@ class UserIdentitySQLRepository(UserIdentityRepository):
                 set_={"subject": subject, "updated_at": datetime.now(UTC)},
             )
         )
-
         await self.session.execute(stmt)
+
+    async def purge(self, user_id: uuid.UUID) -> None:
+        await self.session.execute(delete(UserIdentityModel).where(UserIdentityModel.user_id == user_id))
 
 
 class UserSessionSQLRepository(UserSessionRepository):

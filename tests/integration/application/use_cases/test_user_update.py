@@ -18,10 +18,12 @@ from museflow.domain.enums import EmailTokenPurpose
 from museflow.domain.enums import Locale
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
+from museflow.infrastructure.adapters.database.models import UserIdentityModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 
 from tests.integration.factories.models.user import EmailTokenModelFactory
+from tests.integration.factories.models.user import UserIdentityModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
 
@@ -45,6 +47,7 @@ class TestUpdateUserUseCase:
             purpose=EmailTokenPurpose.EMAIL_CHANGE,
             user_id=user.id,
         )
+        await UserIdentityModelFactory.create_async(user_id=user.id)
         user_update_data = UserUpdateInput(email="foo@example.com")
 
         await update_user(
@@ -68,6 +71,9 @@ class TestUpdateUserUseCase:
             select(EmailTokenModel.id).where(EmailTokenModel.id.in_([reset_token_db.id, email_change_token_db.id]))
         )
         assert list(email_token_ids) == []
+        # The Google account of the former address no longer logs in
+        identity_stmt = select(UserIdentityModel).where(UserIdentityModel.user_id == user.id)
+        assert await async_session_db.scalar(identity_stmt) is None
         # The password did not change: no notice
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})
         assert search_response.json()["messages_count"] == 0
@@ -118,6 +124,7 @@ class TestUpdateUserUseCase:
         password_hasher: PasswordHasherPort,
         user_notifier: UserNotifierPort,
     ) -> None:
+        await UserIdentityModelFactory.create_async(user_id=user.id)
         user_update_data = UserUpdateInput(email=user.email)
 
         await update_user(
@@ -134,6 +141,9 @@ class TestUpdateUserUseCase:
         user_db = result.scalar_one()
 
         assert user_db.email == user_update_data.email == user.email
+        # Same address, same owner: still linked
+        identity_stmt = select(UserIdentityModel).where(UserIdentityModel.user_id == user.id)
+        assert await async_session_db.scalar(identity_stmt) is not None
 
     async def test__update_email__already_exists(
         self,

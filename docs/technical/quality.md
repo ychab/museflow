@@ -7,7 +7,7 @@ The testing rules are written in [`tests/AGENTS.md`](https://github.com/ychab/mu
 | Principle | In practice |
 |---|---|
 | **Plain over DRY (DAMP)** | A test reads top to bottom on its own: *descriptive and meaningful phrases* over *don't repeat yourself*. The arrange is shared through factories and fixtures named after what they give; the act and the asserts are written out in each test, even when repeated, so no helper hides what is checked. The source code is DRY, a rule living in one place; a test is factored last, as an indirection costs the reader more than the repetition costs the writer |
-| **Integration tests are the primary focus** | Full flows run against a real PostgreSQL and WireMock stand-ins for Spotify and OpenRouter, so SQL (including the `ON CONFLICT` merge rules), HTTP mapping and use-case orchestration are exercised together |
+| **Integration tests are the primary focus** | Full flows run against a real PostgreSQL and WireMock stand-ins for Spotify, OpenRouter and Google, so SQL (including the `ON CONFLICT` merge rules), HTTP mapping and use-case orchestration are exercised together |
 | **Unit tests fill gaps** | Error branches and edge cases that are awkward to reach end to end: rate-limit exhaustion, invalid LLM replies, empty inputs. Ports are replaced with `mock.AsyncMock` / `mock.Mock(spec=Port)` |
 | **No fake in-memory repositories** | A fake repository is a second implementation that can disagree with the real one. The real one runs against a real database; the mock only asserts calls |
 | **Do not mirror happy paths** | If an integration test covers the nominal flow, there is no unit test repeating it |
@@ -38,7 +38,7 @@ Measured on the current tree:
 
 **Two session fixtures.** `async_session_db` is the autouse default: the test runs inside an outer transaction that is rolled back at the end, which is fast and needs no cleanup. The code under test writes through its unit of work, whose blocks run on the same connection with `join_transaction_mode="create_savepoint"`: each block's commit releases a savepoint, so the test sees the rows and they still disappear at the end. Since those writes go through other sessions, the test session reloads rows on every SELECT (`populate_existing`) instead of serving what it cached. `async_session_trans` is for the rare test where real commit semantics matter (the unit of work itself); it commits for real and cleans up with `TRUNCATE ... RESTART IDENTITY CASCADE`, which is slower.
 
-**WireMock for both external APIs.** `docker-compose.yml` starts one WireMock container for Spotify and one for OpenRouter, with stub assets under `tests/assets/wiremock/`. A small `WireMockContext` creates per-test mappings and deletes them on exit, and resets scenario state when scenarios were used. Adapter tests therefore exercise real HTTP, retries and header handling.
+**WireMock for the external APIs.** `docker-compose.yml` starts one WireMock container for Spotify, which also answers for Google's login, and one for OpenRouter, with stub assets under `tests/assets/wiremock/`. A small `WireMockContext` creates per-test mappings and deletes them on exit, and resets scenario state when scenarios were used. Adapter tests therefore exercise real HTTP, retries and header handling.
 
 **Parallelism without WireMock races.** WireMock is a shared mutable resource: a one-off stub created by one test can match a request from another test running on a different worker. Tests that use it are marked `@pytest.mark.wiremock("spotify")` or `("openrouter")` (or both). A collection hook in [`tests/conftest.py`](https://github.com/ychab/museflow/blob/main/tests/conftest.py) groups tests by server using union-find: if any test uses both servers, the two servers merge into one group transitively. Each group becomes one `xdist_group`, which `--dist=loadgroup` pins to a single worker so its tests run serially. The rest of the suite still runs fully parallel (`-n auto`). The history of this fix (a per-ID cleanup first, then the union-find grouping) is in the git log; the mechanism is documented in the hook's docstring.
 
@@ -272,7 +272,8 @@ sets them in the environment of `make e2e-up` (see the compose file).
   `redirect_uri` with the code `e2e-authorization-code` and the state echoed. The API exchanges the code inside the
   network, which the two settings `SPOTIFY_AUTH_ENDPOINT` and `SPOTIFY_TOKEN_ENDPOINT` already allow.
 - **Google's page is a stub too**, which the client opens in place of the real one: `/google/auth`, with the client ID
-  `e2e-google-client-id`. Each login is a new Gmail user, so a new account.
+  `e2e-google-client-id`. The API exchanges the code at `GOOGLE_TOKEN_ENDPOINT`, inside
+  the network. Each login is a new Gmail user, so a new account.
 - **One fictional world**, under `e2e/`, apart from the integration tests' stubs: the tracks of the streaming history
   archive (`assets/streaming-history.zip`) are the ones `assets/enrichment.sql` tags, and the advisor's artists are
   the ones the search stubs find, so the discovery playlist is always the same ten tracks.
@@ -282,8 +283,8 @@ sets them in the environment of `make e2e-up` (see the compose file).
 - **The journey as proof.** `make e2e-journey` runs a user's first journey through the API, as a client would
   ([`e2e/journey.py`](https://github.com/ychab/museflow/blob/main/e2e/journey.py)): register through Mailpit, connect
   Spotify, subscribe a device, import, decrypt the notification received, tag, build a profile, create a discovery
-  playlist, then check its tracks and their album covers; another user then logs in with Google. A change of an adapter that the stubs no longer follow
-  fails it here, before a client meets it.
+  playlist, then check its tracks and their album covers; another user then logs in with Google. A change of an
+  adapter that the stubs no longer follow fails it here, before a client meets it.
 
 ## Static analysis
 

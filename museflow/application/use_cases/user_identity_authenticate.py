@@ -20,9 +20,9 @@ async def authenticate_user_identity(
 ) -> User:
     """Authenticates a user with their account at an identity provider, creating theirs at the first login.
 
-    An identity already known logs in, whatever its email has become. A new one is linked to the account of its email,
-    or opens one without a password, only if the provider hosts the address: otherwise its former owner could enter
-    the account, and stay linked to it after the real one took it back with a password reset.
+    An identity already known logs in, whatever its email has become at the provider. A new one is linked to the
+    account of its email, or opens one without a password, only if the provider hosts the address: otherwise its
+    former owner could enter the account, and stay linked to it after the real one took it back with a password reset.
 
     Args:
         locale: The language of the account, if this login creates it.
@@ -56,6 +56,7 @@ async def authenticate_user_identity(
             if user is None:
                 if allowed_emails is not None and identity.email not in allowed_emails:
                     raise UserRegistrationNotAllowedError()
+
                 user = await uow.users.create(
                     UserCreateInput(email=identity.email, locale=locale),
                     hashed_password=None,

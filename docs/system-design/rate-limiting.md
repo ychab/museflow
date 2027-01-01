@@ -139,6 +139,8 @@ flowchart TB
   a hit would not be. The three are taken in one script, all or none, so a burst of refused attempts holds no room in
   the other limits and cannot refuse an attempt that has room (#382). Only failures count in the end, an unknown email
   as a wrong password, so the `429` reveals no account either.
+- **A login with Google counts even when it succeeds**: no password is guessed there, the limit bounds the calls to
+  Google.
 - **10 per 15 minutes is a capacity, not a pace**: ten failures in ten seconds are all answered; the 11th waits 90
   seconds, then one attempt comes back every 90 seconds. A user who mistypes twice never waits.
 - **The strict limit is per email and address**: someone failing on purpose fills their own budget, not the owner's,

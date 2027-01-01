@@ -114,6 +114,7 @@ infrastructure's ([#49](https://github.com/ychab/museflow/pull/49)). Three point
 |---|---|
 | `ProviderLibraryPort` (search, create / delete playlist, play) | `SpotifyLibraryAdapter`, built by `SpotifyLibraryFactory` |
 | `ProviderOAuthPort` | `SpotifyOAuthAdapter` |
+| `IdentityProviderPort` (log in with an account held elsewhere) | `GoogleIdentityProvider` |
 | `ProviderStreamingHistoryPort` (parse an export file) | `SpotifyStreamingHistoryAdapter` |
 | `ProviderCatalogPort` (album covers and a track's duration, read with the application's own credentials) | `SpotifyCatalogAdapter` |
 | `AlbumCoverCachePort` (the covers, kept for a while) | `RedisAlbumCoverCache` |
