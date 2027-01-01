@@ -132,6 +132,7 @@ class TestTasteProfileList:
             "name": profiles_db[1].name,
             "title": profiles_db[1].title,
             "status": "finished",
+            "is_default": False,
             "tracks_count": profiles_db[1].tracks_count,
             "logic_version": profiles_db[1].logic_version,
             "created_at": profiles_db[1].created_at.isoformat().replace("+00:00", "Z"),
@@ -194,6 +195,41 @@ class TestTasteProfileGet:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["errors"][0]["loc"] == ["path", "name"]
+
+
+class TestTasteProfileDefaultSet:
+    async def test__not_authenticated(self, async_client: AsyncClient) -> None:
+        response = await async_client.put(app.url_path_for("taste_profile_default_set", name="winter"))
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    # Still building: accepted, the discovery checks it
+    @pytest.mark.parametrize("profile_status", list(TasteProfileStatus))
+    async def test__nominal(
+        self,
+        user: User,
+        access_token: str,
+        async_client: AsyncClient,
+        profile_status: TasteProfileStatus,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="summer", is_default=True)
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="winter", status=profile_status)
+
+        response = await async_client.put(app.url_path_for("taste_profile_default_set", name="winter"))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert response.content == b""
+        response = await async_client.get(app.url_path_for("taste_profile_list"))
+        defaults = {item["name"]: item["is_default"] for item in response.json()["items"]}
+        assert defaults == {"summer": False, "winter": True}
+
+    async def test__other_user__not_found(self, user: User, access_token: str, async_client: AsyncClient) -> None:
+        await TasteProfileModelFactory.create_async(name="winter")
+
+        response = await async_client.put(app.url_path_for("taste_profile_default_set", name="winter"))
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["detail"] == "Taste profile not found"
 
 
 class TestTasteProfileDelete:

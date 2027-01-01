@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: b96773c9e4bb
+Revision ID: 9aff3afa3735
 Revises:
-Create Date: 2026-12-25 20:33:36.795413
+Create Date: 2027-01-01 09:16:14.655635
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = 'b96773c9e4bb'
+revision: str = '9aff3afa3735'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -141,6 +141,7 @@ def upgrade() -> None:
     sa.Column('logic_version', sa.String(length=32), nullable=False),
     sa.Column('rated_only', sa.Boolean(), server_default=sa.text('false'), nullable=False),
     sa.Column('status', sa.Enum('BUILDING', 'FINISHED', name='tasteprofilestatus'), server_default='FINISHED', nullable=False),
+    sa.Column('is_default', sa.Boolean(), server_default=sa.text('false'), nullable=False),
     sa.Column('checkpoint_profile', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
     sa.Column('checkpoint_batch_index', sa.Integer(), nullable=True),
     sa.Column('checkpoint_periods', postgresql.JSONB(none_as_null=True, astext_type=sa.Text()), nullable=True),
@@ -151,6 +152,7 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'name', name='uq_museflow_taste_profile_user_name')
     )
     op.create_index(op.f('ix_museflow_taste_profile_user_id'), 'museflow_taste_profile', ['user_id'], unique=False)
+    op.create_index('uq_museflow_taste_profile_user_default', 'museflow_taste_profile', ['user_id'], unique=True, postgresql_where=sa.text('is_default'))
     op.create_table('museflow_track_skip',
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('user_id', sa.UUID(), nullable=False),
@@ -357,6 +359,7 @@ def downgrade() -> None:
     op.drop_table('museflow_user_email_token')
     op.drop_index(op.f('ix_museflow_track_skip_track_id'), table_name='museflow_track_skip')
     op.drop_table('museflow_track_skip')
+    op.drop_index('uq_museflow_taste_profile_user_default', table_name='museflow_taste_profile', postgresql_where=sa.text('is_default'))
     op.drop_index(op.f('ix_museflow_taste_profile_user_id'), table_name='museflow_taste_profile')
     op.drop_table('museflow_taste_profile')
     op.drop_table('museflow_provider_auth_token')

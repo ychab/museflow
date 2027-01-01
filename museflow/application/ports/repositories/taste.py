@@ -25,13 +25,29 @@ class TasteProfileRepository(ABC):
     async def get(self, user_id: uuid.UUID, name: str) -> TasteProfile | None: ...
 
     @abstractmethod
-    async def get_latest(self, user_id: uuid.UUID) -> TasteProfile | None: ...
+    async def get_default(self, user_id: uuid.UUID) -> TasteProfile | None: ...
 
     @abstractmethod
-    async def upsert(self, profile: TasteProfile) -> TasteProfile: ...
+    async def set_default(self, user_id: uuid.UUID, name: str) -> bool:
+        """Moves the default to the named profile.
+
+        Returns:
+            False when the user has no profile of that name. The former default has lost its flag by then: the caller
+            must roll back.
+        """
+        ...
 
     @abstractmethod
-    async def delete(self, user_id: uuid.UUID, name: str) -> bool: ...
+    async def upsert(self, profile: TasteProfile) -> TasteProfile:
+        """Saves the profile, whatever its `is_default`: a new one is the default when the user has none, an existing
+        one keeps its flag.
+        """
+        ...
+
+    @abstractmethod
+    async def delete(self, user_id: uuid.UUID, name: str) -> bool:
+        """Deletes the profile; the most recently created one left takes over a default deleted."""
+        ...
 
     @abstractmethod
     async def upsert_checkpoint(
@@ -47,7 +63,7 @@ class TasteProfileRepository(ABC):
         batch_index: int,
         periods: list[ListeningPeriod] | None,
     ) -> None:
-        """Saves the profile merged so far, marking it building.
+        """Saves the profile merged so far, marking it building. Its default flag follows the rule of `upsert`.
 
         Args:
             periods: The periods of the build, given with its first checkpoint only: None keeps those saved, which

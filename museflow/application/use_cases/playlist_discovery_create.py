@@ -90,7 +90,7 @@ class CreateDiscoveryPlaylistUseCase:
             if config.profile_name is not None:
                 profile = await uow.taste_profiles.get(user_id=user.id, name=config.profile_name)
             else:
-                profile = await uow.taste_profiles.get_latest(user_id=user.id)
+                profile = await uow.taste_profiles.get_default(user_id=user.id)
 
             if profile is None:
                 raise TasteProfileNotFoundError()

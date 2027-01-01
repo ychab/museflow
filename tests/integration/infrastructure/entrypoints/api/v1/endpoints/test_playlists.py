@@ -151,7 +151,7 @@ class TestPlaylistDiscoveryCreate:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TasteProfileModelFactory.create_async(user_id=user.id, name="winter")
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="winter", is_default=True)
 
         response = await async_client.post(url, json={"prompt": "lo-fi jazz for focus", "playlist_limit": 5})
 
@@ -193,7 +193,7 @@ class TestPlaylistDiscoveryCreate:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TasteProfileModelFactory.create_async(user_id=user.id)
+        await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
 
         response = await async_client.post(url, json={})
 
@@ -220,7 +220,9 @@ class TestPlaylistDiscoveryCreate:
         access_token: str,
         async_client: AsyncClient,
     ) -> None:
-        await TasteProfileModelFactory.create_async(user_id=user.id, status=TasteProfileStatus.BUILDING)
+        await TasteProfileModelFactory.create_async(
+            user_id=user.id, is_default=True, status=TasteProfileStatus.BUILDING
+        )
 
         response = await async_client.post(url, json={})
 

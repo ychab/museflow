@@ -26,6 +26,7 @@ class TasteProfileModelFactory(BaseModelFactory[TasteProfileModel]):
     profile = Use(TasteProfileDataFactory.build)
     rated_only = False
     status = TasteProfileStatus.FINISHED
+    is_default = False  # one per user at most, by a partial unique index: a draw could give two
     # No checkpoint: random values are no state a resume could read back, and its fields go together
     checkpoint_profile = None
     checkpoint_batch_index = None

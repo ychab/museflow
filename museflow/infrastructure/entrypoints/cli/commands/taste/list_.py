@@ -35,6 +35,7 @@ def taste_list_command(
     table.add_column("ID", style="dim", no_wrap=True)
     table.add_column("Name")
     table.add_column("Title")
+    table.add_column("Default")
     table.add_column("Logic")
     table.add_column("Status")
     table.add_column("Tracks")
@@ -45,6 +46,7 @@ def taste_list_command(
             str(profile.id),
             profile.name,
             escape(profile.title),
+            "✓" if profile.is_default else "",
             profile.logic_version,
             profile.status.value,
             str(profile.tracks_count),

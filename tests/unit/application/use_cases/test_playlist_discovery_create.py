@@ -91,7 +91,7 @@ class TestCreateDiscoveryPlaylistUseCase:
     ) -> CreateDiscoveryPlaylistUseCase:
         mock_blacklist_repository.get.return_value = UserBlacklist()
         mock_playlist_repository.create.side_effect = lambda p: p
-        mock_taste_profile_repository.get_latest.return_value = TasteProfileFactory.build(user_id=user.id)
+        mock_taste_profile_repository.get_default.return_value = TasteProfileFactory.build(user_id=user.id)
         mock_provider_library.create_playlist.return_value = PlaylistFactory.build(user_id=user.id)
 
         return CreateDiscoveryPlaylistUseCase(
@@ -124,7 +124,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         )
 
         mock_taste_profile_repository.get.assert_called_once_with(user_id=user.id, name="my-profile")
-        mock_taste_profile_repository.get_latest.assert_not_called()
+        mock_taste_profile_repository.get_default.assert_not_called()
 
     async def test__taste_profile_not_found(
         self,
@@ -132,7 +132,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         use_case: CreateDiscoveryPlaylistUseCase,
         mock_taste_profile_repository: mock.AsyncMock,
     ) -> None:
-        mock_taste_profile_repository.get_latest.return_value = None
+        mock_taste_profile_repository.get_default.return_value = None
 
         with pytest.raises(TasteProfileNotFoundError):
             await use_case.create_playlist(user=user, config=CreateDiscoveryPlaylistConfigInput())
@@ -143,7 +143,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         use_case: CreateDiscoveryPlaylistUseCase,
         mock_taste_profile_repository: mock.AsyncMock,
     ) -> None:
-        mock_taste_profile_repository.get_latest.return_value = TasteProfileFactory.build(
+        mock_taste_profile_repository.get_default.return_value = TasteProfileFactory.build(
             user_id=user.id, status=TasteProfileStatus.BUILDING
         )
 
@@ -179,7 +179,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         mock_advisor.pick_discovery_tracks.assert_not_awaited()
         # Without any candidate, the library is not even read.
         assert mock_track_repository.get_known_identifiers.await_count == int(found)
-        profile = mock_taste_profile_repository.get_latest.return_value
+        profile = mock_taste_profile_repository.get_default.return_value
         mock_taste_profile_repository.get.assert_awaited_once_with(user_id=user.id, name=profile.name)
         (record,) = mock_llm_usage_repository.bulk_accumulate.call_args.args[0]
         assert (record.operation, record.playlist_id) == (LLMOperation.DISCOVER, None)
