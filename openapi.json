@@ -358,6 +358,106 @@
         }
       }
     },
+    "/api/v1/users/login/google": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "User Login Google",
+        "description": "Logs in with Google. The first login links the account of the same address, or opens one without a password, if\nGoogle hosts the address (Gmail, Google Workspace).",
+        "operationId": "user_login_google",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserGoogleLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserWithToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Google refuses the code, or its answer is for another login",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Google does not host the address, it may not open an account, or its account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The login with Google is not configured, or the account was opened meanwhile: try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts lately",
+            "headers": {
+              "Retry-After": {
+                "description": "When to try again, as an HTTP date",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Google or the rate limiter is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/token/refresh": {
       "post": {
         "tags": [
@@ -5400,6 +5500,11 @@
             "type": "boolean",
             "title": "Is Active"
           },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password",
+            "description": "False for an account opened with Google: it sets a password through the reset link before it changes its email or is deleted"
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/ProviderConnectionResponse"
@@ -5416,6 +5521,7 @@
           "locale",
           "client_settings",
           "is_active",
+          "has_password",
           "providers"
         ],
         "title": "CurrentUserResponse"
@@ -7087,9 +7193,14 @@
           "credentials_invalid",
           "account_inactive",
           "password_wrong",
+          "google_login_not_configured",
+          "identity_code_invalid",
+          "identity_email_untrusted",
+          "identity_provider_unavailable",
           "too_many_attempts",
           "authentication_unavailable",
           "email_taken",
+          "registration_not_allowed",
           "email_unchanged",
           "client_settings_limit",
           "email_unavailable",
@@ -8389,6 +8500,52 @@
           "current_password"
         ],
         "title": "UserEmailChangeRequest"
+      },
+      "UserGoogleLoginRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[\\x21-\\x7e]+$",
+            "title": "Code",
+            "description": "The code Google sent the browser back with"
+          },
+          "code_verifier": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+            "title": "Code Verifier",
+            "description": "The secret whose SHA-256 was the `code_challenge` (PKCE, `S256`)"
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 16,
+            "pattern": "^[\\x21-\\x7e]+$",
+            "title": "Nonce",
+            "description": "The `nonce` sent to Google, random"
+          },
+          "redirect_uri": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[\\x21-\\x7e]+$",
+            "title": "Redirect Uri",
+            "description": "The `redirect_uri` sent to Google, registered with it"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/Locale",
+            "description": "The language of the account, if this login creates it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "code_verifier",
+          "nonce",
+          "redirect_uri",
+          "locale"
+        ],
+        "title": "UserGoogleLoginRequest",
+        "description": "The end of a login with Google, which the client's page started with a `state`, a `nonce` and a PKCE challenge.\nThe page checks the `state` Google sends back itself, before this request."
       },
       "UserLoginRequest": {
         "properties": {

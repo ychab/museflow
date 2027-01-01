@@ -182,6 +182,7 @@ class TestUpdateUserUseCase:
         result = await async_session_db.execute(stmt)
         user_db = result.scalar_one()
 
+        assert user_db.hashed_password is not None
         assert await password_hasher.verify(password, user_db.hashed_password) is True
         # The owner is told, should someone else have changed it
         search_response = await mailpit_client.get("/api/v1/search", params={"query": f'to:"{user.email}"'})

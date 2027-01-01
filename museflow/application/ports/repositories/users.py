@@ -24,8 +24,11 @@ class UserRepository(ABC):
     async def get_by_email(self, email: EmailStr) -> User | None: ...
 
     @abstractmethod
-    async def create(self, user_in: UserCreateInput, hashed_password: str) -> User:
+    async def create(self, user_in: UserCreateInput, hashed_password: str | None) -> User:
         """Creates a new user in the database.
+
+        Args:
+            hashed_password: None for an account opened with an identity provider.
 
         Raises:
             UserAlreadyExistsError: If the email is already registered.
@@ -99,6 +102,20 @@ class UserSessionRepository(ABC):
 
     @abstractmethod
     async def delete_expired(self, user_id: uuid.UUID) -> None: ...
+
+
+class UserIdentityRepository(ABC):
+    """The accounts the users have at the identity providers: one per user and issuer."""
+
+    @abstractmethod
+    async def get_user(self, issuer: str, subject: str) -> User | None:
+        """Retrieves the user an identity logs in, active or not."""
+        ...
+
+    @abstractmethod
+    async def upsert(self, user_id: uuid.UUID, issuer: str, subject: str) -> None:
+        """Links an identity to a user, replacing the one they had at this issuer: it no longer logs them in."""
+        ...
 
 
 class UserPushSubscriptionRepository(ABC):

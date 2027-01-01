@@ -22,6 +22,7 @@ from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserPushSubscriptionSetInput
 from museflow.application.inputs.user import UserUpdateInput
 from museflow.application.ports.repositories.users import EmailTokenRepository
+from museflow.application.ports.repositories.users import UserIdentityRepository
 from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
@@ -35,6 +36,7 @@ from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserSessionNotFoundError
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
+from museflow.infrastructure.adapters.database.models import UserIdentityModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
@@ -58,7 +60,7 @@ class UserSQLRepository(UserRepository):
 
         return user_db.to_entity() if user_db else None
 
-    async def create(self, user_in: UserCreateInput, hashed_password: str) -> User:
+    async def create(self, user_in: UserCreateInput, hashed_password: str | None) -> User:
         user_dict: dict[str, Any] = user_in.model_dump(exclude={"password"})
         user_dict["hashed_password"] = hashed_password
 
@@ -103,6 +105,34 @@ class UserSQLRepository(UserRepository):
 
     async def delete(self, user_id: uuid.UUID) -> None:
         stmt = delete(UserModel).where(UserModel.id == user_id)
+
+        await self.session.execute(stmt)
+
+
+class UserIdentitySQLRepository(UserIdentityRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get_user(self, issuer: str, subject: str) -> User | None:
+        stmt = (
+            select(UserModel)
+            .join(UserIdentityModel, UserIdentityModel.user_id == UserModel.id)
+            .where(UserIdentityModel.issuer == issuer, UserIdentityModel.subject == subject)
+        )
+        result = await self.session.execute(stmt)
+        user_db = result.scalar_one_or_none()
+
+        return user_db.to_entity() if user_db else None
+
+    async def upsert(self, user_id: uuid.UUID, issuer: str, subject: str) -> None:
+        stmt = (
+            pg_insert(UserIdentityModel)
+            .values(id=uuid.uuid4(), user_id=user_id, issuer=issuer, subject=subject)
+            .on_conflict_do_update(
+                index_elements=["user_id", "issuer"],
+                set_={"subject": subject, "updated_at": datetime.now(UTC)},
+            )
+        )
 
         await self.session.execute(stmt)
 

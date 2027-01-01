@@ -13,6 +13,10 @@ PUSH_ENDPOINT_MAX_LENGTH: Final[int] = 2_048
 PUSH_P256DH_LENGTH: Final[int] = 87
 PUSH_AUTH_LENGTH: Final[int] = 22
 
+# Who a user is at an identity provider (OpenID Connect bounds the subject to 255 ASCII characters)
+USER_IDENTITY_ISSUER_MAX_LENGTH: Final[int] = 255
+USER_IDENTITY_SUBJECT_MAX_LENGTH: Final[int] = 255
+
 # The settings a client keeps on an account: far above the few it has, low enough to be read with every request
 CLIENT_SETTINGS_MAX: Final[int] = 32
 CLIENT_SETTING_KEY_MAX_LENGTH: Final[int] = 64

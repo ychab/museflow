@@ -43,6 +43,25 @@ class TestVerifyUserPasswordUseCase:
         )
         mock_rate_limiter.refund.assert_not_awaited()
 
+    @pytest.mark.parametrize("user", [{"hashed_password": None}], indirect=True)
+    async def test__no_password(
+        self,
+        limits: RateLimits,
+        user: User,
+        mock_password_hasher: mock.AsyncMock,
+        mock_rate_limiter: mock.AsyncMock,
+    ) -> None:
+        with pytest.raises(UserPasswordInvalidError):
+            await verify_user_password(
+                user=user,
+                password="testtest",
+                limits=limits,
+                password_hasher=mock_password_hasher,
+                rate_limiter=mock_rate_limiter,
+            )
+
+        mock_rate_limiter.hit.assert_not_awaited()
+
     async def test__too_many_attempts(
         self,
         limits: RateLimits,

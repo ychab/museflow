@@ -22,7 +22,7 @@ async def create_user(
         raise UserAlreadyExistsError("Email already registered")
 
     # Hashing is slow on purpose: keep it out of the block.
-    hashed_password = await password_hasher.hash(user_in.password)
+    hashed_password = await password_hasher.hash(user_in.password) if user_in.password else None
 
     async with uow:
         return await uow.users.create(user_in, hashed_password=hashed_password)

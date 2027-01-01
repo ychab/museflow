@@ -1,0 +1,39 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/google/auth",
+    "queryParameters": {
+      "client_id": {
+        "equalTo": "e2e-google-client-id"
+      },
+      "response_type": {
+        "equalTo": "code"
+      },
+      "scope": {
+        "equalTo": "openid email"
+      },
+      "redirect_uri": {
+        "matches": ".+"
+      },
+      "state": {
+        "matches": ".+"
+      },
+      "nonce": {
+        "matches": "[A-Za-z0-9_-]{16,128}"
+      },
+      "code_challenge": {
+        "matches": "[A-Za-z0-9_-]{43}"
+      },
+      "code_challenge_method": {
+        "equalTo": "S256"
+      }
+    }
+  },
+  "response": {
+    "status": 302,
+    "headers": {
+      "Location": "{{request.query.redirect_uri}}?code=e2e-{{request.query.nonce}}&state={{urlEncode request.query.state}}"
+    }
+  }
+}

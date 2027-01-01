@@ -21,6 +21,8 @@ from museflow.domain.exceptions import BlacklistItemNotFoundError
 from museflow.domain.exceptions import EmailSendError
 from museflow.domain.exceptions import EmailTokenInvalidError
 from museflow.domain.exceptions import FileStorageUnavailableError
+from museflow.domain.exceptions import IdentityCodeInvalidError
+from museflow.domain.exceptions import IdentityProviderUnavailableError
 from museflow.domain.exceptions import JobAlreadyActiveError
 from museflow.domain.exceptions import JobNotFoundError
 from museflow.domain.exceptions import LLMBudgetExceededError
@@ -52,15 +54,18 @@ from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserClientSettingsLimitError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserEmailUnchangedError
+from museflow.domain.exceptions import UserIdentityEmailUntrustedError
 from museflow.domain.exceptions import UserInactiveError
 from museflow.domain.exceptions import UserInvalidCredentialsError
 from museflow.domain.exceptions import UserPasswordInvalidError
+from museflow.domain.exceptions import UserRegistrationNotAllowedError
 from museflow.domain.exceptions import UserSessionInvalidError
 from museflow.domain.exceptions import UserSessionNotFoundError
 from museflow.infrastructure.entrypoints.api.const import REQUEST_ID_HEADER
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenExpiredError
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
 from museflow.infrastructure.entrypoints.api.exceptions import ArtistFilterNotApplicableError
+from museflow.infrastructure.entrypoints.api.exceptions import GoogleLoginNotConfiguredError
 from museflow.infrastructure.entrypoints.api.exceptions import PushNotConfiguredError
 from museflow.infrastructure.entrypoints.api.exceptions import RatingRangeInvalidError
 from museflow.infrastructure.entrypoints.api.exceptions import RedirectUriNotAllowedError
@@ -314,7 +319,8 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         code=ProblemCode.ARTIST_FILTER_NOT_APPLICABLE,
         detail="The artist filter applies to the history tracks only",
     ),
-    # Raised by the confirmation of a registration only, to the owner of the address: it reveals nothing
+    # Raised by the confirmation of a registration or a first login with Google, to the owner of the address: it
+    # reveals nothing
     UserAlreadyExistsError: Problem(
         status=status.HTTP_409_CONFLICT, code=ProblemCode.EMAIL_TAKEN, detail="Email already registered"
     ),
@@ -340,6 +346,31 @@ PROBLEMS: Final[dict[type[Exception], Problem]] = {
         code=ProblemCode.CREDENTIALS_INVALID,
         detail="Invalid credentials",
         headers={"WWW-Authenticate": "Bearer"},
+    ),
+    GoogleLoginNotConfiguredError: Problem(
+        status=status.HTTP_409_CONFLICT,
+        code=ProblemCode.GOOGLE_LOGIN_NOT_CONFIGURED,
+        detail="The login with Google is not configured on this server",
+    ),
+    IdentityCodeInvalidError: Problem(
+        status=status.HTTP_400_BAD_REQUEST,
+        code=ProblemCode.IDENTITY_CODE_INVALID,
+        detail="Invalid or expired code: start the login again",
+    ),
+    UserIdentityEmailUntrustedError: Problem(
+        status=status.HTTP_403_FORBIDDEN,
+        code=ProblemCode.IDENTITY_EMAIL_UNTRUSTED,
+        detail="Google does not host this address: register or log in by email",
+    ),
+    UserRegistrationNotAllowedError: Problem(
+        status=status.HTTP_403_FORBIDDEN,
+        code=ProblemCode.REGISTRATION_NOT_ALLOWED,
+        detail="This address may not open an account",
+    ),
+    IdentityProviderUnavailableError: Problem(
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        code=ProblemCode.IDENTITY_PROVIDER_UNAVAILABLE,
+        detail="Google is unavailable: try again later",
     ),
     UserInactiveError: Problem(
         status=status.HTTP_403_FORBIDDEN, code=ProblemCode.ACCOUNT_INACTIVE, detail="User account is inactive"

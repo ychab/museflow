@@ -13,7 +13,8 @@ class User:
     id: uuid.UUID
     # Out of the repr, so that a log of the user never reveals them
     email: str = field(repr=False)
-    hashed_password: str = field(repr=False)
+    # None: an account opened with Google, until its owner sets a password through the reset link
+    hashed_password: str | None = field(repr=False)
     locale: Locale = Locale.EN
     # The clients' own, shared by all of them: only they know the keys and the values
     client_settings: dict[str, str] = field(default_factory=dict)
@@ -25,6 +26,10 @@ class User:
 
     def __str__(self) -> str:
         return str(self.id)
+
+    @property
+    def has_password(self) -> bool:
+        return self.hashed_password is not None
 
 
 @dataclass(frozen=True, kw_only=True)

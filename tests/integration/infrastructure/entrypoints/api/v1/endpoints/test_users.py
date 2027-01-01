@@ -23,6 +23,7 @@ from opentelemetry.sdk.metrics.export import NumberDataPoint
 from redis.asyncio import Redis
 
 from museflow.application.outputs.security import AccessTokenClaims
+from museflow.application.ports.repositories.users import UserIdentityRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.security import AccessTokenManagerPort
 from museflow.application.ports.security import EmailTokenManagerPort
@@ -41,12 +42,14 @@ from museflow.domain.enums import MusicProvider
 from museflow.domain.value_objects.rate_limit import RateLimit
 from museflow.infrastructure.adapters.database.models import AuthProviderTokenModel
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
+from museflow.infrastructure.adapters.database.models import UserIdentityModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
 from museflow.infrastructure.entrypoints.api.dependencies import get_client_ip
 from museflow.infrastructure.entrypoints.api.main import app
 from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.google import google_settings
 from museflow.infrastructure.settings.smtp import smtp_settings
 from museflow.infrastructure.settings.web_push import web_push_settings
 
@@ -55,6 +58,7 @@ from tests.integration.factories.models.user import EmailTokenModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
+from tests.integration.utils.wiremock import WireMockContext
 
 
 @pytest.fixture
@@ -73,6 +77,7 @@ def tight_rate_limits(request: pytest.FixtureRequest) -> Iterator[None]:
             "RATE_LIMIT_LOGIN_EMAIL_IP",
             "RATE_LIMIT_LOGIN_EMAIL",
             "RATE_LIMIT_LOGIN_IP",
+            "RATE_LIMIT_LOGIN_GOOGLE_IP",
             "RATE_LIMIT_EMAIL_IP",
             "RATE_LIMIT_EMAIL_RECIPIENT",
             "RATE_LIMIT_ACCOUNT_CHANGE_USER",
@@ -400,6 +405,7 @@ class TestUserRegisterConfirm:
 
         user = await user_repository.get_by_email(email_token.email)
         assert user is not None
+        assert user.hashed_password is not None
         assert await password_hasher.verify("testtest", user.hashed_password) is True
         # Registered and logged in: the tokens name a session of the new user
         claims = access_token_manager.decode(response_data["access_token"])
@@ -664,6 +670,7 @@ class TestUserPasswordResetConfirm:
 
         user_updated = await user_repository.get_by_email(user.email)
         assert user_updated is not None
+        assert user_updated.hashed_password is not None
         assert await password_hasher.verify("blahblah", user_updated.hashed_password) is True
         # Whoever knew the former password is logged out; the owner is logged in again
         claims = access_token_manager.decode(response_data["access_token"])
@@ -960,6 +967,248 @@ class TestUserLogin:
         assert response.json()["detail"] == "Authentication is unavailable: try again later"
 
 
+@pytest.mark.wiremock("spotify")
+class TestUserLoginGoogle:
+    @pytest.fixture
+    def url(self) -> str:
+        return app.url_path_for("user_login_google")
+
+    @pytest.fixture
+    def payload(self) -> dict[str, str]:
+        return {
+            "code": "4/dummy-code",
+            "code_verifier": "dummy-verifier-of-the-browser-43-characters-long",
+            "nonce": "dummy-nonce-of-the-browser",
+            "redirect_uri": "https://app.example.com/login/google",
+            "locale": "fr",
+        }
+
+    async def test__email_free__account_created(
+        self,
+        url: str,
+        payload: dict[str, str],
+        google_claims: dict[str, Any],
+        google_token_stub: None,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json()["user"]["email"] == google_claims["email"]
+        assert response.json()["user"]["locale"] == "fr"
+        user_db = await async_session_db.scalar(select(UserModel).where(UserModel.email == google_claims["email"]))
+        assert user_db is not None
+        assert user_db.hashed_password is None
+
+        # The session is a login's, and tells the client that the account has no password
+        headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+        response = await async_client.get(app.url_path_for("user_me_get"), headers=headers)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["has_password"] is False
+
+        # A second login finds the account
+        response = await async_client.post(url, json=payload)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["user"]["id"] == str(user_db.id)
+
+    async def test__no_password__set_through_the_reset_link(
+        self,
+        url: str,
+        payload: dict[str, str],
+        google_claims: dict[str, Any],
+        google_token_stub: None,
+        email_token_manager: EmailTokenManagerPort,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json=payload)
+        headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+        login_url = app.url_path_for("user_login")
+        credentials = {"username": google_claims["email"], "password": "my-new-password"}
+
+        # Without a password: no login by email, and no deletion
+        response = await async_client.post(login_url, data=credentials)
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        response = await async_client.request(
+            "DELETE", app.url_path_for("user_delete"), headers=headers, json={"current_password": "anything"}
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "password_wrong"
+
+        await EmailTokenModelFactory.create_async(
+            purpose=EmailTokenPurpose.PASSWORD_RESET,
+            email=google_claims["email"],
+            token_hash=email_token_manager.hash("dummy-secret"),
+        )
+        response = await async_client.post(
+            app.url_path_for("user_password_reset_confirm"),
+            json={"token": "dummy-secret", "new_password": "my-new-password"},
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+        # Both ways in
+        response = await async_client.post(login_url, data=credentials)
+        assert response.status_code == status.HTTP_200_OK
+        response = await async_client.post(url, json=payload)
+        assert response.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize("google_claims", [{"email": "Jane.Linked@gmail.com"}], indirect=True)
+    @pytest.mark.parametrize("user", [{"email": "jane.linked@gmail.com", "locale": Locale.EN}], indirect=True)
+    async def test__email_taken__linked(
+        self,
+        url: str,
+        payload: dict[str, str],
+        user: User,
+        google_token_stub: None,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # The list is for new accounts only
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({"allowed@example.com"}))
+
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["user"]["id"] == str(user.id)
+        # The account keeps its own language, and its password
+        assert response.json()["user"]["locale"] == "en"
+        response = await async_client.post(
+            app.url_path_for("user_login"), data={"username": user.email, "password": "testtest"}
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize("google_claims", [{"sub": "known-subject", "email": "moved@corp.example"}], indirect=True)
+    async def test__identity_known__whatever_its_email(
+        self,
+        url: str,
+        payload: dict[str, str],
+        user: User,
+        user_identity_repository: UserIdentityRepository,
+        google_token_stub: None,
+        async_client: AsyncClient,
+    ) -> None:
+        await user_identity_repository.upsert(user.id, issuer="https://accounts.google.com", subject="known-subject")
+
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["user"]["id"] == str(user.id)
+
+    @pytest.mark.parametrize("google_claims", [{"email": "jane@corp.example"}], indirect=True)
+    @pytest.mark.parametrize("user", [{"email": "jane@corp.example"}], indirect=True)
+    async def test__email_untrusted(
+        self,
+        url: str,
+        payload: dict[str, str],
+        user: User,
+        google_token_stub: None,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "identity_email_untrusted"
+        stmt = select(UserIdentityModel).where(UserIdentityModel.user_id == user.id)
+        assert await async_session_db.scalar(stmt) is None
+
+    async def test__allowed_emails__off_the_list(
+        self,
+        url: str,
+        payload: dict[str, str],
+        google_token_stub: None,
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(app_settings, "REGISTRATION_ALLOWED_EMAILS", frozenset({"allowed@example.com"}))
+
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "registration_not_allowed"
+
+    @pytest.mark.parametrize("google_claims", [{"email": "jane.inactive@gmail.com"}], indirect=True)
+    @pytest.mark.parametrize("user", [{"email": "jane.inactive@gmail.com", "is_active": False}], indirect=True)
+    async def test__not_active__not_linked(
+        self,
+        url: str,
+        payload: dict[str, str],
+        user: User,
+        google_token_stub: None,
+        async_session_db: AsyncSession,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "account_inactive"
+        stmt = select(UserIdentityModel).where(UserIdentityModel.user_id == user.id)
+        assert await async_session_db.scalar(stmt) is None
+
+    @pytest.mark.parametrize("google_claims", [{"nonce": "nonce-of-another-login"}], indirect=True)
+    async def test__code_invalid(
+        self,
+        url: str,
+        payload: dict[str, str],
+        google_token_stub: None,
+        async_client: AsyncClient,
+    ) -> None:
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "identity_code_invalid"
+
+    async def test__google_unavailable(
+        self,
+        url: str,
+        payload: dict[str, str],
+        google_token_path: str,
+        spotify_wiremock: WireMockContext,
+        async_client: AsyncClient,
+    ) -> None:
+        spotify_wiremock.create_mapping(method="POST", url_path=google_token_path, status=503)
+
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["code"] == "identity_provider_unavailable"
+
+    async def test__not_configured(
+        self,
+        url: str,
+        payload: dict[str, str],
+        async_client: AsyncClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(google_settings, "CLIENT_ID", None)
+
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "google_login_not_configured"
+
+    async def test__rate_limited__successes_too(
+        self,
+        url: str,
+        payload: dict[str, str],
+        tight_rate_limits: None,
+        google_token_path: str,
+        google_token_stub: None,
+        spotify_wiremock: WireMockContext,
+        async_client: AsyncClient,
+    ) -> None:
+        for _ in range(2):
+            response = await async_client.post(url, json=payload)
+            assert response.status_code == status.HTTP_200_OK
+
+        response = await async_client.post(url, json=payload)
+
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert "Retry-After" in response.headers
+        assert len(spotify_wiremock.get_requests(google_token_path)) == 2
+
+
 class TestUserTokenRefresh:
     @pytest.fixture
     def secret(self, refresh_token_manager: RefreshTokenManagerPort) -> str:
@@ -1107,6 +1356,7 @@ class TestUserCurrentInfo:
         assert response_data["email"] == str(user.email)
         assert response_data["locale"] == user.locale
         assert response_data["is_active"] is True
+        assert response_data["has_password"] is True
         assert response_data["providers"] == []
 
     async def test__provider_connected(
@@ -1841,6 +2091,7 @@ class TestUserCurrentPasswordUpdate:
         assert response.status_code == status.HTTP_204_NO_CONTENT
         user_db = await async_session_db.get(UserModel, user.id)
         assert user_db is not None
+        assert user_db.hashed_password is not None
         assert await password_hasher.verify("blahblah", user_db.hashed_password) is True
         assert user_db.email == user.email
         # The other sessions end, the one asking stays logged in

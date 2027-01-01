@@ -31,4 +31,6 @@ class TestCreateUserUseCase:
         user_db = result.scalar_one_or_none()
         assert user_db
         assert user_db.email == user.email
+        assert user_create_data.password is not None
+        assert user_db.hashed_password is not None
         assert await password_hasher.verify(user_create_data.password, user_db.hashed_password)

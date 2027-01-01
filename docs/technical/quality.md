@@ -248,10 +248,10 @@ flowchart TB
     browser["Browser of the e2e tests<br/>app on 127.0.0.1:3000"]
     proxy["proxy :8010"]
     stack["API, workers, relay<br/>PostgreSQL, Redis, RabbitMQ"]
-    wiremock["WireMock :8090<br/>/spotify, /openrouter, /push"]
+    wiremock["WireMock :8090<br/>/spotify, /google, /openrouter, /push"]
     mailpit["Mailpit :8035"]
     browser -->|API calls| proxy --> stack
-    browser -->|opens authorization_url| wiremock
+    browser -->|opens authorization_url,<br/>Google's page| wiremock
     stack -->|token, search, playlists, LLM, push| wiremock
     stack -->|emails| mailpit
     browser -->|reads the links| mailpit
@@ -271,6 +271,8 @@ sets them in the environment of `make e2e-up` (see the compose file).
   browser's subscription is refused. The browser opens the authorize page on the host's port, which redirects it to
   `redirect_uri` with the code `e2e-authorization-code` and the state echoed. The API exchanges the code inside the
   network, which the two settings `SPOTIFY_AUTH_ENDPOINT` and `SPOTIFY_TOKEN_ENDPOINT` already allow.
+- **Google's page is a stub too**, which the client opens in place of the real one: `/google/auth`, with the client ID
+  `e2e-google-client-id`. Each login is a new Gmail user, so a new account.
 - **One fictional world**, under `e2e/`, apart from the integration tests' stubs: the tracks of the streaming history
   archive (`assets/streaming-history.zip`) are the ones `assets/enrichment.sql` tags, and the advisor's artists are
   the ones the search stubs find, so the discovery playlist is always the same ten tracks.
@@ -280,7 +282,7 @@ sets them in the environment of `make e2e-up` (see the compose file).
 - **The journey as proof.** `make e2e-journey` runs a user's first journey through the API, as a client would
   ([`e2e/journey.py`](https://github.com/ychab/museflow/blob/main/e2e/journey.py)): register through Mailpit, connect
   Spotify, subscribe a device, import, decrypt the notification received, tag, build a profile, create a discovery
-  playlist, then check its tracks and their album covers. A change of an adapter that the stubs no longer follow
+  playlist, then check its tracks and their album covers; another user then logs in with Google. A change of an adapter that the stubs no longer follow
   fails it here, before a client meets it.
 
 ## Static analysis
