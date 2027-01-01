@@ -109,7 +109,7 @@ async def view_taste_profile(
         status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no profile of this name"}
     },
 )
-async def make_taste_profile_default(
+async def choose_default_taste_profile(
     name: TasteProfileNamePath,
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
