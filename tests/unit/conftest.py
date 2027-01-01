@@ -11,6 +11,7 @@ from museflow.application.ports.advisor import AdvisorPort
 from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.enricher import TrackEnricherPort
+from museflow.application.ports.identity import IdentityProviderPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.progress import ProgressPort
 from museflow.application.ports.providers.history import ProviderStreamingHistoryPort
@@ -30,6 +31,7 @@ from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.application.ports.repositories.track_skip import TrackSkipRepository
 from museflow.application.ports.repositories.users import EmailTokenRepository
+from museflow.application.ports.repositories.users import UserIdentityRepository
 from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
@@ -112,6 +114,11 @@ def mock_push_sender() -> mock.AsyncMock:
 
 
 @pytest.fixture
+def mock_identity_provider() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=IdentityProviderPort)
+
+
+@pytest.fixture
 def mock_state_token_generator() -> mock.Mock:
     return mock.Mock(spec=StateTokenGeneratorPort)
 
@@ -122,6 +129,11 @@ def mock_state_token_generator() -> mock.Mock:
 @pytest.fixture
 def mock_user_repository() -> mock.AsyncMock:
     return mock.AsyncMock(spec=UserRepository)
+
+
+@pytest.fixture
+def mock_user_identity_repository() -> mock.AsyncMock:
+    return mock.AsyncMock(spec=UserIdentityRepository)
 
 
 @pytest.fixture
@@ -205,6 +217,7 @@ def mock_job_repository() -> mock.AsyncMock:
 @pytest.fixture
 def mock_uow(
     mock_user_repository: mock.AsyncMock,
+    mock_user_identity_repository: mock.AsyncMock,
     mock_user_session_repository: mock.AsyncMock,
     mock_user_push_subscription_repository: mock.AsyncMock,
     mock_email_token_repository: mock.AsyncMock,
@@ -242,6 +255,7 @@ def mock_uow(
     uow.__aexit__.side_effect = exit_
 
     uow.users = mock_user_repository
+    uow.user_identities = mock_user_identity_repository
     uow.user_sessions = mock_user_session_repository
     uow.user_push_subscriptions = mock_user_push_subscription_repository
     uow.email_tokens = mock_email_token_repository

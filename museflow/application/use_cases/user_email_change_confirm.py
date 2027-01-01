@@ -47,6 +47,8 @@ async def confirm_user_email_change(
         updated_user = await uow.users.update(user.id, UserUpdateInput(email=email_token.email))
         # A reset link sent to the former address would open the account of whoever registers it next
         await uow.email_tokens.delete(EmailTokenPurpose.PASSWORD_RESET, user.email)
+        # Linked for the former address, whose owner may be someone else: they would still log in
+        await uow.user_identities.purge(user.id)
 
     # A notice only: the email changed whatever, and an error would tell the user it did not
     try:

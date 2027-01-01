@@ -6,6 +6,7 @@ from sqlalchemy import Enum
 from sqlalchemy import ForeignKey
 from sqlalchemy import Index
 from sqlalchemy import String
+from sqlalchemy import UniqueConstraint
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
@@ -14,6 +15,8 @@ from sqlalchemy.orm import mapped_column
 from museflow.domain.const import PUSH_AUTH_LENGTH
 from museflow.domain.const import PUSH_ENDPOINT_MAX_LENGTH
 from museflow.domain.const import PUSH_P256DH_LENGTH
+from museflow.domain.const import USER_IDENTITY_ISSUER_MAX_LENGTH
+from museflow.domain.const import USER_IDENTITY_SUBJECT_MAX_LENGTH
 from museflow.domain.entities.user import EmailToken
 from museflow.domain.entities.user import User as UserEntity
 from museflow.domain.entities.user import UserPushSubscription
@@ -31,7 +34,7 @@ class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
     # Lowercased by the inputs, which every write goes through. Accepted risk: no CHECK backs it, as the repository
     # turns an integrity error into an email already taken, and a broken check would answer a misleading 409
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
-    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
     locale: Mapped[Locale] = mapped_column(
         Enum(Locale), nullable=False, default=Locale.EN, server_default=Locale.EN.name
     )
@@ -53,6 +56,20 @@ class UserModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
             created_at=self.created_at,
             updated_at=self.updated_at,
         )
+
+
+class UserIdentityModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):
+    __tablename__ = "museflow_user_identity"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("museflow_user.id", ondelete="CASCADE"), nullable=False)
+    issuer: Mapped[str] = mapped_column(String(USER_IDENTITY_ISSUER_MAX_LENGTH), nullable=False)
+    subject: Mapped[str] = mapped_column(String(USER_IDENTITY_SUBJECT_MAX_LENGTH), nullable=False, repr=False)
+
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_museflow_user_identity_issuer_subject"),
+        # The user first: its index also serves the cascade of a deleted account
+        UniqueConstraint("user_id", "issuer", name="uq_museflow_user_identity_user_id_issuer"),
+    )
 
 
 class UserSessionModel(UUIDIdMixin, DatetimeTrackMixin, Base, kw_only=True):

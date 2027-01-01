@@ -32,6 +32,22 @@ class UserPasswordInvalidError(Exception):
     """The current password, asked again before a change or the deletion of the account, is wrong."""
 
 
+class UserRegistrationNotAllowedError(Exception):
+    """The address is not one of those that may open an account."""
+
+
+class UserIdentityEmailUntrustedError(Exception):
+    """The identity is new, and its provider does not host its address: it gets no account."""
+
+
+class IdentityCodeInvalidError(Exception):
+    """The identity provider refuses the code, or its answer is not for this login: start the login again."""
+
+
+class IdentityProviderUnavailableError(Exception):
+    """The identity provider can't be reached, or refuses our own credentials: its adapter logged why."""
+
+
 class UserSessionInvalidError(Exception): ...
 
 

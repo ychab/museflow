@@ -11,6 +11,7 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import ORMExecuteState
 
+import jwt
 import pytest
 from kombu import Connection
 from kombu import Queue
@@ -56,6 +58,7 @@ from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.application.ports.repositories.track import TrackRepository
 from museflow.application.ports.repositories.track_play import TrackPlayRepository
 from museflow.application.ports.repositories.track_skip import TrackSkipRepository
+from museflow.application.ports.repositories.users import UserIdentityRepository
 from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
@@ -90,6 +93,7 @@ from museflow.infrastructure.adapters.database.repositories.taste import TastePr
 from museflow.infrastructure.adapters.database.repositories.track import TrackSQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_play import TrackPlaySQLRepository
 from museflow.infrastructure.adapters.database.repositories.track_skip import TrackSkipSQLRepository
+from museflow.infrastructure.adapters.database.repositories.users import UserIdentitySQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserPushSubscriptionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSQLRepository
@@ -121,6 +125,7 @@ from museflow.infrastructure.resources.s3 import create_s3_store_from_settings
 from museflow.infrastructure.settings.app import app_settings
 from museflow.infrastructure.settings.broker import broker_settings
 from museflow.infrastructure.settings.database import database_settings
+from museflow.infrastructure.settings.google import google_settings
 from museflow.infrastructure.settings.openrouter import LLMSettings
 from museflow.infrastructure.settings.openrouter import openrouter_settings
 from museflow.infrastructure.settings.redis import redis_settings
@@ -470,6 +475,11 @@ def token_cipher() -> TokenCipherPort:
 @pytest.fixture
 def user_repository(async_session_db: AsyncSession) -> UserRepository:
     return UserSQLRepository(async_session_db)
+
+
+@pytest.fixture
+def user_identity_repository(async_session_db: AsyncSession) -> UserIdentityRepository:
+    return UserIdentitySQLRepository(async_session_db)
 
 
 @pytest.fixture
@@ -861,6 +871,46 @@ def spotify_app_token_stub(spotify_wiremock: WireMockContext) -> None:
 def openrouter_wiremock() -> Iterable[WireMockContext]:
     with WireMockContext(base_url=os.environ["WIREMOCK_OPENROUTER_ADMIN_URL"]) as wiremock_context:
         yield wiremock_context
+
+
+@pytest.fixture
+def google_token_path(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Google's token endpoint, on the Spotify WireMock: a path of the test's own."""
+    path = f"/google/{uuid.uuid4()}/token"
+    monkeypatch.setattr(
+        google_settings, "TOKEN_ENDPOINT", HttpUrl(f"{os.environ['WIREMOCK_SPOTIFY_ADMIN_URL']}{path}")
+    )
+    return path
+
+
+@pytest.fixture
+def google_claims(request: pytest.FixtureRequest) -> dict[str, Any]:
+    """What Google says of a user with a Gmail address."""
+    return {
+        "iss": "https://accounts.google.com",
+        "aud": "dummy-google-client-id",
+        "exp": datetime.now(UTC) + timedelta(hours=1),
+        "sub": uuid.uuid4().hex,
+        "email": f"{uuid.uuid4().hex}@gmail.com",
+        "email_verified": True,
+        "nonce": "dummy-nonce-of-the-browser",
+    } | getattr(request, "param", {})
+
+
+@pytest.fixture
+def google_token_stub(
+    google_token_path: str,
+    google_claims: dict[str, Any],
+    spotify_wiremock: WireMockContext,
+) -> None:
+    # Signed by any key: the signature is not checked
+    id_token = jwt.encode(google_claims, "a-key-of-the-tests-that-signs-nothing-real")
+    spotify_wiremock.create_mapping(
+        method="POST",
+        url_path=google_token_path,
+        status=200,
+        json_body={"access_token": "dummy-google-access-token", "expires_in": 3599, "id_token": id_token},
+    )
 
 
 @pytest.fixture

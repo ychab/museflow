@@ -145,6 +145,33 @@ class TestAuthenticateUserUseCase:
         assert caplog.records[-1].levelname == "WARNING"
         assert caplog.records[-1].getMessage() == "Login refused by its rate limit until 2026-11-30T12:03:00+00:00"
 
+    @pytest.mark.parametrize("user", [{"hashed_password": None}], indirect=True)
+    async def test__authenticate__no_password__as_an_unknown_email(
+        self,
+        limits: RateLimits,
+        mock_uow: mock.AsyncMock,
+        user: User,
+        mock_user_repository: mock.AsyncMock,
+        mock_password_hasher: mock.AsyncMock,
+        mock_rate_limiter: mock.AsyncMock,
+    ) -> None:
+        mock_user_repository.get_by_email.return_value = user
+
+        with pytest.raises(UserInvalidCredentialsError):
+            await authenticate_user(
+                email="jane.doe@example.com",
+                password="testtest",
+                client_ip="203.0.113.7",
+                limits=limits,
+                uow=mock_uow,
+                password_hasher=mock_password_hasher,
+                rate_limiter=mock_rate_limiter,
+            )
+
+        # The same work and the same hit as for a wrong password
+        mock_password_hasher.verify_simulate.assert_awaited_once_with("testtest")
+        mock_rate_limiter.refund.assert_not_awaited()
+
     async def test__authenticate__success__hits_given_back(
         self,
         limits: RateLimits,

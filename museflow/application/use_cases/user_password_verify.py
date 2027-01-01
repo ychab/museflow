@@ -28,8 +28,13 @@ async def verify_user_password(
     Raises:
         TooManyAttemptsError: If the user gave too many wrong passwords lately: the password is not checked.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the change is refused rather than unlimited.
-        UserPasswordInvalidError: If the password is wrong.
+        UserPasswordInvalidError: If the password is wrong, or the account has none: its owner sets one first, through
+            the reset link.
     """
+    # Nothing to guess nor to hide: the client knows it from the account
+    if user.hashed_password is None:
+        raise UserPasswordInvalidError()
+
     scope = RateLimitScope.ACCOUNT_CHANGE_USER
     subject = str(user.id)
 

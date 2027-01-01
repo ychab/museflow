@@ -28,4 +28,5 @@ class TestUsersCreateLogic:
         assert user_db.email == user.email == email
         assert user_db.locale == Locale.FR
         assert user_db.is_active is True
+        assert user_db.hashed_password is not None
         assert await password_hasher.verify(password, user_db.hashed_password) is True

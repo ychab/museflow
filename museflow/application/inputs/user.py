@@ -46,7 +46,8 @@ class UserCreateInput(BaseInput):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     email: Email = Field(repr=False)
-    password: Password = Field(repr=False)
+    # None: an account opened with Google
+    password: Password | None = Field(default=None, repr=False)
     locale: Locale = Locale.EN
 
 

@@ -35,8 +35,8 @@ async def authenticate_user(
     Raises:
         TooManyAttemptsError: If one of the limits is full: the password is not checked.
         RateLimiterUnavailableError: If the rate limiter cannot answer: the login is refused rather than unlimited.
-        UserInvalidCredentialsError: If no user has this email, or the password does not match: the caller can't tell
-            which, so the answer reveals no account.
+        UserInvalidCredentialsError: If no user has this email, the account has no password, or it does not match: the
+            caller can't tell which, so the answer reveals no account.
         UserInactiveError: If the user account is not active.
     """
     # One spelling for the lookup and the limiter: another case would get a budget of its own
@@ -56,8 +56,9 @@ async def authenticate_user(
     async with uow:
         user = await uow.users.get_by_email(email)
 
-    # An unknown email counts as a wrong password: the limit reveals no account either
-    if not user:
+    # An unknown email counts as a wrong password, as does an account without one: neither the limit nor the time of
+    # the answer reveals them
+    if user is None or user.hashed_password is None:
         await password_hasher.verify_simulate(password)
         raise UserInvalidCredentialsError()
 

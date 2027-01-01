@@ -164,6 +164,7 @@ class RateLimitScope(StrEnum):
     LOGIN_EMAIL_IP = "login:email_ip"  # failed logins of one email from one address: the strict limit
     LOGIN_EMAIL = "login:email"  # failed logins of one email from any address: a loose limit, against a botnet
     LOGIN_IP = "login:ip"  # failed logins from one address, whatever the email
+    LOGIN_GOOGLE_IP = "login_google:ip"  # logins with Google from one address, successes included: each calls Google
     EMAIL_IP = "email:ip"  # emails asked from one client address, whatever the route (registration, reset)
     EMAIL_RECIPIENT = "email:recipient"  # emails sent to one address, whatever the route and whoever asks
     ACCOUNT_CHANGE_USER = (

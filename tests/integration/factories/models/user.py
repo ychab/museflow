@@ -9,6 +9,7 @@ from polyfactory.decorators import post_generated
 
 from museflow.domain.enums import Locale
 from museflow.infrastructure.adapters.database.models import EmailTokenModel
+from museflow.infrastructure.adapters.database.models import UserIdentityModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
@@ -32,6 +33,12 @@ class UserModelFactory(BaseModelFactory[UserModel]):
     def hashed_password(cls, password: str = "testtest") -> str:
         # The library itself: a factory is synchronous, the port is not
         return Argon2Hasher().hash(password)
+
+
+class UserIdentityModelFactory(BaseModelFactory[UserIdentityModel]):
+    __model__ = UserIdentityModel
+
+    issuer = "https://accounts.google.com"
 
 
 class UserSessionModelFactory(BaseModelFactory[UserSessionModel]):

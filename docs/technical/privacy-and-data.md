@@ -15,6 +15,7 @@ flowchart LR
     COV["Album covers<br/>(cached in Redis)"] -->|"track IDs"| SPO
     SPO -->|"image URLs,<br/>also from the searches"| COV
     U["User"] -->|"email, password hash,<br/>OAuth consent"| DB
+    GOO["Google login<br/>(if enabled)"] -->|"email, Google's user ID"| DB
     DB -->|"address, link"| SMTP["SMTP relay"]
     DB -->|"end of a job, encrypted"| PUSH["Push services of the browsers<br/>(if enabled)"]
     EXP -->|"upload, as is,<br/>until its import ends"| S3["S3 bucket<br/>(if enabled)"]
@@ -22,7 +23,7 @@ flowchart LR
     DB -->|"daily dump<br/>(production)"| BAK["Backups on Cloudflare R2"]
 ```
 
-MuseFlow runs on one server, rented by its owner from Hetzner, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, to the SMTP relay that sends the emails (the address and a link), to [the push services of the browsers](#to-the-push-services) when the notifications are configured, and, when the uploads are kept [in a bucket](#to-the-bucket-of-the-uploads), to the service hosting it; in production, [the backups](#to-the-host-and-the-backups) also go to Cloudflare. Nothing phones home. The [traces and metrics](observability.md), off by default, go where the operator points them (the stack's Grafana in development). The metrics carry counts and durations only, their attributes from closed lists (a route, a status, a job kind), never a user. The [traces](../system-design/distributed-tracing.md#in-museflow) carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
+MuseFlow runs on one server, rented by its owner from Hetzner, for a few users: five at most, the cap of a Spotify app in development mode. The only outbound traffic is to OpenRouter (which forwards the prompts to one model provider), to Spotify, to the SMTP relay that sends the emails (the address and a link), to [the push services of the browsers](#to-the-push-services) when the notifications are configured, to [Google](#to-google-for-the-login) when its login is, and, when the uploads are kept [in a bucket](#to-the-bucket-of-the-uploads), to the service hosting it; in production, [the backups](#to-the-host-and-the-backups) also go to Cloudflare. Nothing phones home. The [traces and metrics](observability.md), off by default, go where the operator points them (the stack's Grafana in development). The metrics carry counts and durations only, their attributes from closed lists (a route, a status, a job kind), never a user. The [traces](../system-design/distributed-tracing.md#in-museflow) carry the SQL without its parameters, the URLs without their query (a taste profile's name stays in its path), the client's address and user agent, and the IDs of users and jobs. Accepted risk until [museflow-infra#9](https://github.com/ychab/museflow-infra/issues/9): a job failing on a provider call records its error, which names the URL with its query. The calls to OpenRouter and Spotify carry a random trace ID in their headers.
 
 ## What is stored
 
@@ -39,6 +40,7 @@ MuseFlow runs on one server, rented by its owner from Hetzner, for a few users: 
 | LLM usage and budgets | `museflow_llm_usage`, `museflow_llm_budget` | Calls, tokens and cost per run, step and model, no prompt or reply content; what a user may spend per period. |
 | Jobs | `museflow_job` | The parameters of a flow queued through the API (a playlist prompt included), its result or error; deleted once past its retention, 30 days by default |
 | User | `museflow_user` | Email, Argon2 password hash, language, and the settings of the clients (the theme or the rating mode, for example), short texts the backend stores without interpreting them |
+| Google account of a user | `museflow_user_identity` | Google's own ID of the user, for those who log in with Google. Deleted with the account |
 | API sessions | `museflow_user_session` | One row per login on a device: the SHA-256 of its refresh token, never the token, and its expiry |
 | Push subscriptions | `museflow_user_push_subscription` | One row per session at most: the address of the device at its browser's push service, and its two keys. In clear, an accepted risk: whoever reads an endpoint knows the address of a device, though its push service should refuse a sender without the server's VAPID key. Deleted with the session (a logout, a password change; an expired one, at the user's next login), when the device turns the notifications off, when its push service no longer knows it, or when another session sends the same address |
 | Email links | `museflow_user_email_token` | The address and the SHA-256 of the link's secret, deleted once expired |
@@ -99,6 +101,15 @@ Two properties to be aware of. First, the listening history itself is sent (as a
 
 The listening history is **not** read from Spotify's API; it comes only from the export file. No read scope on the user profile or email is requested.
 
+### To Google, for the login
+
+Only for a user who chooses to log in with Google, and with `GOOGLE_CLIENT_ID` set ([how](api-authentication.md#login-with-google-653)).
+
+| Who | What it learns or gives |
+|---|---|
+| Google | That this person logs in to MuseFlow, and when, with their browser's IP address, as on any of its pages |
+| MuseFlow | The email and Google's ID of the user (`openid email`): no name, no picture, no access to anything else. Google's tokens are not stored |
+
 ### To the push services
 
 Only for a device whose user turned the notifications on, and with `WEB_PUSH_VAPID_PRIVATE_KEY` set. The push service of the browser's vendor (Google, Mozilla, Apple, Microsoft) receives, when a job ends ([how](api-and-workers.md#the-end-of-a-job-is-pushed)):
@@ -154,15 +165,16 @@ The logs are rotated by size, not by age: a quiet server keeps them long.
 | Rate limit counters, keyed by a hash | Redis | Their window | The owner, Hetzner |
 | The emails sent | SMTP relay, the user's mailbox | The relay's own policy | The relay, the user |
 | Prompts a safety classifier flagged | Google | Up to 90 days | Google |
+| The access given to the app, for a user who logged in with Google | Google | Until the user removes it in their Google account | The user, Google |
 | The playlists, and the access given to the app | Spotify | Until the user removes them in their Spotify account | The user, Spotify |
 
 ## Secrets handling
 
-- Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `S3_*`, `WEB_PUSH_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`, `S3_SECRET_ACCESS_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, as are the passwords and the connection URLs of the database, the broker and Redis (`DATABASE_URI`, `BROKER_URL`, `REDIS_URL`: a `Secret` of a URL type, which still checks the scheme at startup), and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history; `S3_ENDPOINT` does too, except on localhost.
+- Configuration comes from environment variables and an optional `.env`, loaded by `pydantic-settings` (`SPOTIFY_*`, `OPENROUTER_*`, `DATABASE_*`, `S3_*`, `GOOGLE_*`, `WEB_PUSH_*`, `MUSEFLOW_*`). `.env` is git-ignored; `.env.example` holds placeholders. `MUSEFLOW_JWT_SIGNING_KEY` (signs the API's JWT) and `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY` (encrypts the provider tokens) are two distinct keys of at least 32 characters each. The secrets (`OPENROUTER_API_KEY`, `SPOTIFY_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET`, `MUSEFLOW_JWT_SIGNING_KEY`, `MUSEFLOW_PROVIDER_TOKEN_ENCRYPTION_KEY`, `S3_SECRET_ACCESS_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`) are `SecretStr`, masked in any `repr` or dump of the settings, as are the passwords and the connection URLs of the database, the broker and Redis (`DATABASE_URI`, `BROKER_URL`, `REDIS_URL`: a `Secret` of a URL type, which still checks the scheme at startup), and `OPENROUTER_BASE_URL` only accepts `https`, since every request carries the key and the listening history; `S3_ENDPOINT` does too, except on localhost.
 - Passwords are hashed with Argon2. OAuth `state` values come from `random.SystemRandom`, are single-use and expire after 10 minutes.
 - An OAuth flow ends only for the user who started it (#101): the state is stored with that user, and the API accepts the code only with their Bearer token ([Binding a flow to its user](../system-design/flow-binding.md#in-museflow)). Each flow, step by step: [OAuth flows](oauth-flows.md).
-- Logging policy forbids secrets (tokens, passwords, API keys); logs carry user ids, not emails. A grep of the logging calls finds no token or key being logged. This is enforced by convention and review, not by a redaction layer. The domain objects and the application's inputs and outputs keep the tokens, secrets, passwords, hashes, emails and push subscriptions out of their `repr`, which a log or an f-string falls back to. By default, a database error, a migration's included, hides the values of its statement, in the logs as in the traces; development shows them ([Writing a log](logging.md#writing-a-log)). Two accepted risks: asyncpg quotes the start of a value it can't encode, which only a bug passes; and PostgreSQL writes the refused values to its own log until [museflow-infra#41](https://github.com/ychab/museflow-infra/issues/41). A validation error still quotes the input it refuses, except those of the users, of the provider tokens, of an entry of the streaming history, of a Spotify token response and of the settings. When an LLM reply is unusable, the warning carries the failure kind only; the start of the reply, which may quote the user's taste, is logged at DEBUG.
-- The tests use dummy credentials set in `pyproject.toml`; WireMock stands in for both APIs and a local Garage for the bucket, so the test suite never sends real data anywhere.
+- Logging policy forbids secrets (tokens, passwords, API keys); logs carry user ids, not emails. A grep of the logging calls finds no token or key being logged. This is enforced by convention and review, not by a redaction layer. The domain objects and the application's inputs and outputs keep the tokens, secrets, passwords, hashes, emails and push subscriptions out of their `repr`, which a log or an f-string falls back to. By default, a database error, a migration's included, hides the values of its statement, in the logs as in the traces; development shows them ([Writing a log](logging.md#writing-a-log)). Two accepted risks: asyncpg quotes the start of a value it can't encode, which only a bug passes; and PostgreSQL writes the refused values to its own log until [museflow-infra#41](https://github.com/ychab/museflow-infra/issues/41). A validation error still quotes the input it refuses, except those of the users, of the provider tokens, of an entry of the streaming history, of a Spotify token response, of Google's answer to a login and of the settings. When an LLM reply is unusable, the warning carries the failure kind only; the start of the reply, which may quote the user's taste, is logged at DEBUG.
+- The tests use dummy credentials set in `pyproject.toml`; WireMock stands in for the outside APIs (Spotify, OpenRouter, Google) and a local Garage for the bucket, so the test suite never sends real data anywhere.
 
 ## Left out on purpose
 

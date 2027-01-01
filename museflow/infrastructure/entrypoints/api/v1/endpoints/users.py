@@ -10,6 +10,7 @@ from museflow.application.use_cases.user_authenticate import authenticate_user
 from museflow.application.use_cases.user_delete import delete_user
 from museflow.application.use_cases.user_email_change import change_user_email
 from museflow.application.use_cases.user_email_change_confirm import confirm_user_email_change
+from museflow.application.use_cases.user_identity_authenticate import authenticate_user_identity
 from museflow.application.use_cases.user_password_reset import reset_user_password
 from museflow.application.use_cases.user_password_reset_confirm import confirm_user_password_reset
 from museflow.application.use_cases.user_password_verify import verify_user_password
@@ -27,6 +28,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import AuthRateLimitsD
 from museflow.infrastructure.entrypoints.api.dependencies import ClientIpDep
 from museflow.infrastructure.entrypoints.api.dependencies import CurrentUserDep
 from museflow.infrastructure.entrypoints.api.dependencies import EmailTokenManagerDep
+from museflow.infrastructure.entrypoints.api.dependencies import IdentityProviderDep
 from museflow.infrastructure.entrypoints.api.dependencies import PasswordHasherDep
 from museflow.infrastructure.entrypoints.api.dependencies import PushEndpointOriginsDep
 from museflow.infrastructure.entrypoints.api.dependencies import RateLimiterDep
@@ -36,6 +38,7 @@ from museflow.infrastructure.entrypoints.api.dependencies import UnitOfWorkDep
 from museflow.infrastructure.entrypoints.api.dependencies import UserNotifierDep
 from museflow.infrastructure.entrypoints.api.dependencies import VapidPublicKeyDep
 from museflow.infrastructure.entrypoints.api.dependencies import check_email_rate_limit
+from museflow.infrastructure.entrypoints.api.dependencies import check_google_login_rate_limit
 from museflow.infrastructure.entrypoints.api.dependencies import forbid_caching
 from museflow.infrastructure.entrypoints.api.dependencies import get_current_user
 from museflow.infrastructure.entrypoints.api.dependencies import get_vapid_public_key
@@ -60,6 +63,7 @@ from museflow.infrastructure.entrypoints.api.v1.schemas.users import TokenRespon
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserDeleteRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserEmailChangeRequest
+from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserGoogleLoginRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserLoginRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetConfirmRequest
 from museflow.infrastructure.entrypoints.api.v1.schemas.users import UserPasswordResetRequest
@@ -248,6 +252,60 @@ async def login(
         uow=uow,
         password_hasher=password_hasher,
         rate_limiter=rate_limiter,
+    )
+    tokens = await create_user_session(
+        user=user,
+        uow=uow,
+        access_token_manager=access_token_manager,
+        refresh_token_manager=refresh_token_manager,
+    )
+
+    return UserWithToken.from_user_tokens(UserResponse.model_validate(user), tokens)
+
+
+@router.post(
+    "/login/google",
+    name="user_login_google",
+    dependencies=[Depends(check_google_login_rate_limit), Depends(forbid_caching)],
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ProblemDetails,
+            "description": "Google refuses the code, or its answer is for another login",
+        },
+        status.HTTP_403_FORBIDDEN: {
+            "model": ProblemDetails,
+            "description": "Google does not host the address, it may not open an account, or its account is inactive",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ProblemDetails,
+            "description": "The login with Google is not configured, or the account was opened meanwhile: try again",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_ATTEMPTS_RESPONSE,
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ProblemDetails,
+            "description": "Google or the rate limiter is unavailable",
+        },
+    },
+)
+async def login_google(
+    login_in: UserGoogleLoginRequest,
+    allowed_emails: RegistrationAllowedEmailsDep,
+    uow: UnitOfWorkDep,
+    identity_provider: IdentityProviderDep,
+    access_token_manager: AccessTokenManagerDep,
+    refresh_token_manager: RefreshTokenManagerDep,
+) -> UserWithToken:
+    """Logs in with Google. The first login links the account of the same address, or opens one without a password, if
+    Google hosts the address (Gmail, Google Workspace)."""
+    user = await authenticate_user_identity(
+        code=login_in.code,
+        code_verifier=login_in.code_verifier,
+        nonce=login_in.nonce,
+        redirect_uri=login_in.redirect_uri,
+        locale=login_in.locale,
+        allowed_emails=allowed_emails,
+        uow=uow,
+        identity_provider=identity_provider,
     )
     tokens = await create_user_session(
         user=user,

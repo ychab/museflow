@@ -32,10 +32,17 @@ class ProblemCode(StrEnum):
     CREDENTIALS_INVALID = "credentials_invalid"  # the email or the password of a login is wrong
     ACCOUNT_INACTIVE = "account_inactive"
     PASSWORD_WRONG = "password_wrong"  # the current password, asked to change the account
+    GOOGLE_LOGIN_NOT_CONFIGURED = "google_login_not_configured"  # this server has no login with Google: don't offer it
+    IDENTITY_CODE_INVALID = "identity_code_invalid"  # refused by Google, used or expired: start the login again
+    IDENTITY_EMAIL_UNTRUSTED = (
+        "identity_email_untrusted"  # Google doesn't host the address: register or log in by email
+    )
+    IDENTITY_PROVIDER_UNAVAILABLE = "identity_provider_unavailable"  # Google can't answer
     TOO_MANY_ATTEMPTS = "too_many_attempts"  # a rate limit, until `Retry-After`
     AUTHENTICATION_UNAVAILABLE = "authentication_unavailable"  # the rate limiter can't answer
     # --- Account ---
     EMAIL_TAKEN = "email_taken"
+    REGISTRATION_NOT_ALLOWED = "registration_not_allowed"  # the address may not open an account on this server
     EMAIL_UNCHANGED = "email_unchanged"
     CLIENT_SETTINGS_LIMIT = "client_settings_limit"  # too many once merged: remove some first
     EMAIL_UNAVAILABLE = "email_unavailable"  # the email could not be sent

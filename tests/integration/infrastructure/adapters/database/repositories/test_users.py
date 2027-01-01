@@ -12,6 +12,7 @@ import pytest
 
 from museflow.application.inputs.user import UserCreateInput
 from museflow.application.inputs.user import UserUpdateInput
+from museflow.application.ports.repositories.users import UserIdentityRepository
 from museflow.application.ports.repositories.users import UserPushSubscriptionRepository
 from museflow.application.ports.repositories.users import UserRepository
 from museflow.application.ports.repositories.users import UserSessionRepository
@@ -21,12 +22,15 @@ from museflow.domain.entities.user import UserSession
 from museflow.domain.exceptions import UserAlreadyExistsError
 from museflow.domain.exceptions import UserEmailAlreadyExistsError
 from museflow.domain.exceptions import UserSessionNotFoundError
+from museflow.infrastructure.adapters.database.models import UserIdentityModel
 from museflow.infrastructure.adapters.database.models import UserModel
 from museflow.infrastructure.adapters.database.models import UserPushSubscriptionModel
 from museflow.infrastructure.adapters.database.models import UserSessionModel
+from museflow.infrastructure.adapters.database.repositories.users import UserIdentitySQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserPushSubscriptionSQLRepository
 from museflow.infrastructure.adapters.database.repositories.users import UserSessionSQLRepository
 
+from tests.integration.factories.models.user import UserIdentityModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
@@ -54,12 +58,14 @@ class TestUserSQLRepository:
         user_repository: UserRepository,
         password_hasher: PasswordHasherPort,
     ) -> None:
+        assert user_create_in.password is not None
         hashed_password = await password_hasher.hash(user_create_in.password)
 
         user = await user_repository.create(user_create_in, hashed_password=hashed_password)
 
         assert user.id
         assert user.email == user_create_in.email
+        assert user.hashed_password is not None
         assert await password_hasher.verify(user_create_in.password, user.hashed_password)
         assert user.is_active is True
         assert user.created_at.tzinfo == UTC
@@ -92,6 +98,8 @@ class TestUserSQLRepository:
         user_updated = await user_repository.update(user.id, user_update_in, hashed_password)
 
         assert user_updated.email == user_update_in.email
+        assert user_update_in.password is not None
+        assert user_updated.hashed_password is not None
         assert await password_hasher.verify(user_update_in.password, user_updated.hashed_password)
         assert user_updated.is_active is True
         assert user_updated.created_at == user.created_at
@@ -112,6 +120,7 @@ class TestUserSQLRepository:
 
         user_updated = await user_repository.update(user.id, user_update_in)
         assert user_updated.email == user_update_in.email
+        assert user_updated.hashed_password is not None
         assert await password_hasher.verify("testtest", user_updated.hashed_password)
         assert user_updated.updated_at >= user.updated_at
 
@@ -132,6 +141,58 @@ class TestUserSQLRepository:
         stmt = select(UserModel).where(UserModel.id == user.id)
         result = await async_session_db.execute(stmt)
         assert result.scalar_one_or_none() is None
+
+
+class TestUserIdentitySQLRepository:
+    async def test__get_user__other_issuer(self, user: User, user_identity_repository: UserIdentityRepository) -> None:
+        await user_identity_repository.upsert(user.id, issuer="https://accounts.google.com", subject="1234567890")
+
+        assert await user_identity_repository.get_user("https://accounts.google.com", "1234567890") == user
+        assert await user_identity_repository.get_user("https://accounts.example.com", "1234567890") is None
+
+    async def test__upsert__replace(self, user: User, user_identity_repository: UserIdentityRepository) -> None:
+        await user_identity_repository.upsert(user.id, issuer="https://accounts.google.com", subject="1234567890")
+
+        await user_identity_repository.upsert(user.id, issuer="https://accounts.google.com", subject="9876543210")
+
+        assert await user_identity_repository.get_user("https://accounts.google.com", "1234567890") is None
+        assert await user_identity_repository.get_user("https://accounts.google.com", "9876543210") == user
+
+    async def test__upsert__concurrent__waits_for_the_user(
+        self,
+        async_session_trans: AsyncSession,
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        user_id = (await UserModelFactory.create_async()).id
+        await async_session_trans.commit()
+
+        async def upsert() -> None:
+            async with async_session_factory() as session, session.begin():
+                await UserIdentitySQLRepository(session).upsert(
+                    user_id, issuer="https://accounts.google.com", subject="1"
+                )
+
+        # The lock another login takes: the foreign key alone would not wait for it
+        async with async_session_factory() as session, session.begin():
+            await session.execute(select(UserModel.id).where(UserModel.id == user_id).with_for_update(key_share=True))
+            upsert_task = asyncio.create_task(upsert())
+            await asyncio.wait({upsert_task}, timeout=0.5)
+            assert not upsert_task.done()
+
+        await upsert_task
+
+        stmt = select(UserIdentityModel.user_id)
+        assert (await async_session_trans.execute(stmt)).scalar_one() == user_id
+
+    async def test__purge(self, user: User, user_identity_repository: UserIdentityRepository) -> None:
+        await UserIdentityModelFactory.create_async(user_id=user.id, subject="1234567890")
+        other_user_db = await UserModelFactory.create_async()
+        await UserIdentityModelFactory.create_async(user_id=other_user_db.id, subject="9876543210")
+
+        await user_identity_repository.purge(user.id)
+
+        assert await user_identity_repository.get_user("https://accounts.google.com", "1234567890") is None
+        assert await user_identity_repository.get_user("https://accounts.google.com", "9876543210") is not None
 
 
 class TestUserSessionSQLRepository:

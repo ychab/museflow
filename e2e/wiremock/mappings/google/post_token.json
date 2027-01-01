@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/google/token",
+    "bodyPatterns": [
+      {
+        "matches": ".*code=e2e-[A-Za-z0-9_-]{16,128}(&.*)?"
+      },
+      {
+        "matches": ".*code_verifier=[A-Za-z0-9._~-]{43,128}.*"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "google/token.json.hbs",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

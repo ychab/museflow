@@ -67,7 +67,7 @@ It is either **opaque**, a random id of a **server session**, or **self-containe
 
 ```mermaid
 flowchart TB
-    LOGIN["POST /users/login, or a link:<br/>/register/confirm, /password/reset/confirm"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
+    LOGIN["POST /users/login, /users/login/google,<br/>or a link:<br/>/register/confirm, /password/reset/confirm"] -->|opens| SESSION[("museflow_user_session<br/>one row per device<br/>hashes of the current<br/>and previous refresh tokens")]
     SESSION -->|issues| PAIR["access token: JWT {sub, sid}, 15 min<br/>refresh token: sid.secret"]
     PAIR -->|"Bearer, every request"| CHECK{"signature, exp,<br/>session still there?"}
     CHECK -->|yes| OK["200"]

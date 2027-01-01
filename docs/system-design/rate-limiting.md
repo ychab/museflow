@@ -129,6 +129,7 @@ flowchart TB
 | `museflow:rate_limit:login:email_ip:<sha256>` (the email and the address) | failed logins | 10 per 15 min | guessing one account's password from one address |
 | `museflow:rate_limit:login:email:<sha256>` | failed logins | 100 per hour | a botnet guessing one account's password from many addresses |
 | `museflow:rate_limit:login:ip:<sha256>` | failed logins | 30 per 15 min | one address trying a common password on many accounts |
+| `museflow:rate_limit:login_google:ip:<sha256>` | every login with Google | 30 per 15 min | one address having the API call Google without end |
 | `museflow:rate_limit:email:ip:<sha256>` | every registration, reset or email change | 5 per hour | one address sending emails to many others, bogus registrations bouncing |
 | `museflow:rate_limit:email:recipient:<sha256>` | every registration, reset or email change | 3 per hour | flooding one mailbox from many addresses, through any route |
 | `museflow:rate_limit:account_change:user:<sha256>` (the user id) | wrong current passwords | 5 per 15 min | whoever holds a stolen access token guessing the password to take the account over, or delete it |
@@ -138,6 +139,8 @@ flowchart TB
   a hit would not be. The three are taken in one script, all or none, so a burst of refused attempts holds no room in
   the other limits and cannot refuse an attempt that has room (#382). Only failures count in the end, an unknown email
   as a wrong password, so the `429` reveals no account either.
+- **A login with Google counts even when it succeeds**: no password is guessed there, the limit bounds the calls to
+  Google.
 - **10 per 15 minutes is a capacity, not a pace**: ten failures in ten seconds are all answered; the 11th waits 90
   seconds, then one attempt comes back every 90 seconds. A user who mistypes twice never waits.
 - **The strict limit is per email and address**: someone failing on purpose fills their own budget, not the owner's,

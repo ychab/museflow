@@ -8,7 +8,8 @@ hide:
 The API authenticates its clients with a signed access token and a rotating refresh token, both tied to a session
 (#282): their design, the login, the refresh and the logout are taught in
 [Stateless tokens vs server sessions](../system-design/tokens-and-sessions.md#in-museflow). This page holds the routes
-that change what logs in to an account: registration, password, email, deletion, and the rotation of the signing key.
+that change what logs in to an account: registration, Google, password, email, deletion, and the rotation of the
+signing key.
 
 <div class="seq-legend">
   <span><i></i>Call between programs</span>
@@ -70,6 +71,84 @@ flowchart TB
 | The email could not be sent | `503`: ask again |
 | The link is unknown, already used or expired | `400 “Invalid or expired link”`, one answer for all |
 | The address got an account since the link was sent (the CLI) | `409`, which only its owner sees |
+
+## Login with Google (#653)
+
+An account is one email with one or two ways in: Google, a password, or both.
+
+```mermaid
+flowchart TB
+    G["POST /users/login/google<br/>{code, code_verifier, nonce}"] --> X["exchange the code<br/>with Google"]
+    X --> K{"Is its sub<br/>known?"}
+    K -- yes --> OK["open a session: 200"]
+    K -- no --> A{"Does Google host<br/>the address?"}
+    A -- no --> R["403: register or<br/>log in by email"]
+    A -- yes --> E{"Has the email<br/>an account?"}
+    E -- yes --> L["link Google to it"] --> OK
+    E -- no --> W{"May it<br/>register?"}
+    W -- yes --> C["create the account,<br/>without a password"] --> OK
+    W -- no --> N["403"]
+```
+
+- **The key is Google's `sub`**, never the email, which can change: once linked, the Google account logs in whatever its
+  own email has become.
+- **Google must host the address** (`email_verified`, with `@gmail.com` or the `hd` of a Google Workspace) to link an
+  account or to open one. Google checked any other address once, and its owner may have changed since
+  ([its guide](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)): the former one would
+  enter the account, and stay linked to it after the real owner took it back with a password reset.
+- **The client holds the login in progress**, the API nothing: the page draws a `state`, a `nonce` and a PKCE
+  verifier, keeps them in its tab, and checks the `state` itself. A code stolen on the way, or planted in someone
+  else's browser, is refused: it goes with the verifier of the browser that asked for it.
+- **The signature of the ID token is not checked**: it comes from Google over HTTPS, in the answer to our own secret,
+  never through the browser, which
+  [Google accepts](https://developers.google.com/identity/openid-connect/openid-connect). Its `iss`, `aud`, `exp` and
+  `nonce` are.
+- **Only the email is asked** (`openid email`): no name, no picture. Google's tokens are dropped after the login.
+- **No password yet**: the login by email answers as for an unknown address, in the same time. Changing the email or
+  the password and deleting the account ask for the current password, so the user sets one first through the
+  [reset link](#password-change-and-reset-392). `GET /users/me` tells it (`has_password`).
+- **Changing the email unlinks the Google account**, linked for the former address. A thief who moved the account to
+  their own Gmail would otherwise still enter after its owner took it back, and so would the administrator of a
+  Workspace its user left. The next login with the Google account of the new address links it.
+
+??? example "The login, step by step"
+
+    <div class="seq">
+    <script type="application/json">
+    {
+      "lanes": [
+        {"id": "google", "name": "Google", "sub": "accounts.google.com", "color": "green"},
+        {"id": "web", "name": "Web client", "sub": "browser, app.example.com", "color": "amber"},
+        {"id": "api", "name": "MuseFlow API", "sub": "FastAPI", "color": "teal"},
+        {"id": "db", "name": "PostgreSQL", "sub": "users, identities", "color": "indigo"}
+      ],
+      "steps": [
+        {"phase": "Start"},
+        {"note": "web", "text": "Draws a <code>state</code>, a <code>nonce</code> and a PKCE verifier", "detail": "Kept in <code>sessionStorage</code>, which survives the round trip"},
+        {"from": "web", "to": "google", "text": "Opens Google's page; the user picks an account", "style": "human", "detail": "<code>…/o/oauth2/v2/auth?client_id=…&amp;redirect_uri=…&amp;response_type=code&amp;scope=openid email&amp;state=…&amp;nonce=…&amp;code_challenge=…&amp;code_challenge_method=S256</code>"},
+        {"from": "google", "to": "web", "text": "302 redirect, with the code and the state"},
+        {"phase": "End"},
+        {"note": "web", "style": "check", "text": "Checks that the state is its own", "detail": "Otherwise the login is someone else's: dropped"},
+        {"from": "web", "to": "api", "text": "POST /api/v1/users/login/google", "detail": "<code>{\"code\", \"code_verifier\", \"nonce\", \"redirect_uri\", \"locale\"}</code>"},
+        {"from": "api", "to": "google", "text": "POST /token", "detail": "The code, the verifier, the same redirect_uri, the client ID and secret"},
+        {"from": "google", "to": "api", "text": "The ID token", "detail": "Refused code, wrong verifier: 400"},
+        {"note": "api", "style": "check", "text": "Checks <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>nonce</code>"},
+        {"from": "api", "to": "db", "text": "Finds the identity, links it or creates the account", "detail": "One transaction"},
+        {"from": "api", "to": "web", "text": "200, the tokens of a new session"}
+      ]
+    }
+    </script>
+    </div>
+
+| Failure | Answer |
+|---|---|
+| Google refuses the code, or its ID token is for another login | `400`: start the login again |
+| Google does not host the address | `403`: register or log in by email |
+| The address is off the list, or the account inactive | `403`, which only the owner of the Google account sees |
+| The account was opened by another request meanwhile | `409`: a new try logs in |
+| The server has no `GOOGLE_CLIENT_ID` | `409`, with a code of its own: no try will work, the client hides the button |
+| The client tried too many times | `429` + `Retry-After` |
+| Google can't be reached, or refuses our own settings | `503`, the reason in the logs |
 
 ## Password: change and reset (#392)
 
@@ -148,11 +227,11 @@ flowchart TB
   is sent at best: a failed send is logged, the change stands.
 - **A new password ends a pending change**, from the route, a reset or the CLI: whoever knew the former password may
   have asked it. The confirmation deletes a pending reset link of the former address too, which would otherwise open
-  the account of whoever registers that address next.
+  the account of whoever registers that address next, and [unlinks the Google account](#login-with-google-653).
 - **An inactive account changes nothing**: its request is refused as any other, and an account deactivated since its
   link was sent gets a `403` at the confirmation.
 - **The CLI changes the email straight away** (`users update --email`): the admin vouches for the address. It ends a
-  pending change and the reset link of the former address too.
+  pending change and the reset link of the former address, and unlinks the Google account too.
 
 | Failure | Answer |
 |---|---|

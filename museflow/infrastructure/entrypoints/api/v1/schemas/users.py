@@ -33,6 +33,9 @@ from museflow.domain.value_objects.auth import ProviderConnection
 # at most, so that a huge one costs no more to hash.
 CurrentPassword = Annotated[str, Field(min_length=1, max_length=100)]
 
+# What a client draws or Google gives: printable ASCII, without a space
+VisibleAscii = Annotated[str, Field(pattern=r"^[\x21-\x7e]+$")]
+
 # The default of a field that may be left out, never sent as null: its type stays without None, so that null is refused
 # and the contract doesn't offer it. Never read: the mapper takes only the fields sent
 LEFT_OUT: Final[Any] = None
@@ -58,6 +61,12 @@ class ProviderConnectionResponse(BaseModel):
 
 
 class CurrentUserResponse(UserResponse):
+    has_password: bool = Field(
+        description=(
+            "False for an account opened with Google: it sets a password through the reset link before it changes its "
+            "email or is deleted"
+        )
+    )
     providers: list[ProviderConnectionResponse] = Field(
         description="The providers the user connected: a job that calls another one is refused"
     )
@@ -66,6 +75,7 @@ class CurrentUserResponse(UserResponse):
     def from_user(cls, user: User, connections: list[ProviderConnection]) -> Self:
         return cls(
             **UserResponse.model_validate(user).model_dump(),
+            has_password=user.has_password,
             providers=[ProviderConnectionResponse.model_validate(connection) for connection in connections],
         )
 
@@ -137,6 +147,25 @@ class UserLoginRequest(BaseModel):
     # address stored: a bigger one is refused before the rate limiter counts it
     username: Annotated[str, Field(min_length=1, max_length=255, description="The account's email"), Storable]
     password: CurrentPassword
+
+
+class UserGoogleLoginRequest(BaseModel):
+    """The end of a login with Google, which the client's page started with a `state`, a `nonce` and a PKCE challenge.
+    The page checks the `state` Google sends back itself, before this request."""
+
+    code: VisibleAscii = Field(max_length=2_048, repr=False, description="The code Google sent the browser back with")
+    code_verifier: str = Field(
+        pattern=r"^[A-Za-z0-9._~-]{43,128}$",
+        repr=False,
+        description="The secret whose SHA-256 was the `code_challenge` (PKCE, `S256`)",
+    )
+    nonce: VisibleAscii = Field(
+        min_length=16, max_length=128, repr=False, description="The `nonce` sent to Google, random"
+    )
+    redirect_uri: VisibleAscii = Field(
+        max_length=2_048, description="The `redirect_uri` sent to Google, registered with it"
+    )
+    locale: Locale = Field(description="The language of the account, if this login creates it")
 
 
 class TokenRefreshRequest(BaseModel):

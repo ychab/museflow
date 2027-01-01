@@ -23,6 +23,7 @@ from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.cache import JobProgressCachePort
 from museflow.application.ports.email import EmailSenderPort
 from museflow.application.ports.enricher import TrackEnricherPort
+from museflow.application.ports.identity import IdentityProviderPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.profiler import TasteProfilerPort
 from museflow.application.ports.progress import ProgressPort
@@ -55,6 +56,7 @@ from museflow.infrastructure.adapters.database.unit_of_work import SQLUnitOfWork
 from museflow.infrastructure.adapters.email.notifier import EmailUserNotifier
 from museflow.infrastructure.adapters.email.smtp import SmtpEmailSender
 from museflow.infrastructure.adapters.enrichers.openrouter.client import OpenRouterTrackEnricherAdapter
+from museflow.infrastructure.adapters.identity.google.client import GoogleIdentityProvider
 from museflow.infrastructure.adapters.profilers.openrouter.client import OpenRouterTasteProfileAdapter
 from museflow.infrastructure.adapters.progress.composite import CompositeProgressAdapter
 from museflow.infrastructure.adapters.progress.job import JobProgressAdapter
@@ -79,6 +81,7 @@ from museflow.infrastructure.resources.postgresql import create_session_factory
 from museflow.infrastructure.resources.redis import create_redis_client_from_settings
 from museflow.infrastructure.resources.s3 import create_s3_store_from_settings
 from museflow.infrastructure.settings.app import app_settings
+from museflow.infrastructure.settings.google import google_settings
 from museflow.infrastructure.settings.openrouter import openrouter_settings
 from museflow.infrastructure.settings.redis import redis_settings
 from museflow.infrastructure.settings.smtp import smtp_settings
@@ -167,6 +170,19 @@ class Wiring:
         return AesSivTokenCipher(
             key=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY,
             fallback_keys=app_settings.PROVIDER_TOKEN_ENCRYPTION_KEY_FALLBACKS,
+        )
+
+    def build_identity_provider(self) -> IdentityProviderPort | None:
+        """None when the login with Google is not configured."""
+        client_id, client_secret = google_settings.CLIENT_ID, google_settings.CLIENT_SECRET
+        if client_id is None or client_secret is None:
+            return None
+
+        return GoogleIdentityProvider(
+            client_id=client_id,
+            client_secret=client_secret,
+            token_endpoint=google_settings.TOKEN_ENDPOINT,
+            timeout=google_settings.TIMEOUT_SECONDS,
         )
 
     def build_rate_limiter(self) -> RateLimiterPort:

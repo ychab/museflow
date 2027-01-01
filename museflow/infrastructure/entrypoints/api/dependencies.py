@@ -21,6 +21,7 @@ from museflow.application.outputs.security import AccessTokenClaims
 from museflow.application.ports.archive import ArchivePort
 from museflow.application.ports.cache import AlbumCoverCachePort
 from museflow.application.ports.cache import JobProgressCachePort
+from museflow.application.ports.identity import IdentityProviderPort
 from museflow.application.ports.notifier import UserNotifierPort
 from museflow.application.ports.providers.catalog import ProviderCatalogPort
 from museflow.application.ports.providers.library import ProviderLibraryPort
@@ -46,6 +47,7 @@ from museflow.infrastructure.entrypoints.api.const import PAGE_LIMIT_MAX
 from museflow.infrastructure.entrypoints.api.const import STATS_CONFIDENCE_MAX
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenExpiredError
 from museflow.infrastructure.entrypoints.api.exceptions import AccessTokenInvalidError
+from museflow.infrastructure.entrypoints.api.exceptions import GoogleLoginNotConfiguredError
 from museflow.infrastructure.entrypoints.api.exceptions import PushNotConfiguredError
 from museflow.infrastructure.entrypoints.api.exceptions import RedirectUriNotAllowedError
 from museflow.infrastructure.entrypoints.api.exceptions import UserSessionEndedError
@@ -89,6 +91,14 @@ def get_refresh_token_manager(wiring: Annotated[Wiring, Depends(get_wiring)]) ->
 
 def get_email_token_manager(wiring: Annotated[Wiring, Depends(get_wiring)]) -> EmailTokenManagerPort:
     return wiring.build_email_token_manager()
+
+
+def get_identity_provider(wiring: Annotated[Wiring, Depends(get_wiring)]) -> IdentityProviderPort:
+    identity_provider = wiring.build_identity_provider()
+    if identity_provider is None:
+        raise GoogleLoginNotConfiguredError()
+
+    return identity_provider
 
 
 def get_user_notifier(wiring: Annotated[Wiring, Depends(get_wiring)]) -> UserNotifierPort:
@@ -154,6 +164,7 @@ def get_auth_rate_limits() -> RateLimits:
         RateLimitScope.LOGIN_EMAIL_IP: app_settings.RATE_LIMIT_LOGIN_EMAIL_IP,
         RateLimitScope.LOGIN_EMAIL: app_settings.RATE_LIMIT_LOGIN_EMAIL,
         RateLimitScope.LOGIN_IP: app_settings.RATE_LIMIT_LOGIN_IP,
+        RateLimitScope.LOGIN_GOOGLE_IP: app_settings.RATE_LIMIT_LOGIN_GOOGLE_IP,
         RateLimitScope.EMAIL_IP: app_settings.RATE_LIMIT_EMAIL_IP,
         RateLimitScope.EMAIL_RECIPIENT: app_settings.RATE_LIMIT_EMAIL_RECIPIENT,
         RateLimitScope.ACCOUNT_CHANGE_USER: app_settings.RATE_LIMIT_ACCOUNT_CHANGE_USER,
@@ -203,6 +214,26 @@ async def check_email_rate_limit(
         # Not the address: a log never holds it in clear
         logger.warning(f"Email request refused by its client rate limit until {retry_at.isoformat()}")
         raise TooManyAttemptsError("Too many emails asked", retry_at=retry_at)
+
+
+async def check_google_login_rate_limit(
+    client_ip: Annotated[str, Depends(get_client_ip)],
+    limits: Annotated[RateLimits, Depends(get_auth_rate_limits)],
+    rate_limiter: Annotated[RateLimiterPort, Depends(get_rate_limiter)],
+) -> None:
+    """Counts every login with Google from the address, the successful ones included: each one calls Google.
+
+    Raises:
+        TooManyAttemptsError: If the address tried too many of them lately.
+        RateLimiterUnavailableError: If the rate limiter cannot answer: the login is refused rather than unlimited.
+    """
+    scope = RateLimitScope.LOGIN_GOOGLE_IP
+    retry_at = await rate_limiter.hit(scope, client_ip, limits[scope])
+
+    if retry_at is not None:
+        # Not the address: a log never holds it in clear
+        logger.warning(f"Google login refused by its client rate limit until {retry_at.isoformat()}")
+        raise TooManyAttemptsError("Too many logins with Google", retry_at=retry_at)
 
 
 def forbid_caching(response: Response) -> None:
@@ -316,6 +347,7 @@ PasswordHasherDep = Annotated[PasswordHasherPort, Depends(get_password_hasher)]
 AccessTokenManagerDep = Annotated[AccessTokenManagerPort, Depends(get_access_token_manager)]
 RefreshTokenManagerDep = Annotated[RefreshTokenManagerPort, Depends(get_refresh_token_manager)]
 EmailTokenManagerDep = Annotated[EmailTokenManagerPort, Depends(get_email_token_manager)]
+IdentityProviderDep = Annotated[IdentityProviderPort, Depends(get_identity_provider)]
 UserNotifierDep = Annotated[UserNotifierPort, Depends(get_user_notifier)]
 ProviderOAuthDep = Annotated[ProviderOAuthPort, Depends(get_provider_oauth)]
 ProviderCatalogDep = Annotated[ProviderCatalogPort, Depends(get_provider_catalog)]

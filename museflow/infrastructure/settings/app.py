@@ -163,6 +163,8 @@ class AppSettings(BaseSettings):
     RATE_LIMIT_LOGIN_EMAIL: RateLimit = RateLimit(hits=100, period=timedelta(hours=1))
     # Looser than per email and address: the people of one home or office share an address
     RATE_LIMIT_LOGIN_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
+    # Every login with Google, as each one calls it: as loose as the login's, for the same reason
+    RATE_LIMIT_LOGIN_GOOGLE_IP: RateLimit = RateLimit(hits=30, period=timedelta(minutes=15))
     # Shared by the routes that email an address a stranger types (registration, password reset, email change): each
     # request sends one. Accepted risk: a registration sends its link to the address typed, a bogus one bouncing,
     # which weighs on the reputation of the sender; this limit keeps them to a few an hour

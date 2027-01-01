@@ -387,6 +387,9 @@ env = [
     'SMTP_PASSWORD=',
     'SMTP_FROM=MuseFlow <noreply@example.com>',
     'MAILPIT_API_URL=http://localhost:8025',
+    # The login with Google on, whatever a local .env says
+    'GOOGLE_CLIENT_ID=dummy-google-client-id',
+    'GOOGLE_CLIENT_SECRET=dummy-google-client-secret',
     # The push on, with a public test key and a push service of the tests, whatever a local .env says
     'WEB_PUSH_VAPID_PRIVATE_KEY=IvxiRA7VvgSuA-T35zmogO11s4t5X2qdLjzUnWfuNgs',
     'WEB_PUSH_VAPID_SUBJECT=mailto:admin@example.com',

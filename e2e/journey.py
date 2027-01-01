@@ -2,13 +2,15 @@
 
 Register through Mailpit, connect Spotify, subscribe a device to the push notifications, import a streaming history,
 which notifies the device, tag its tracks, build a taste profile, create a discovery playlist, whose tracks the stubs
-decide, then show its album covers.
+decide, then show its album covers. Another user then logs in with Google.
 """
 
 import base64
+import hashlib
 import json
 import os
 import re
+import secrets
 import subprocess
 import time
 import uuid
@@ -31,6 +33,8 @@ WIREMOCK_ADMIN_URL: Final[str] = "http://127.0.0.1:8090/__admin"
 # As the workers reach WireMock, inside the network of the stack
 PUSH_ORIGIN: Final[str] = "http://wiremock:8080"
 REDIRECT_URI: Final[str] = "http://127.0.0.1:3000/spotify/callback"
+GOOGLE_AUTH_URL: Final[str] = "http://127.0.0.1:8090/google/auth"
+GOOGLE_REDIRECT_URI: Final[str] = "http://127.0.0.1:3000/login/google"
 ARCHIVE: Final[Path] = Path(__file__).parent / "assets" / "streaming-history.zip"
 TIMEOUT_SECONDS: Final[int] = 120
 # What the advisor stubs pick, among what the search stubs find
@@ -143,6 +147,48 @@ def main() -> None:
         if not covers.get(playlist["cover_provider_id"]):
             raise SystemExit("The playlist has no album cover")
         print(f"  {len(covers)} covers")
+
+    with httpx.Client(base_url=API_URL, timeout=30) as client:
+        _step("Log in with Google")
+        # The browser's part: it draws the secrets of the login, and Google's page sends it back with the code
+        state, nonce, code_verifier = secrets.token_urlsafe(), secrets.token_urlsafe(), secrets.token_urlsafe(48)
+
+        response = httpx.get(
+            GOOGLE_AUTH_URL,
+            params={
+                "client_id": "e2e-google-client-id",
+                "response_type": "code",
+                "scope": "openid email",
+                "redirect_uri": GOOGLE_REDIRECT_URI,
+                "state": state,
+                "nonce": nonce,
+                "code_challenge": _to_base64url(hashlib.sha256(code_verifier.encode()).digest()),
+                "code_challenge_method": "S256",
+            },
+        )
+        if response.status_code != httpx.codes.FOUND:
+            raise SystemExit(f"Google's page answered {response.status_code}, not a redirect")
+
+        callback = parse_qs(urlsplit(response.headers["Location"]).query)
+        if callback["state"] != [state]:
+            raise SystemExit("Google's page gave another state back")
+
+        response = client.post(
+            "/users/login/google",
+            json={
+                "code": callback["code"][0],
+                "code_verifier": code_verifier,
+                "nonce": nonce,
+                "redirect_uri": GOOGLE_REDIRECT_URI,
+                "locale": "en",
+            },
+        ).raise_for_status()
+        client.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
+
+        account = client.get("/users/me").raise_for_status().json()
+        if account["has_password"]:
+            raise SystemExit("An account opened with Google has a password")
+        print(f"  {account['email']}")
 
     _step("Journey done")
 

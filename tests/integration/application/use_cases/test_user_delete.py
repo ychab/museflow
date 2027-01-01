@@ -36,6 +36,7 @@ from tests.integration.factories.models.track import TrackModelFactory
 from tests.integration.factories.models.track import TrackSkipModelFactory
 from tests.integration.factories.models.track import UserTrackModelFactory
 from tests.integration.factories.models.user import EmailTokenModelFactory
+from tests.integration.factories.models.user import UserIdentityModelFactory
 from tests.integration.factories.models.user import UserModelFactory
 from tests.integration.factories.models.user import UserPushSubscriptionModelFactory
 from tests.integration.factories.models.user import UserSessionModelFactory
@@ -72,6 +73,7 @@ class TestDeleteUserUseCase:
             )
             await LLMBudgetModelFactory.create_async(user_id=user_id)
             await JobModelFactory.create_async(user_id=user_id)
+            await UserIdentityModelFactory.create_async(user_id=user_id)
             user_session_db = await UserSessionModelFactory.create_async(user_id=user_id)
             await UserPushSubscriptionModelFactory.create_async(session_id=user_session_db.id)
             await EmailTokenModelFactory.create_async(purpose=EmailTokenPurpose.EMAIL_CHANGE, user_id=user_id)
