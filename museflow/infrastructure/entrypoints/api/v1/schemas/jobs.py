@@ -95,7 +95,7 @@ class PlaylistDiscoveryCreateJobInputResponse(BaseModel):
     provider: MusicProvider
     prompt: str | None
     focus: DiscoveryFocus | None
-    profile_name: str = Field(description="The taste profile guiding the advisor, the latest one when none was asked")
+    profile_name: str = Field(description="The taste profile guiding the advisor, the default one when none was asked")
     title: str | None
     playlist_limit: int
 

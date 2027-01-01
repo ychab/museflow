@@ -66,14 +66,16 @@ class TestTasteListCommand:
         # The whole ID leaves the other columns too narrow below 120 columns: they would fold the name.
         monkeypatch.setenv("COLUMNS", "160")
         # Brackets in a title are text, not a style tag
-        profile = TasteProfileFactory.build(name="my-profile", title="[/b]", tracks_count=42)
-        mock_taste_list_logic.return_value = [profile]
+        profile = TasteProfileFactory.build(name="my-profile", title="[/b]", tracks_count=42, is_default=True)
+        other_profile = TasteProfileFactory.build(is_default=False)
+        mock_taste_list_logic.return_value = [profile, other_profile]
 
         result = runner.invoke(app, ["taste", "list", "--email", "test@example.com"])
         assert result.exit_code == 0
         assert "my-profile" in result.output
         assert "[/b]" in result.output
         assert "42" in result.output
+        assert result.output.count("✓") == 1
 
     def test__narrow_terminal__ids_kept_whole(
         self,

@@ -53,7 +53,9 @@ def playlist_discover_command(
     provider: Annotated[MusicProvider, typer.Option(help="The music provider to use")] = MusicProvider.SPOTIFY,
     name: Annotated[
         str | None,
-        typer.Option("--name", help="Taste profile name (defaults to latest)", parser=parse_taste_profile_name),
+        typer.Option(
+            "--name", help="Taste profile name (defaults to the default profile)", parser=parse_taste_profile_name
+        ),
     ] = None,
     focus: Annotated[
         DiscoveryFocus | None,

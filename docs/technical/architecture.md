@@ -21,7 +21,7 @@ sequenceDiagram
     CLI->>DI: provider library (Spotify OAuth client inside), advisor
     CLI->>UoW: block: user by email, auth token
     CLI->>UC: create_playlist(user, config)
-    UC->>UoW: block: taste profile (named or latest), blacklist, liked and disliked tracks
+    UC->>UoW: block: taste profile (named or default), blacklist, liked and disliked tracks
     loop up to max_attempts, stop once playlist_limit reached
         UC->>Adv: get_discovery_artists(profile, prompt, focus, artists already asked, liked and disliked tracks)
         Adv-->>UC: DiscoveryArtistStrategy (artists, each with the sound wanted and a score)

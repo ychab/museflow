@@ -21,7 +21,7 @@ class CreateDiscoveryPlaylistConfigInput:
         prompt: Optional freeform request for the advisor (genres, moods, themes, in the user's words).
         focus: The discovery focus strategy. Without a prompt it defaults to `expansion`; with a prompt it stays
             unset unless given, as a focus would pull the advisor away from the requested theme.
-        profile_name: Optional profile name; if omitted the latest profile is used.
+        profile_name: Optional profile name; if omitted the user's default profile is used.
         title: Optional playlist title; if omitted, the advisor's suggestion.
         advisor_limit: Number of artists asked from the advisor, then of tracks it may pick among theirs.
         artist_tracks_pages: Search pages of catalogue tracks fetched per suggested artist.
@@ -97,7 +97,7 @@ class CreateDiscoveryPlaylistJobInput(BaseModel):
     profile_name: str | None = Field(
         default=None,
         pattern=TASTE_PROFILE_NAME_PATTERN,
-        description="The taste profile guiding the advisor. Default: the latest one",
+        description="The taste profile guiding the advisor. Default: the user's default one",
     )
     title: PlaylistTitle | None = Field(
         default=None, description="The playlist title. Default: the advisor's suggestion"

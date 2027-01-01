@@ -8,6 +8,7 @@ from fastapi import status
 
 from museflow.application.inputs.taste import BuildTasteProfileJobInput
 from museflow.application.use_cases.taste_profile_build_queue import queue_taste_profile_build
+from museflow.application.use_cases.taste_profile_default_set import set_taste_profile_default
 from museflow.application.use_cases.taste_profile_delete import delete_taste_profile
 from museflow.application.use_cases.taste_profile_get import get_taste_profile
 from museflow.application.use_cases.taste_profile_list import get_taste_profiles
@@ -100,6 +101,27 @@ async def view_taste_profile(
     return TasteProfileResponse.model_validate(taste_profile.with_latest_era_first())
 
 
+@router.put(
+    "/{name}/default",
+    name="taste_profile_default_set",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"model": ProblemDetails, "description": "The user has no profile of this name"}
+    },
+)
+async def make_taste_profile_default(
+    name: TasteProfileNamePath,
+    current_user: CurrentUserDep,
+    uow: UnitOfWorkDep,
+) -> None:
+    """Makes a taste profile the default one, which guides a discovery playlist that names none.
+
+    The first profile of a user is the default, and a new build never changes it. A profile still `building` is
+    accepted: a discovery answers 409 until it is built.
+    """
+    await set_taste_profile_default(user_id=current_user.id, name=name, uow=uow)
+
+
 @router.delete(
     "/{name}",
     name="taste_profile_delete",
@@ -114,5 +136,8 @@ async def remove_taste_profile(
     current_user: CurrentUserDep,
     uow: UnitOfWorkDep,
 ) -> None:
-    """Deletes a taste profile; the playlists built from it are kept. Rebuilding it takes a full, paid build."""
+    """Deletes a taste profile; the playlists built from it are kept. Rebuilding it takes a full, paid build.
+
+    The most recently created profile left takes over a default deleted.
+    """
     await delete_taste_profile(user_id=current_user.id, name=name, uow=uow)

@@ -59,7 +59,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         user: User,
         progress_output: io.StringIO,
     ) -> None:
-        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id)
+        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
 
         result = await use_case.create_playlist(
             user=user,
@@ -122,7 +122,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         use_case: CreateDiscoveryPlaylistUseCase,
         user: User,
     ) -> None:
-        await TasteProfileModelFactory.create_async(user_id=user.id)
+        await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
 
         result = await use_case.create_playlist(
             user=user,
@@ -142,7 +142,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         use_case: CreateDiscoveryPlaylistUseCase,
         user: User,
     ) -> None:
-        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id)
+        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
 
         result = await use_case.create_playlist(
             user=user,
@@ -171,7 +171,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         user: User,
         progress_output: io.StringIO,
     ) -> None:
-        await TasteProfileModelFactory.create_async(user_id=user.id)
+        await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
         known = TrackFactory.build(name="Mi Pueblo", artists=["Grupo Niche"])
         await UserTrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint)
 
@@ -197,7 +197,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         progress_output: io.StringIO,
     ) -> None:
         """A track skipped again and again, though never played, is as known as one of the library."""
-        await TasteProfileModelFactory.create_async(user_id=user.id)
+        await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
         rejected = TrackFactory.build(name="Mi Pueblo", artists=["Grupo Niche"])
         track_db = await TrackModelFactory.create_async(fingerprint=rejected.fingerprint)
         for day, hour in [(1, 10), (1, 11), (2, 10)]:
@@ -221,7 +221,7 @@ class TestCreateDiscoveryPlaylistUseCase:
         progress_output: io.StringIO,
     ) -> None:
         """A song the library credits in another order has another fingerprint: caught by its title and artists."""
-        await TasteProfileModelFactory.create_async(user_id=user.id)
+        await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
         known = TrackFactory.build(name="Mi Pueblo", artists=["The Fictional Orchestra", "Grupo Niche"])
         await UserTrackModelFactory.create_async(user_id=user.id, fingerprint=known.fingerprint, artists=known.artists)
 

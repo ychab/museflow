@@ -25,7 +25,7 @@ async def queue_playlist_discovery_create(
 ) -> Job:
     """Records the job that creates a discovery playlist, for a worker to run.
 
-    The job keeps the name of the profile checked: a profile built meanwhile does not become the latest one under it.
+    The job keeps the name of the profile checked: a default changed meanwhile does not change its profile.
     The checks are not atomic: a profile deleted or a provider disconnected right after fails the job instead.
 
     Raises:
@@ -44,7 +44,7 @@ async def queue_playlist_discovery_create(
         if job_in.profile_name is not None:
             profile = await uow.taste_profiles.get(user_id=user.id, name=job_in.profile_name)
         else:
-            profile = await uow.taste_profiles.get_latest(user_id=user.id)
+            profile = await uow.taste_profiles.get_default(user_id=user.id)
 
         if profile is None:
             raise TasteProfileNotFoundError()

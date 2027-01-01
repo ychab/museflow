@@ -348,7 +348,7 @@ then reads the playlist by the `playlist_id` of its result. A try that dies is f
 ([Checkpoints](../system-design/checkpoints.md#the-playlist-found-again-or-started-over-326)).
 
 - **Checked at the POST**: the provider connected, and for a discovery the taste profile found and finished (`409`,
-  `404`). The job keeps the name of the profile checked, so a profile built before it runs does not take its place.
+  `404`). The job keeps the name of the profile checked, so a default changed before it runs does not change its profile.
 - **The user's choices only** (prompt, focus, profile, title, target size; the filters of the history): the tuning
   comes from the settings, as for the CLI. No dry run: its outcome is a list of tracks, not a playlist.
 

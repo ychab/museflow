@@ -4,9 +4,12 @@ from typing import Final
 
 from pydantic import TypeAdapter
 
+from sqlalchemy import ColumnElement
 from sqlalchemy import delete
+from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +20,7 @@ from museflow.domain.value_objects.taste import ListeningPeriod
 from museflow.domain.value_objects.taste import TasteProfileCheckpoint
 from museflow.domain.value_objects.taste import TasteProfileData
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
+from museflow.infrastructure.adapters.database.models.user import UserModel
 
 
 class TasteProfileSQLRepository(TasteProfileRepository):
@@ -49,18 +53,27 @@ class TasteProfileSQLRepository(TasteProfileRepository):
         profile_db = (await self.session.execute(stmt)).scalar_one_or_none()
         return profile_db.to_entity() if profile_db else None
 
-    async def get_latest(self, user_id: uuid.UUID) -> TasteProfile | None:
-        stmt = (
-            select(TasteProfileModel)
-            .where(TasteProfileModel.user_id == user_id)
-            .order_by(TasteProfileModel.created_at.desc())
-            .limit(1)
-        )
-        result = await self.session.execute(stmt)
-        profile_db = result.scalar_one_or_none()
+    async def get_default(self, user_id: uuid.UUID) -> TasteProfile | None:
+        stmt = select(TasteProfileModel).where(TasteProfileModel.user_id == user_id, TasteProfileModel.is_default)
+        profile_db = (await self.session.execute(stmt)).scalar_one_or_none()
         return profile_db.to_entity() if profile_db else None
 
+    async def set_default(self, user_id: uuid.UUID, name: str) -> bool:
+        await self._lock_default(user_id)
+
+        # Two statements: PostgreSQL checks the unique index row by row, so one moving the flag could find two defaults
+        unset_stmt = (
+            update(TasteProfileModel)
+            .where(TasteProfileModel.user_id == user_id, TasteProfileModel.is_default)
+            .values(is_default=False, updated_at=TasteProfileModel.updated_at)
+        )
+        await self.session.execute(unset_stmt)
+
+        return await self._flag_default(TasteProfileModel.user_id == user_id, TasteProfileModel.name == name)
+
     async def upsert(self, profile: TasteProfile) -> TasteProfile:
+        await self._lock_default(profile.user_id)
+
         stmt = pg_insert(TasteProfileModel).values(
             id=profile.id,
             name=profile.name,
@@ -71,6 +84,7 @@ class TasteProfileSQLRepository(TasteProfileRepository):
             tracks_count=profile.tracks_count,
             logic_version=profile.logic_version,
             rated_only=profile.rated_only,
+            is_default=self._has_no_default(profile.user_id),
         )
 
         upsert_stmt = stmt.on_conflict_do_update(
@@ -95,14 +109,27 @@ class TasteProfileSQLRepository(TasteProfileRepository):
         return profile_db.to_entity()
 
     async def delete(self, user_id: uuid.UUID, name: str) -> bool:
+        await self._lock_default(user_id)
+
         stmt = (
             delete(TasteProfileModel)
             .where(TasteProfileModel.user_id == user_id, TasteProfileModel.name == name)
-            .returning(TasteProfileModel.id)
+            .returning(TasteProfileModel.is_default)
         )
-        result = await self.session.execute(stmt)
-        deleted = result.scalar_one_or_none() is not None
-        return deleted
+        was_default = (await self.session.execute(stmt)).scalar_one_or_none()
+
+        if was_default:
+            latest_id = (
+                select(TasteProfileModel.id)
+                .where(TasteProfileModel.user_id == user_id)
+                # The ID breaks the ties
+                .order_by(TasteProfileModel.created_at.desc(), TasteProfileModel.id)
+                .limit(1)
+                .scalar_subquery()
+            )
+            await self._flag_default(TasteProfileModel.id == latest_id)
+
+        return was_default is not None
 
     async def upsert_checkpoint(
         self,
@@ -117,6 +144,8 @@ class TasteProfileSQLRepository(TasteProfileRepository):
         batch_index: int,
         periods: list[ListeningPeriod] | None,
     ) -> None:
+        await self._lock_default(user_id)
+
         insert_stmt = pg_insert(TasteProfileModel).values(
             id=uuid.uuid4(),
             name=name,
@@ -129,6 +158,7 @@ class TasteProfileSQLRepository(TasteProfileRepository):
             rated_only=rated_only,
             # Partial until the build ends: a new profile too, or the column default would call it finished
             status=TasteProfileStatus.BUILDING,
+            is_default=self._has_no_default(user_id),
             checkpoint_profile=profile_data,
             checkpoint_batch_index=batch_index,
             checkpoint_periods=(
@@ -174,3 +204,23 @@ class TasteProfileSQLRepository(TasteProfileRepository):
             batch_index=row.checkpoint_batch_index,
             periods=self._ListeningPeriodsAdapter.validate_python(row.checkpoint_periods),
         )
+
+    async def _lock_default(self, user_id: uuid.UUID) -> None:
+        # One writer of the user's default at a time, until the commit: two first profiles saved at once would each
+        # find no default, and the second would break the unique index. On the user, as a first profile has no row to
+        # lock. `key_share`: the inserts that only reference the user don't wait.
+        await self.session.execute(select(UserModel.id).where(UserModel.id == user_id).with_for_update(key_share=True))
+
+    async def _flag_default(self, *filters: ColumnElement[bool]) -> bool:
+        stmt = (
+            update(TasteProfileModel)
+            .where(*filters)
+            # Kept: the default says nothing of the profile's content, and the lists are sorted by this date
+            .values(is_default=True, updated_at=TasteProfileModel.updated_at)
+            .returning(TasteProfileModel.id)
+        )
+        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
+
+    @staticmethod
+    def _has_no_default(user_id: uuid.UUID) -> ColumnElement[bool]:
+        return ~exists().where(TasteProfileModel.user_id == user_id, TasteProfileModel.is_default)

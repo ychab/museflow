@@ -1,8 +1,10 @@
+import asyncio
 import uuid
 
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from museflow.application.ports.repositories.taste import TasteProfileRepository
 from museflow.domain.entities.user import User
@@ -10,10 +12,12 @@ from museflow.domain.enums import TasteProfileStatus
 from museflow.domain.value_objects.taste import TasteProfileCheckpoint
 from museflow.infrastructure.adapters.database.models.playlist import PlaylistModel
 from museflow.infrastructure.adapters.database.models.taste import TasteProfileModel
+from museflow.infrastructure.adapters.database.repositories.taste import TasteProfileSQLRepository
 
 from tests.integration.factories.models.playlist import PlaylistModelFactory
 from tests.integration.factories.models.taste import TasteProfileDataFactory
 from tests.integration.factories.models.taste import TasteProfileModelFactory
+from tests.integration.factories.models.user import UserModelFactory
 from tests.unit.factories.entities.taste import TasteProfileFactory
 from tests.unit.factories.value_objects.taste import ListeningPeriodFactory
 
@@ -97,20 +101,117 @@ class TestTasteProfileSQLRepository:
 
         assert await taste_profile_repository.count(user_id=user.id) == 2
 
-    async def test__get_latest__found(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
-        older_db = await TasteProfileModelFactory.create_async(user_id=user.id)
-        newer_db = await TasteProfileModelFactory.create_async(user_id=user.id)
+    async def test__get_default__found(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
+        default_db = await TasteProfileModelFactory.create_async(user_id=user.id, is_default=True)
+        await TasteProfileModelFactory.create_async(user_id=user.id)  # Created later
+        await TasteProfileModelFactory.create_async(is_default=True)  # Another user
 
-        result = await taste_profile_repository.get_latest(user_id=user.id)
+        result = await taste_profile_repository.get_default(user_id=user.id)
 
         assert result is not None
-        assert result.id == newer_db.id
-        assert result.created_at == newer_db.created_at
-        assert result.created_at >= older_db.created_at
+        assert result.id == default_db.id
+        assert result.is_default is True
 
-    async def test__get_latest__not_found(self, taste_profile_repository: TasteProfileRepository) -> None:
-        result = await taste_profile_repository.get_latest(user_id=uuid.uuid4())
+    async def test__get_default__not_found(self, taste_profile_repository: TasteProfileRepository) -> None:
+        result = await taste_profile_repository.get_default(user_id=uuid.uuid4())
         assert result is None
+
+    async def test__set_default__nominal(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
+        profiles_db = [
+            await TasteProfileModelFactory.create_async(user_id=user.id, name="summer", is_default=True),
+            await TasteProfileModelFactory.create_async(user_id=user.id, name="winter"),
+        ]
+        other_db = await TasteProfileModelFactory.create_async(name="winter", is_default=True)  # Another user
+        updated_dates = {profile_db.name: profile_db.updated_at for profile_db in profiles_db}
+
+        assert await taste_profile_repository.set_default(user_id=user.id, name="winter") is True
+
+        profiles = await taste_profile_repository.get_list(user_id=user.id)
+        assert {profile.name: profile.is_default for profile in profiles} == {"summer": False, "winter": True}
+        # The profiles were not built again: the lists sorted by this date keep their order
+        assert {profile.name: profile.updated_at for profile in profiles} == updated_dates
+        other_profile = await taste_profile_repository.get_default(user_id=other_db.user_id)
+        assert other_profile is not None
+
+    async def test__set_default__already(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
+        profile_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="winter", is_default=True)
+
+        assert await taste_profile_repository.set_default(user_id=user.id, name="winter") is True
+
+        result = await taste_profile_repository.get_default(user_id=user.id)
+        assert result is not None
+        assert result.id == profile_db.id
+
+    async def test__set_default__not_found(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
+        assert await taste_profile_repository.set_default(user_id=user.id, name="winter") is False
+
+    async def test__upsert__default(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
+        await TasteProfileModelFactory.create_async(is_default=True)  # Another user
+
+        # The flag of the entity is ignored, both ways
+        first = await taste_profile_repository.upsert(
+            TasteProfileFactory.build(user_id=user.id, name="first", is_default=False)
+        )
+        second = await taste_profile_repository.upsert(
+            TasteProfileFactory.build(user_id=user.id, name="second", is_default=True)
+        )
+        assert (first.is_default, second.is_default) == (True, False)
+
+        # Built again, each keeps its own
+        first = await taste_profile_repository.upsert(
+            TasteProfileFactory.build(user_id=user.id, name="first", is_default=False)
+        )
+        second = await taste_profile_repository.upsert(
+            TasteProfileFactory.build(user_id=user.id, name="second", is_default=True)
+        )
+        assert (first.is_default, second.is_default) == (True, False)
+
+    async def test__upsert_checkpoint__default(
+        self,
+        user: User,
+        taste_profile_repository: TasteProfileRepository,
+    ) -> None:
+        # The second checkpoint of the first profile comes after another profile started
+        for name, batch_index in (("first", 1), ("second", 1), ("first", 2), ("second", 2)):
+            await taste_profile_repository.upsert_checkpoint(
+                user_id=user.id,
+                name=name,
+                title=name,
+                logic_version="v1.0",
+                profiler_metadata={},
+                tracks_count=6,
+                rated_only=False,
+                profile_data=TasteProfileDataFactory.build(),
+                batch_index=batch_index,
+                periods=None,
+            )
+
+        profiles = await taste_profile_repository.get_list(user_id=user.id)
+        assert {profile.name: profile.is_default for profile in profiles} == {"first": True, "second": False}
+
+    async def test__upsert__concurrent__one_default(
+        self,
+        async_session_trans: AsyncSession,
+        async_session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        user_id = (await UserModelFactory.create_async()).id
+        await async_session_trans.commit()
+
+        async def upsert(name: str) -> None:
+            async with async_session_factory() as session, session.begin():
+                await TasteProfileSQLRepository(session).upsert(TasteProfileFactory.build(user_id=user_id, name=name))
+
+        async with async_session_factory() as session, session.begin():
+            await TasteProfileSQLRepository(session).upsert(TasteProfileFactory.build(user_id=user_id, name="first"))
+            upsert_task = asyncio.create_task(upsert("second"))
+            # Long enough for the second one to wait on the first, not committed yet
+            await asyncio.wait({upsert_task}, timeout=0.5)
+            assert not upsert_task.done()
+
+        await upsert_task
+
+        profiles = await TasteProfileSQLRepository(async_session_trans).get_list(user_id=user_id)
+        assert {profile.name: profile.is_default for profile in profiles} == {"first": True, "second": False}
 
     async def test__delete__found(
         self,
@@ -130,6 +231,38 @@ class TestTasteProfileSQLRepository:
         # The playlist is kept, only its link to the profile is cleared
         stmt = select(PlaylistModel.profile_id).where(PlaylistModel.id == playlist_db.id)
         assert (await async_session_db.execute(stmt)).scalar_one() is None
+
+    async def test__delete__default__latest_created_promoted(
+        self,
+        user: User,
+        taste_profile_repository: TasteProfileRepository,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="older")
+        latest_db = await TasteProfileModelFactory.create_async(user_id=user.id, name="latest")
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="chosen", is_default=True)
+        await TasteProfileModelFactory.create_async()  # Another user, created last
+        # Built again since: the creation counts, not the update
+        await taste_profile_repository.upsert(TasteProfileFactory.build(user_id=user.id, name="older"))
+
+        assert await taste_profile_repository.delete(user_id=user.id, name="chosen") is True
+
+        result = await taste_profile_repository.get_default(user_id=user.id)
+        assert result is not None
+        assert (result.name, result.updated_at) == ("latest", latest_db.updated_at)
+
+    async def test__delete__other__default_kept(
+        self,
+        user: User,
+        taste_profile_repository: TasteProfileRepository,
+    ) -> None:
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="chosen", is_default=True)
+        await TasteProfileModelFactory.create_async(user_id=user.id, name="latest")
+
+        assert await taste_profile_repository.delete(user_id=user.id, name="latest") is True
+
+        result = await taste_profile_repository.get_default(user_id=user.id)
+        assert result is not None
+        assert result.name == "chosen"
 
     async def test__delete__not_found(self, user: User, taste_profile_repository: TasteProfileRepository) -> None:
         deleted = await taste_profile_repository.delete(user_id=user.id, name="my-profile")

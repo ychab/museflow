@@ -76,8 +76,25 @@ museflow taste list [--email <email>]
 | --- | --- | --- |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 
-**Output.** A table with ID, name, title, logic version, status, tracks and last update, or `No taste profiles found.`.
+**Output.** A table with ID, name, title, a `✓` on the default profile, logic version, status, tracks and last update, or `No taste profiles found.`.
 A profile whose build was paused shows an in-progress status and cannot be used for discovery until completed.
+
+## `taste set-default`
+
+Chooses the default profile: the one that guides [`playlist discover`](playlist.md#playlist-discover) without `--name`.
+
+```bash
+museflow taste set-default [--email <email>] --name <name>
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
+| `--name` | required | Profile name (unique per user). |
+
+The first profile built is the default until another one is chosen: building or rebuilding a profile never changes it.
+
+**Output.** `Taste profile '<name>' is now the default of <email>.`, or an error if no profile has that name.
 
 ## `taste view`
 
@@ -117,6 +134,7 @@ museflow taste delete [--email <email>] --name <name> [--yes]
 
 **Output.** `Taste profile '<name>' of <email> deleted.`, or an error if no profile has that name. Discovery playlists built from
 the profile are kept; they only lose their link to it. A paused build is deleted with its checkpoint.
+When the default profile is deleted, the most recently created one left becomes the default.
 
 !!! warning
     Recreating a deleted profile takes a full LLM build.

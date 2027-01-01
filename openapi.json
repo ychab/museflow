@@ -3843,7 +3843,7 @@
           "taste profiles"
         ],
         "summary": "Taste Profile Delete",
-        "description": "Deletes a taste profile; the playlists built from it are kept. Rebuilding it takes a full, paid build.",
+        "description": "Deletes a taste profile; the playlists built from it are kept. Rebuilding it takes a full, paid build.\n\nThe most recently created profile left takes over a default deleted.",
         "operationId": "taste_profile_delete",
         "security": [
           {
@@ -3910,6 +3910,80 @@
           },
           "409": {
             "description": "A build of the profile is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/taste-profiles/{name}/default": {
+      "put": {
+        "tags": [
+          "taste profiles"
+        ],
+        "summary": "Taste Profile Default Set",
+        "description": "Makes a taste profile the default one, which guides a discovery playlist that names none.\n\nThe first profile of a user is the default, and a new build never changes it. A profile still `building` is\naccepted: a discovery answers 409 until it is built.",
+        "operationId": "taste_profile_default_set",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "The profile's name",
+              "title": "Name"
+            },
+            "description": "The profile's name"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid or expired, or its session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no profile of this name",
             "content": {
               "application/json": {
                 "schema": {
@@ -5053,7 +5127,7 @@
               }
             ],
             "title": "Profile Name",
-            "description": "The taste profile guiding the advisor. Default: the latest one"
+            "description": "The taste profile guiding the advisor. Default: the user's default one"
           },
           "title": {
             "anyOf": [
@@ -6098,7 +6172,7 @@
           "profile_name": {
             "type": "string",
             "title": "Profile Name",
-            "description": "The taste profile guiding the advisor, the latest one when none was asked"
+            "description": "The taste profile guiding the advisor, the default one when none was asked"
           },
           "title": {
             "anyOf": [
@@ -7576,6 +7650,11 @@
             "$ref": "#/components/schemas/TasteProfileStatus",
             "description": "`building` while a build runs or is paused: the profile is partial"
           },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "Whether it guides a discovery playlist that names no profile"
+          },
           "tracks_count": {
             "type": "integer",
             "title": "Tracks Count",
@@ -7606,6 +7685,7 @@
           "name",
           "title",
           "status",
+          "is_default",
           "tracks_count",
           "logic_version",
           "created_at",
@@ -7643,6 +7723,11 @@
             "$ref": "#/components/schemas/TasteProfileStatus",
             "description": "`building` while a build runs or is paused: the profile is partial"
           },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "Whether it guides a discovery playlist that names no profile"
+          },
           "tracks_count": {
             "type": "integer",
             "title": "Tracks Count",
@@ -7670,6 +7755,7 @@
           "name",
           "title",
           "status",
+          "is_default",
           "tracks_count",
           "logic_version",
           "created_at",

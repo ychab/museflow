@@ -45,6 +45,7 @@ class TasteProfileSummaryResponse(BaseModel):
     status: TasteProfileStatus = Field(
         description="`building` while a build runs or is paused: the profile is partial"
     )
+    is_default: bool = Field(description="Whether it guides a discovery playlist that names no profile")
     tracks_count: int = Field(description="The tracks the profile was built from")
     logic_version: str = Field(description="The version of the build logic: a profile built by an older one is stale")
     created_at: datetime

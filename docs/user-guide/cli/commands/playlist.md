@@ -28,7 +28,7 @@ museflow playlist discover [PROMPT] [--email <email>] [OPTIONS]
 | `PROMPT` | none | Optional freeform request for the advisor: genres, moods, a theme, in your own words (several genres or moods fit in one sentence). Without it, the advisor follows the profile and the focus. 500 characters at most, not blank. |
 | `--email` | `MUSEFLOW_CLI_DEFAULT_EMAIL` | User email address. |
 | `--provider` | `spotify` | The music provider to use. |
-| `--name` | latest profile | Taste profile name (defaults to latest). |
+| `--name` | the default profile | Taste profile name. The default one is chosen with [`taste set-default`](taste.md#taste-set-default). |
 | `--focus` | `expansion` without a prompt, none with one | The discovery focus strategy: `expansion`, `roots_revival` or `cultural_bridge`. With a prompt, no focus is applied unless given: it would pull the advisor away from the requested theme. |
 | `--model` | `OPENROUTER_ADVISOR__MODEL` | OpenRouter model id for this run (e.g. `google/gemini-3.5-flash`). It must support structured outputs: the command checks the model against the OpenRouter catalog before any call, and stops with a suggestion on a typo. |
 | `--title` | advisor's suggestion | Playlist title. |

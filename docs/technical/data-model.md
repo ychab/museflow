@@ -122,6 +122,7 @@ erDiagram
         string name
         jsonb profile
         string status
+        bool is_default
         jsonb checkpoint_profile
         int checkpoint_batch_index
         jsonb checkpoint_periods
@@ -384,6 +385,11 @@ The operator reads them with [`playlist quality`](../user-guide/cli/commands/pla
 | `personality_archetype`, `life_phase_insights`, `musical_identity_summary`, `behavioral_traits`, `discovery_style` | Narrative and numeric traits | final reflection |
 
 Document storage fits because the profile is read and written as a whole, never queried by section, and its shape is owned by a prompt that will keep evolving. `logic_version` and `profiler_metadata` (the gateway and the model settings of each step) are stored beside it so a profile can be traced to the code and models that produced it.
+
+**One default per user**, `is_default`: the profile that guides a discovery naming none. The first profile of a user
+takes it from its first checkpoint, a build never moves it, and the most recently created profile left takes over a
+default deleted. A partial unique index allows one at most; every write that may set it first locks the user's row, so
+that two first builds at once don't both claim it.
 
 **The checkpoint of a build** lives on the same row, in the `checkpoint_*` columns, while `status` is `BUILDING`
 ([Checkpoints](../system-design/checkpoints.md#the-taste-build-an-explicit-checkpoint-322)). `discover` refuses a
