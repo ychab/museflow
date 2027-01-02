@@ -14,8 +14,8 @@ authors = [
 ]
 
 dependencies = [
-    "fastapi[standard]>=0.168.3",
-    "starlette>=1.11.1",
+    "fastapi[standard]>=0.168.5",
+    "starlette>=1.11.2",
     "pydantic[email]>=2.14.4",
     "pydantic-core>=2.50.5",
     "pydantic-settings>=2.16.4",
@@ -69,14 +69,14 @@ dev = [
     "ruff>=0.17.8",
     "mypy>=2.5.0",
     "import-linter>=2.18",
-    "types-pyyaml>=6.0.12.20261217",
+    "types-pyyaml>=6.0.12.20261223",
     # Note: pydantic[dotenv] is usually redundant if you have python-dotenv or pydantic-settings,
     # but kept here to match your original request.
     # "pydantic[dotenv]>=2.14.0",
     "celery-types>=0.26.0",
 ]
 docs = [
-    "zensical>=0.1.7",
+    "zensical>=0.1.8",
 ]
 
 [tool.hatch.build.targets.wheel]
